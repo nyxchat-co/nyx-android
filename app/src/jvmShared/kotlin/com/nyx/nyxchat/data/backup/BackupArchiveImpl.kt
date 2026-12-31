@@ -85,8 +85,8 @@ internal class BackupArchiveImpl @Inject constructor(
         BackupResult.Failed(BackupFailure.Io(e))
     }
 
-    override suspend fun restoreHistory(input: InputStream, key: ByteArray, progress: (BackupProgress) -> Unit): BackupResult<BackupSummary> = try {
-        BackupResult.Success(importer.restoreHistory(input, BackupKeySource.Session(key), progress))
+    override suspend fun restoreHistory(input: InputStream, key: ByteArray, onTaken: () -> Unit, progress: (BackupProgress) -> Unit): BackupResult<BackupSummary> = try {
+        BackupResult.Success(importer.restoreHistory(input, BackupKeySource.Session(key), onTaken, progress))
     } catch (e: CancellationException) {
         throw e
     } catch (e: BackupException) {

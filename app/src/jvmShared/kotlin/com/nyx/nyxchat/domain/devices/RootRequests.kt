@@ -57,6 +57,7 @@ class RootRequests @Inject constructor(
     private val ops: RootOps,
     private val maximum: MaxAnonymityMode,
     private val mainLevel: MainDeviceLevel,
+    private val arrival: HistoryArrival,
 ) {
 
     sealed interface Reply {
@@ -83,9 +84,6 @@ class RootRequests @Inject constructor(
 
     /** The asks of [askOnce] that have no answer yet, by what they ask for. */
     private val unanswered = ConcurrentHashMap<String, Sent>()
-
-    /** The id of the last [askForHistory] this process sent. */
-    @Volatile private var historyAsk: String? = null
 
     /** The answers for [historyAnswer]: one that nobody waits for is kept for the next that does. */
     private val historyAnswers = Channel<Answer>(HISTORY_ANSWERS_KEPT, BufferOverflow.DROP_OLDEST)
@@ -120,9 +118,9 @@ class RootRequests @Inject constructor(
 
     /**
      * Asks the main device for its history; false when there is none to ask. The answer is for [historyAnswer]: the ask lies at the mediator
-     * until the main device is opened, which can be long after this app was closed.
+     * until the main device is opened, which can be long after this app was closed, so [HistoryArrival] keeps it.
      */
-    suspend fun askForHistory(): Boolean {
+    suspend fun askForHistory(nowMs: Long = System.currentTimeMillis()): Boolean {
         val main = mainDevice() ?: return false
         val late = generateSequence { historyAnswers.tryReceive().getOrNull() }.firstOrNull { it.ok }
         if (late != null) {
@@ -130,15 +128,15 @@ class RootRequests @Inject constructor(
             historyAnswers.trySend(late)
             return true
         }
-        val id = UUID.randomUUID().toString()
-        historyAsk = id
-        outbox.queueForPerson(main.id, listOf(LinkItems.ask(Ask(id, LinkItems.OP_HISTORY, JSONObject()))))
+        val ask = HistoryAsk(UUID.randomUUID().toString(), nowMs)
+        outbox.queueForPerson(main.id, listOf(LinkItems.ask(Ask(ask.id, LinkItems.OP_HISTORY, JSONObject()))))
+        arrival.ask = ask
         return true
     }
 
     /**
-     * The answer to [askForHistory], waited for up to [timeoutMs]. A code to dial is taken from the answer to any ask of this device, one
-     * it sent before it restarted included: each opens the same transfer.
+     * The answer to [askForHistory], waited for up to [timeoutMs]. A refusal counts only for the ask that is out; a code to dial is taken
+     * from the answer to any ask of this device: each opens the same transfer.
      */
     @OptIn(ExperimentalCoroutinesApi::class)
     suspend fun historyAnswer(timeoutMs: Long): Reply = select {
@@ -190,7 +188,7 @@ class RootRequests @Inject constructor(
         val asked = waiting[answer.id]
         if (asked != null) {
             asked.complete(answer)
-        } else if (answer.id == historyAsk || (answer.ok && answer.result.has(FIELD_QR))) {
+        } else if (answer.id == arrival.ask?.id || (answer.ok && answer.result.has(FIELD_QR))) {
             historyAnswers.trySend(answer)
         }
     }

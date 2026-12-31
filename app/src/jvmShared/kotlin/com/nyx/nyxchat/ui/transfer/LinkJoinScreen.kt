@@ -99,6 +99,8 @@ fun LinkJoinScreen(
                         color = MaterialTheme.colorScheme.onBackground.copy(alpha = SettingsDefaults.SECONDARY_ALPHA),
                         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                     )
+                }
+                if (state.canGoOn) {
                     FlatButton(text = stringResource(R.string.linked_history_later), onClick = viewModel::onLaterClicked, fillMaxWidth = true, size = ButtonSize.Medium)
                 }
             }

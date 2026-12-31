@@ -22,6 +22,9 @@ import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 
 /**
  * The main device's side of the history transfer (protocol 7.7, "Linking, in order"): the existing LAN transfer with
@@ -98,8 +101,15 @@ class FetchHistoryUseCase @Inject constructor(
 
     internal var clock: () -> Long = System::currentTimeMillis
 
+    internal var time: TimeSource = TimeSource.Monotonic
+
     /** The code of a main device that could not be reached. It listens under it until the code runs out, so it is dialled again before another is asked for. */
-    private var code: String? = null
+    private var held: Code? = null
+
+    private class Code(val qr: String, val since: TimeMark) {
+        /** By the time that passed here: the clocks of the two devices may differ, and a code that is read is taken for long after nobody listens under it. */
+        fun isLive(): Boolean = since.elapsedNow() < TransferTiming.QR_TTL_SECONDS.seconds
+    }
 
     enum class Outcome {
         Done,
@@ -119,17 +129,16 @@ class FetchHistoryUseCase @Inject constructor(
 
     /** One try, which waits up to [answerWithinMs] for the main device to answer; [onReceiving] is called once the history is on its way. */
     suspend operator fun invoke(answerWithinMs: Long, onReceiving: () -> Unit = {}): Outcome {
-        code?.let { held -> dial(held, onReceiving)?.let { return it } }
+        held?.takeIf { it.isLive() }?.let { return dial(it, onReceiving) }
         if (!isAsked()) {
-            if (!requests.askForHistory()) return Outcome.NoMainDevice
-            arrival.askedAtMs = clock()
+            if (!requests.askForHistory(clock())) return Outcome.NoMainDevice
         }
         val reply = requests.historyAnswer(answerWithinMs)
-        if (reply != RootRequests.Reply.TimedOut) arrival.askedAtMs = null
+        if (reply != RootRequests.Reply.TimedOut) arrival.ask = null
         return when (reply) {
             is RootRequests.Reply.Done -> {
                 val qr = reply.result.optString(RootRequests.FIELD_QR).takeIf { it.isNotBlank() } ?: return Outcome.Failed
-                dial(qr, onReceiving) ?: Outcome.NotOnNetwork
+                dial(Code(qr, time.markNow()), onReceiving)
             }
             RootRequests.Reply.NoMainDevice -> Outcome.NoMainDevice
             RootRequests.Reply.TimedOut -> Outcome.MainAway
@@ -137,18 +146,17 @@ class FetchHistoryUseCase @Inject constructor(
         }
     }
 
-    private fun isAsked(): Boolean = arrival.askedAtMs?.let { clock() - it in 0..ASK_STANDS_MS } == true
+    private fun isAsked(): Boolean = arrival.ask?.let { clock() - it.atMs in 0..ASK_STANDS_MS } == true
 
-    /** Null when [qr] has run out and nobody listens under it any more. */
-    private suspend fun dial(qr: String, onReceiving: () -> Unit): Outcome? {
-        code = null
+    private suspend fun dial(code: Code, onReceiving: () -> Unit): Outcome {
+        held = null
         running.incrementAndGet()
         return try {
-            receive(sessions.newReceiver(skipSas = true), qr, onReceiving)
+            receive(sessions.newReceiver(skipSas = true), code.qr, onReceiving)
         } catch (e: TransferException) {
             when (e.failure) {
-                TransferFailure.InvalidQr -> null
-                TransferFailure.Unreachable -> Outcome.NotOnNetwork.also { code = qr }
+                TransferFailure.InvalidQr -> Outcome.NotOnNetwork
+                TransferFailure.Unreachable -> Outcome.NotOnNetwork.also { held = code }
                 else -> Outcome.Failed
             }
         } finally {
@@ -170,32 +178,21 @@ class FetchHistoryUseCase @Inject constructor(
             val link = receiver.awaitChannel()
             onReceiving()
             val filed = try {
-                link.stream.use { archive.restoreHistory(it, link.key) }
+                // The main device can serve again while this one files what it gave
+                link.stream.use { archive.restoreHistory(it, link.key, onTaken = receiver::cancel) }
             } finally {
                 link.key.fill(0)
             }
             if (filed !is BackupResult.Success) return@coroutineScope Outcome.Failed
             messages.applyParked()
             arrival.markArrived()
-            acknowledge(receiver)
             Outcome.Done
         } finally {
             connection.cancel()
         }
     }
 
-    /** The history is here either way: a main device that is not told only waits a little longer before it closes. */
-    private suspend fun acknowledge(receiver: TransferReceiver) {
-        try {
-            receiver.sendImported()
-        } catch (e: TransferException) {
-            Logger.d(TAG, "The main device was not told of the history: ${e.failure}")
-        }
-    }
-
     private companion object {
-        const val TAG = "DEVICE_LINK"
-
         /**
          * How long an ask with no answer stands before another goes, across restarts too. Each one is a frame on the link pair, at
          * Maximum as well, and the main device finds all of them when it is opened, and for the first listens on the network for two minutes.

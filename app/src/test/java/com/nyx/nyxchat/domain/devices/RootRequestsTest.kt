@@ -87,6 +87,7 @@ class RootRequestsTest {
         override suspend fun history(): String? = null
     }
 
+    private val arrival = FakeHistoryArrival()
     private val linkedDevice = OwnDeviceEntity("d-linked", "Tablet", "android", main = false, linkOurDid = "did:peer:l1", linkPeerDid = "did:peer:l2")
     private val mainDevice = OwnDeviceEntity("d-main", "Phone", "android", main = true, linkOurDid = "did:peer:l3", linkPeerDid = "did:peer:l4")
 
@@ -98,8 +99,13 @@ class RootRequestsTest {
             .setQueryExecutor(direct)
             .setTransactionExecutor(direct)
             .build()
-        val directory = DeviceDirectory(database.deviceDao())
-        requests = RootRequests(RoomDeviceBook(database.deviceDao(), InlineTransactionRunner), OutboxSyncQueue(SyncOutbox(database.deviceDao(), directory, RecordingStore(), wire) { 1L }), ops, maximumMode { maximum }, mainLevel)
+        requests = startedRequests()
+    }
+
+    /** The asks of a process that has just started. */
+    private fun startedRequests(): RootRequests {
+        val queue = OutboxSyncQueue(SyncOutbox(database.deviceDao(), DeviceDirectory(database.deviceDao()), RecordingStore(), wire) { 1L })
+        return RootRequests(RoomDeviceBook(database.deviceDao(), InlineTransactionRunner), queue, ops, maximumMode { maximum }, mainLevel, arrival)
     }
 
     @After
@@ -266,6 +272,21 @@ class RootRequestsTest {
 
         assertEquals("the-qr", (requests.historyAnswer(100) as RootRequests.Reply.Done).result.getString("qr"))
         assertEquals(1, wire.sent.size)
+    }
+
+    @Test
+    fun `a refusal of the history counts for the ask that is out, after a restart too, and for no other`() = runTest {
+        asLinked()
+        requests.askForHistory()
+        val ask = LinkItems.parseAsk(wire.sent.single().items.single() as SyncItem.Other)!!
+        val refusal = JSONObject().put("error", RootRequests.ERROR_FAILED)
+        requests = startedRequests()
+
+        requests.onAnswer(Answer("an-older-ask", ok = false, result = refusal))
+        assertEquals(RootRequests.Reply.TimedOut, requests.historyAnswer(100))
+
+        requests.onAnswer(Answer(ask.id, ok = false, result = refusal))
+        assertTrue(requests.historyAnswer(100) is RootRequests.Reply.Failed)
     }
 
     @Test

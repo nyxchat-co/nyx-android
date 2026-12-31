@@ -1,10 +1,16 @@
 package com.nyx.nyxchat.data.backup
 
+import com.nyx.nyxchat.data.attachments.transfer.testReceivedMessage
+import com.nyx.nyxchat.domain.backup.BackupFailure
 import com.nyx.nyxchat.domain.backup.BackupKeySource
 import com.nyx.nyxchat.domain.model.MessageStatus
 import com.nyx.nyxchat.domain.sync.SyncItem
 import com.nyx.nyxchat.domain.sync.SyncWire
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -18,7 +24,10 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.io.File
+import java.io.FileOutputStream
 import java.io.IOException
+import java.io.InputStream
+import java.util.concurrent.CountDownLatch
 
 /** What a linked device makes of the history its main device hands over, whenever it comes and however often. */
 @RunWith(RobolectricTestRunner::class)
@@ -56,7 +65,7 @@ class HistoryFilingTest {
         assertEquals(1, linked.count("message_reactions"))
         assertEquals(setOf("r2.nyxb"), linked.attachmentFiles().keys)
 
-        // A cleared chat leaves no tombstone, so only the other messages tell that this history was here
+        // With no tombstone for them, only the other messages tell that this history was here
         linked.raw().execSQL("DELETE FROM messages WHERE wire_id IN ('r1', 's1')")
         linked.received("r3", "live", at = 4)
         main.received("r3", "live", at = 4)
@@ -181,6 +190,7 @@ class HistoryFilingTest {
         assertTrue(runCatching { hand(cut) }.exceptionOrNull() is BackupException)
         assertEquals(emptyList<Any>(), linked.contents())
         assertEquals(emptySet<String>(), linked.attachmentFiles().keys)
+        assertEquals(0, linked.stagingRoot.list()!!.size)
 
         // A process that dies there cannot take its files back
         linked.file("r1.nyxb", "half".toByteArray())
@@ -205,9 +215,131 @@ class HistoryFilingTest {
         assertEquals(setOf("r1.nyxb", "r2.nyxb"), linked.attachmentFiles().keys)
     }
 
+    @Test
+    fun `a message that comes while the history is still arriving is stored at once`() = runBlocking {
+        main.received("r1", "old", at = 1)
+        main.photo("r2", at = 2, bytes = ByteArray(3 shl 20))
+        val network = StalledStream(archive())
+        val filing = async(Dispatchers.IO) { linked.importer().file(network) }
+        network.stalled.await()
+        val live = async(Dispatchers.IO) { linked.database.messageDao().insertMessage(testReceivedMessage("live", conversationId = CHAT)) }
+        val storedMeanwhile = withTimeoutOrNull(5_000) { live.join() } != null
+        network.goOn.countDown()
+        filing.await()
+
+        assertTrue(storedMeanwhile)
+        assertEquals(3, linked.count("messages"))
+        assertEquals(setOf("r2.nyxb"), linked.attachmentFiles().keys)
+        assertEquals(0, linked.stagingRoot.list()!!.size)
+    }
+
+    @Test
+    fun `the connection is let go before the files are decrypted, and those before the database is held for the rows`() = runTest {
+        main.photo("r1", at = 1)
+        var held = false
+        val database = object : BackupDatabase by linked.backupDatabase {
+            override suspend fun <T> transaction(block: suspend RawSql.() -> T): T = linked.backupDatabase.transaction {
+                held = true
+                block().also { held = false }
+            }
+        }
+        val steps = ArrayList<String>()
+        val importer = linked.importer(
+            database,
+            openStaged = {
+                steps += if (held) "file while held" else "file"
+                FileOutputStream(it)
+            },
+        )
+
+        importer.restoreHistory(BackupKit.streamOf(archive()), BackupKeySource.Session(key), onTaken = { steps += "taken" }) {}
+
+        assertEquals(listOf("taken", "file"), steps)
+        assertEquals(listOf("photo"), linked.contents())
+    }
+
+    @Test
+    fun `a history there is no room for is given up before the disk is full, and leaves nothing`() = runTest {
+        main.photo("r1", at = 1, bytes = ByteArray(1 shl 20))
+        var taken = false
+
+        val failure = runCatching {
+            linked.importer(freeBytes = { 65L shl 20 }).restoreHistory(BackupKit.streamOf(archive()), BackupKeySource.Session(key), { taken = true }) {}
+        }.exceptionOrNull() as BackupException
+
+        assertEquals(BackupFailure.NoSpace, failure.failure)
+        assertFalse(taken)
+        assertEquals(emptyList<Any>(), linked.contents())
+        assertEquals(0, linked.stagingRoot.list()!!.size)
+    }
+
+    @Test
+    fun `a file that did not reach the disk files no message`() = runTest {
+        main.photo("r1", at = 1)
+        val lost = { file: File ->
+            object : FileOutputStream(file) {
+                override fun write(b: ByteArray, off: Int, len: Int) {
+                    super.write(b, off, len)
+                    // The bytes are only handed to the system, and the device fails to take them
+                    close()
+                }
+            }
+        }
+
+        assertTrue(runCatching { linked.importer(openStaged = lost).file(BackupKit.streamOf(archive())) }.exceptionOrNull() is BackupException)
+
+        assertEquals(emptyList<Any>(), linked.contents())
+        assertEquals(emptySet<String>(), linked.attachmentFiles().keys)
+    }
+
+    @Test
+    fun `what a killed run left goes with the next one, which leaves a run at hand alone`() = runBlocking {
+        main.received("r1", "old", at = 1)
+        val left = File(linked.stagingRoot, "history-killed/archive").apply { parentFile.mkdirs() }.also { it.writeText("x") }
+        val importer = linked.importer()
+        val network = StalledStream(archive())
+        val filing = async(Dispatchers.IO) { importer.file(network) }
+        try {
+            network.stalled.await()
+            assertFalse(left.parentFile.exists())
+            importer.file(BackupKit.streamOf(archive()))
+        } finally {
+            network.goOn.countDown()
+        }
+
+        filing.await()
+        assertEquals(listOf("old"), linked.contents())
+    }
+
+    /** A connection that gives half of [bytes] and stalls until [goOn]. */
+    private class StalledStream(private val bytes: ByteArray) : InputStream() {
+        val stalled = CountDownLatch(1)
+        val goOn = CountDownLatch(1)
+        private var at = 0
+
+        override fun read(): Int = ByteArray(1).let { if (read(it, 0, 1) < 0) -1 else it[0].toInt() and 0xFF }
+
+        override fun read(b: ByteArray, off: Int, len: Int): Int {
+            if (at == bytes.size) return -1
+            val half = bytes.size / 2
+            if (at == half) {
+                stalled.countDown()
+                goOn.await()
+            }
+            val end = if (at < half) half else bytes.size
+            return minOf(len, end - at).also {
+                bytes.copyInto(b, off, at, at + it)
+                at += it
+            }
+        }
+    }
+
+    private fun archive(): ByteArray = BackupKit.bytesOf { out -> runBlocking { main.exporter().exportHistory(out, BackupKeySource.Session(key)) {} } }
+
+    private suspend fun BackupImporter.file(input: InputStream) = restoreHistory(input, BackupKeySource.Session(key), onTaken = {}) {}
+
     private suspend fun hand(into: BackupDatabase = linked.backupDatabase) {
-        val archive = BackupKit.bytesOf { out -> kotlinx.coroutines.runBlocking { main.exporter().exportHistory(out, BackupKeySource.Session(key)) {} } }
-        linked.importer(into).restoreHistory(BackupKit.streamOf(archive), BackupKeySource.Session(key)) {}
+        linked.importer(into).file(BackupKit.streamOf(archive()))
     }
 
     private fun BackupKit.chat() = put(
@@ -227,11 +359,11 @@ class HistoryFilingTest {
         "content" to content, "timestamp" to T + at, "status" to status.name, "type" to type, "from_sync" to fromSync,
     )
 
-    private fun BackupKit.photo(wireId: String, at: Long) {
+    private fun BackupKit.photo(wireId: String, at: Long, bytes: ByteArray = "photo $wireId".toByteArray()) {
         received(wireId, "photo", at, type = "ATTACHMENT")
         val (table, row) = Seed.attachment("att-$wireId", "main-$wireId", CHAT, T + at, 0, "AVAILABLE", localFile = "$wireId.nyxb")
         put(table, *row)
-        file("$wireId.nyxb", "photo $wireId".toByteArray())
+        file("$wireId.nyxb", bytes)
     }
 
     private fun BackupKit.inOrder() = dump("messages").sortedWith(compareBy({ it["timestamp"] as Long }, { it["id"] as String }))

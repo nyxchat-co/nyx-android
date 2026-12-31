@@ -147,6 +147,24 @@ class OwedHistoryTest {
     }
 
     @Test
+    fun `a transfer goes on when the setup no longer waits for it`() = runTest {
+        outcome = { onReceiving ->
+            onReceiving()
+            delay(60 * 60_000L)
+            arrival.markArrived()
+            Outcome.Done
+        }
+        val owed = owed()
+        owed.awaited = true
+        runCurrent()
+        owed.awaited = false
+        advanceTimeBy(60 * 60_000L + 1)
+
+        assertEquals(1, tries.size)
+        assertEquals(HistoryState.SETTLED, owed.state.value)
+    }
+
+    @Test
     fun `a try the closed gate refuses ends quietly`() = runTest {
         outcome = { throw KeyGateClosedException(KeyGate.Site.entries.first()) }
         owed()

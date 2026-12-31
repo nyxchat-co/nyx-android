@@ -23,6 +23,7 @@ import org.robolectric.RuntimeEnvironment
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.FileOutputStream
 import java.security.MessageDigest
 import java.security.SecureRandom
 import java.util.concurrent.ConcurrentHashMap
@@ -157,6 +158,7 @@ internal class BackupKit(
         .build()
     val noBackupDir = File(root, "nobackup").apply { mkdirs() }
     val attachmentsDir = File(noBackupDir, "attachments").apply { mkdirs() }
+    val stagingRoot = File(noBackupDir, "restore-staging")
     val fileStore = AttachmentFileStore(referencedFileNames = { emptyList() }, ioDispatcher = ioDispatcher, noBackupDir = { noBackupDir })
     val backupDatabase = RoomBackupDatabase(database)
     val crypto = BackupCrypto(navia, { false }, SecureRandom())
@@ -197,9 +199,13 @@ internal class BackupKit(
 
     fun exporter(database: BackupDatabase = backupDatabase) = BackupExporter(database, navia, DiagLogBackup, crypto, fileStore::fileFor, prefs, epoch, 123, { now }, ioDispatcher)
 
-    fun importer(database: BackupDatabase = backupDatabase) = BackupImporter(
+    fun importer(
+        database: BackupDatabase = backupDatabase,
+        freeBytes: (File) -> Long = { Long.MAX_VALUE },
+        openStaged: (File) -> FileOutputStream = ::FileOutputStream,
+    ) = BackupImporter(
         database, navia, DiagLogBackup, crypto, fileStore::fileFor, prefs, userRepository, onboarding, epoch, marker, history,
-        { File(noBackupDir, "restore-staging") }, { now }, ioDispatcher, fileStore::hold, fileStore::release,
+        { stagingRoot }, { now }, ioDispatcher, fileStore::hold, fileStore::release, freeBytes, openStaged,
     )
 
     fun close() = database.close()

@@ -105,11 +105,14 @@ interface LinkFrameHandler {
 interface HistoryArrival {
     val arrived: Boolean
 
-    /** When the main device was asked for it, by our clock, while that ask has no answer; null when none is out. */
-    var askedAtMs: Long?
+    /** The ask for it that has no answer yet, which may come after a restart; null when none is out. */
+    var ask: HistoryAsk?
 
     fun markArrived()
 }
+
+/** An ask of this device for the history: the id its answer carries, and when it went, by our clock. */
+data class HistoryAsk(val id: String, val atMs: Long)
 
 /** Tells that this device is on another network now. */
 fun interface NetworkChanges {

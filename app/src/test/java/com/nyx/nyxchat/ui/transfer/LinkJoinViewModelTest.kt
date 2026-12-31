@@ -35,6 +35,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import org.mockito.kotlin.atLeastOnce
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
@@ -143,9 +144,12 @@ class LinkJoinViewModelTest {
     fun `the app opens once the messages of the account are here`() = test {
         val viewModel = viewModel()
         progress.set(JoinStep.DONE)
+        history.value = HistoryState.TRYING
+        advanceUntilIdle()
+        assertFalse(viewModel.uiState.value.canGoOn)
         history.value = HistoryState.RECEIVING
         advanceUntilIdle()
-        verify(owed).awaited = true
+        verify(owed, atLeastOnce()).awaited = true
         assertEquals(HistoryState.RECEIVING, viewModel.uiState.value.history)
         assertNull(withTimeoutOrNull(1) { viewModel.events.first() })
 
@@ -167,11 +171,14 @@ class LinkJoinViewModelTest {
     }
 
     @Test
-    fun `the person can go on without the messages, and Cancel no longer undoes the join`() = test {
+    fun `the person can go on without the messages, on their way or not, and Cancel no longer undoes the join`() = test {
         val viewModel = viewModel()
         progress.set(JoinStep.DONE)
-        history.value = HistoryState.WAITING
-        advanceUntilIdle()
+        for (state in listOf(HistoryState.WAITING, HistoryState.RECEIVING)) {
+            history.value = state
+            advanceUntilIdle()
+            assertTrue("$state", viewModel.uiState.value.canGoOn)
+        }
 
         viewModel.onCancelClicked()
         advanceUntilIdle()

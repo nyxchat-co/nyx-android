@@ -14,16 +14,20 @@ import com.nyx.nyxchat.utils.logging.Logger
 import com.nyx.nyxchat.utils.memberNames
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import org.json.JSONException
 import org.json.JSONObject
 import java.io.File
+import java.io.FileOutputStream
 import java.io.FilterInputStream
 import java.io.IOException
 import java.io.InputStream
 import java.net.URLDecoder
 import java.net.URLEncoder
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.coroutines.cancellation.CancellationException
 
 /** A restore that stopped for a reason the caller can act on. */
@@ -64,7 +68,12 @@ internal class BackupImporter(
     /** Keeps the sweep of the files no row names away from a file until [releaseFile]. */
     private val holdFile: (String) -> Unit,
     private val releaseFile: (String) -> Unit,
+    private val freeBytes: (File) -> Long = File::getUsableSpace,
+    private val openStaged: (File) -> FileOutputStream = ::FileOutputStream,
 ) {
+    /** The staging directories of the histories that are being filed now. */
+    private val historiesUnderway = ConcurrentHashMap.newKeySet<String>()
+
     /**
      * Wipes what an interrupted restore left, if one did: the `restore_pending` flag is set and
      * setup never completed. Removes every Room row, the navia entries, media files, settings and
@@ -103,76 +112,147 @@ internal class BackupImporter(
      * device that is already set up. [HistoryFiling] says which of them it takes, so a history filed twice changes nothing; nothing
      * else of this device changes, and an archive that holds anything but those rows is refused whole.
      *
-     * The files are in place before the rows commit, so a committed item has its file. A run that ends before the commit leaves
+     * The database has one writer, so nothing slow is waited for while the rows hold it: the archive is first taken to a file, still
+     * encrypted, and [onTaken] says that [input] has no more to give; its files are then decrypted and put in place, and only the
+     * rows are read inside the transaction. A committed item therefore has its file, and a run that ends before the commit leaves
      * files no row names: they go here, or with the sweep after the next PIN where the process died.
      */
-    suspend fun restoreHistory(input: InputStream, source: BackupKeySource, progress: (BackupProgress) -> Unit): BackupSummary = withContext(ioDispatcher) {
+    suspend fun restoreHistory(input: InputStream, source: BackupKeySource, onTaken: () -> Unit, progress: (BackupProgress) -> Unit): BackupSummary = withContext(ioDispatcher) {
         if (!userRepository.isSetupComplete()) throw BackupException(BackupFailure.Io(IllegalStateException("No account to file the history under")))
-        val tracking = TrackingInputStream(input)
-        val staging = File(stagingRoot(), "history-${UUID.randomUUID()}")
+        val staging = File(stagingRoot(), HISTORY_PREFIX + UUID.randomUUID())
+        val archive = File(staging, "archive")
         val collected = Collected()
         val placed = ArrayList<String>()
+        var tracking = TrackingInputStream(input)
+
+        suspend fun <T> readArchive(block: suspend (ArchiveReader) -> T): T = archive.inputStream().use { file ->
+            tracking = TrackingInputStream(file)
+            block(openHistory(tracking, source))
+        }
+
+        historiesUnderway += staging.name
         try {
-            val opened = try {
-                crypto.decryptingStream(tracking, source)
-            } catch (e: ArchiveAuthException) {
-                throw ArchiveCorruptException("Header tag differs")
-            } catch (e: IOException) {
-                throw StreamFailure(e)
-            }
-            val reader = ArchiveReader(opened.stream)
-            readManifest(reader)
-            progress(BackupProgress(tracking.count, reader.recordCount))
+            dropHistoriesLeftBehind()
             staging.mkdirs()
-            database.transaction {
-                val db = this
-                val inserter = RowInserter(db)
-                val filing = HistoryFiling.into(db, now())
-                while (true) {
-                    val record = try {
-                        reader.next()
-                    } catch (e: IOException) {
-                        throw StreamFailure(e)
-                    }
-                    when (record) {
-                        is ArchiveReader.Record.End -> break
-                        is ArchiveReader.Record.Media -> collected.stage(record, staging)
-                        is ArchiveReader.Record.Data -> {
-                            if (record.type != RecordType.ROWS) throw ArchiveCorruptException("A history archive holds more than rows")
-                            val decoded = RowCodec.decodeRecord(record.payload)
-                            if (ExportScope.HISTORY_TABLES.none { it.name == decoded.table }) throw ArchiveCorruptException("A history archive holds a table it should not")
-                            collected.rows += inserter.insert(RowCodec.Decoded(decoded.table, filing.take(decoded)))
-                            record.payload.fill(0)
-                        }
-                    }
-                    progress(BackupProgress(tracking.count, reader.recordCount))
-                }
-                filing.settle(collected.stagedNames)
-                for (name in collected.stagedNames) {
-                    if (!filing.needs(name, exists = fileFor(name).exists())) continue
-                    placed += name
-                    holdFile(name)
-                    place(File(staging, name), fileFor(name))
-                }
+            takeWhole(tracking, archive) { progress(BackupProgress(tracking.count, 0)) }
+            onTaken()
+
+            var records = 0L
+            val rowRecords = readArchive { reader ->
+                stageFiles(reader, collected, staging) { progress(BackupProgress(tracking.count, reader.recordCount)) }.also { records = reader.recordCount }
             }
-            BackupSummary(reader.recordCount, collected.rows, collected.stagedNames.size, tracking.count)
+            val named = database.transaction { HistoryFiling.filesNamed(this) }
+            for (name in collected.stagedNames) {
+                val file = fileFor(name)
+                if (name in named && file.exists()) continue
+                placed += name
+                holdFile(name)
+                place(File(staging, name), file)
+            }
+            readArchive { reader ->
+                database.transaction { collected.rows = fileRows(this, reader, rowRecords, collected.stagedNames) }
+            }
+            BackupSummary(records, collected.rows, collected.stagedNames.size, archive.length())
         } catch (e: Throwable) {
-            withContext(NonCancellable) { dropUnnamed(placed) }
             if (e is CancellationException) throw e
             throw BackupException(classify(e, tracking, source))
         } finally {
+            withContext(NonCancellable) { dropUnnamed(placed) }
             placed.forEach(releaseFile)
             staging.deleteRecursively()
+            historiesUnderway -= staging.name
         }
     }
 
-    /** Takes back the files of a history whose rows did not commit; the rows decide, since a cancellation can also come right after the commit. */
+    /** What a history that was cut by the end of the process left in the staging directory. */
+    private fun dropHistoriesLeftBehind() {
+        stagingRoot().listFiles { file -> file.name.startsWith(HISTORY_PREFIX) && file.name !in historiesUnderway }?.forEach { it.deleteRecursively() }
+    }
+
+    /**
+     * Copies [input] to [archive] to its end. The stream does not say how long it is, but the files in it are needed a second time,
+     * decrypted, so it stops as soon as there is no room for as much again.
+     */
+    private suspend fun takeWhole(input: TrackingInputStream, archive: File, report: () -> Unit) {
+        val buffer = ByteArray(ArchiveWriter.COPY_BUFFER_BYTES)
+        archive.outputStream().use { out ->
+            while (true) {
+                currentCoroutineContext().ensureActive()
+                if (freeBytes(archive.parentFile!!) < input.count + SPARE_BYTES) throw IOException("not enough space for a history")
+                val read = try {
+                    input.read(buffer)
+                } catch (e: IOException) {
+                    throw StreamFailure(e)
+                }
+                if (read < 0) return
+                out.write(buffer, 0, read)
+                report()
+            }
+        }
+    }
+
+    private suspend fun openHistory(input: TrackingInputStream, source: BackupKeySource): ArchiveReader {
+        val opened = try {
+            crypto.decryptingStream(input, source)
+        } catch (e: ArchiveAuthException) {
+            throw ArchiveCorruptException("Header tag differs")
+        } catch (e: IOException) {
+            throw StreamFailure(e)
+        }
+        return ArchiveReader(opened.stream).also { readManifest(it) }
+    }
+
+    /** Decrypts the files of a history into [staging], and returns how many records of rows it holds. Its end is reached, so all of it is authentic. */
+    private suspend fun stageFiles(reader: ArchiveReader, collected: Collected, staging: File, report: () -> Unit): Int {
+        var rowRecords = 0
+        while (true) {
+            currentCoroutineContext().ensureActive()
+            when (val record = nextRecord(reader)) {
+                is ArchiveReader.Record.End -> return rowRecords
+                is ArchiveReader.Record.Media -> collected.stage(record, staging, openStaged)
+                is ArchiveReader.Record.Data -> {
+                    record.payload.fill(0)
+                    if (record.type != RecordType.ROWS) throw ArchiveCorruptException("A history archive holds more than rows")
+                    rowRecords++
+                }
+            }
+            report()
+        }
+    }
+
+    /** Files the [rowRecords] records of rows of a history, whose files [stagedNames] are in place; how many rows were taken. */
+    private suspend fun fileRows(db: RawSql, reader: ArchiveReader, rowRecords: Int, stagedNames: Set<String>): Long {
+        val inserter = RowInserter(db)
+        val filing = HistoryFiling.into(db, now())
+        var rows = 0L
+        var left = rowRecords
+        // The files follow the rows, and are not read again
+        while (left > 0) {
+            val record = nextRecord(reader) as? ArchiveReader.Record.Data ?: continue
+            val decoded = RowCodec.decodeRecord(record.payload)
+            if (ExportScope.HISTORY_TABLES.none { it.name == decoded.table }) throw ArchiveCorruptException("A history archive holds a table it should not")
+            rows += inserter.insert(RowCodec.Decoded(decoded.table, filing.take(decoded)))
+            record.payload.fill(0)
+            left--
+        }
+        filing.settle(stagedNames)
+        return rows
+    }
+
+    private fun nextRecord(reader: ArchiveReader): ArchiveReader.Record = try {
+        reader.next()
+    } catch (e: IOException) {
+        throw StreamFailure(e)
+    }
+
+    /** Takes back the files of a history that no row names: those of messages it did not take, and all of them when its rows did not commit. */
     private suspend fun dropUnnamed(names: List<String>) {
         if (names.isEmpty()) return
         try {
-            database.transaction { names.filterNot { HistoryFiling.isNamed(this, it) } }.forEach { fileFor(it).delete() }
+            val named = database.transaction { HistoryFiling.filesNamed(this) }
+            names.filterNot { it in named }.forEach { fileFor(it).delete() }
         } catch (e: Exception) {
-            Logger.w(TAG, "Files of a cut history are left to the sweep: ${e.javaClass.simpleName}")
+            Logger.w(TAG, "Files of a history are left to the sweep: ${e.javaClass.simpleName}")
         }
     }
 
@@ -223,7 +303,7 @@ internal class BackupImporter(
                     }
                     when (record) {
                         is ArchiveReader.Record.End -> break
-                        is ArchiveReader.Record.Media -> collected.stage(record, staging)
+                        is ArchiveReader.Record.Media -> collected.stage(record, staging, openStaged)
                         is ArchiveReader.Record.Data -> {
                             when (record.type) {
                                 RecordType.ROWS -> collected.rows += inserter.insert(RowCodec.decodeRecord(record.payload))
@@ -292,7 +372,7 @@ internal class BackupImporter(
     private fun journal(kind: String, a: String, b: String = "") {
         val file = journalFile()
         file.parentFile?.mkdirs()
-        java.io.FileOutputStream(file, true).use { out ->
+        FileOutputStream(file, true).use { out ->
             out.write("$kind\t${encodeField(a)}\t${encodeField(b)}\n".toByteArray(Charsets.UTF_8))
             out.fd.sync()
         }
@@ -420,11 +500,11 @@ internal class BackupImporter(
         val stagedNames = LinkedHashSet<String>()
         val staged = ArrayList<File>()
 
-        fun stage(media: ArchiveReader.Record.Media, staging: File) {
+        fun stage(media: ArchiveReader.Record.Media, staging: File, open: (File) -> FileOutputStream) {
             if (!MEDIA_NAME.matches(media.name)) throw ArchiveCorruptException("Bad media name")
             if (!stagedNames.add(media.name)) throw ArchiveCorruptException("Media repeated")
             val file = File(staging, media.name)
-            file.outputStream().use { out ->
+            open(file).use { out ->
                 val buffer = ByteArray(ArchiveWriter.COPY_BUFFER_BYTES)
                 try {
                     while (true) {
@@ -440,6 +520,8 @@ internal class BackupImporter(
                 } finally {
                     buffer.fill(0)
                 }
+                // The bytes reach the device before a row says they are there
+                out.fd.sync()
             }
             staged += file
         }
@@ -700,6 +782,10 @@ internal class BackupImporter(
         private val KNOWN_DEFAULTS = mapOf(("conversations" to "status") to "ACTIVE")
         private const val MIN_APP_SCHEMA = 19
         private const val JOURNAL = "journal.txt"
+        private const val HISTORY_PREFIX = "history-"
+
+        /** What a history leaves free on the disk, for its rows and for the rest of the device. */
+        private const val SPARE_BYTES = 64L * 1024 * 1024
         private const val TAG = "BackupImporter"
         private const val MAX_EPOCH_AHEAD_MS = 24L * 60 * 60 * 1000
         private val MEDIA_NAME = Regex("^[A-Za-z0-9_-]{1,64}\\.nyxb$")
