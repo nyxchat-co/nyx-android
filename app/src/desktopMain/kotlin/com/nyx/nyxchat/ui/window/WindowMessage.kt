@@ -58,7 +58,11 @@ import com.nyx.nyxchat.ui.chat.components.ReactionPickerBar
 import com.nyx.nyxchat.ui.chat.components.icon
 import com.nyx.nyxchat.ui.chat.components.labelRes
 import com.nyx.nyxchat.ui.chat.selection.MessageAction
+import com.nyx.nyxchat.ui.components.GlassHaze
+import com.nyx.nyxchat.ui.components.LocalGlassHaze
 import com.nyx.nyxchat.ui.components.glassFill
+import com.nyx.nyxchat.ui.components.glassGround
+import com.nyx.nyxchat.ui.components.rememberGlassHaze
 import com.nyx.nyxchat.ui.components.sheetPanel
 import com.nyx.nyxchat.ui.icons.NyxGlyph
 import com.nyx.nyxchat.ui.icons.NyxIcons
@@ -78,13 +82,14 @@ private val HoverGap = 8.dp
 /**
  * One message of the window: a press of the secondary button opens its menu at the pointer, and while the pointer is over
  * the row a few buttons stand at the free side of its bubble. It also takes the keyboard, where the menu key opens the menu
- * and [stop] says where Tab and the arrows lead.
+ * and [stop] says where Tab and the arrows lead. The buttons blur what [ground] holds and the message itself.
  */
 @Composable
 internal fun WindowMessage(
     menu: (() -> MessageMenuUi?)?,
     own: Boolean,
     stop: MessageStop = remember { MessageStop() },
+    ground: GlassHaze = rememberGlassHaze(),
     content: @Composable (onMenu: (() -> Unit)?) -> Unit,
 ) {
     val window = LocalWindowMenu.current
@@ -133,10 +138,14 @@ internal fun WindowMessage(
 
     Layout(
         content = {
-            Box(propagateMinConstraints = true) {
+            Box(if (hovered) Modifier.glassGround(ground, layer = 1f) else Modifier, propagateMinConstraints = true) {
                 CompositionLocalProvider(LocalBubbleModifier provides bubble) { content(openMenu.takeIf { menu != null }) }
             }
-            if (hovered) menu?.invoke()?.let { HoverButtons(it, openReactions, openMenu) }
+            if (hovered) {
+                menu?.invoke()?.let {
+                    CompositionLocalProvider(LocalGlassHaze provides ground) { HoverButtons(it, openReactions, openMenu) }
+                }
+            }
         },
         modifier = Modifier
             .onGloballyPositioned { place.row = it }
