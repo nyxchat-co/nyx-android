@@ -115,8 +115,8 @@ internal sealed interface ChatRow {
      * The end-to-end encryption notice at the very top of a conversation. A row the list draws, not
      * a stored message, so it is in no conversation's history and no search finds it.
      */
-    /** A call with this contact, drawn among the messages by its start time. */
-    data class CallRow(val id: String, val timestamp: Long, val media: CallMedia, val direction: CallDirection, val outcome: CallOutcome, val durationMs: Long?) : ChatRow {
+    /** A call with this contact, drawn among the messages by its start time. A null [outcome] is one that cannot be said, of a group call. */
+    data class CallRow(val id: String, val timestamp: Long, val media: CallMedia, val direction: CallDirection, val outcome: CallOutcome?, val durationMs: Long?) : ChatRow {
         override val key: String get() = "call_$id"
     }
 
@@ -325,6 +325,8 @@ internal fun quoteOf(reply: ReplyTo, byRef: Map<MessageRef, Message>, currentUse
  *   a mention of any other DID is drawn as plain text.
  * @param needsSubscriptionFrom the peer's name when nobody can pay for a message to it yet: our failed
  *   messages are left out and a [ChatRow.NeedsSubscriptionRow] stands in their place. Null for a chat that can send.
+ * @param hasOlderMessages whether older messages are still to be loaded: a call older than every one of [messages] then waits for
+ *   the page of its time.
  */
 internal fun buildChatRows(
     messages: List<Message>,
@@ -340,6 +342,7 @@ internal fun buildChatRows(
     unreadAnchor: UnreadAnchor? = null,
     knownMemberDids: Set<String> = emptySet(),
     needsSubscriptionFrom: String? = null,
+    hasOlderMessages: Boolean = false,
 ): List<ChatRow> {
     // A SYSTEM message that holds a code this build does not know is left out, not shown as its JSON
     val drawn = messages.filter {
@@ -355,7 +358,9 @@ internal fun buildChatRows(
     val itemsByDate = drawn
         .reversed()
         .groupBy { message -> dayOf(message.timestamp) }
-    val callsByDate = calls.groupBy { dayOf(it.startedAtMs) }
+    // A call older than every message held belongs to a page that is not loaded yet
+    val oldest = if (hasOlderMessages) messages.minOfOrNull { it.timestamp } else null
+    val callsByDate = calls.filter { oldest == null || it.startedAtMs >= oldest }.groupBy { dayOf(it.startedAtMs) }
     val days = (itemsByDate.keys + callsByDate.keys).sortedDescending()
 
     val positions = runPositions(drawn.map { RunInput(it.senderId.takeIf { _ -> it.type != MessageType.SYSTEM }, it.timestamp) }).toMutableList()
@@ -417,7 +422,7 @@ internal fun buildChatRows(
     }
 }
 
-private fun callRowOf(call: CallLogRow) = ChatRow.CallRow(call.callId, call.startedAtMs, call.media, call.direction, call.outcome, call.durationMs)
+private fun callRowOf(call: CallLogRow) = ChatRow.CallRow(call.callId, call.startedAtMs, call.media, call.direction, call.outcome.takeIf { call.outcomeKnown }, call.durationMs)
 
 /** The calendar day of [timestamp] in the device's zone: what the messages under one separator share. */
 internal fun dayOf(timestamp: Long): LocalDate = Instant.ofEpochMilli(timestamp).atZone(ZoneId.systemDefault()).toLocalDate()

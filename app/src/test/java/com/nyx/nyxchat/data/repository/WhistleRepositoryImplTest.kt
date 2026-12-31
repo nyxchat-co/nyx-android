@@ -1587,6 +1587,22 @@ class WhistleRepositoryImplTest {
     }
 
     @Test
+    fun `should drop an accept whose thread DID a contact moved away from`() = runTest {
+        givenPending()
+        val participants = listOf(
+            Participant("did:peer:2.Ez6LSmine", "", null, ParticipantRole.MEMBER, 0L, true),
+            Participant("did:peer:2.Ez6LSmoved", "Ana", null, ParticipantRole.MEMBER, 0L, false, formerDid = THREAD_DID, formerUntil = 1L),
+        )
+        val directRow = ConversationMapper.toEntity(Conversation(id = "direct-1", name = null, participants = participants, lastMessage = null, unreadCount = 0, isPinned = false, createdAt = 0L, updatedAt = 0L, type = ConversationType.DIRECT, status = ConversationStatus.ACTIVE, avatarUrl = null))
+        whenever(conversationDao.findAnyConversationCandidates(THREAD_DID)).thenReturn(listOf(directRow))
+
+        repository.handleWhistleAccept(acceptJson())
+
+        verify(conversationDao, never()).updateParticipants(any(), any())
+        verify(conversationDao, never()).updateStatus(any(), any())
+    }
+
+    @Test
     fun `should drop an accept whose thread DID is already a known group member`() = runTest {
         // Given a DID that is in the member table but not yet on any conversation's participants
         givenPending()

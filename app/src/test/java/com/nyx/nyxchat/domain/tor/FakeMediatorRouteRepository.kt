@@ -30,6 +30,29 @@ internal class FakeMediatorRouteRepository(chosen: Boolean = true) : MediatorRou
     var raiseUnstored = false
     val calls = mutableListOf<PrivacyLevel>()
 
+    /** How many follow the level: a use case that does has taken it in. */
+    val levelFollowers: Int get() = level.subscriptionCount.value
+
+    /** What the offer of Standard left behind, and how often it was read. */
+    var remembered: PrivacyLevel? = null
+    var returnReads = 0
+
+    override fun returnLevel(): PrivacyLevel? {
+        returnReads++
+        return remembered.takeIf { level.value == PrivacyLevel.STANDARD }
+    }
+
+    private var wayBack: PrivacyLevel? = null
+
+    override suspend fun <T> keepingWayBack(level: PrivacyLevel, change: suspend () -> T): T {
+        wayBack = level
+        return try {
+            change()
+        } finally {
+            wayBack = null
+        }
+    }
+
     fun startAt(start: PrivacyLevel) {
         level.value = start
     }
@@ -37,6 +60,7 @@ internal class FakeMediatorRouteRepository(chosen: Boolean = true) : MediatorRou
     override fun chooseInitialLevel(level: PrivacyLevel): Boolean {
         if (firstChoiceFails) return false
         isLevelChosen = true
+        remembered = null
         this.level.value = level
         return true
     }
@@ -45,6 +69,8 @@ internal class FakeMediatorRouteRepository(chosen: Boolean = true) : MediatorRou
         calls += level
         val raising = level > this.level.value
         if (!raising && lowerFails) return false
+        // As the store does: the way back changes with the level, in one step
+        if (level != this.level.value) remembered = wayBack.takeIf { level == PrivacyLevel.STANDARD && it == this.level.value }
         this.level.value = level
         return !(raising && raiseUnstored)
     }

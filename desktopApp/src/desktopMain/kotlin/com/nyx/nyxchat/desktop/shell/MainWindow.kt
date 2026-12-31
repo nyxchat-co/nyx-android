@@ -27,6 +27,7 @@ import com.nyx.nyxchat.ui.call.LocalCallPlace
 import com.nyx.nyxchat.ui.chats.ChatsViewModel
 import com.nyx.nyxchat.ui.components.BottomNavItem
 import com.nyx.nyxchat.ui.navigation.NavigationHandler
+import com.nyx.nyxchat.ui.toroffer.StandardOfferHost
 import com.nyx.nyxchat.ui.window.ArchivedListPane
 import com.nyx.nyxchat.ui.window.CallListPane
 import com.nyx.nyxchat.ui.window.ChatListPane
@@ -147,6 +148,7 @@ internal fun MainWindow(
             },
         )
     }
+    StandardOfferHost()
     if (goingToChat) {
         // The list's own, so a chat opens from here as from a click on its row
         val chats: ChatsViewModel = hiltViewModel()

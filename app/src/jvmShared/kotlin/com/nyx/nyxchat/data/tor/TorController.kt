@@ -216,6 +216,7 @@ class TorController internal constructor(
         running.patience = 1
         running.watch.patience = 1
         running.unreachable = false
+        running.interrupted = false
         publishRoute()
     }
 
@@ -435,7 +436,11 @@ class TorController internal constructor(
                     }
                     Event.Online -> {
                         // Back online on the same network: Arti's stall was about the time without one
-                        if (network.online.value) s.watch.restartWindow()
+                        if (network.online.value) {
+                            s.watch.restartWindow()
+                        } else if (s.rung > 0) {
+                            s.interrupted = true
+                        }
                         publishRoute()
                     }
                     Event.NetworkChanged -> onNetworkChanged(s)
@@ -462,10 +467,12 @@ class TorController internal constructor(
         // A direct route that had worked and then stalled is no proof that direct is blocked, so a bridge is not remembered for it
         val directBlocked = s.directBlocked || (s.route == TorBridgeSetting.None && !s.watch.hasBeenReady)
         val plan = if (s.rung + 1 < s.ladder.size) {
-            Plan(s.choice, s.ladder, s.rung + 1, s.patience, s.unreachable, directBlocked)
+            Plan(s.choice, s.ladder, s.rung + 1, s.patience, s.unreachable, directBlocked, s.interrupted)
         } else {
             val patience = minOf(s.patience * 2, AppConstants.Tor.PATIENCE_MAX)
-            Plan(s.choice, policy.ladder(s.choice, RouteTrigger.ROUND, directRecent()), rung = 0, patience = patience, unreachable = true)
+            // A round that lost the network after a route had been judged says nothing of them all together
+            val unreachable = s.unreachable || !s.interrupted
+            Plan(s.choice, policy.ladder(s.choice, RouteTrigger.ROUND, directRecent()), rung = 0, patience = patience, unreachable = unreachable)
         }
         withContext(NonCancellable) { relaunch(plan) }
     }
@@ -570,6 +577,7 @@ class TorController internal constructor(
         val patience: Int = 1,
         val unreachable: Boolean = false,
         val directBlocked: Boolean = false,
+        val interrupted: Boolean = false,
     )
 
     private class Session(val generation: Long, val route: TorBridgeSetting, val transportsRun: Boolean, plan: Plan) {
@@ -580,6 +588,10 @@ class TorController internal constructor(
         var patience = plan.patience
         var unreachable = plan.unreachable
         val directBlocked = plan.directBlocked
+
+        /** The phone lost its network after a route of this round had been judged. */
+        @Volatile
+        var interrupted = plan.interrupted
         val watch = TorRouteWatch(route, plan.patience)
 
         @Volatile
@@ -601,7 +613,7 @@ class TorController internal constructor(
 
 /**
  * Where the session runs. [via] is null while nothing runs; [offline] is a phone with no network; [unreachable] is a
- * full round of routes that all failed.
+ * full round of routes that all failed, the network there throughout.
  */
 data class TorRoute(val via: TorBridgeSetting?, val offline: Boolean, val unreachable: Boolean) {
     companion object {

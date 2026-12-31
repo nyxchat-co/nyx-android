@@ -72,4 +72,14 @@
     <string name="privacy_setup_subtitle">Sie können sie jederzeit in den Einstellungen unter „Datenschutzstufe“ ändern.</string>
     <string name="privacy_setup_continue">Weiter</string>
 
+    <!-- The offer of Standard after a long wait for Tor, and the way back from it in the chat list -->
+    <string name="tor_offer_title">Keine private Verbindung</string>
+    <string name="tor_offer_body">Nyx kann seit einigen Minuten keine private Verbindung herstellen. Ihre Nachrichten warten und werden gesendet, sobald die Verbindung steht.</string>
+    <string name="tor_offer_switch_body">Sie können zu Standard wechseln und sie jetzt senden. Dann können unser Server und Ihr Netzwerk sehen, von wo Sie sich verbinden. Nachrichten bleiben Ende-zu-Ende-verschlüsselt.</string>
+    <string name="tor_offer_main_device">Die Datenschutzstufe wird auf Ihrem Hauptgerät festgelegt.</string>
+    <string name="tor_offer_wait">Weiter warten</string>
+    <string name="tor_offer_switch">Zu Standard wechseln</string>
+    <string name="tor_offer_privacy_settings">Datenschutzeinstellungen</string>
+    <string name="tor_offer_return_row">Sie nutzen Standard. Zurück zu Mittel</string>
+
 </resources>
