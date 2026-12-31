@@ -57,7 +57,6 @@
     <string name="desktop_computer_linked">연결된 기기입니다. 기기 추가와 제거는 휴대폰에서 해요.</string>
     <string name="desktop_history_banner">휴대폰과 이 컴퓨터가 같은 Wi-Fi 네트워크에 있으면 메시지가 도착합니다. 클릭하면 지금 시도합니다.</string>
     <string name="desktop_history_on_tap">메시지가 아직 휴대폰에 있습니다. 휴대폰에서 Nyx를 열고 휴대폰과 이 컴퓨터를 같은 Wi-Fi 네트워크에 연결한 다음 여기를 클릭하세요.</string>
-    <string name="desktop_history_title">메시지 기록</string>
     <string name="desktop_unlink_computer">이 컴퓨터 연결 해제</string>
     <string name="desktop_unlink_description">Nyx가 계정에서 나가고 여기에서 삭제됩니다. 휴대폰에는 모두 남습니다.</string>
     <string name="desktop_unlink_title">이 컴퓨터의 연결을 해제할까요?</string>

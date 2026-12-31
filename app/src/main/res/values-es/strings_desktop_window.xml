@@ -58,7 +58,6 @@
     <string name="desktop_computer_linked">Este es un dispositivo vinculado. Los dispositivos se añaden y se quitan en tu teléfono.</string>
     <string name="desktop_history_banner">Tus mensajes llegarán cuando tu teléfono y este ordenador estén en la misma red Wi-Fi. Haz clic para intentarlo ahora.</string>
     <string name="desktop_history_on_tap">Tus mensajes siguen en tu teléfono. Abre Nyx allí, conecta el teléfono y este ordenador a la misma red Wi-Fi y haz clic aquí.</string>
-    <string name="desktop_history_title">Historial de mensajes</string>
     <string name="desktop_unlink_computer">Desvincular este ordenador</string>
     <string name="desktop_unlink_description">Nyx sale de tu cuenta y se borra de aquí. Tu teléfono lo conserva todo.</string>
     <string name="desktop_unlink_title">¿Desvincular este ordenador?</string>

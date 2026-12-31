@@ -62,10 +62,8 @@ import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
-import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyBlocking
-import org.mockito.kotlin.whenever
 
 @OptIn(ExperimentalTestApi::class, ExperimentalCoroutinesApi::class)
 class SettingsPanesTest {
@@ -229,36 +227,11 @@ class SettingsPanesTest {
         appScope = CoroutineScope(Dispatchers.Main),
     )
 
-    private fun history(at: HistoryState, owed: OwedHistory = mock()): HistoryBannerViewModel {
-        whenever(owed.state) doReturn MutableStateFlow(at)
-        return HistoryBannerViewModel(owed)
-    }
+    private fun history(at: HistoryState) = HistoryBannerViewModel(mock<OwedHistory> { on { state } doReturn MutableStateFlow(at) })
 
     @Test
-    fun `the history can be fetched by hand while it may be missing, and not while it comes`() {
-        for ((at, says, offered) in listOf(
-            Triple(HistoryState.UNSURE, "Wi-Fi network", true),
-            Triple(HistoryState.NO_SPACE, "enough free space", true),
-            Triple(HistoryState.ASKING, "Waiting for your phone to answer", false),
-            Triple(HistoryState.RECEIVING, "Receiving your messages", false),
-        )) {
-            val owed = mock<OwedHistory>()
-
-            window({ ComputerPage(history(at, owed), unlink(), back = null) }) {
-                onNodeWithText(says, substring = true).assertExists()
-                val button = onAllNodesWithText("Transfer history")
-                button.assertCountEquals(if (offered) 1 else 0)
-                if (offered) button[0].performClick()
-            }
-
-            verify(owed, times(if (offered) 1 else 0)).tryNow()
-        }
-    }
-
-    @Test
-    fun `the strip over the chats claims nothing of a history that may be here, and says why one does not come`() {
+    fun `the strip over the chats is there only while the history is owed, and says why it does not come`() {
         for ((at, says) in listOf(
-            HistoryState.UNSURE to null,
             HistoryState.SETTLED to null,
             HistoryState.WAITING to "waiting",
             HistoryState.FAILED to "waiting",
@@ -283,8 +256,7 @@ class SettingsPanesTest {
         val leaver = mock<DeviceLeaver>()
         val unlink = unlink(leaver)
 
-        window({ ComputerPage(history(HistoryState.SETTLED), unlink, back = null) }) {
-            onNodeWithText("Message history").assertDoesNotExist()
+        window({ ComputerPage(unlink, back = null) }) {
             onNodeWithText("Unlink this computer").performClick()
             onNodeWithText("Unlink this computer?").assertDoesNotExist()
 

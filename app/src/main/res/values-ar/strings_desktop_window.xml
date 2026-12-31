@@ -62,7 +62,6 @@
     <string name="desktop_computer_linked">هذا جهاز مرتبط. تتم إضافة الأجهزة وإزالتها من هاتفك.</string>
     <string name="desktop_history_banner">تصل رسائلك عندما يكون هاتفك وهذا الكمبيوتر على شبكة Wi-Fi نفسها. انقر للمحاولة الآن.</string>
     <string name="desktop_history_on_tap">لا تزال رسائلك على هاتفك. افتح Nyx عليه، وصِله هو وهذا الكمبيوتر بشبكة Wi-Fi نفسها، ثم انقر هنا.</string>
-    <string name="desktop_history_title">سجل الرسائل</string>
     <string name="desktop_unlink_computer">إلغاء ربط هذا الحاسوب</string>
     <string name="desktop_unlink_description">يغادر Nyx حسابك ويمحو نفسه من هنا. يحتفظ هاتفك بكل شيء.</string>
     <string name="desktop_unlink_title">إلغاء ربط هذا الحاسوب؟</string>

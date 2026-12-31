@@ -57,7 +57,6 @@
     <string name="desktop_computer_linked">这是关联设备。设备的添加和移除都在手机上进行。</string>
     <string name="desktop_history_banner">手机和这台电脑连接同一个 Wi-Fi 网络后，消息就会到达。点击即可立即尝试。</string>
     <string name="desktop_history_on_tap">消息仍在手机上。请在手机上打开 Nyx，将手机和这台电脑连接到同一个 Wi-Fi 网络，然后点击此处。</string>
-    <string name="desktop_history_title">消息记录</string>
     <string name="desktop_unlink_computer">取消关联这台电脑</string>
     <string name="desktop_unlink_description">Nyx 会退出你的账户并从这里清除。手机上的内容全部保留。</string>
     <string name="desktop_unlink_title">取消关联这台电脑？</string>

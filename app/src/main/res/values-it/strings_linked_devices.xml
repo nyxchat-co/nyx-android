@@ -58,7 +58,6 @@
     <string name="linked_history_later">Ricevili più tardi</string>
     <string name="linked_history_banner">I tuoi messaggi arrivano quando il dispositivo principale e questo sono sulla stessa rete Wi-Fi. Tocca per provare ora.</string>
     <string name="linked_history_on_tap">I tuoi messaggi sono ancora sul dispositivo principale. Apri Nyx lì, collega entrambi i dispositivi alla stessa rete Wi-Fi e tocca qui.</string>
-    <string name="linked_devices_history_action">Trasferisci cronologia</string>
     <string name="main_replaced_title">Il tuo dispositivo principale è cambiato</string>
     <string name="main_replaced_message">Conferma su questo dispositivo che sei stato tu. Finché non lo fai, questo dispositivo non accetta nulla dal tuo dispositivo principale.</string>
     <string name="main_replaced_confirm">Sono stato io</string>

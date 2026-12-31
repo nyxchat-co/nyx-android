@@ -58,7 +58,6 @@
     <string name="desktop_computer_linked">Ceci est un appareil lié. Les appareils s\'ajoutent et se retirent sur votre téléphone.</string>
     <string name="desktop_history_banner">Vos messages arriveront quand votre téléphone et cet ordinateur seront sur le même réseau Wi-Fi. Cliquez pour essayer maintenant.</string>
     <string name="desktop_history_on_tap">Vos messages sont encore sur votre téléphone. Ouvrez Nyx dessus, connectez-le ainsi que cet ordinateur au même réseau Wi-Fi et cliquez ici.</string>
-    <string name="desktop_history_title">Historique des messages</string>
     <string name="desktop_unlink_computer">Dissocier cet ordinateur</string>
     <string name="desktop_unlink_description">Nyx quitte votre compte et s\'efface ici. Votre téléphone garde tout.</string>
     <string name="desktop_unlink_title">Dissocier cet ordinateur ?</string>

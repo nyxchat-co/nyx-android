@@ -58,7 +58,6 @@
     <string name="linked_history_later">稍后接收</string>
     <string name="linked_history_banner">主设备和此设备连接同一个 Wi-Fi 网络后，消息就会到达。轻点即可立即尝试。</string>
     <string name="linked_history_on_tap">消息仍在主设备上。请在主设备上打开 Nyx，将两台设备连接到同一个 Wi-Fi 网络，然后轻点此处。</string>
-    <string name="linked_devices_history_action">传输记录</string>
     <string name="main_replaced_title">您的主设备已更换</string>
     <string name="main_replaced_message">请在此设备上确认是您本人所为。在您确认之前，此设备不接受来自主设备的任何内容。</string>
     <string name="main_replaced_confirm">是我本人</string>
