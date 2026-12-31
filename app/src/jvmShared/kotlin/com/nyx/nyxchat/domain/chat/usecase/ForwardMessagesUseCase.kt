@@ -1,6 +1,5 @@
 package com.nyx.nyxchat.domain.chat.usecase
 
-import kotlinx.coroutines.coroutineScope
 import com.nyx.nyxchat.di.ApplicationScope
 import com.nyx.nyxchat.domain.UseCase
 import com.nyx.nyxchat.domain.attachment.repository.AttachmentTransferRepository
@@ -21,6 +20,7 @@ import com.nyx.nyxchat.utils.logging.Logger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.UUID

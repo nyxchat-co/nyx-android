@@ -1,6 +1,5 @@
 package com.nyx.nyxchat.data.repository
 
-import com.nyx.nyxchat.domain.repository.BlobsOf
 import com.nyx.nyxchat.data.attachments.AttachmentFileStore
 import com.nyx.nyxchat.data.attachments.DecryptedMedia
 import com.nyx.nyxchat.data.attachments.control.BlobGrants
@@ -27,6 +26,7 @@ import com.nyx.nyxchat.domain.model.MessageStatus
 import com.nyx.nyxchat.domain.model.MessageType
 import com.nyx.nyxchat.domain.notification.IncomingNotificationsClearer
 import com.nyx.nyxchat.domain.notification.model.NotificationKind
+import com.nyx.nyxchat.domain.repository.BlobsOf
 import com.nyx.nyxchat.domain.repository.ConversationLeftovers
 import com.nyx.nyxchat.domain.repository.DeleteForMeResult
 import com.nyx.nyxchat.domain.repository.MessageDeletionRepository

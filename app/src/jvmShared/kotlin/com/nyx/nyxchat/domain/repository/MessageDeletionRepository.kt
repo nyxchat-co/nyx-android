@@ -27,7 +27,6 @@ interface MessageDeletionRepository {
     /** Whether a change of ours to a message or the chat of [conversationId] is still queued to be told. */
     suspend fun hasQueuedControls(conversationId: String): Boolean = false
 
-
     /**
      * Applies a `message-delete` frame whose proven sender is [authorDid], resolved to
      * [conversationId], a direct or group conversation, for [wireIds] (the ids the author gave the

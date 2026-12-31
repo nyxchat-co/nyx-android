@@ -1,6 +1,5 @@
 package com.nyx.nyxchat.domain.conversation.usecase
 
-import com.nyx.nyxchat.domain.whistle.MailboxReach
 import com.nyx.nyxchat.di.ApplicationScope
 import com.nyx.nyxchat.domain.control.usecase.FlushControlOutboxUseCase
 import com.nyx.nyxchat.domain.conversation.DeleteReach
@@ -12,6 +11,7 @@ import com.nyx.nyxchat.domain.repository.GroupRepository
 import com.nyx.nyxchat.domain.repository.MessageDeletionRepository
 import com.nyx.nyxchat.domain.repository.MessageRepository
 import com.nyx.nyxchat.domain.sync.SentSync
+import com.nyx.nyxchat.domain.whistle.MailboxReach
 import com.nyx.nyxchat.domain.whistle.repository.WhistleRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable

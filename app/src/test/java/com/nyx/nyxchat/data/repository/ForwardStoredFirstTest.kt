@@ -1,7 +1,7 @@
 package com.nyx.nyxchat.data.repository
 
-import com.nyx.nyxchat.data.attachments.transfer.NoOutgoingAttachments
 import androidx.room.Room
+import com.nyx.nyxchat.data.attachments.transfer.NoOutgoingAttachments
 import com.nyx.nyxchat.data.local.database.TestAppDatabase
 import com.nyx.nyxchat.data.local.database.entity.MessageEntity
 import com.nyx.nyxchat.data.local.database.mapper.ConversationMapper

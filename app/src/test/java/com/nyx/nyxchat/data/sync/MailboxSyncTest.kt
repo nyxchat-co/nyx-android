@@ -1,13 +1,7 @@
 package com.nyx.nyxchat.data.sync
 
-import kotlin.random.Random
-import kotlinx.coroutines.test.runCurrent
-import kotlinx.coroutines.test.advanceTimeBy
-import kotlinx.coroutines.CoroutineScope
-import com.nyx.nyxchat.constants.AppConstants
-import com.nyx.nyxchat.domain.devices.DeviceKeys
-import com.nyx.nyxchat.domain.whistle.ChatSpacing
 import androidx.room.Room
+import com.nyx.nyxchat.constants.AppConstants
 import com.nyx.nyxchat.data.devices.DeviceDirectory
 import com.nyx.nyxchat.data.devices.OutboxSyncQueue
 import com.nyx.nyxchat.data.local.database.TestAppDatabase
@@ -15,6 +9,7 @@ import com.nyx.nyxchat.data.local.database.entity.OwnDeviceEntity
 import com.nyx.nyxchat.domain.control.WireResult
 import com.nyx.nyxchat.domain.control.handler.IncomingSyncHandler
 import com.nyx.nyxchat.domain.control.usecase.FlushControlOutboxUseCase
+import com.nyx.nyxchat.domain.devices.DeviceKeys
 import com.nyx.nyxchat.domain.devices.LinkItems
 import com.nyx.nyxchat.domain.devices.OwnList
 import com.nyx.nyxchat.domain.devices.OwnLists
@@ -23,9 +18,13 @@ import com.nyx.nyxchat.domain.sync.QueuedLeave
 import com.nyx.nyxchat.domain.sync.SentSync
 import com.nyx.nyxchat.domain.sync.SyncItem
 import com.nyx.nyxchat.domain.sync.SyncWire
+import com.nyx.nyxchat.domain.whistle.ChatSpacing
 import com.nyx.nyxchat.domain.whistle.MailboxHold
 import com.nyx.nyxchat.domain.whistle.MailboxReach
 import com.nyx.nyxchat.domain.whistle.usecase.FlushMailboxOutboxUseCase
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -41,6 +40,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import java.util.concurrent.Executor
+import kotlin.random.Random
 
 @RunWith(RobolectricTestRunner::class)
 @Config(application = com.nyx.nyxchat.TestNyxChatApplication::class)
@@ -87,8 +87,7 @@ class MailboxSyncTest {
     /** Mailboxes of ours that are no more. */
     private val goneMailboxes = mutableSetOf<String>()
 
-    private fun outbox(routes: SyncRoutes, scope: CoroutineScope? = null, spacing: ChatSpacing = ChatSpacing.None) =
-        SyncOutbox(database.deviceDao(), DeviceDirectory(database.deviceDao()), store, wire, routes, scope = scope, mailboxes = MailboxHold { it.startsWith("did:mb:") && it !in goneMailboxes }, spacing = spacing) { now }
+    private fun outbox(routes: SyncRoutes, scope: CoroutineScope? = null, spacing: ChatSpacing = ChatSpacing.None) = SyncOutbox(database.deviceDao(), DeviceDirectory(database.deviceDao()), store, wire, routes, scope = scope, mailboxes = MailboxHold { it.startsWith("did:mb:") && it !in goneMailboxes }, spacing = spacing) { now }
 
     private val twoChats = Routes(mapOf("c1" to ("did:mb:ours1" to "did:mb:theirs1"), "c2" to ("did:mb:ours2" to "did:mb:theirs2")))
 

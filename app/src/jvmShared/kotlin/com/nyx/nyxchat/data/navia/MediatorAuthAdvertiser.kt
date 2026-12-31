@@ -1,8 +1,5 @@
 package com.nyx.nyxchat.data.navia
 
-import kotlin.coroutines.EmptyCoroutineContext
-import kotlin.coroutines.CoroutineContext
-import com.nyx.nyxchat.domain.whistle.MailboxReach
 import com.nyx.nyxchat.constants.AppConstants
 import com.nyx.nyxchat.data.repository.ReceiveDidAttributesReader
 import com.nyx.nyxchat.data.websocket.control.MediatorControlClient
@@ -19,6 +16,7 @@ import com.nyx.nyxchat.domain.websocket.model.MediatorFeature
 import com.nyx.nyxchat.domain.websocket.model.NackCode
 import com.nyx.nyxchat.domain.websocket.model.WakeType
 import com.nyx.nyxchat.domain.whistle.MailboxDids
+import com.nyx.nyxchat.domain.whistle.MailboxReach
 import com.nyx.nyxchat.utils.Base64Url
 import com.nyx.nyxchat.utils.logging.Logger
 import kotlinx.coroutines.CancellationException
@@ -30,6 +28,8 @@ import org.json.JSONArray
 import org.json.JSONObject
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.coroutines.CoroutineContext
+import kotlin.coroutines.EmptyCoroutineContext
 
 /**
  * The one advertise writer (`docs/protocols/whistles.md`, "Transport: one socket over Tor per whistle"; `docs/protocols/push.md`, "Advertise attributes and hints"): advertises

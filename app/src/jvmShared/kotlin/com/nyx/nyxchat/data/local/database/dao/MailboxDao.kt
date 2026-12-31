@@ -1,11 +1,11 @@
 package com.nyx.nyxchat.data.local.database.dao
 
-import androidx.room.Transaction
 import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import com.nyx.nyxchat.data.local.database.entity.MailboxEntity
 import kotlinx.coroutines.flow.Flow
 

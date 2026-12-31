@@ -1,17 +1,17 @@
 package com.nyx.nyxchat.domain.message.schedule
 
-import kotlin.random.Random
-import kotlinx.coroutines.test.runCurrent
-import kotlinx.coroutines.test.advanceTimeBy
-import kotlinx.coroutines.launch
 import com.nyx.nyxchat.constants.AppConstants
-import com.nyx.nyxchat.domain.whistle.ChatSpacing
 import com.nyx.nyxchat.domain.auth.SessionUsableCheck
+import com.nyx.nyxchat.domain.whistle.ChatSpacing
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.random.Random
 
 /**
  * The pass that sends what came due: in the order of the times, stamped one after the other,

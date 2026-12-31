@@ -213,8 +213,7 @@ internal suspend fun GroupRepositoryImpl.inviteMember(
 }
 
 /** A failure that no later attempt gets past: a queued invite ends with it. Anything else leaves it queued. */
-internal fun Throwable.endsQueuedInvite(): Boolean =
-    this is GroupFailure.NoDirectChat || this is GroupFailure.GroupFull || this is GroupFailure.NotGroupMember || this is GroupFailure.AlreadyMember || this is GroupFailure.RejoinRefused
+internal fun Throwable.endsQueuedInvite(): Boolean = this is GroupFailure.NoDirectChat || this is GroupFailure.GroupFull || this is GroupFailure.NotGroupMember || this is GroupFailure.AlreadyMember || this is GroupFailure.RejoinRefused
 
 /**
  * The body of [queueGroupInvites]: the invites of a round as rows, all or none. A contact who is a member, invited or kept

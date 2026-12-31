@@ -1,8 +1,5 @@
 package com.nyx.nyxchat.domain.chat.usecase
 
-import kotlinx.coroutines.test.TestScope
-import org.mockito.kotlin.doSuspendableAnswer
-import kotlinx.coroutines.CompletableDeferred
 import com.nyx.nyxchat.constants.AppConstants
 import com.nyx.nyxchat.domain.attachment.repository.AttachmentTransferRepository
 import com.nyx.nyxchat.domain.attachment.repository.ForwardAttachmentRepository
@@ -20,8 +17,10 @@ import com.nyx.nyxchat.domain.notification.usecase.RequestNotificationPermission
 import com.nyx.nyxchat.domain.repository.GroupRepository
 import com.nyx.nyxchat.domain.repository.MessageRepository
 import com.nyx.nyxchat.domain.whistle.ChatSpacing
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -35,6 +34,7 @@ import org.junit.Before
 import org.junit.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.argumentCaptor
+import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never

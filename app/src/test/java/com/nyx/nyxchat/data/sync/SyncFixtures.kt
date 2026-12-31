@@ -1,10 +1,10 @@
 package com.nyx.nyxchat.data.sync
 
-import com.nyx.nyxchat.domain.whistle.MailboxReach
 import com.nyx.nyxchat.domain.control.ControlWire
 import com.nyx.nyxchat.domain.control.WireResult
 import com.nyx.nyxchat.domain.sync.SyncItem
 import com.nyx.nyxchat.domain.sync.SyncWire
+import com.nyx.nyxchat.domain.whistle.MailboxReach
 import org.json.JSONObject
 
 /** A wire that records what it was asked to send and answers [result]. */

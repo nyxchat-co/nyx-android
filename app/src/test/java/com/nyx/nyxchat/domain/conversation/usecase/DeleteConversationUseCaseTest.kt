@@ -1,9 +1,5 @@
 package com.nyx.nyxchat.domain.conversation.usecase
 
-import kotlinx.coroutines.test.runCurrent
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.awaitCancellation
-import org.mockito.kotlin.doSuspendableAnswer
 import com.nyx.nyxchat.domain.control.usecase.FlushControlOutboxUseCase
 import com.nyx.nyxchat.domain.group.GroupFailure
 import com.nyx.nyxchat.domain.model.AppError
@@ -20,8 +16,11 @@ import com.nyx.nyxchat.domain.sync.SentSync
 import com.nyx.nyxchat.domain.whistle.repository.WhistleRepository
 import com.nyx.nyxchat.util.MainDispatcherRule
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -31,6 +30,7 @@ import org.junit.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.argThat
+import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never

@@ -1,7 +1,5 @@
 package com.nyx.nyxchat.data.repository
 
-import com.nyx.nyxchat.data.local.database.entity.MailboxEntity
-import com.nyx.nyxchat.domain.repository.ConversationLeftovers
 import androidx.room.Room
 import com.nyx.nyxchat.data.attachments.transfer.InlineTransactionRunner
 import com.nyx.nyxchat.data.attachments.transfer.OutgoingAttachments
@@ -12,6 +10,7 @@ import com.nyx.nyxchat.data.local.database.entity.ControlOutboxKind
 import com.nyx.nyxchat.data.local.database.entity.ConversationEntity
 import com.nyx.nyxchat.data.local.database.entity.DeviceEntity
 import com.nyx.nyxchat.data.local.database.entity.GroupMemberEntity
+import com.nyx.nyxchat.data.local.database.entity.MailboxEntity
 import com.nyx.nyxchat.data.local.database.entity.MessageControlOutboxEntity
 import com.nyx.nyxchat.data.local.database.entity.MessageEntity
 import com.nyx.nyxchat.data.local.database.entity.MessagePendingOpEntity
@@ -35,6 +34,7 @@ import com.nyx.nyxchat.domain.model.ReplyKind
 import com.nyx.nyxchat.domain.model.ReplyTo
 import com.nyx.nyxchat.domain.model.ReplyToCodec
 import com.nyx.nyxchat.domain.notification.model.NotificationKind
+import com.nyx.nyxchat.domain.repository.ConversationLeftovers
 import com.nyx.nyxchat.domain.repository.DeleteForMeResult
 import com.nyx.nyxchat.domain.repository.RemoteDeleteResult
 import com.nyx.nyxchat.domain.storage.StorageClock

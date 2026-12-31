@@ -272,7 +272,6 @@ class GroupMembersViewModel @Inject constructor(
                 Logger.w(TAG, "Group invite failed for one member: ${result.exceptionOrNull()?.javaClass?.simpleName}")
                 failed += candidate.pairwiseDid
                 stop = result.exceptionOrNull()?.let(::stopOf)
-
             }
         }
         // None of the others can go either, and the person is told why rather than left to read it from the failed marks
