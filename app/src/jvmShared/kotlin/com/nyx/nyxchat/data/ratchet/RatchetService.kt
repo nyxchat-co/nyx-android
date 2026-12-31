@@ -456,9 +456,12 @@ class RatchetService internal constructor(
      *
      * The first message of a session that has only sent so far is a pre-key message. It is taken only for a pair whose
      * identity key is already pinned, so that the key of someone else's pseudonym cannot become the pair's.
+     *
+     * A session made here is handed to [made] and not to [sessionReady]: the caller [announce]s it when what is owed to the pair
+     * may leave.
      */
-    suspend fun openLive(ourDid: String, peerDid: String, ct: ByteArray): ByteArray? {
-        var made = false
+    suspend fun openLive(ourDid: String, peerDid: String, ct: ByteArray, made: ((SessionReady) -> Unit)? = null): ByteArray? {
+        var created = false
         val opened = transaction {
             val crypto = cryptoProvider.get()
             val sessions = dao.sessionsOf(ourDid, peerDid)
@@ -469,7 +472,7 @@ class RatchetService internal constructor(
                     val existing = sessions.firstOrNull { it.sessionId == crypto.preKeySessionId(ct) }
                     if (existing != null) return@transaction decryptOn(crypto, existing, ct)
                     val frame = RatchetFrame(ourDid, peerDid, emptyList(), ct, "", 0)
-                    return@transaction acceptPreKey(crypto, frame, peer) { made = true }
+                    return@transaction acceptPreKey(crypto, frame, peer) { created = true }
                 } catch (e: RatchetCryptoException) {
                     return@transaction null
                 }
@@ -484,8 +487,13 @@ class RatchetService internal constructor(
             }
             null
         }
-        if (made) ready.tryEmit(SessionReady(ourDid, peerDid))
+        if (created) SessionReady(ourDid, peerDid).let { made?.invoke(it) ?: announce(it) }
         return opened
+    }
+
+    /** Tells [sessionReady] of a session that [openLive] handed to its caller. */
+    fun announce(session: SessionReady) {
+        ready.tryEmit(session)
     }
 
     /** Decrypts [frame] on the right session, stores what changed, and returns the plaintext. */

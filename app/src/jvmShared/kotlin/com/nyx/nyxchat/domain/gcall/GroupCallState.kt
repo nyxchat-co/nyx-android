@@ -95,6 +95,9 @@ sealed interface GroupCallEvent {
 
     data class RemoteLeft(val pid: String) : GroupCallEvent
 
+    /** Another device of our own account is in the room: not shown and never keyed, but the room is not empty. */
+    data class OwnJoined(val pid: String) : GroupCallEvent
+
     data class RemoteState(val pid: String, val muted: Boolean? = null, val camera: Boolean? = null) : GroupCallEvent
 
     data class Speakers(val pids: Set<String>) : GroupCallEvent
@@ -107,8 +110,8 @@ sealed interface GroupCallEvent {
     /** The shared screen ended without the person asking. */
     data object ScreenShareEnded : GroupCallEvent
 
-    /** A key of [pid] opened in the session with [memberDid]: the participant may be shown. */
-    data class Proven(val pid: String, val memberDid: String) : GroupCallEvent
+    /** A key of [pid] opened in the session with [seatDid], a seat of the member [memberDid]: the participant may be shown. */
+    data class Proven(val pid: String, val memberDid: String, val seatDid: String = memberDid) : GroupCallEvent
 
     data class Roster(val roster: Map<String, RosterEntry>) : GroupCallEvent
 

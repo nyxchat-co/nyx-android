@@ -441,7 +441,7 @@ class ControlFrameHandlersTest {
             IncomingDevicesHandler(sender, mock()),
             IncomingSpareHandler(sender, mock()),
             IncomingSyncHandler(mock()),
-            com.nyx.nyxchat.data.sync.StaleListRelay(mock(), mock(), mock(), sender, mock(), com.nyx.nyxchat.domain.storage.StorageClock { 0L }),
+            com.nyx.nyxchat.data.sync.StaleListRelay(mock(), mock(), mock(), sender, mock(), com.nyx.nyxchat.domain.storage.StorageClock { 0L }, com.nyx.nyxchat.data.sync.SyncRoutes.LinkPair) { mock() },
         )
 
         all.handleMessage(frame(ChatTimerCodec.TYPE_CHAT_TIMER, JSONObject().put("secs", 60).put("rev", 1)))

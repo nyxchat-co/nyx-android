@@ -126,7 +126,7 @@ class LinkedDeviceGroupsTest {
         speaksAs,
         "call",
         pid,
-        { listOf(peer) },
+        { mapOf(peer to peer) },
         RatchetPairCipher(device.service),
         object : GroupCallFrameKeys by mock() {
             override fun setKey(pid: String, material: ByteArray, index: Int) = Unit

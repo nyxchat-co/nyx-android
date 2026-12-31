@@ -41,6 +41,21 @@ class GroupCallKeyPlanTest {
     }
 
     @Test
+    fun `a seat of our own gets two covers as a pair gets two messages, is asked for nothing and is rotated for when it leaves`() {
+        present("bob-1")
+        key("bob-1", 0)
+
+        val arrived = plan.handle(Event.Own("ours", 1_000))
+        val after = run(1_000, 20_000).map { it.second }
+        left("ours", 20_000)
+        val rotated = run(20_000, 24_000).map { it.second }
+
+        assertEquals(listOf(Effect.SendCover("ours")), arrived)
+        assertEquals(listOf(Effect.SendCover("ours")), after)
+        assertEquals(listOf(Effect.Rotate(listOf("bob-1"), emptyList()), Effect.Activate), rotated.filter { it !is Effect.DropKey })
+    }
+
+    @Test
     fun `a member has eight blind sends out per connect, a proof gives back what it cost, and any further pseudonym gets a cover`() {
         class Row(val case: String, val pids: List<Pair<String, String?>>, val proves: List<String> = emptyList(), val next: Pair<String, String?>, val expected: Effect)
         val eight = (1..8).map { "p$it" to "bob" }

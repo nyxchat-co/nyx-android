@@ -299,8 +299,31 @@ The frame cryptor's ratchet salt is the UTF-8 of the call id.
 
 ## Inside the room
 
-- **Participant id.** `pid = hex(nonce || tag)`, `nonce` 8 random bytes per join, `tag = HMAC-SHA256(pid_key, nonce || group DID)[..8]`.
-  A member computes the tag for each member of the roster and so maps a pid to a member; the SFU cannot. A pid is new at
+### Seats
+
+A device sits in the room under its **seat DID**: the main device under the account's root DID in the group, every other device
+under its own device DID. The signed device lists say which DID is whose. A receiver knows the seats of every member of the roster,
+the root and each device its list names, and maps a pid to a seat and through it to the member. What a person sees names the member;
+the pid and the pair session are the seat's. A member can be in the call on two devices.
+
+- **Keys.** They go inside the pair session of the two seat DIDs. A message from a seat that is not a root carries `"root"`, and its
+  receiver takes it only when that is the root its own copy of the list gives the seat, so a member who signs a list naming
+  another's device cannot have that device shown as itself.
+- **Our own account's other seats** get cover packets only, never a key, and are never shown. A device subscribes to their audio with
+  no key, so the frames are dropped and the SFU sees the two exchange what any pair does. One in the room is somebody: a hang-up of
+  one device does not end the call the other is in. A seat under our own DID that is not ours now is what is left of an earlier one,
+  and nobody.
+- **Changes during the call.** A device that leaves its member's list is a removal, as of a member, and rotates the key. So is every
+  seat of a member whose pinned identity key changes, after which the seats are looked at again. A main device that removes a linked
+  one sends the new list at once below Maximum, and so does a main device that receives a `gcall-start` whose `dl` is stale; at
+  Maximum the list waits for a frame of that chat.
+- **Sessions made in the room.** A device's first contact with a seat can be a pre-key message on the data channel. The session it
+  makes is announced to the rest of the app only after the call is left, so nothing owed to that pair leaves while the seat is new
+  and ties it to an account at the mediator. A reconnect of the mediator socket during the call still serves every pair that has a
+  session.
+
+- **Participant id.** `pid = hex(nonce || tag)`, `nonce` 8 random bytes per join, `tag = HMAC-SHA256(pid_key, nonce || seat DID)[..8]`.
+  A member computes the tag for each seat of the roster and so maps a pid to a seat; the SFU cannot. A pid is new at
   every join.
 - **Data messages.** Reliable data on the topic `nyx`, to one pid, unencrypted by the SDK (only media is). Every message is one packet
   of exactly 2048 bytes, so the SFU sees neither what a message is nor which pairs have a session:
@@ -311,20 +334,22 @@ The frame cryptor's ratchet salt is the UTF-8 of the call id.
   aad    = "navia/gcall-dc/1" || sender pid || recipient pid   (ASCII)
   ```
 
-  `body` is the raw ratchet ciphertext of the UTF-8 JSON `{"t":"key"|"need","call":<call id>,"pid":<sender pid>,"i":<key index>,"k":<base64 key>}`
-  (`k` only in `key`; no binary format), or empty for a cover packet. The largest pre-key message (about 1.5 kB) fits in the 2018
+  `body` is the raw ratchet ciphertext of the UTF-8 JSON
+  `{"t":"key"|"need","call":<call id>,"pid":<sender pid>,"i":<key index>,"k":<base64 key>,"root":<the sender's root DID>}`
+  (`k` only in `key`, `root` only from a seat that is not a root; no binary format), or empty for a cover packet. The largest pre-key message (about 1.8 kB with a `root`) fits in the 2018
   bytes a body may take. `dc_key` comes from the call secret, so every holder of it can open the outer layer and only the pair
   can open the body. A receiver drops a packet of another size, one that does not open (a packet replayed to another pid does
   not, because the pids are in `aad`), one whose `len` is over 2018, and a cover, without a trace. It drops a message whose `call` is not
-  the current call or whose `pid` is not the sender's pid or maps to no current roster member. No DID and no DIDComm envelope goes
+  the current call or whose `pid` is not the sender's pid or maps to no seat of a current roster member, or a device seat's message
+  without the `root` of its list. No DID and no DIDComm envelope goes
   through the SFU. `RatchetService.openLive` opens the body on the pair's existing sessions, and takes a pre-key message (the
   first message of a pair whose session has only sent so far) only for a pair whose identity key is already pinned. It never
   journals and never asks for a reset, because the carrier is untrusted.
 - **Uniform fan-out.** When we send our key at a hello, a welcome, a rotation or a reconnect, every other identity in the room
   gets exactly one packet: the real one where the rules below allow it and the pair has a session, a cover everywhere else. A cover
   costs no ratchet state.
-- **Proven.** A pid is proven when a message from it opened in the ratchet session of the member its tag maps to, with matching `call`
-  and `pid`. A `need` proves as a `key` does. Proof ends at a leave or a roster removal. The LiveKit identity alone proves nothing: the
+- **Proven.** A pid is proven when a message from it opened in the ratchet session of the seat its tag maps to, with matching `call`,
+  `pid` and, for a device seat, `root`. A `need` proves as a `key` does. Proof ends at a leave or a roster removal. The LiveKit identity alone proves nothing: the
   join token is shared by everyone who has the secret, so anyone with it can pick any pid.
 - **Shown only when proven.** A participant appears only after it is proven, whenever that is. A pid that maps to no one on the
   roster is looked at again when the roster grows.
@@ -347,7 +372,7 @@ The frame cryptor's ratchet salt is the UTF-8 of the call id.
 ## Keys
 
 One sender key per participant (32 random bytes), used by the frame cryptor of the media library (AES-GCM per frame, codec
-header bytes in clear). Each key goes to each other participant inside the pairwise ratchet session of the two group DIDs.
+header bytes in clear). Each key goes to each other participant inside the pairwise ratchet session of the two seat DIDs.
 The key provider is given the raw key bytes (not hex), per-participant keys (`sharedKey` false), HKDF as the key derivation
 (both livekit-android 2.32.0 and the Swift SDK 2.21.0 offer it), 256-bit keys, ratchet window 16, key ring 16, frames dropped
 while a cryptor is not ready, and `NYX-GCALL` as the clear magic bytes.

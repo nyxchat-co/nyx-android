@@ -16,6 +16,7 @@ import com.nyx.nyxchat.domain.model.ConversationType
 import com.nyx.nyxchat.domain.model.DidCommTypes
 import com.nyx.nyxchat.domain.model.Participant
 import com.nyx.nyxchat.domain.model.ParticipantRole
+import com.nyx.nyxchat.domain.repository.ControlOutboxRepository
 import com.nyx.nyxchat.domain.storage.StorageClock
 import com.nyx.nyxchat.domain.sync.SyncItem
 import kotlinx.coroutines.test.runTest
@@ -27,7 +28,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.kotlin.clearInvocations
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.times
+import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
@@ -49,6 +53,11 @@ class StaleListRelayTest {
     private lateinit var relay: StaleListRelay
     private lateinit var outbox: SyncOutbox
     private val wire = RecordingWire()
+    private val control: ControlOutboxRepository = mock()
+    private var maximum = false
+    private val routes = object : SyncRoutes by SyncRoutes.LinkPair {
+        override fun perConversation() = maximum
+    }
     private val blob = ByteArray(40) { 3 }
     private val conversation = Conversation(
         "c1", null,
@@ -70,7 +79,7 @@ class StaleListRelayTest {
         whenever(sender.resolve(PEER)).thenReturn(ControlFrameSender.Resolved(conversation, OUR))
         val directory = DeviceDirectory(database.deviceDao())
         outbox = SyncOutbox(database.deviceDao(), directory, RecordingStore(), wire) { 1L }
-        relay = StaleListRelay(directory, database.deviceDao(), outbox, sender, database.messageControlOutboxDao(), StorageClock { 5L })
+        relay = StaleListRelay(directory, database.deviceDao(), outbox, sender, database.messageControlOutboxDao(), StorageClock { 5L }, routes) { control }
     }
 
     @After
@@ -173,6 +182,25 @@ class StaleListRelayTest {
 
         assertEquals(RoomSyncStore.RELAYED_TYPES.size, wire.sent.single().items.size)
     }
+
+    @Test
+    fun `a call start from a stale sender sends the list at once, except at Maximum, and is relayed to nobody`() = runTest {
+        // With no linked device left, as after the only one was removed
+        for ((case, level, dl, released) in listOf(Start("stale", false, "stale-tag", 1), Start("stale at Maximum", true, "stale-tag", 0), Start("current", false, TAG, 0))) {
+            maximum = level
+            clearInvocations(control)
+
+            relay.handleMessage(message(dl, type = DidCommTypes.GCALL_START))
+            outbox.flush()
+
+            verify(control, times(released)).releaseDevices("c1", PEER)
+            assertTrue(case, wire.sent.isEmpty())
+            assertEquals(case, dl != TAG, owedLists().isNotEmpty())
+            database.messageControlOutboxDao().removeAll(ControlOutboxKind.DEVICES.name, PEER)
+        }
+    }
+
+    private data class Start(val case: String, val maximum: Boolean, val dl: String, val released: Int)
 
     @Test
     fun `the list is owed to the linked device the stale frame came through`() = runTest {

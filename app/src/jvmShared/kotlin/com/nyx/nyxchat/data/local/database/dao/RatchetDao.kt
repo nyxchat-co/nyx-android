@@ -1,5 +1,6 @@
 package com.nyx.nyxchat.data.local.database.dao
 
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
@@ -56,6 +57,10 @@ abstract class RatchetDao {
     @Query("DELETE FROM ratchet_sessions WHERE our_did = :ourDid")
     abstract suspend fun deleteSessionsOfDid(ourDid: String): Int
 
+    /** The identity keys pinned for the peers of [ourDid], again on every change of them. */
+    @Query("SELECT peer_did, peer_ik FROM ratchet_peers WHERE our_did = :ourDid")
+    abstract fun observePeerKeys(ourDid: String): kotlinx.coroutines.flow.Flow<List<RatchetPeerKey>>
+
     @Query("SELECT * FROM ratchet_peers WHERE our_did = :ourDid AND peer_did = :peerDid")
     abstract suspend fun getPeer(ourDid: String, peerDid: String): RatchetPeerEntity?
 
@@ -81,3 +86,12 @@ abstract class RatchetDao {
     @Query("DELETE FROM ratchet_peers WHERE our_did = :ourDid")
     abstract suspend fun deletePeersOfDid(ourDid: String): Int
 }
+
+/** A peer of one of our DIDs and the identity key pinned for it. */
+class RatchetPeerKey(
+    @ColumnInfo(name = "peer_did")
+    val peerDid: String,
+
+    @ColumnInfo(name = "peer_ik", typeAffinity = ColumnInfo.BLOB)
+    val peerIk: ByteArray?,
+)

@@ -60,7 +60,7 @@ class GroupCallKeysTest {
     private var roster = listOf(bobDid, carolDid)
     private val dcKey = GroupCallSecrets.dcKey(secret)
 
-    private fun keys(cipher: FakeCipher, frames: FakeFrameKeys) = GroupCallKeys(secret, ourDid, callId, ourPid, { roster }, cipher, frames)
+    private fun keys(cipher: FakeCipher, frames: FakeFrameKeys) = GroupCallKeys(secret, ourDid, callId, ourPid, { roster.associateWith { it } }, cipher, frames)
 
     private fun message(type: String = "key", call: String = callId, pid: String = bobPid, index: Int = 0, key: ByteArray? = ByteArray(32) { 7 }): ByteArray {
         val json = JSONObject().put("t", type).put("call", call).put("pid", pid).put("i", index)
@@ -141,7 +141,7 @@ class GroupCallKeysTest {
     @Test
     fun `should fit the largest key message into one packet as a pre-key message`() = runTest {
         // The longest call id and pid there are, and the pre-key envelope at its largest (navia-ratchet envelope.rs, vodozemac)
-        val longest = GroupCallKeys(secret, ourDid, "6f1c2b3a-0d4e-4f5a-8b6c-7d8e9f0a1b2c", ourPid, { roster }, PreKeyCipher, FakeFrameKeys())
+        val longest = GroupCallKeys(secret, ourDid, "6f1c2b3a-0d4e-4f5a-8b6c-7d8e9f0a1b2c", ourPid, { roster.associateWith { it } }, PreKeyCipher, FakeFrameKeys())
 
         val packets = listOf(longest.sealed(bobPid), longest.needOf(bobPid))
 
@@ -257,12 +257,48 @@ class GroupCallKeysTest {
     }
 
     @Test
+    fun `should prove a member's other device only in the device's own session and with the root its list gives`() = runTest {
+        val device = "did:peer:2.bob-desktop"
+        val devicePid = GroupCallSecrets.newPid(secret, device)
+        class Row(val case: String, val session: String, val named: String?, val proven: Boolean)
+        listOf(
+            Row("the list's root", device, bobDid, proven = true),
+            Row("filed here under bob, but it says carol", device, carolDid, proven = false),
+            Row("says no root", device, null, proven = false),
+            Row("in bob's main device's session", bobDid, bobDid, proven = false),
+        ).forEach { row ->
+            val frames = FakeFrameKeys()
+            val ours = GroupCallKeys(secret, ourDid, callId, ourPid, { mapOf(bobDid to bobDid, device to bobDid) }, FakeCipher(setOf(row.session)), frames)
+            val body = JSONObject(String(message(pid = devicePid))).apply { row.named?.let { put("root", it) } }.toString().toByteArray()
+
+            val result = ours.receive(devicePid, packet(devicePid, body))
+
+            assertEquals(row.case, if (row.proven) GroupCallKeys.Result.Proven(devicePid, bobDid, device) else GroupCallKeys.Result.Dropped, result)
+            assertEquals(row.case, row.proven, devicePid in frames.keys)
+        }
+    }
+
+    @Test
+    fun `should name our root from a seat that is not the root, and still fit one packet`() = runTest {
+        val root = "did:peer:2." + "r".repeat(240)
+        val device = "did:peer:2." + "d".repeat(240)
+        val callId = "6f1c2b3a-0d4e-4f5a-8b6c-7d8e9f0a1b2c"
+        val ours = GroupCallKeys(secret, device, callId, ourPid, { mapOf(bobDid to bobDid) }, FakeCipher(setOf(bobDid)), FakeFrameKeys(), ourRoot = root)
+        val largest = GroupCallKeys(secret, device, callId, ourPid, { mapOf(bobDid to bobDid) }, PreKeyCipher, FakeFrameKeys(), ourRoot = root)
+
+        val sent = listOf(ours.sealed(bobPid)!!, ours.needOf(bobPid)!!).map { opened(it, bobPid).getString("root") }
+
+        assertEquals(listOf(root, root), sent)
+        assertEquals(listOf(GroupCallEnvelope.PACKET_BYTES, GroupCallEnvelope.PACKET_BYTES), listOf(largest.sealed(bobPid), largest.needOf(bobPid)).map { it?.size })
+    }
+
+    @Test
     fun `should make the key message the shared vector says`() = runTest {
         // Given
         val vectors = JSONObject(File("../docs/protocols/group-calls-vectors.json").readText())
         val key = GroupCallSecrets.unhex(vectors.getString("key_hex"))!!
         val vectorPid = vectors.getString("pid")
-        val ours = GroupCallKeys(secret, ourDid, vectors.getString("call_id"), vectorPid, { roster }, FakeCipher(setOf(bobDid)), FakeFrameKeys())
+        val ours = GroupCallKeys(secret, ourDid, vectors.getString("call_id"), vectorPid, { roster.associateWith { it } }, FakeCipher(setOf(bobDid)), FakeFrameKeys())
 
         // When
         val sent = JSONObject(String(GroupCallEnvelope.open(dcKey, vectorPid, bobPid, ours.sealed(bobPid, key)!!)!!))

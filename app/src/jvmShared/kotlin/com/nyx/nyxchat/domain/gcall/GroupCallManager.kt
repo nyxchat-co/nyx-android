@@ -21,7 +21,9 @@ import kotlinx.coroutines.flow.receiveAsFlow
  *   when the call had been up for [STEADY_MS].
  * - **Seats are few.** The mediator gives a room a fixed number for its whole life, so a call that lost the room of [SEATS] in a row, none
  *   of them up for [STEADY_MS], ends.
- * - **Participants** are shown only after [GroupCallEvent.Proven], whenever it comes.
+ * - **Participants** are shown only after [GroupCallEvent.Proven], whenever it comes. A member can be there on two devices, and is
+ *   shown once for each.
+ * - **Our other devices** are never shown, but one that is in the room is somebody: a hang-up here does not end the call it is in.
  * - **An empty room.** A row can outlive its call, so a joiner who meets nobody for [GroupCallRules.EMPTY_ROOM_MS] or
  *   [GroupCallRules.EMPTY_ROOM_JOIN_MS] ends the call for everyone, and a tap on a call button gets a new one ([GroupCallEffect.StartInstead]).
  * - **A room where nobody proves themself.** A joiner no member has proved to in [GroupCallRules.NO_PROOF_MS] leaves it, whoever sits there:
@@ -47,6 +49,9 @@ class GroupCallManager(private val atPhone: () -> Boolean = { true }, private va
 
     private class Remote(val pid: String) {
         var memberDid: String? = null
+
+        /** The DID the member's device sits under; [memberDid] is its root. */
+        var seatDid: String? = null
         var proven = false
         var muted = false
         var camera = false
@@ -82,6 +87,9 @@ class GroupCallManager(private val atPhone: () -> Boolean = { true }, private va
         /** The pseudonyms in the room that belong to no one on the roster. */
         val strangers = HashSet<String>()
 
+        /** The pseudonyms of our own account's other devices. */
+        val siblings = HashSet<String>()
+
         /** A member proved to be in the call with us: from then on the call lasts until we leave it. */
         var met = false
 
@@ -103,7 +111,7 @@ class GroupCallManager(private val atPhone: () -> Boolean = { true }, private va
         /** The room was left and another call is being looked for. */
         var replacing = false
 
-        val alone get() = remotes.isEmpty() && strangers.isEmpty()
+        val alone get() = remotes.isEmpty() && strangers.isEmpty() && siblings.isEmpty()
         var front = true
         var sharingScreen = false
         val remotes = LinkedHashMap<String, Remote>()
@@ -158,6 +166,10 @@ class GroupCallManager(private val atPhone: () -> Boolean = { true }, private va
             true
         } ?: false
         is GroupCallEvent.StrangerJoined -> session?.takeIf { phase.isLive() }?.strangers?.add(event.pid) == true
+        is GroupCallEvent.OwnJoined -> session?.takeIf { phase.isLive() }?.let {
+            it.strangers.remove(event.pid)
+            it.siblings.add(event.pid)
+        } ?: false
         is GroupCallEvent.RemoteLeft -> remoteLeft(event.pid)
         is GroupCallEvent.RemoteScreen -> remoteScreen(event)
         is GroupCallEvent.SetScreenShare -> setScreenShare(event.sourceId)
@@ -318,7 +330,8 @@ class GroupCallManager(private val atPhone: () -> Boolean = { true }, private va
     private fun remoteLeft(pid: String): Boolean {
         val s = session ?: return false
         val known = s.remotes.remove(pid) != null
-        if (!s.strangers.remove(pid) && !known) return false
+        val own = s.siblings.remove(pid)
+        if (!s.strangers.remove(pid) && !known && !own) return false
         if (s.alone) {
             waitForSomeone(s)
             leaveIfOver(s)
@@ -363,6 +376,7 @@ class GroupCallManager(private val atPhone: () -> Boolean = { true }, private va
         s.replacing = true
         s.remotes.clear()
         s.strangers.clear()
+        s.siblings.clear()
         s.connectedAt = null
         failure = null
         phase = GroupCallPhase.JOINING
@@ -383,6 +397,7 @@ class GroupCallManager(private val atPhone: () -> Boolean = { true }, private va
             if (!s.alone) s.leftOthers = true
             s.remotes.clear()
             s.strangers.clear()
+            s.siblings.clear()
             s.deadline = clock() + RECONNECT_WINDOW_MS
         }
         if (steady) {
@@ -404,19 +419,20 @@ class GroupCallManager(private val atPhone: () -> Boolean = { true }, private va
         val s = session ?: return false
         val r = s.remotes[event.pid] ?: return false
         r.memberDid = event.memberDid
+        r.seatDid = event.seatDid
         r.proven = true
         s.met = true
         // The call goes on after all
         s.over = false
-        // A member who came back under a new pseudonym is shown once: the older pseudonym is gone with its seat
-        s.remotes.values.filter { it !== r && it.proven && it.memberDid == event.memberDid }.forEach { s.remotes.remove(it.pid) }
+        // A device that came back under a new pseudonym is shown once: the older pseudonym is gone with its seat
+        s.remotes.values.filter { it !== r && it.proven && it.seatDid == event.seatDid }.forEach { s.remotes.remove(it.pid) }
         return true
     }
 
     private fun lowerSeen(other: GroupCall, seenAtMs: Long): Boolean {
         val s = session ?: return false
         if (!s.starter || !phase.isLive() || other.groupId != s.groupId || other.callId >= s.callId) return false
-        if (seenAtMs - s.begunAt >= OWN_START_MOVE_MS || s.remotes.isNotEmpty()) return false
+        if (seenAtMs - s.begunAt >= OWN_START_MOVE_MS || s.remotes.isNotEmpty() || s.siblings.isNotEmpty()) return false
         end(null, tell = true)
         emit(GroupCallEffect.JoinLower(other, s.micMuted))
         return true

@@ -63,7 +63,8 @@ import javax.inject.Singleton
  *   ratchets under the call id. Data packets are not encrypted by the SDK: the keys travel inside the pair ratchet.
  * - **Heard only when proven.** Nothing is subscribed by itself: a remote track is taken only when it is published GCM-encrypted and
  *   its pseudonym holds a key, which only a proof sets; a camera only while it is shown. The SDK plays a track published with no
- *   encryption as it comes, so such a track is never subscribed.
+ *   encryption as it comes, so such a track is never subscribed. The one exception to the key is the audio of a seat of our own
+ *   account ([coverSubscribe]): it is taken with no key, so nothing of it is heard.
  * - **Sessions.** The SDK keys participants by identity, so a second session under the same pseudonym can replace the first in
  *   place. The participant sid is followed per pseudonym, and a new sid is a leave and a join.
  * - **No identity.** The pseudonym is the SDK identity; no name, no metadata and no attributes are sent.
@@ -97,6 +98,9 @@ class LiveKitGroupCallMedia internal constructor(
     /** The pseudonyms that hold a key: those a proof set one for. Guarded by [keyProviderLock]. */
     private val keyed = HashSet<String>()
 
+    /** Our own account's seats, whose audio is taken with no key ([coverSubscribe]). Guarded by [keyProviderLock]. */
+    private val covered = HashSet<String>()
+
     override val frameKeys = object : GroupCallFrameKeys {
         override fun setKey(pid: String, material: ByteArray, index: Int) {
             synchronized(keyProviderLock) {
@@ -113,6 +117,7 @@ class LiveKitGroupCallMedia internal constructor(
             synchronized(keyProviderLock) {
                 latestKeys.remove(pid)
                 keyed.remove(pid)
+                covered.remove(pid)
                 val random = SecureRandom()
                 keyProvider?.rtcKeyProvider?.let { provider -> repeat(KEY_RING) { provider.setKey(pid, it, ByteArray(KEY_BYTES).also(random::nextBytes)) } }
             }
@@ -121,6 +126,11 @@ class LiveKitGroupCallMedia internal constructor(
     }
 
     private fun isKeyed(pid: String): Boolean = synchronized(keyProviderLock) { pid in keyed }
+
+    override fun coverSubscribe(pid: String) {
+        synchronized(keyProviderLock) { covered.add(pid) }
+        scope.launch { follow(pid) }
+    }
 
     @Volatile
     private var room: Room? = null
@@ -206,6 +216,7 @@ class LiveKitGroupCallMedia internal constructor(
         synchronized(keyProviderLock) {
             latestKeys.clear()
             keyed.clear()
+            covered.clear()
         }
     }
 
@@ -267,10 +278,12 @@ class LiveKitGroupCallMedia internal constructor(
     private fun subscribe(participant: RemoteParticipant) {
         val pid = participant.identity?.value ?: return
         val proven = isKeyed(pid)
+        val cover = synchronized(keyProviderLock) { pid in covered }
         participant.trackPublications.values.forEach { published ->
             val publication = published as? RemoteTrackPublication ?: return@forEach
             val camera = publication.source == Track.Source.CAMERA
-            val wanted = proven && publication.encryptionType == LivekitModels.Encryption.Type.GCM && (!camera || pid in shown)
+            val taken = proven || (cover && publication.source == Track.Source.MICROPHONE)
+            val wanted = taken && publication.encryptionType == LivekitModels.Encryption.Type.GCM && (!camera || pid in shown)
             if (publication.subscribed != wanted) publication.setSubscribed(wanted)
             if (wanted && camera) publication.setVideoQuality(if (pid == focused) VideoQuality.HIGH else VideoQuality.LOW)
         }

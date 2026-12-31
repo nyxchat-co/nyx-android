@@ -31,6 +31,7 @@ class GroupCallKeyPlanOf10 {
         is Event.PeerJoined -> arrive(event.pid, event.member, late = true, event.now)
         is Event.Mapped -> mapped(event)
         is Event.PeerLeft -> left(event)
+        is Event.Own -> error("the ten are ten members, none of them a device of one account")
         is Event.KeyReceived -> received(event.pid, event.member, key = true, event.now)
         is Event.NeedReceived -> received(event.pid, event.member, key = false, event.now)
         is Event.KeyMissing -> keyMissing(event.pid, event.now)

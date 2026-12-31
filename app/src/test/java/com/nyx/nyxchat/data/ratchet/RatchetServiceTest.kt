@@ -1340,6 +1340,25 @@ class RatchetServiceTest {
     }
 
     @Test
+    fun `a session openLive makes for a caller that holds it is announced only when the caller says so`() = runTest {
+        val a = Device("a", setOf(A to B))
+        val b = Device("b", setOf(B to A))
+        pair(a, b)
+        val prekey = a.service.encrypt(A, B, "key".toByteArray())
+        assertTrue(b.service.startOutbound(B, A, a.service.mintBundle(A)))
+        val announced = mutableListOf<SessionReady>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { b.service.sessionReady.collect { announced += it } }
+        val held = mutableListOf<SessionReady>()
+
+        assertEquals("key", String(b.service.openLive(B, A, prekey) { held += it }!!))
+
+        assertEquals(emptyList<SessionReady>(), announced)
+        assertEquals(listOf(B to A), held.map { it.ourDid to it.peerDid })
+        held.forEach(b.service::announce)
+        assertEquals(held, announced)
+    }
+
+    @Test
     fun `openLive refuses garbage and a replay, changes no session and asks for no reset`() = runTest {
         val a = Device("a", setOf(A to B))
         val b = Device("b", setOf(B to A))

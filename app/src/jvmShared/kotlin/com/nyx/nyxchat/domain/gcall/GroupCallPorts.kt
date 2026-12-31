@@ -92,6 +92,12 @@ interface GroupCallMediaPort {
      */
     suspend fun setScreenShare(sourceId: String?): Boolean = false
 
+    /**
+     * Subscribes to the audio of [pid], a seat of our own account, which gets no key and gives none: its frames are dropped, and
+     * to the media node the pair looks like any other. A [GroupCallFrameKeys.dropKey] of [pid] ends it.
+     */
+    fun coverSubscribe(pid: String) = Unit
+
     /** Sends [payload] on the reliable data channel to [pid] only; false when it did not go. */
     suspend fun sendData(pid: String, payload: ByteArray): Boolean
 
@@ -107,8 +113,15 @@ interface GroupCallPairCipher {
     /** The ciphertext of [plaintext] from [ourDid] to [peerDid], or null when the pair has no session. */
     suspend fun seal(ourDid: String, peerDid: String, plaintext: ByteArray): ByteArray?
 
-    /** The plaintext of [ciphertext], or null; it never makes a session and never asks for a reset. */
+    /**
+     * The plaintext of [ciphertext], or null; it never asks for a reset. A session that the first message of a peer makes here is
+     * not announced to the rest of the app until [announceHeld]: what is owed to that pair would leave while its seat is new in
+     * the room, and tell the mediator whose seat it is.
+     */
     suspend fun open(ourDid: String, peerDid: String, ciphertext: ByteArray): ByteArray?
+
+    /** The call is over: the sessions [open] made are announced now. */
+    fun announceHeld() = Unit
 }
 
 /** The pictures of a group call, for its screen. */
