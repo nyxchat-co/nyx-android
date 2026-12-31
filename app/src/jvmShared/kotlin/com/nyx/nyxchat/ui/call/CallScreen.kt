@@ -48,6 +48,7 @@ import com.nyx.nyxchat.domain.model.AvatarRef
 import com.nyx.nyxchat.ui.backup.KeepScreenOn
 import com.nyx.nyxchat.ui.components.rememberMotionReduced
 import com.nyx.nyxchat.ui.login.LogInViewModel
+import com.nyx.nyxchat.ui.login.PadFingerprintEffect
 import com.nyx.nyxchat.ui.login.PhoneUnlockEffect
 import com.nyx.nyxchat.ui.login.PinInputSection
 import com.nyx.nyxchat.ui.platform.BackHandler
@@ -209,11 +210,13 @@ internal fun PinStep(onVerified: () -> Unit, loginFor: @Composable (pad: String)
     val pad = rememberSaveable { UUID.randomUUID().toString() }
     val login = loginFor(pad)
     val ui by login.uiState.collectAsState()
-    LaunchedEffect(Unit) { login.loadUserData() }
+    // A ring is no time to set the fingerprint up, so the pad never does
+    LaunchedEffect(Unit) { login.loadUserData(onCallPad = true) }
     LaunchedEffect(ui.loginSuccess) { if (ui.loginSuccess) onVerified() }
     // The view model lives as long as the window, so what was typed goes with the pad
     DisposableEffect(login) { onDispose { login.forgetTypedPin() } }
     PhoneUnlockEffect(ui.phoneUnlockDue, login)
+    PadFingerprintEffect(ui, login)
     PinInputSection(
         isError = ui.showError,
         errorMessage = ui.errorMessage,
@@ -223,6 +226,8 @@ internal fun PinStep(onVerified: () -> Unit, loginFor: @Composable (pad: String)
         initialPin = login.typedPin,
         onPinChange = login::onPinChange,
         onPinResetHandled = login::onPinResetHandled,
+        subtitle = stringResource(if (ui.pinFirst) R.string.login_pin_first else R.string.login_enter_passcode_instruction),
+        onFingerprintClick = if (ui.offersFingerprint) login::requestBiometricAuthentication else null,
     )
 }
 

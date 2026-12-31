@@ -124,7 +124,7 @@ fun LogInScreen(
     LaunchedEffect(uiState.showBiometricPrompt, biometricCipher) {
         if (uiState.showBiometricPrompt) {
             val subtitle = context.getString(if (uiState.biometricRetry) R.string.biometrics_prompt_retry else R.string.biometrics_prompt_subtitle)
-            if (biometricCipher == null || !showBiometricPrompt(context, biometricCipher, subtitle, viewModel::onBiometricSuccess, viewModel::onBiometricCancelled)) {
+            if (biometricCipher == null || showBiometricPrompt(context, biometricCipher, subtitle, viewModel::onBiometricSuccess, viewModel::onBiometricCancelled) == null) {
                 viewModel.onBiometricCancelled()
             }
         }
@@ -135,7 +135,7 @@ fun LogInScreen(
     LaunchedEffect(enrolCipher) {
         if (enrolCipher != null) {
             val subtitle = context.getString(R.string.biometrics_reconfirm_subtitle)
-            if (!showBiometricPrompt(context, enrolCipher, subtitle, viewModel::onBiometricEnrolSuccess, viewModel::onBiometricEnrolDeclined)) {
+            if (showBiometricPrompt(context, enrolCipher, subtitle, viewModel::onBiometricEnrolSuccess, viewModel::onBiometricEnrolDeclined) == null) {
                 viewModel.onBiometricEnrolDeclined()
             }
         }

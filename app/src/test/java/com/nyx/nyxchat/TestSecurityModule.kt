@@ -16,6 +16,8 @@ import dagger.Provides
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import dagger.hilt.testing.TestInstallIn
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 import org.mockito.Mockito
 import javax.inject.Singleton
 
@@ -55,6 +57,10 @@ object TestSecurityModule {
     @Singleton
     fun provideDeviceLockState(): DeviceLockState = object : DeviceLockState {
         override fun hasSecureLockScreen(): Boolean = true
+
+        override fun isKeyguardLocked(): Boolean = false
+
+        override fun keyguardLocked(): Flow<Boolean> = flowOf(false)
     }
 
     @Provides
