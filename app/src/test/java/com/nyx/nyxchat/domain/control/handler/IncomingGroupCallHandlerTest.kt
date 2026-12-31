@@ -126,8 +126,9 @@ class IncomingGroupCallHandlerTest {
     fun `a start from a member is recorded and announced once, however often the journal runs it`() = runTest {
         resolvesTo(ConversationType.GROUP)
 
-        repeat(3) { handler.handleMessage(start) }
+        val new = List(3) { handler.handleMessage(start) }
 
+        assertEquals("only the first run says the call is new", listOf(true, false, false), new)
         assertEquals(listOf(CALL), announced)
         assertEquals(MEMBER, known.getValue(CALL).starterDid)
     }

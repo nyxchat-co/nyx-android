@@ -20,9 +20,11 @@ class DeviceDirectory @Inject constructor(
     override suspend fun fanOut(roots: List<String>): Map<String, String> {
         val linked = roots.chunked(ROOTS_PER_QUERY).flatMap { dao.linkedDevicesOfAll(it) }.groupBy { it.rootDid }
         val all = LinkedHashMap<String, String>()
+        val asked = roots.toHashSet()
         for (root in roots) {
             all.putIfAbsent(root, root)
-            linked[root]?.forEach { all.putIfAbsent(it.deviceDid, root) }
+            // A list can name another account's root as its device: that root stays itself
+            linked[root]?.forEach { if (it.deviceDid !in asked) all.putIfAbsent(it.deviceDid, root) }
         }
         return all
     }

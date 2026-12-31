@@ -110,14 +110,12 @@ class OwnDeviceLists internal constructor(
         val chat = roots.of(keys.root) ?: return Logger.d(TAG, "Device keys for a root that no chat has dropped")
         val known = dao.getDevice(keys.did)
         var list = dao.getList(keys.root)?.takeIf { it.own }
-        var withoutSpare = emptyList<String>()
         if (known == null) {
             if (usedLocally(keys.did) || dao.linkedDevicesOf(keys.root).size >= DeviceFrames.MAX_LINKED) return Logger.d(TAG, "Device keys refused: the DID is in use or the list is full")
             list = transaction {
                 dao.putDevice(DeviceEntity(keys.did, keys.root, keys.ik, ownerDeviceId = device.id))
                 val signed = sign(keys.root) ?: return@transaction null
                 val handedOver = handOverSpares(chat)
-                withoutSpare = chat.peers - handedOver.map { it.peer }.toSet()
                 outbox.queueQuietFor(device.id, listOf(LinkItems.lists(OwnLists(listOf(OwnList(keys.root, signed.blob)), handedOver))))
                 // It can ring every device of every contact of the chat from now on
                 ringTokens(device.id, keys.root, chat.peers)
@@ -130,8 +128,8 @@ class OwnDeviceLists internal constructor(
         val blob = list?.blob ?: return
         for (bundle in keys.bundles) {
             if (bundle.peer !in chat.peers) continue
-            // A contact that parked no spare cannot be started from the new device, which then sends an `init` from its device DID: the contact has to know the device first
-            owe(chat.conversationId, bundle.peer, DevicesFrame(blob, listOf(DeviceBundle(keys.did, bundle.otk, bundle.kem, bundle.caps))), immediately = bundle.peer in withoutSpare)
+            // At once, as at a removal: a contact that does not know the new device takes it for an app too old to hear it in a call, and drops its first message
+            owe(chat.conversationId, bundle.peer, DevicesFrame(blob, listOf(DeviceBundle(keys.did, bundle.otk, bundle.kem, bundle.caps))), immediately = true)
         }
     }
 

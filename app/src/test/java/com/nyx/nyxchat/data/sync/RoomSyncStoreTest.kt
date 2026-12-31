@@ -18,6 +18,7 @@ import com.nyx.nyxchat.domain.model.Conversation
 import com.nyx.nyxchat.domain.model.ConversationStatus
 import com.nyx.nyxchat.domain.model.ConversationType
 import com.nyx.nyxchat.domain.model.DidCommTypes
+import com.nyx.nyxchat.domain.model.InboundReceivedAt
 import com.nyx.nyxchat.domain.model.Message
 import com.nyx.nyxchat.domain.model.MessageStatus
 import com.nyx.nyxchat.domain.model.Participant
@@ -225,8 +226,17 @@ class RoomSyncStoreTest {
     }
 
     @Test
+    fun `a relayed call start goes to its handler with the time the main device received it, which its ring is counted from`() = runTest {
+        store.deliverReceived("c1", PEER, NOW - 30_000, inner(body = """{"call":"c-1"}""", type = DidCommTypes.GCALL_START))
+
+        val handed = handedTo("control")
+        assertEquals("c-1", handed.getJSONObject("body").getString("call"))
+        assertEquals(NOW - 30_000, InboundReceivedAt.timestampOf(handed, NOW))
+    }
+
+    @Test
     fun `a relayed message of a type that is no message between two people is dropped`() = runTest {
-        for (type in listOf(DidCommTypes.GROUP_LEAVE, DidCommTypes.GROUP_REMOVE, DidCommTypes.GCALL_START, ChatDeleteCodec.TYPE_CHAT_DELETE)) {
+        for (type in listOf(DidCommTypes.GROUP_LEAVE, DidCommTypes.GROUP_REMOVE, DidCommTypes.GCALL_END, ChatDeleteCodec.TYPE_CHAT_DELETE)) {
             store.deliverReceived("c1", PEER, NOW, inner(type = type))
         }
         store.deliverReceived("c1", PEER, NOW, inner(type = ChatTimerCodec.TYPE_CHAT_TIMER))

@@ -46,13 +46,16 @@ class StaleListRelay @Inject constructor(
     private val outboxFlush: dagger.Lazy<ControlOutboxRepository>,
 ) : StaleListHandler {
 
-    override suspend fun handleMessage(message: String) {
+    /** The recipients and list tags a call start has already sent a list to, since the app started. */
+    private val released = java.util.concurrent.ConcurrentHashMap.newKeySet<Pair<String, String>>()
+
+    override suspend fun handleMessage(message: String, newCall: Boolean) {
         try {
             val json = JSONObject(message)
             if (!InboundChannel.isRatchet(json)) return
             val type = json.optString("type", "")
             val callStart = type == DidCommTypes.GCALL_START
-            if (!callStart && type !in RELAYED_TYPES) return
+            if (type !in RELAYED_TYPES) return
             val from = json.optString("from", "")
             if (from.isBlank() || !directory.isMain() || (!callStart && dao.ownDevices().isEmpty())) return
             val resolved = sender.resolve(from) ?: return
@@ -62,27 +65,32 @@ class StaleListRelay @Inject constructor(
             val tag = dao.ownListTag(resolved.ourDid) ?: return
             if (json.optString("dl", "") == tag) return
 
-            if (!callStart) {
-                // The document holds a structured body decoded; an inner message carries it as text (protocol 4.9)
-                val body = json.opt("body")
-                val inner = JSONObject()
-                    .put("id", json.getString("id"))
-                    .put("type", type)
-                    .put("body", body?.toString().orEmpty())
-                outbox.relay(resolved.conversation.id, from, InboundReceivedAt.timestampOf(json, clock.nowMillis()), inner.toString())
+            // The document holds a structured body decoded; an inner message carries it as text (protocol 4.9)
+            val body = json.opt("body")
+            val inner = JSONObject()
+                .put("id", json.getString("id"))
+                .put("type", type)
+                .put("body", body?.toString().orEmpty())
+            outbox.relay(resolved.conversation.id, from, InboundReceivedAt.timestampOf(json, clock.nowMillis()), inner.toString())
+
+            // A row already queued is current, and may carry a new device's bundle: it is never replaced by one without
+            if (control.queuedAt(ControlOutboxKind.DEVICES.name, resolved.conversation.id, "", "", to) == null) {
+                control.enqueue(
+                    MessageControlOutboxEntity(
+                        kind = ControlOutboxKind.DEVICES.name,
+                        conversationId = resolved.conversation.id,
+                        targetSenderDid = "",
+                        targetWireId = "",
+                        recipientDid = to,
+                        queuedAt = clock.nowMillis(),
+                        payload = DeviceFrames.devicesBody(DevicesFrame(blob, emptyList())).toString(),
+                    ),
+                )
             }
-            control.enqueue(
-                MessageControlOutboxEntity(
-                    kind = ControlOutboxKind.DEVICES.name,
-                    conversationId = resolved.conversation.id,
-                    targetSenderDid = "",
-                    targetWireId = "",
-                    recipientDid = to,
-                    queuedAt = clock.nowMillis(),
-                    payload = DeviceFrames.devicesBody(DevicesFrame(blob, emptyList())).toString(),
-                ),
-            )
-            if (callStart && !routes.perConversation()) outboxFlush.get().releaseDevices(resolved.conversation.id, to)
+            // Only a call new here, and once for each recipient and list: a start sent again and again makes this phone answer once
+            if (callStart && newCall && !routes.perConversation() && released.add(to to tag)) {
+                outboxFlush.get().releaseDevices(resolved.conversation.id, to)
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: JSONException) {

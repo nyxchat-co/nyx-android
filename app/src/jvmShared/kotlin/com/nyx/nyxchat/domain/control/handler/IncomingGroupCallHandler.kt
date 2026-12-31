@@ -40,11 +40,12 @@ class IncomingGroupCallHandler @Inject constructor(
     private val clock: StorageClock,
 ) {
 
-    suspend fun handleMessage(message: String) {
+    /** Returns whether [message] started a call that was not known here. */
+    suspend fun handleMessage(message: String): Boolean {
         try {
             val json = JSONObject(message)
             when (json.optString("type", "")) {
-                DidCommTypes.GCALL_START -> start(json)
+                DidCommTypes.GCALL_START -> return start(json)
                 DidCommTypes.GCALL_END -> end(json)
                 DidCommTypes.GCALL_RING_KEY -> ringKey(json)
             }
@@ -58,28 +59,30 @@ class IncomingGroupCallHandler @Inject constructor(
             Logger.e(TAG, "Exception while handling a group call frame: ${e.javaClass.simpleName}")
             throw e
         }
+        return false
     }
 
-    private suspend fun start(json: JSONObject) {
-        val from = json.optString("from", "").ifBlank { return }
+    private suspend fun start(json: JSONObject): Boolean {
+        val from = json.optString("from", "").ifBlank { return false }
         val frame = GroupCallCodec.parseStart(json.opt("body") as? JSONObject)
         if (frame == null) {
             Logger.d(TAG, "Unreadable gcall-start dropped")
-            return
+            return false
         }
         val own = InboundSync.conversationOf(json)
         val conversation = sender.resolveFor(from, own)?.conversation
         if (conversation == null || conversation.type != ConversationType.GROUP || conversation.id != frame.groupId) {
             Logger.d(TAG, "Gcall-start from a sender that is not a member of the group it names dropped")
-            return
+            return false
         }
         val receivedAt = InboundReceivedAt.timestampOf(json, clock.nowMillis())
         val call = calls.record(frame, from, receivedAt, receivedAt, ownStart = own != null)
         if (call == null) {
             Logger.d(TAG, "Gcall-start of a call already known ignored")
-            return
+            return false
         }
         if (own == null) announcer.started(call)?.let { notifier.notifyIncoming(it) }
+        return true
     }
 
     private suspend fun end(json: JSONObject) {
