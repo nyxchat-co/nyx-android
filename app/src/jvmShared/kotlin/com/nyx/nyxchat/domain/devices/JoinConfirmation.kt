@@ -12,6 +12,8 @@ import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 
 /**
  * The last step of a join: the main device answers the first DID this device made with a signed list that names it, and only then is
@@ -45,21 +47,26 @@ class JoinConfirmation @Inject constructor(
     }
 
     /**
-     * Makes the DIDs in [passes] and returns true as soon as the join is complete, however much of a pass is left: that goes on in [passes].
+     * Makes the DIDs in [passes] and returns true as soon as the join is complete, however many are left: they follow in [passes].
      * False when nothing moved for [LinkCodec.JOIN_CONFIRM_SECONDS]: no DID was made, nothing left this device and no list came. A large
      * account on a slow line may take longer than that as a whole.
      */
     suspend fun await(passes: CoroutineScope): Boolean {
         val complete = MutableStateFlow(false)
+        val begun = TimeSource.Monotonic.markNow()
         passes.launch {
-            makeDids()
+            makeDids(begun)
             complete.value = true
+            if (!guarded(true) { atMaximum() }) mint(DeviceMinter.MAX_PER_PASS)
         }
         val done = combine(named, complete) { listed, whole -> listed || whole }
         var before = standing(null)
         var quiet = 0L
         while (quiet < LinkCodec.JOIN_CONFIRM_SECONDS * 1000) {
-            if (withTimeoutOrNull(LOOK_MS) { done.first { it } } == true) return true
+            if (withTimeoutOrNull(LOOK_MS) { done.first { it } } == true) {
+                Logger.i(TAG, "Join: confirmed ${begun.elapsedNow().inWholeMilliseconds} ms after the import")
+                return true
+            }
             val now = standing(before)
             quiet = if (now.isAheadOf(before)) 0 else quiet + LOOK_MS
             before = now
@@ -67,12 +74,18 @@ class JoinConfirmation @Inject constructor(
         return false
     }
 
-    private suspend fun makeDids() {
+    /**
+     * The first DID goes alone. The main device takes what this one sends in turn, so with the reports of the other chats on the way too the ask
+     * for the history, which follows the first list, would wait behind them. They do not wait longer than one round for that list.
+     */
+    private suspend fun makeDids(begun: TimeMark) {
+        var limit = 1
         while (true) {
-            mint()
+            if (mint(limit) > 0) Logger.i(TAG, "Join: a chat ready and reported ${begun.elapsedNow().inWholeMilliseconds} ms after the import")
             if (isComplete()) return
             if (withTimeoutOrNull(RETRY_MS) { named.first { it } } == true) return
             queue.flush()
+            limit = DeviceMinter.MAX_PER_PASS
         }
     }
 
@@ -101,7 +114,7 @@ class JoinConfirmation @Inject constructor(
     suspend fun wasComplete(): Boolean = devices.isThisDeviceListed() || roots.all().isEmpty() || atMaximum()
 
     /** None at Maximum, where no mailbox is made because something arrived, the account included. */
-    private suspend fun mint(): Int = guarded(0) { if (atMaximum()) 0 else minter.mintAll() }
+    private suspend fun mint(limit: Int): Int = guarded(0) { if (atMaximum()) 0 else minter.mintAll(limit) }
 
     private suspend fun atMaximum() = env.level() == PrivacyLevel.MAXIMUM
 

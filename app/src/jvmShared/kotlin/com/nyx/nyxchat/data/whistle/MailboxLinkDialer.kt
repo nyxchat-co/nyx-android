@@ -1,5 +1,6 @@
 package com.nyx.nyxchat.data.whistle
 
+import com.nyx.nyxchat.data.attachments.transfer.HeldDownloads
 import com.nyx.nyxchat.data.devices.NewMailboxWait
 import com.nyx.nyxchat.data.sync.PairDials
 import com.nyx.nyxchat.data.sync.PairPacing
@@ -18,13 +19,14 @@ class MailboxLinkDialer @Inject internal constructor(
     private val registry: MailboxRegistry,
     private val clock: StorageClock,
     private val wake: WakeTagStore,
+    private val downloads: HeldDownloads,
     private val dials: PairDials = PairDials(),
     private val pacing: dagger.Lazy<PairPacing>? = null,
     private val waits: dagger.Lazy<NewMailboxWait>? = null,
 ) : MailboxDialer {
 
     override suspend fun mailboxes(): List<MailboxActivity> {
-        val owing = registry.owing(clock.nowMillis())
+        val owing = registry.owing(clock.nowMillis(), downloads::held)
         // A hit whose link has not come up since is owed too: the sweep tries it again, also after a new start
         val hit = wake.read().pending
         val pacing = pacing?.get()

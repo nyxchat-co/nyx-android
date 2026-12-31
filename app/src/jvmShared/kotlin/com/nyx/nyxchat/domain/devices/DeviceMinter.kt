@@ -51,9 +51,9 @@ class DeviceMinter @Inject constructor(
      */
     suspend fun mintAll(limit: Int = MAX_PER_PASS): Int = pass.withLock {
         val beganAtMaximum = atMaximum()
+        val done = devices.thisDeviceRoots()
         var count = 0
-        // A group the account has left comes last: no list ever answers for it
-        for (chat in waiting(devices.thisDeviceRoots()).partition { roots.isListed(it.root) }.let { (listed, left) -> listed + left }) {
+        for (chat in inOrder(waiting(done), smallestFirst = done.isEmpty() && !beganAtMaximum)) {
             if (count >= limit || atMaximum() && (!beganAtMaximum || count > 0)) break
             val did = transport.mintDeviceDid(chat.conversationId) ?: continue
             val bundles = chat.peers.mapNotNull { peer -> transport.mintBundle(did)?.let { peer to it } }
@@ -74,6 +74,16 @@ class DeviceMinter @Inject constructor(
             count++
         }
         count
+    }
+
+    /**
+     * A group the account has left comes last: no list ever answers for it. With [smallestFirst] the chat with the fewest peers leads: the join
+     * waits for the answer to the first report, and the main device writes to every peer of its chat before it takes anything else from this device.
+     */
+    private suspend fun inOrder(chats: List<RootChat>, smallestFirst: Boolean): List<RootChat> {
+        val (listed, left) = chats.partition { roots.isListed(it.root) }
+        val first = if (smallestFirst) listed.minByOrNull { it.peers.size } else null
+        return listOfNotNull(first) + listed.filter { it !== first } + left
     }
 
     companion object {

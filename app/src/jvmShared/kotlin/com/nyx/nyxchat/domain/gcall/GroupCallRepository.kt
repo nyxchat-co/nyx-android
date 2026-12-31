@@ -47,8 +47,11 @@ fun interface GroupCallAnnouncer {
     /** The starter rang this device for its call: a ring that a push already started is that call's from now on. */
     fun rang(ring: GroupRingFrame) = Unit
 
-    /** The person joined or declined [callId]: its ring stops on this device and leaves nothing behind. */
+    /** The person joined [callId]: its ring stops on this device and leaves nothing behind. */
     fun stopRing(callId: String) = Unit
+
+    /** The person declined [callId]: its ring goes quiet on this device and leaves nothing behind. */
+    fun declineRing(callId: String) = stopRing(callId)
 
     /** [callId] is over: a ring of it that nobody answered stops as a missed call. */
     fun callEnded(callId: String) = Unit

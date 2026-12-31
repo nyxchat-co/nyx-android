@@ -24,9 +24,10 @@ sealed interface SyncItem {
         override fun toString() = "Recv([REDACTED])"
     }
 
-    class Read(val conv: String, val until: Long) : SyncItem {
+    /** [ids] are the wire ids of the messages just read, the newest last; null from an app that does not name them. */
+    class Read(val conv: String, val until: Long, val ids: List<String>? = emptyList()) : SyncItem {
         override val t get() = READ
-        override fun toString() = "Read(until=$until)"
+        override fun toString() = "Read(until=$until, ids=${ids?.size})"
     }
 
     /** Mute, pin, archive, block and nickname of one chat; the highest [rev] wins. */
@@ -99,8 +100,11 @@ object SyncWire {
     /** Items a receiver reads of one body. */
     const val MAX_ITEMS = 256
 
-    /** Message ids one `local-delete` item names. */
+    /** Message ids one `local-delete` or `read` item names. */
     const val MAX_IDS = 500
+
+    /** What one `read` item takes as JSON: one that waits long at Maximum still leaves in a frame with others. */
+    const val MAX_READ_BYTES = 24 * 1024
 
     /** The longest nickname or name an item carries, in characters. */
     private const val MAX_TEXT = 256
@@ -109,6 +113,18 @@ object SyncWire {
 
     fun body(items: List<SyncItem>): JSONObject = JSONObject().put(FIELD_ITEMS, JSONArray().apply { items.forEach { put(encode(it)) } })
 
+    /** A `read` naming the newest of [wireIds], the newest last, that it has room for: a peer chooses its ids, and they can be longer than ours. */
+    fun read(conv: String, until: Long, wireIds: List<String>): SyncItem.Read {
+        var room = MAX_READ_BYTES - bytesOf(SyncItem.Read(conv, until))
+        val named = wireIds.distinct().takeLast(MAX_IDS).takeLastWhile { id ->
+            room -= JSONObject.quote(id).toByteArray().size + 1
+            room >= 0
+        }
+        return SyncItem.Read(conv, until, named)
+    }
+
+    private fun bytesOf(item: SyncItem): Int = encode(item).toString().toByteArray().size
+
     /** The DIDComm type of the inner message a `sent` item carries; null for any other item or an unreadable one. */
     fun typeOf(item: SyncItem): String? = (item as? SyncItem.Sent)?.let { runCatching { JSONObject(it.inner).optString("type") }.getOrNull() }?.takeIf { it.isNotEmpty() }
 
@@ -116,6 +132,7 @@ object SyncWire {
         is SyncItem.Sent -> JSONObject().put("t", item.t).put("conv", item.conv).put("inner", JSONObject(item.inner))
         is SyncItem.Recv -> JSONObject().put("t", item.t).put("conv", item.conv).put("from", item.from).put("received_at", item.receivedAt).put("inner", JSONObject(item.inner))
         is SyncItem.Read -> JSONObject().put("t", item.t).put("conv", item.conv).put("until", item.until)
+            .apply { item.ids?.let { put("ids", JSONArray(it)) } }
         is SyncItem.Conv -> JSONObject().put("t", item.t).put("conv", item.conv).put("rev", item.rev)
             .put("mute_until", item.muteUntil).put("pinned", item.pinned).put("archived", item.archived).put("blocked", item.blocked)
             .apply { if (item.nickname != null) put("nickname", item.nickname) }
@@ -143,7 +160,7 @@ object SyncWire {
         when (val t = json.opt("t") as? String) {
             SyncItem.SENT -> SyncItem.Sent(text(json, "conv"), obj(json, "inner"))
             SyncItem.RECV -> SyncItem.Recv(text(json, "conv"), text(json, "from"), long(json, "received_at"), obj(json, "inner"))
-            SyncItem.READ -> SyncItem.Read(text(json, "conv"), long(json, "until"))
+            SyncItem.READ -> readItem(json)
             SyncItem.CONV -> SyncItem.Conv(
                 conv = text(json, "conv"),
                 rev = long(json, "rev"),
@@ -164,6 +181,13 @@ object SyncWire {
         }
     } catch (e: JSONException) {
         null
+    }
+
+    /** Ids that are no list, or more than an item may hold, count as not named: the read still stands up to its time. */
+    private fun readItem(json: JSONObject): SyncItem.Read {
+        val named = (json.opt("ids") as? JSONArray)?.takeIf { it.length() <= MAX_IDS }?.let(::ids)
+        val read = SyncItem.Read(text(json, "conv"), long(json, "until"), named)
+        return if (named == null || bytesOf(read) <= MAX_READ_BYTES) read else SyncItem.Read(read.conv, read.until, null)
     }
 
     private fun text(json: JSONObject, key: String): String = (json.opt(key) as? String)?.takeIf { it.isNotBlank() } ?: throw JSONException(key)

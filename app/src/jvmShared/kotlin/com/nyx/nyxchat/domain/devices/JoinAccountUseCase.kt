@@ -110,6 +110,9 @@ class JoinProgress @Inject constructor(
     private var watchdog: Job? = null
     private var since = 0L
 
+    /** When the step last changed: [since] is counted anew at every chunk of the snapshot. */
+    private var entered = clock.elapsedMs()
+
     @Synchronized
     fun refuse(reason: LinkRefusal) {
         if (set(JoinStep.REFUSED)) _refusal.value = reason
@@ -142,6 +145,10 @@ class JoinProgress @Inject constructor(
         if (step != JoinStep.FAILED) _problem.value = null
         _step.value = step
         since = clock.elapsedMs()
+        if (step != now) {
+            Logger.i(TAG, "Join: $step after ${since - entered} ms of $now")
+            entered = since
+        }
         watchdog?.cancel()
         // The import and what follows it are bounded by their own timeouts, so no watchdog runs over them
         watchdog = if (step in WAITING) scope.launch { watch() } else null
@@ -162,6 +169,7 @@ class JoinProgress @Inject constructor(
     }
 
     private companion object {
+        const val TAG = "DEVICE_LINK"
         const val WATCH_MS = 5_000L
 
         val WAITING = setOf(JoinStep.PAIRED, JoinStep.RECEIVING)
@@ -247,6 +255,12 @@ class JoinAccountUseCase @Inject constructor(
         progress.settle()
         false
     }
+
+    /**
+     * Whether the snapshot of the account is still to come. It is filed only where there is no chat, and it holds every chat the main device
+     * had when it was made.
+     */
+    fun awaitsSnapshot(): Boolean = marker.stage().let { it == JoinStage.CODE || it == JoinStage.PAIRED }
 
     private suspend fun newCode(): String? {
         if (isLinked()) return null

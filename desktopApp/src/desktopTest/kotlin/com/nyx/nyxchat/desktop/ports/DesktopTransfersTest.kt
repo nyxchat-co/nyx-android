@@ -1,5 +1,7 @@
 package com.nyx.nyxchat.desktop.ports
 
+import com.nyx.nyxchat.domain.whistle.ChatSpacing
+import com.nyx.nyxchat.data.attachments.transfer.DialTurns
 import com.nyx.nyxchat.data.attachments.AttachmentFileStore
 import com.nyx.nyxchat.data.attachments.AttachmentSources
 import com.nyx.nyxchat.data.attachments.control.BlobControlResult
@@ -42,6 +44,7 @@ import com.nyx.nyxchat.data.repository.AutoDownloadSettingsRepositoryImpl
 import com.nyx.nyxchat.data.security.MonotonicClock
 import com.nyx.nyxchat.data.tor.MediatorRouteStore
 import com.nyx.nyxchat.data.tor.TorController
+import com.nyx.nyxchat.data.whistle.MailboxLinks
 import com.nyx.nyxchat.desktop.network.DesktopNetwork
 import com.nyx.nyxchat.desktop.security.DesktopAppDirs
 import com.nyx.nyxchat.desktop.shell.InProcessBackgroundWork
@@ -55,11 +58,13 @@ import com.nyx.nyxchat.domain.model.Message
 import com.nyx.nyxchat.domain.model.MessageStatus
 import com.nyx.nyxchat.domain.model.MessageType
 import com.nyx.nyxchat.domain.repository.WebSocketRepository
+import com.nyx.nyxchat.domain.whistle.MailboxHold
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.runBlocking
@@ -131,6 +136,8 @@ class DesktopTransfersTest {
             dagger.Lazy {
                 object : AttachmentDispatch {
                     override suspend fun dispatchUploaded(messageId: String): Message? = null.also { dispatched += messageId }
+
+                    override suspend fun awaitsPeer(messageId: String): Boolean = false
                 }
             },
             dagger.Lazy { sockets },
@@ -140,6 +147,7 @@ class DesktopTransfersTest {
             failures,
             mock<MediatorRouteStore>(),
             mock<TorController>(),
+            dagger.Lazy { DialTurns(ChatSpacing.None) },
         )
         val network = DesktopNetwork(scope, { setOf("en0") }, emptyFlow(), { }, 50)
         val conditions = DesktopDownloadConditions(focus, network, scope)
@@ -151,7 +159,7 @@ class DesktopTransfersTest {
             override val stops = emptyFlow<Unit>()
         }
         val settings = AutoDownloadSettingsRepositoryImpl(MemoryPreferences(), Dispatchers.IO)
-        autoDownloads = AutoDownloads(usable, dagger.Lazy { downloadStore }, dagger.Lazy { downloader }, AutoDownloadPolicy(settings, AutoDownloadCounts(MemoryPreferences(), Dispatchers.IO)), tapped, conditions, sockets, scope)
+        autoDownloads = AutoDownloads(usable, dagger.Lazy { downloadStore }, dagger.Lazy { downloader }, AutoDownloadPolicy(settings, AutoDownloadCounts(MemoryPreferences(), Dispatchers.IO)), tapped, conditions, sockets, scope, { null }, MailboxHold.None, dagger.Lazy { mock<MailboxLinks> { on { authentications } doReturn MutableSharedFlow() } })
         lateinit var transfers: TransferManager
         val scheduler = DesktopTransferScheduler(
             InProcessBackgroundWork(scope),

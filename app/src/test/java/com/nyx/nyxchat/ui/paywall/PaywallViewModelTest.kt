@@ -34,6 +34,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.mockito.kotlin.mock
+import java.time.LocalDate
+import java.time.ZoneOffset
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class PaywallViewModelTest {
@@ -142,6 +144,88 @@ class PaywallViewModelTest {
         assertNull(vm.state.value.notice)
         assertTrue(viewModel(RecordingStore(emptyList())).state.value.sells)
         assertEquals(PaywallNotice.PLAY_UNAVAILABLE, viewModel(RecordingStore(emptyList())).state.value.notice)
+    }
+
+    @Test
+    fun `a used up month keeps the paywall open with its line, and sells no second plan to a store plan holder`() = runTest {
+        data class Case(val name: String, val reason: PaywallReason, val held: Boolean, val line: Boolean, val offered: Int, val contactNote: Boolean)
+        listOf(
+            Case("a store plan", PaywallReason.FIRST_CONTACT, held = true, line = true, offered = 0, contactNote = false),
+            Case("a code holder may buy one", PaywallReason.FIRST_CONTACT, held = false, line = true, offered = 2, contactNote = false),
+            Case("change plan stays as it was", PaywallReason.CHANGE, held = true, line = false, offered = 1, contactNote = false),
+        ).forEach { case ->
+            val store = RecordingStore(listOf(yearly, monthly)).apply { if (case.held) held = listOf(held(PlayProducts.SOLO)) }
+            val ui = FakeUiState(enforcedNow = true).apply { if (case.held) lastBasePlan = basePlanOf(PlayProducts.SOLO, "yearly", "token-nyx") }
+            val facts = FakeFacts().apply {
+                usedUp = true
+                code = !case.held
+            }
+            val setup = watching(Setup(store, ui, facts, case.reason))
+
+            assertEquals(case.name, 0, setup.left)
+            assertEquals(case.name, case.line, setup.vm.state.value.usedUpLine != null)
+            assertEquals(case.name, case.offered, setup.vm.state.value.offered.size)
+            assertEquals(case.name, case.contactNote, setup.vm.state.value.showsContactNote)
+        }
+    }
+
+    @Test
+    fun `a used up month says nothing of Play being out of reach, and the paywall leaves once the month's tokens are in`() = runTest {
+        val store = RecordingStore(emptyList()).apply { held = listOf(held(PlayProducts.SOLO)) }
+        val facts = FakeFacts().apply { usedUp = true }
+        val status = subscriptionUseCase(FakeUiState(enforcedNow = true), facts, store)
+        val vm = PaywallViewModel(SavedStateHandle(mapOf(PaywallViewModel.ARG_REASON to PaywallReason.CALL.name)), store, status, FakeUiState(), FreeMonth.None)
+        var left = 0
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.done.collect { left++ } }
+
+        assertNull(vm.state.value.shownNotice)
+        assertFalse(vm.state.value.storeUnavailableCard)
+        assertEquals(0, left)
+
+        facts.batch = true
+        status.refresh()
+        assertEquals(1, left)
+    }
+
+    @Test
+    fun `a restore keeps the used up paywall open until the issuer answers, and a batch closes it`() = runTest {
+        val store = RecordingStore(listOf(yearly)).apply { held = listOf(held(PlayProducts.SOLO)) }
+        val facts = FakeFacts().apply { usedUp = true }
+        val status = subscriptionUseCase(FakeUiState(enforcedNow = true), facts, store)
+        val vm = PaywallViewModel(SavedStateHandle(mapOf(PaywallViewModel.ARG_REASON to PaywallReason.CALL.name)), store, status, FakeUiState(), FreeMonth.None)
+        var left = 0
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.done.collect { left++ } }
+
+        // The restore forgets the month, and the screen reads the status before the issuer has said anything
+        facts.usedUp = false
+        vm.restore()
+
+        assertEquals(0, left)
+        assertEquals(LocalDate.now(ZoneOffset.UTC).plusMonths(1).withDayOfMonth(1), vm.state.value.usedUpLine)
+        assertTrue(vm.state.value.offered.isEmpty())
+
+        facts.batch = true
+        status.refresh()
+        assertEquals(1, left)
+    }
+
+    @Test
+    fun `a code holder who buys a plan in a used up month gets out`() = runTest {
+        val store = RecordingStore(listOf(yearly))
+        val facts = FakeFacts().apply {
+            usedUp = true
+            code = true
+        }
+        val status = subscriptionUseCase(FakeUiState(enforcedNow = true), facts, store)
+        val vm = PaywallViewModel(SavedStateHandle(mapOf(PaywallViewModel.ARG_REASON to PaywallReason.CALL.name)), store, status, FakeUiState(), FreeMonth.None)
+        var left = 0
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.done.collect { left++ } }
+
+        store.held = listOf(held(PlayProducts.SOLO))
+        facts.usedUp = false
+        status.refresh()
+
+        assertEquals(1, left)
     }
 
     @Test

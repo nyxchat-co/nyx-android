@@ -190,8 +190,10 @@ import com.nyx.nyxchat.domain.devices.LinkFrameHandler
 import com.nyx.nyxchat.domain.devices.LinkTransport
 import com.nyx.nyxchat.domain.devices.LinkedDevices
 import com.nyx.nyxchat.domain.devices.HistoryArrival
+import com.nyx.nyxchat.domain.devices.HistoryDebt
 import com.nyx.nyxchat.domain.devices.MainDeviceLevel
 import com.nyx.nyxchat.domain.devices.NetworkChanges
+import com.nyx.nyxchat.domain.devices.OwedHistory
 import com.nyx.nyxchat.domain.devices.LinkedRootMover
 import com.nyx.nyxchat.domain.devices.ListSigner
 import com.nyx.nyxchat.domain.devices.MainReplacedGuard
@@ -275,6 +277,7 @@ import com.nyx.nyxchat.domain.whistle.MailboxChatPin
 import com.nyx.nyxchat.domain.whistle.MailboxDids
 import com.nyx.nyxchat.domain.whistle.MailboxOutbox
 import com.nyx.nyxchat.domain.whistle.ReceiveDidFactory
+import com.nyx.nyxchat.domain.whistle.WhistleDids
 import com.nyx.nyxchat.domain.whistle.WhistleTransport
 import com.nyx.nyxchat.domain.whistle.repository.OrgDirectoryRepository
 import com.nyx.nyxchat.domain.whistle.repository.WhistleRepository
@@ -389,6 +392,8 @@ interface SharedBindingsModule {
 
     @Binds fun historyArrival(impl: StoredHistoryArrival): HistoryArrival
 
+    @Binds fun historyDebt(impl: OwedHistory): HistoryDebt
+
     @Binds fun networkChanges(impl: DefaultNetworkChanges): NetworkChanges
 
     @Binds fun mainDeviceLevel(impl: StoredMainDeviceLevel): MainDeviceLevel
@@ -454,6 +459,8 @@ interface SharedBindingsModule {
     @Binds fun directoryTransport(impl: TorDirectoryTransport): DirectoryTransport
 
     @Binds fun whistleControl(impl: WhistleLinks): WhistleControl
+
+    @Binds fun whistleDids(impl: WhistleLinks): WhistleDids
 
     @Binds fun incomingAttachmentRepository(impl: IncomingAttachmentRepositoryImpl): IncomingAttachmentRepository
 

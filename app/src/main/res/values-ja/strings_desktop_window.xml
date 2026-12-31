@@ -56,6 +56,7 @@
     <string name="desktop_double_click_description">メッセージの吹き出しをダブルクリックしたときの動作です</string>
     <string name="desktop_computer_linked">これはリンクされたデバイスです。デバイスの追加と削除はスマートフォンで行います。</string>
     <string name="desktop_history_banner">スマートフォンとこのパソコンが同じWi-Fiネットワークにあると、メッセージが届きます。クリックすると今すぐ試します。</string>
+    <string name="desktop_history_on_tap">メッセージはまだスマートフォンにあります。スマートフォンでNyxを開き、このパソコンと同じWi-Fiネットワークに接続して、ここをクリックしてください。</string>
     <string name="desktop_unlink_computer">このコンピュータのリンクを解除</string>
     <string name="desktop_unlink_description">Nyxはアカウントから外れ、ここから消去されます。スマートフォンにはすべて残ります。</string>
     <string name="desktop_unlink_title">このコンピュータのリンクを解除しますか？</string>

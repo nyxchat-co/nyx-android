@@ -19,4 +19,10 @@ interface AttachmentDispatch {
      *   that is no longer `SENDING`, or that another send holds, as it is; null when it is gone
      */
     suspend fun dispatchUploaded(messageId: String): Message?
+
+    /**
+     * Whether [messageId] waits for the other side alone, however much of it is uploaded: for the keys of a session, or for an
+     * invitee of its group to join. Nothing this device does sends it, and what arrives then does.
+     */
+    suspend fun awaitsPeer(messageId: String): Boolean
 }

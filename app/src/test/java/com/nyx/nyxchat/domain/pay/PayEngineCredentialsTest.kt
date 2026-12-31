@@ -197,6 +197,41 @@ class PayEngineCredentialsTest {
     }
 
     @Test
+    fun `a typed code forgets the used up month only when the issuer answers it, and one the month is used up for keeps the lapse off`() = runTest {
+        data class Case(val name: String, val reply: IssueReply, val before: Boolean, val remembered: Boolean, val lapsed: Boolean, val keys: Boolean = true)
+        listOf(
+            Case("signed", IssueReply.Signed(ByteArray(8)), before = true, remembered = false, lapsed = false),
+            Case("an answer that is lost", IssueReply.Unreachable, before = true, remembered = true, lapsed = false),
+            Case("an issuer that is down", IssueReply.Refused("unavailable"), before = true, remembered = true, lapsed = false),
+            Case("no keys to blind with", IssueReply.Unreachable, before = true, remembered = true, lapsed = false, keys = false),
+            Case("refused", IssueReply.Refused("not_entitled"), before = true, remembered = true, lapsed = true),
+            Case("used up itself", IssueReply.Refused("already_issued"), before = false, remembered = true, lapsed = false),
+        ).forEach { case ->
+            val state = MemoryState(lapsed = true).apply { if (case.before) usedUps += "2026-12" }
+
+            val documents = if (case.keys) arrayOf(keysDocument(1, Long.MAX_VALUE / 2000, "2026-12", "2027-01")) else emptyArray()
+
+            engineOf(state = state, source = SequenceKeysSource(*documents), issuer = ScriptedIssuer(case.reply)).issueWith(Credential("code", "typed"))
+
+            assertEquals(case.name, case.remembered, "2026-12" in state.usedUps)
+            assertEquals(case.name, case.lapsed, state.lapsed)
+        }
+    }
+
+    @Test
+    fun `a typed code the month is used up for holds off no other credential`() = runTest {
+        val wallet = MemoryWallet()
+        val issuer = ScriptedIssuer(IssueReply.Refused("already_issued"), IssueReply.Signed(ByteArray(8)))
+        val engine = engineOf(wallet = wallet, issuer = issuer, entitlements = setOf(StaticEntitlement("play")))
+
+        engine.issueWith(Credential("code", "typed"))
+        engine.ensureIssued()
+
+        assertEquals(listOf("code", "play"), issuer.credentials)
+        assertEquals(4, wallet.freshCount("2026-12"))
+    }
+
+    @Test
     fun `too_early from one credential does not hide an activation code the issuer signs`() = runTest {
         val wallet = MemoryWallet()
         val state = MemoryState()

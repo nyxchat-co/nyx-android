@@ -21,6 +21,7 @@ import com.nyx.nyxchat.domain.repository.GroupRepository
 import com.nyx.nyxchat.domain.repository.WebSocketRepository
 import com.nyx.nyxchat.domain.websocket.model.AckResult
 import com.nyx.nyxchat.domain.websocket.model.NackCode
+import com.nyx.nyxchat.domain.whistle.MailboxHold
 import com.nyx.nyxchat.routed
 import com.nyx.nyxchat.util.MainDispatcherRule
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -85,6 +86,7 @@ class MessageRepositoryImplWhistleTest {
         pay: com.nyx.nyxchat.domain.pay.PayFunding,
         devices: com.nyx.nyxchat.domain.devices.PeerDevices = com.nyx.nyxchat.domain.devices.PeerDevices.None,
         sync: com.nyx.nyxchat.domain.sync.SentSync = com.nyx.nyxchat.domain.sync.SentSync.None,
+        mailboxes: MailboxHold = MailboxHold.None,
     ) = MessageRepositoryImpl(
         messageDao = messageDao,
         conversationDao = conversationDao,
@@ -103,6 +105,7 @@ class MessageRepositoryImplWhistleTest {
         pay = pay,
         devices = devices,
         sync = dagger.Lazy { sync },
+        mailboxes = mailboxes,
     )
 
     @Before
@@ -268,6 +271,22 @@ class MessageRepositoryImplWhistleTest {
         assertEquals(0, settled)
         verify(messageDao, never()).transitionStatus(any(), any(), any())
         assertEquals(emptyList<Message>(), outbox)
+    }
+
+    @Test
+    fun `should settle a row left SENDING in a closed whistle, whose link will not come up again`() = runTest {
+        // Given - a DID no pass of the main connection writes from, and its thread closed
+        val repository = repositoryWith(com.nyx.nyxchat.domain.pay.PayFunding.None, mailboxes = MailboxHold { it == WHISTLE_DID })
+        whenever(conversationDao.getConversationById(CONVERSATION_ID)).thenReturn(entity(ConversationStatus.CLOSED))
+        whenever(messageDao.getStaleSendingMessages(any())).thenReturn(listOf(rowOf("left", 1L, MessageStatus.SENDING)))
+        whenever(messageDao.getMessagesWithStaleSendingRecipients(any())).thenReturn(emptyList())
+
+        // When
+        val settled = repository.failStaleSendingMessages(Long.MAX_VALUE)
+
+        // Then
+        assertEquals(1, settled)
+        verify(messageDao).transitionStatus(eq("left"), any(), eq(MessageStatus.FAILED.name))
     }
 
     @Test

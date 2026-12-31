@@ -602,6 +602,7 @@
     <string name="redeem_refused">유효하지 않은 활성화 코드입니다</string>
     <string name="redeem_unknown">서버에 연결할 수 없습니다. 활성화 코드는 저장되며 다시 시도합니다.</string>
     <string name="redeem_already_issued">이 활성화 코드는 이번 달에 이미 사용되었습니다. 다음 달을 위해 저장되어 있습니다.</string>
+    <string name="subscription_month_used_up">이번 달 활성화를 모두 사용했습니다. 채팅 시작, 그룹 만들기, 통화는 %1$s부터 다시 사용할 수 있습니다.</string>
     <string name="redeem_not_yet">아직 준비되지 않았습니다. Nyx가 이 활성화 코드를 자동으로 다시 시도합니다.</string>
     <string name="subscription_section">구독</string>
     <string name="subscription_failed">구매가 완료되지 않았습니다. 다시 시도하세요.</string>
@@ -610,7 +611,6 @@
     <string name="subscription_plan">요금제</string>
     <string name="subscription_plan_free">무료</string>
     <string name="subscription_plan_solo">개인</string>
-    <string name="subscription_plan_lifetime">평생</string>
     <string name="subscription_plan_family">가족</string>
     <string name="subscription_paid_by_code">활성화 코드</string>
     <string name="subscription_plan_trial">무료 한 달</string>

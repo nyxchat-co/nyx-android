@@ -1,16 +1,33 @@
 package com.nyx.nyxchat.data.backup
 
+import com.nyx.nyxchat.data.attachments.transfer.NoOutgoingAttachments
 import com.nyx.nyxchat.data.attachments.transfer.testReceivedMessage
+import com.nyx.nyxchat.data.attachments.transfer.transactionRunner
+import com.nyx.nyxchat.data.devices.RoomDeviceBook
+import com.nyx.nyxchat.data.repository.MessageRepositoryImpl
+import com.nyx.nyxchat.data.whistle.NoWhistleWire
 import com.nyx.nyxchat.domain.backup.BackupFailure
 import com.nyx.nyxchat.domain.backup.BackupKeySource
+import com.nyx.nyxchat.domain.backup.BackupWorkHold
+import com.nyx.nyxchat.domain.chat.usecase.MarkMessagesAsReadParams
+import com.nyx.nyxchat.domain.chat.usecase.MarkMessagesAsReadUseCase
+import com.nyx.nyxchat.domain.devices.FakeHistoryArrival
+import com.nyx.nyxchat.domain.devices.HistoryArrival
+import com.nyx.nyxchat.domain.devices.OwedHistory
+import com.nyx.nyxchat.domain.devices.routesAt
 import com.nyx.nyxchat.domain.model.MessageStatus
 import com.nyx.nyxchat.domain.sync.SyncItem
 import com.nyx.nyxchat.domain.sync.SyncWire
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.yield
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -21,8 +38,10 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
+import org.mockito.kotlin.mock
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
@@ -146,6 +165,66 @@ class HistoryFilingTest {
     }
 
     @Test
+    fun `a chat stops counting unread messages the history did not bring`() = runTest {
+        linked.raw().execSQL("UPDATE conversations SET unread_count = 3")
+        main.received("r1", "message", at = 1, status = MessageStatus.DELIVERED)
+        main.received("r2", "text of ours", at = 2, from = Seed.ME, fromSync = true, status = MessageStatus.DELIVERED)
+        main.received("r4", "photo of ours", at = 4, from = Seed.ME, status = MessageStatus.SENT)
+        main.received("r3", "disappearing", at = 3, status = MessageStatus.DELIVERED)
+        main.raw().execSQL("UPDATE messages SET ttl_secs = 60 WHERE wire_id = 'r3'")
+
+        hand()
+
+        assertEquals(1L, linked.dump("conversations").single()["unread_count"])
+    }
+
+    @Test
+    fun `a chat read before the history came keeps the unread messages the history brings`() = runTest {
+        for (n in 1..3) main.received("r$n", "message $n", at = n.toLong(), status = MessageStatus.DELIVERED)
+        main.raw().execSQL("UPDATE conversations SET unread_count = 3")
+        main.prefs.current = BackupPrefs(strings = mapOf("display_name" to "Ana"))
+        val joined = BackupKit(folder.newFolder("joined"))
+        try {
+            val snapshot = ByteArrayOutputStream()
+            BackupArchiveImpl(main.exporter(), main.importer()).createLink(snapshot, key) {}
+            BackupArchiveImpl(joined.exporter(), joined.importer()).restoreLink(BackupKit.streamOf(snapshot.toByteArray()), key) {}
+            joined.setupComplete = true
+            joined.put("own_devices", "id" to "d1", "name" to "Phone", "platform" to "android", "main" to true, "link_our_did" to "did:peer:l1", "link_peer_did" to "did:peer:l2")
+            assertEquals(3L to 0L, joined.unread() to joined.count("messages"))
+            val arrival = FakeHistoryArrival()
+            val read = MarkMessagesAsReadUseCase(joined.messages(arrival))
+
+            read(MarkMessagesAsReadParams(CHAT, emptyList()))
+            joined.received("r4", "live", at = 4, status = MessageStatus.DELIVERED)
+            joined.database.conversationDao().incrementUnreadCount(CHAT, false)
+            repeat(2) { read(MarkMessagesAsReadParams(CHAT, listOf("here-r4"))) }
+            joined.importer().file(BackupKit.streamOf(archive()))
+            arrival.markArrived()
+
+            val statuses = joined.dump("messages").associate { it["wire_id"] to it["status"] }
+            assertEquals(mapOf("r1" to "DELIVERED", "r2" to "DELIVERED", "r3" to "DELIVERED", "r4" to "READ"), statuses)
+            assertEquals(3L, joined.unread())
+            read(MarkMessagesAsReadParams(CHAT, joined.ids().map { it as String }))
+            assertEquals(0L, joined.unread())
+        } finally {
+            joined.close()
+        }
+    }
+
+    private fun BackupKit.unread() = dump("conversations").single()["unread_count"]
+
+    private fun BackupKit.messages(arrival: HistoryArrival): MessageRepositoryImpl {
+        val devices = RoomDeviceBook(database.deviceDao(), database.transactionRunner())
+        val owed = OwedHistory(mock(), mock(), { devices }, { userRepository }, { arrival }, { mock() }, { routesAt() }, { emptyFlow() }, { 0L }, BackupWorkHold(), CoroutineScope(Dispatchers.Unconfined))
+        return MessageRepositoryImpl(
+            messageDao = database.messageDao(), conversationDao = database.conversationDao(), groupMemberDao = mock(), groupInviteDao = mock(),
+            groupRosterOutboxDao = mock(), contactDao = mock(), naviaManager = mock(), webSocketRepository = mock(), groupRepository = mock(),
+            transaction = database.transactionRunner(), mediatorAuthAdvertiser = mock(), outgoingAttachments = NoOutgoingAttachments,
+            whistleWire = NoWhistleWire, chatDeleteOutboxDao = mock(), history = { owed },
+        )
+    }
+
+    @Test
     fun `this device never sends what the main device sent or still owes`() = runTest {
         main.sent("s1", "delivered", at = 1)
         main.sent("s2", "failed", at = 2, status = MessageStatus.FAILED)
@@ -198,6 +277,43 @@ class HistoryFilingTest {
         assertEquals(listOf("photo", "photo"), linked.contents())
         assertArrayEquals("photo r1".toByteArray(), linked.attachmentFiles()["r1.nyxb"])
         assertArrayEquals("photo r2".toByteArray(), linked.attachmentFiles()["r2.nyxb"])
+    }
+
+    @Test
+    fun `an erase that closes the database before the rows are in leaves no file`() = runTest {
+        main.photo("r1", at = 1)
+        var closed = false
+        val closing = object : BackupDatabase by linked.backupDatabase {
+            override suspend fun <T> transaction(block: suspend RawSql.() -> T): T {
+                closed = closed || linked.attachmentFiles().isNotEmpty()
+                if (closed) throw IllegalStateException("closed")
+                return linked.backupDatabase.transaction(block)
+            }
+        }
+
+        assertTrue(runCatching { hand(closing) }.isFailure)
+
+        assertTrue(closed)
+        assertEquals(emptySet<String>(), linked.attachmentFiles().keys)
+    }
+
+    @Test
+    fun `a run that is ended as its rows are committed keeps their files`() = runTest {
+        main.photo("r1", at = 1)
+        lateinit var run: Job
+        val ending = object : BackupDatabase by linked.backupDatabase {
+            override suspend fun <T> transaction(block: suspend RawSql.() -> T): T = linked.backupDatabase.transaction(block).also {
+                if (linked.count("messages") > 0) run.cancel()
+                yield()
+            }
+        }
+
+        run = launch { hand(ending) }
+        run.join()
+
+        assertTrue(run.isCancelled)
+        assertEquals(listOf("photo"), linked.contents())
+        assertEquals(setOf("r1.nyxb"), linked.attachmentFiles().keys)
     }
 
     @Test

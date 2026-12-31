@@ -24,8 +24,11 @@ Anything queued while a link is up waits for the next of these. No timer sends i
 wait is added: the sweep already spreads the links.
 
 Links that were kept waiting must not all dial in the second Tor or the network returns. The sweep and the catch-up after a
-hit take no turn while Tor is down, a dial of theirs that does not come up is given up, and a link that waited for Tor takes
-a gap of its own of 2 to 30 s after it, unless its chat is on screen or a call holds it.
+hit take no turn while Tor is down, a dial of theirs that does not come up is given up, and links that waited for Tor, a
+whistle thread's too, take gaps of 2 to 30 s after it in one line, each beginning when the one before has ended. A link whose
+chat is on screen or that a call holds does not wait. A dial that is given up leaves what the link owes, such as a send of
+the person's. A request or a send that the background cut off asks for no dial at the return, when the main account connects:
+what it was for waits for the link's next authentication.
 
 A session that arrives on a mailbox is served whether or not the main socket is connected: an account whose DIDs are all
 mailboxes has none.
@@ -68,9 +71,19 @@ is the exception: it leaves only on a link-up of the pair that the sweep itself 
 behind a frame or the mint. A
 note to self that goes to several devices writes the first pair at once and each further one after a gap.
 
-A linked device asks its main device for the message history by itself until it has it. At Maximum that ask only waits in the queue
-for the pair's own turn, and none follows an unlock or a change of the network. It dials only while the person waits for the history
-on the setup screen, or taps the strip above the chats.
+A chat made on the main device goes to the linked devices as a `contact` item. Below Maximum it leaves by itself two seconds later.
+At Maximum it is only queued then: a frame on the link pair right after a new mailbox, or behind the first message in it, would tie
+the account's devices to that chat. It waits for the pair's own turn like every item above, and until it came a message sent in that
+chat waits here too.
+A chat that ends before the other person answered has no mailbox to a linked device, so the `chat-delete` for it goes on the link
+pair, at that pair's turns too.
+
+A linked device at Standard asks its main device for the message history by itself until it has it. With all chats over Tor it neither
+asks nor opens a connection on the local network by itself, where the transfer would show that the two devices belong together: a try
+starts only when the setup screen that waits for the history comes to the front, or when the person asks for it over the chats. A
+device that 1.0 linked never asks: it gets the history by being unlinked and linked again. Each act is good for one try: it waits 20
+seconds for the answer, dials only within the two minutes a code lives, time asleep counted, and ends when this device moves to
+another network. A raise of the level ends a try that runs.
 
 ### The price
 
@@ -103,6 +116,45 @@ The first chat on a mailbox goes at once and each further one 2 to 30 s after th
 suspension do not end together. Chats of the main account go together; when the act has one of them, every mailbox waits a
 gap. Scheduled messages that fall due together in several chats are spread the same way, and the alarm is armed for the rest
 in case the process ends.
+
+## Attachments
+
+The blobs of a mailbox chat are asked for on that mailbox's link ([attachments.md](attachments.md)). At Maximum they move in
+turns, one chat at a time:
+
+- what the person just did in one chat goes at once and may dial its link: a send there until it has left, and a tap on an
+  item. Nothing else that is queued goes with it;
+- everything else waits its turn: a share or a forward to several chats, a scheduled message, what is sent again after a
+  reconnect, and what is left after a PIN, a foregrounding, a mailbox that authenticated or a retry;
+- a turn starts only for a chat with something ready for the network, a gap of 2 to 30 s after the one before ended. A
+  message that waits only for the other side, for the keys of a session or for an invitee, starts none. The turn dials that
+  chat's mailbox, waiting at most 90 s, then runs the upload and the tapped downloads to their end, and brings the link up
+  again if it closed under them. Preparation uses no network and waits for no turn;
+- after a turn that failed, or whose mailbox did not come up, the whole line stands still for a time drawn at random between
+  30 and 120 s, doubling with each further failure up to 5 to 10 min, until a turn moves something. The chat of that turn
+  comes again after a wait drawn from one that doubles from 30 s to 5 min, or when its mailbox authenticates;
+- a mailbox chat's turn also waits while the main account still has attachments to send, up to a time drawn between 5 and
+  10 minutes, and then one gap more, so the two halves of one act do not go side by side. An upload of the main account that
+  has just ended, and Tor becoming ready, when the main account connects, are each followed by a gap too;
+- a connection of the main account starts none of them;
+- an automatic download takes no turn and never dials. It starts when its message arrives on the mailbox or when the
+  mailbox authenticates, and at no connection of the main account, foregrounding or change of network. It runs on its own
+  chat's link while that link is up, one at a time for each chat. While the link stays up, one that was cut goes on when the
+  app is back, and one whose tries failed is tried again after a wait drawn from one that doubles from 1 min to 15 min.
+
+What stays: a turn that ended well is followed by the next one 2 to 30 s later, so a mediator can still see that such
+accounts tend to follow one another.
+
+Below Maximum a mailbox chat's transfers run at once, as the main account's do.
+
+What is left waits for its mailbox, which the sweep brings: a message still not sent counts as owed, and so does a download
+that was started and has not finished, once the mailbox has not authenticated for 5 minutes, unless it waits for an unmetered
+network.
+
+A whistle thread's account is taken in turn in the same way, at every level. Its turn may dial its link, since no sweep
+would. The deletes of its fetched blobs take turns of the same line: the turn brings the link up and asks once it is
+authenticated. An account whose link is up is asked before any turn and waits for no other account's answer, a report of a
+fetched item asks its own account alone, and what is being asked ends when the app leaves the foreground.
 
 ## What an act that could not go does
 
@@ -183,7 +235,8 @@ A mailbox that comes up settles its own messages only: those of other chats keep
 ## Copies queued for other devices
 
 A queued copy of a message goes with the message: deleted, expired, cleared, or a view once that was used up. An edit
-rewrites the text of the queued copies of its message. A copy, and the state of a chat that no longer exists, is dropped
+rewrites the text of the queued copies of its message. Both take the copies of the message's own author only: an id is its
+sender's choice, so another member may have sent one with the same. A copy, and the state of a chat that no longer exists, is dropped
 after 30 days.
 
 A linked device whose DID in a chat is not yet named by our signed list gets the chat's messages from the main device,

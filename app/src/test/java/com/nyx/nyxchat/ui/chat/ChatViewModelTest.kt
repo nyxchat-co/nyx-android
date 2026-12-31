@@ -128,6 +128,7 @@ import org.mockito.MockitoAnnotations
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.argumentCaptor
+import org.mockito.kotlin.clearInvocations
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.eq
@@ -3566,6 +3567,31 @@ class ChatViewModelTest {
     fun `a window that is all read with nothing unread marks nothing`() = runTest {
         givenHistory(history(500).map { it.copy(status = MessageStatus.READ) })
         whenever(getConversationByIdUseCase(conversationId)).thenReturn(flowOf(didConversation().copy(unreadCount = 0)))
+        createViewModel()
+
+        advanceUntilIdle()
+
+        verifyNoInteractions(markMessagesAsReadUseCase)
+    }
+
+    @Test
+    fun `a count with no unread message behind it is counted again, and nothing is reported as read`() = runTest {
+        for (messages in listOf(history(20).map { it.copy(status = MessageStatus.READ) }, emptyList())) {
+            clearInvocations(markMessagesAsReadUseCase)
+            givenHistory(messages)
+            whenever(getConversationByIdUseCase(conversationId)).thenReturn(flowOf(didConversation().copy(unreadCount = 3)))
+            createViewModel()
+
+            advanceUntilIdle()
+
+            verify(markMessagesAsReadUseCase).invoke(MarkMessagesAsReadParams(conversationId, emptyList(), wholeConversation = false))
+        }
+    }
+
+    @Test
+    fun `a chat marked unread by hand that is empty here is not reported as read`() = runTest {
+        givenHistory(emptyList())
+        whenever(getConversationByIdUseCase(conversationId)).thenReturn(flowOf(didConversation().copy(markedUnread = true)))
         createViewModel()
 
         advanceUntilIdle()

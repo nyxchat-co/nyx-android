@@ -59,7 +59,7 @@ class IncomingAttachmentRepositoryImpl internal constructor(
     private val attachmentDao: AttachmentDao,
     private val transaction: DatabaseTransactionRunner,
     private val codec: AttachmentDescriptorCodec,
-    private val onFetched: () -> Unit,
+    private val onFetched: (String) -> Unit,
 ) : IncomingAttachmentRepository {
 
     @Inject
@@ -70,7 +70,7 @@ class IncomingAttachmentRepositoryImpl internal constructor(
         transaction: DatabaseTransactionRunner,
         codec: AttachmentDescriptorCodec,
         blobDeletes: Lazy<WhistleBlobDeletes>,
-    ) : this(messageDao, conversationDao, attachmentDao, transaction, codec, { blobDeletes.get().wake() })
+    ) : this(messageDao, conversationDao, attachmentDao, transaction, codec, { blobDeletes.get().fetched(it) })
 
     override suspend fun storeDescriptor(
         conversation: Conversation,
@@ -132,6 +132,7 @@ class IncomingAttachmentRepositoryImpl internal constructor(
             if (messageDao.findBySenderAndWireId(senderDid, wireId) != null) return@transaction DescriptorStoreResult.DUPLICATE
             if (messageDao.isTombstoned(senderDid, wireId, now)) return@transaction DescriptorStoreResult.TOMBSTONED
             messageDao.insertNewMessage(message)
+            if (ours) messageDao.markFromSync(senderDid, wireId)
             // What waited for the message, and the setting its timer teaches, in the same transaction
             MessageControlOps.applyParked(messageDao, message, now)
             descriptor.timer?.let { MessageControlOps.adoptTimer(messageDao, conversationDao, conversation.id, it, byDid = null, lineAt = receivedAt - 1) }
@@ -153,7 +154,7 @@ class IncomingAttachmentRepositoryImpl internal constructor(
             moved += changed
             if (changed > 0 && state == PeerFetchState.FETCHED) fetched = true
         }
-        if (fetched) onFetched()
+        if (fetched) onFetched(messageId)
         return moved
     }
 

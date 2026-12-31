@@ -603,6 +603,7 @@
     <string name="redeem_refused">Этот код активации недействителен</string>
     <string name="redeem_unknown">Сервер недоступен. Код активации сохранён, попытка повторится.</string>
     <string name="redeem_already_issued">Этот код активации уже использован за этот месяц. Он сохранён для следующего.</string>
+    <string name="subscription_month_used_up">Активации за этот месяц израсходованы. Начинать чаты, создавать группы и звонить снова можно с %1$s.</string>
     <string name="redeem_not_yet">Пока не готово. Nyx сам повторит попытку с этим кодом активации.</string>
     <string name="subscription_section">Подписка</string>
     <string name="subscription_failed">Покупка не состоялась. Попробуйте ещё раз.</string>
@@ -611,7 +612,6 @@
     <string name="subscription_plan">Тариф</string>
     <string name="subscription_plan_free">Бесплатно</string>
     <string name="subscription_plan_solo">Личный</string>
-    <string name="subscription_plan_lifetime">Пожизненный</string>
     <string name="subscription_plan_family">Семья</string>
     <string name="subscription_paid_by_code">Код активации</string>
     <string name="subscription_plan_trial">Бесплатный месяц</string>

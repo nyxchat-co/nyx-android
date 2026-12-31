@@ -32,6 +32,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -79,8 +80,11 @@ class CallSignalSender @Inject constructor(
      * Sends [signal] to the devices of the peer it is for (protocol 10.4): an offer, and whatever else is sent before a device has
      * answered, to every one of them; once a device is settled with, to it alone. The outcome is that of the first device that took it,
      * or of the first that did not when none did.
+     *
+     * [mayBeOut] is told true just before a request is written and false once it is known not to have been taken, so that
+     * a caller which cuts the send knows whether the signal may be with the relay.
      */
-    suspend fun send(peer: CallPeer, signal: CallSignal): RelayOutcome {
+    suspend fun send(peer: CallPeer, signal: CallSignal, mayBeOut: (Boolean) -> Unit = {}): RelayOutcome {
         val encoded = codec.encode(signal) as? CallSignalEncodeResult.Encoded ?: return RelayOutcome.Failed(CallFailure.MEDIA, mayHaveBeenQueued = false)
         if (signal is CallSignal.Offer) routes.placed(signal.callId)
         val from = try {
@@ -100,7 +104,17 @@ class CallSignalSender @Inject constructor(
                 return RelayOutcome.Failed(if (own.noToken) CallFailure.NEEDS_SUBSCRIPTION else CallFailure.UNAVAILABLE, mayHaveBeenQueued = false)
             }
         }
-        val outcomes = coroutineScope { targets.map { target -> async { sendTo(peer, signal, encoded, from, target) } }.awaitAll() }
+        val out = ConcurrentHashMap.newKeySet<String>()
+        val outcomes = coroutineScope {
+            targets.map { target ->
+                async {
+                    sendTo(peer, signal, encoded, from, target) { isOut ->
+                        if (isOut) out.add(target) else out.remove(target)
+                        mayBeOut(out.isNotEmpty())
+                    }
+                }
+            }.awaitAll()
+        }
         return outcomes.firstOrNull { it == RelayOutcome.Acked } ?: outcomes.first()
     }
 
@@ -190,7 +204,14 @@ class CallSignalSender @Inject constructor(
         return if (signal is CallSignal.End && signal.reason == CallEndReason.ELSEWHERE) reachable - settled else listOf(settled)
     }
 
-    private suspend fun sendTo(peer: CallPeer, signal: CallSignal, encoded: CallSignalEncodeResult.Encoded, from: String, target: String): RelayOutcome {
+    private suspend fun sendTo(
+        peer: CallPeer,
+        signal: CallSignal,
+        encoded: CallSignalEncodeResult.Encoded,
+        from: String,
+        target: String,
+        mayBeOut: (Boolean) -> Unit,
+    ): RelayOutcome {
         val inner = JSONObject().put("id", UUID.randomUUID().toString()).put("type", encoded.type).put("body", encoded.body)
         val mailbox = mailboxes.get().takeIf { it.owns(peer.ourDid) }
         val jwe = try {
@@ -223,8 +244,6 @@ class CallSignalSender @Inject constructor(
             signal is CallSignal.End && routes.isPlaced(signal.callId) && target != routes.settledWith(signal.callId) -> "cancel"
             else -> null
         }
-        // A locked phone holds no key to decline with, so an offer on the main socket asks to be told of a dismiss instead
-        val dismissible = signal is CallSignal.Offer && mailbox == null
         val members = {
             JSONObject()
                 .put("next", target)
@@ -232,7 +251,6 @@ class CallSignalSender @Inject constructor(
                 .put("ttl_s", CallConstants.relayTtlSeconds(signal))
                 .put("json", JSONObject(jwe.toString()))
                 .also { wake?.let { kind -> it.put("wake", JSONObject().put("kind", kind)) } }
-                .also { if (dismissible) it.put("dismiss", true) }
         }
         var id = UUID.randomUUID().toString()
         var resent = false
@@ -244,12 +262,15 @@ class CallSignalSender @Inject constructor(
                 // A call from a mailbox DID signals on that mailbox's own link: its main socket is never asked
                 val result = if (mailbox != null) {
                     mailbox.dial(peer.ourDid)
+                    mayBeOut(true)
                     mailbox.request(peer.ourDid, CallControlTypes.CALL_RELAY, setOf(MediatorFeature.CALL), members(), AppConstants.Mediator.CONTROL_REPLY_TIMEOUT_MS).result
                 } else {
-                    // Known before the write, as the dismiss can come before the ACK
-                    if (dismissible) control.connectionId?.let { routes.offerRelayed(id, signal.callId, it) }
+                    mayBeOut(true)
                     control.request(CallControlTypes.CALL_RELAY, setOf(MediatorFeature.CALL), members(), id = id)
                 }
+                // Refused or never written: out only if an earlier attempt may be
+                val notTaken = result is ControlResult.NotSent || (result is ControlResult.Nacked && result.code != NackCode.REPLAYED)
+                if (notTaken) mayBeOut(mayHaveBeenQueued)
                 when (result) {
                     ControlResult.Acked -> return@withTimeoutOrNull RelayOutcome.Acked
                     is ControlResult.Nacked -> when (result.code) {

@@ -3,6 +3,7 @@ package com.nyx.nyxchat.ui.window.settings
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
@@ -10,18 +11,24 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.runComposeUiTest
+import com.nyx.nyxchat.R
 import com.nyx.nyxchat.domain.attachment.model.MediaQuality
 import com.nyx.nyxchat.domain.auth.usecase.ValidatePinUseCase
 import com.nyx.nyxchat.domain.devices.DeviceLeaver
+import com.nyx.nyxchat.domain.devices.HistoryState
 import com.nyx.nyxchat.domain.devices.LeftNotice
+import com.nyx.nyxchat.domain.devices.OwedHistory
 import com.nyx.nyxchat.domain.tor.model.PrivacyLevel
 import com.nyx.nyxchat.ui.Destinations
+import com.nyx.nyxchat.ui.chats.HistoryBanner
+import com.nyx.nyxchat.ui.chats.HistoryBannerViewModel
 import com.nyx.nyxchat.ui.duress.DuressPinUiState
 import com.nyx.nyxchat.ui.duress.DuressPinViewModel
 import com.nyx.nyxchat.ui.hidden.HiddenCodeUiState
@@ -213,15 +220,41 @@ class SettingsPanesTest {
         }
     }
 
+    private fun unlink(leaver: DeviceLeaver = mock()) = UnlinkDeviceViewModel(
+        leaver = Lazy { leaver },
+        left = LeftNotice.None,
+        pinStepUp = PinStepUp(mock { onBlocking { invoke(any()) } doReturn ValidatePinUseCase.Result.Success }),
+        appScope = CoroutineScope(Dispatchers.Main),
+    )
+
+    private fun history(at: HistoryState) = HistoryBannerViewModel(mock<OwedHistory> { on { state } doReturn MutableStateFlow(at) })
+
+    @Test
+    fun `the strip over the chats is there only while the history is owed, and says why it does not come`() {
+        for ((at, says) in listOf(
+            HistoryState.SETTLED to null,
+            HistoryState.WAITING to "waiting",
+            HistoryState.FAILED to "waiting",
+            HistoryState.ON_TAP to "on tap",
+            HistoryState.ASKING to "asking",
+            HistoryState.NO_SPACE to "no space",
+        )) {
+            val texts = mapOf("waiting" to R.string.desktop_history_banner, "on tap" to R.string.desktop_history_on_tap, "asking" to R.string.desktop_history_waiting, "no space" to R.string.desktop_setup_no_space)
+            var shown = emptyMap<String, String>()
+
+            window({
+                shown = texts.mapValues { stringResource(it.value) }
+                HistoryBanner(history(at), waiting = texts.getValue("waiting"), onTap = texts.getValue("on tap"), asking = texts.getValue("asking"), noSpace = texts.getValue("no space"))
+            }) {
+                for ((name, text) in shown) onAllNodesWithText(text).assertCountEquals(if (name == says) 1 else 0)
+            }
+        }
+    }
+
     @Test
     fun `unlinking asks for the PIN and then whether to unlink`() {
         val leaver = mock<DeviceLeaver>()
-        val unlink = UnlinkDeviceViewModel(
-            leaver = Lazy { leaver },
-            left = LeftNotice.None,
-            pinStepUp = PinStepUp(mock { onBlocking { invoke(any()) } doReturn ValidatePinUseCase.Result.Success }),
-            appScope = CoroutineScope(Dispatchers.Main),
-        )
+        val unlink = unlink(leaver)
 
         window({ ComputerPage(unlink, back = null) }) {
             onNodeWithText("Unlink this computer").performClick()

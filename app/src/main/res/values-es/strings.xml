@@ -602,6 +602,7 @@
     <string name="redeem_refused">Este código de activación no es válido</string>
     <string name="redeem_unknown">No se pudo contactar con el servidor. El código de activación se conserva y se volverá a intentar.</string>
     <string name="redeem_already_issued">Este código de activación ya se usó este mes. Queda guardado para el siguiente.</string>
+    <string name="subscription_month_used_up">Se han agotado las activaciones de este mes. Iniciar chats, crear grupos y llamar vuelve a funcionar a partir del %1$s.</string>
     <string name="redeem_not_yet">Aún no está listo. Nyx volverá a probar este código de activación por su cuenta.</string>
     <string name="subscription_section">Suscripción</string>
     <string name="subscription_failed">La compra no se completó. Inténtalo de nuevo.</string>
@@ -610,7 +611,6 @@
     <string name="subscription_plan">Plan</string>
     <string name="subscription_plan_free">Gratis</string>
     <string name="subscription_plan_solo">Personal</string>
-    <string name="subscription_plan_lifetime">De por vida</string>
     <string name="subscription_plan_family">Familia</string>
     <string name="subscription_paid_by_code">Código de activación</string>
     <string name="subscription_plan_trial">Mes gratis</string>

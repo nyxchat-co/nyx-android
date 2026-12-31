@@ -48,6 +48,7 @@ import com.nyx.nyxchat.domain.devices.SignedList
 import com.nyx.nyxchat.domain.devices.SnapshotChunker
 import com.nyx.nyxchat.domain.devices.SyncQueue
 import com.nyx.nyxchat.domain.devices.UnfinishedJoin
+import com.nyx.nyxchat.domain.devices.routesAt
 import com.nyx.nyxchat.domain.model.InviteKeys
 import com.nyx.nyxchat.domain.model.PeerBundle
 import com.nyx.nyxchat.domain.onboarding.model.StartDestination
@@ -142,8 +143,6 @@ class JoinKillTest(private val kill: Kill, private val found: Found) {
         val store = RuntimeEnvironment.getApplication().getSharedPreferences("join-kill", Context.MODE_PRIVATE).asKeyValueStore()
         store.edit().clear().commit()
         preferences = UserPreferences(store)
-        // An account this install had before
-        StoredHistoryArrival(preferences).markArrived()
     }
 
     @After
@@ -222,6 +221,8 @@ class JoinKillTest(private val kill: Kill, private val found: Found) {
 
             override suspend fun queueForPerson(ownDeviceId: String, items: List<SyncItem>, onQueued: () -> Unit) = queueFor(ownDeviceId, items)
 
+            override suspend fun snapshotBegins(ownDeviceId: String) = Unit
+
             override suspend fun nothingOwedTo(ownDeviceId: String) = true
 
             override suspend fun owedTo(ownDeviceId: String) = 0
@@ -283,13 +284,13 @@ class JoinKillTest(private val kill: Kill, private val found: Found) {
         }
         private val arrival = StoredHistoryArrival(preferences)
         private val fetch: FetchHistoryUseCase = mock {
-            onBlocking { invoke(any(), any(), any()) } doSuspendableAnswer {
+            onBlocking { invoke(any(), any(), any(), any()) } doSuspendableAnswer {
                 reach(Kill.HISTORY)
                 arrival.markArrived()
                 FetchHistoryUseCase.Outcome.Done
             }
         }
-        private val history = OwedHistory(auth, progress, { book }, { disk.userRepository }, { arrival }, { fetch }, { emptyFlow() }, BackupWorkHold(), scope)
+        private val history = OwedHistory(auth, progress, { book }, { disk.userRepository }, { arrival }, { fetch }, { routesAt() }, { emptyFlow() }, { 0L }, BackupWorkHold(), scope)
 
         /** The stage after the join; what is left of it goes on in every open session. */
         suspend fun bringHistory() {
@@ -317,7 +318,7 @@ class JoinKillTest(private val kill: Kill, private val found: Found) {
                 join.onSnapshot(chunk)
                 if (index == 1) reach(Kill.CHUNK)
             }
-            while (book.thisDeviceRoots().size < 2) {
+            while (book.thisDeviceRoots().isEmpty()) {
                 check(progress.step.value != JoinStep.FAILED) { "The snapshot was not filed" }
                 delay(POLL_MS)
             }
@@ -362,9 +363,9 @@ class JoinKillTest(private val kill: Kill, private val found: Found) {
                 assertEquals(MAIN_LINK, restarted.book.ownDevices().single().linkPeerDid)
                 assertEquals(2L, disk.count("conversations"))
                 assertEquals("what came ahead of the account stands", PrivacyLevel.STANDARD, restarted.mainLevel.level)
-                assertFalse("the history is still owed", StoredHistoryArrival(preferences).arrived)
+                assertTrue(StoredHistoryArrival(preferences).owed)
                 restarted.bringHistory()
-                assertTrue(StoredHistoryArrival(preferences).arrived)
+                assertFalse(StoredHistoryArrival(preferences).owed)
                 return@withTimeout
             }
             assertEquals("no chat of the account is left", 0L, disk.count("conversations"))

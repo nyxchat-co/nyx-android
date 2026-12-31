@@ -116,6 +116,9 @@ internal fun SubscriptionSection(navigationHandler: NavigationHandler?, modifier
         if (status.showsBanner) {
             Text(text = stringResource(if (status.plan == Plan.TRIAL) R.string.subscription_trial_ended_banner else R.string.subscription_ended_banner), color = MaterialTheme.colorScheme.onBackground, style = MaterialTheme.typography.bodyMedium)
         }
+        status.monthUsedUpUntil?.let {
+            Text(text = stringResource(R.string.subscription_month_used_up, formatDay(it, locale)), color = MaterialTheme.colorScheme.onBackground, style = MaterialTheme.typography.bodyMedium)
+        }
         SettingsSection(title = stringResource(R.string.subscription_section)) {
             FactRow(
                 label = stringResource(R.string.subscription_plan),
@@ -276,7 +279,6 @@ private fun FactRow(label: String, value: String, supportingText: String? = null
 internal fun planName(status: SubscriptionStatus): Int = when {
     status.trialStarting -> R.string.subscription_plan_trial
     status.planIsFree -> R.string.subscription_plan_free
-    status.plan == Plan.LIFETIME -> R.string.subscription_plan_lifetime
     status.plan == Plan.TRIAL -> R.string.subscription_plan_trial
     status.plan == Plan.FAMILY || status.plan == Plan.FAMILY_MEMBER -> R.string.subscription_plan_family
     else -> R.string.subscription_plan_solo

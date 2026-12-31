@@ -17,7 +17,8 @@ import com.nyx.nyxchat.domain.sync.SyncWire
  *  - a send of the main device that failed, and a copy it still owes somebody, stay the main device's to repeat;
  *  - a line about the chat that both devices wrote for one event is kept once.
  *
- * It runs inside the caller's transaction and leaves the conversations alone, their unread counts included.
+ * It runs inside the caller's transaction and leaves the conversations alone, but for an unread count above what is held in the end:
+ * the count came with the link, and the history leaves out a disappearing message and one that was deleted since.
  */
 internal class HistoryFiling private constructor(
     private val db: RawSql,
@@ -54,6 +55,7 @@ internal class HistoryFiling private constructor(
     suspend fun settle(files: Set<String>) {
         dropLinesHeldTwice()
         readWhatWasRead()
+        countWhatIsHeld()
         settleItems(files)
     }
 
@@ -136,13 +138,18 @@ internal class HistoryFiling private constructor(
     private suspend fun readWhatWasRead() {
         for (chat in heldBefore.keys) {
             val beyond = db.query(
-                "SELECT id FROM messages WHERE conversation_id = ?1 AND status <> 'READ' AND wire_id <> id AND from_sync = 0 AND type <> 'SYSTEM' " +
+                "SELECT id FROM messages WHERE conversation_id = ?1 AND $UNREAD " +
                     "ORDER BY timestamp DESC, id DESC LIMIT -1 OFFSET (SELECT unread_count FROM conversations WHERE id = ?1)",
                 listOf(chat),
             ) { c -> ArrayList<String>().apply { while (c.next()) add(c.text(0)) } }
             for (id in beyond) if (id in takenMessages) db.execute("UPDATE messages SET status = 'READ' WHERE id = ?", listOf(id))
         }
     }
+
+    private suspend fun countWhatIsHeld() = db.execute(
+        "UPDATE conversations SET unread_count = (SELECT COUNT(*) FROM messages WHERE conversation_id = conversations.id AND $UNREAD) " +
+            "WHERE unread_count > (SELECT COUNT(*) FROM messages WHERE conversation_id = conversations.id AND $UNREAD)",
+    )
 
     /** An item whose file did not come is fetched again, or ends as expired when it has no blob to fetch. */
     private suspend fun settleItems(files: Set<String>) {
@@ -171,6 +178,9 @@ internal class HistoryFiling private constructor(
 
         /** The mediator holds a frame for its devices for less than this, so two lines further apart are not of one event. */
         private const val SAME_EVENT_MS = MessageControlOps.TOMBSTONE_RETENTION_MS
+
+        /** A received message that was not read. None is ever SENT: that is one of ours from another device, which an attachment did not say in from_sync before. */
+        private const val UNREAD = "status NOT IN ('READ', 'SENT') AND wire_id <> id AND from_sync = 0 AND type <> 'SYSTEM'"
 
         private val OWED_COPIES = setOf(MessageRecipientStatus.SENDING.name, MessageRecipientStatus.FAILED.name, MessageRecipientStatus.AWAITING_SESSION.name)
 

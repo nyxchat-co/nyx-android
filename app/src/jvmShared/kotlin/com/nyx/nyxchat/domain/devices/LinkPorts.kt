@@ -101,17 +101,26 @@ interface LinkFrameHandler {
 }
 
 /**
- * Whether the message history of the main device has reached this linked one. Only its arrival is kept: a device that joined, or was
- * linked by an app that knew nothing of this, owes it across a restart with no record. A join that completes ([JoinMarker.finish]), a
- * sign-out and a wipe forget it.
+ * Whether this linked device still has to get the message history of its main device. Only a join that completes ([JoinMarker.finish])
+ * makes it owed, and a sign-out and a wipe forget all of it. A device that 1.0 linked never owes it: that app left no trace of a history it
+ * fetched, nor of our own messages in a chat that was cleared, which would come back. It gets the history by being linked again.
  */
 interface HistoryArrival {
-    val arrived: Boolean
+    val owed: Boolean
 
     /** The ask for it that has no answer yet, which may come after a restart; null when none is out. */
     var ask: HistoryAsk?
 
     fun markArrived()
+}
+
+/** Whether this linked device still waits for the message history of its main device. The unread counts it got with the chats count messages it does not hold until then. */
+fun interface HistoryDebt {
+    suspend fun isOwed(): Boolean
+
+    companion object {
+        val None = HistoryDebt { false }
+    }
 }
 
 /** An ask of this device for the history: the id its answer carries, and when it went, by our clock. */

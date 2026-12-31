@@ -13,9 +13,9 @@ import javax.inject.Singleton
 /**
  * The transfer job of API 26–33 (`docs/protocols/attachments.md`, "On the device"): expedited WorkManager work under the one
  * unique name [PlatformTransferScheduler.UNIQUE_WORK_NAME], with no input data and no tag of its
- * own, that prepares, uploads and then downloads what the user tapped, in the foreground as a
- * `dataSync` service. Its notification is "Preparing attachment" while it prepares, "Sending
- * attachment" while it uploads and "Downloading attachment" while it downloads.
+ * own, that uploads and then downloads what the user tapped, in the foreground as a `dataSync`
+ * service, while [PrepareService] prepares beside it. Its notification is "Sending attachment"
+ * while it uploads and "Downloading attachment" while it downloads.
  *
  * On API 31–33 the platform refuses a foreground start from the background
  * (`ForegroundServiceStartNotAllowedException`); the job then checkpoints, and the next
@@ -31,7 +31,7 @@ open class TransferWorker(
     params: WorkerParameters,
     private val transferJob: dagger.Lazy<TransferJob>,
     private val notifications: dagger.Lazy<TransferNotifications>,
-    private val phases: Set<TransferPhase> = setOf(TransferPhase.PREPARE, TransferPhase.UPLOAD, TransferPhase.DOWNLOAD),
+    private val phases: Set<TransferPhase> = setOf(TransferPhase.UPLOAD, TransferPhase.DOWNLOAD),
     private val firstPhase: TransferPhase = TransferPhase.UPLOAD,
 ) : CoroutineWorker(context, params) {
 

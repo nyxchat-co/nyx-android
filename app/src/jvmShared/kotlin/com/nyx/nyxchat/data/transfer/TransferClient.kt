@@ -14,7 +14,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.IOException
 import java.io.InputStream
+import java.net.ConnectException
 import java.net.InetSocketAddress
+import java.net.NoRouteToHostException
 import java.net.Socket
 import java.security.GeneralSecurityException
 import java.util.concurrent.TimeUnit
@@ -55,6 +57,8 @@ class TransferClient(
      * dial through a tunnel. Null for the transfer a person scans the code of.
      */
     private val networks: (() -> List<LocalNetwork>)? = null,
+    /** Test seam: where the sockets come from, so a test can have a dial refused by the system. */
+    private val sockets: () -> Socket = ::Socket,
 ) {
     private val _state = MutableStateFlow<TransferState>(TransferState.Idle)
     val state: StateFlow<TransferState> = _state
@@ -140,10 +144,14 @@ class TransferClient(
 
     private fun dial(payload: TransferQrPayload): Socket {
         val near = networks?.invoke()
+        var dialled = 0
+        var blocked = 0
+        var refused = 0
         for (endpoint in payload.addrs) {
             if (near != null && near.none { it.holds(endpoint.address) }) continue
-            val s = Socket()
+            val s = sockets()
             socket = s
+            dialled++
             // A cancel() before the socket was kept had no socket to close
             if (_state.value.isTerminal) {
                 runCatching { s.close() }
@@ -152,13 +160,24 @@ class TransferClient(
             try {
                 s.connect(InetSocketAddress(endpoint.address, endpoint.port), connectTimeoutMillis)
                 return s
-            } catch (_: IOException) {
+            } catch (e: IOException) {
                 runCatching { s.close() }
                 if (_state.value.isTerminal) throw TransferException(TransferFailure.Cancelled)
+                if (e is NoRouteToHostException) blocked++
+                if (e.isRefusal()) refused++
             }
         }
-        throw TransferException(TransferFailure.Unreachable)
+        val failure = when (dialled) {
+            0 -> TransferFailure.Unreachable
+            blocked -> TransferFailure.Blocked
+            refused -> TransferFailure.Refused
+            else -> TransferFailure.Unreachable
+        }
+        throw TransferException(failure)
     }
+
+    /** A [ConnectException] on a desktop is a refused connection; Android throws it for a network that cannot be reached too, and names the error. */
+    private fun IOException.isRefusal(): Boolean = this is ConnectException && (ERRNO.find(message.orEmpty())?.value ?: REFUSED) == REFUSED
 
     private fun awaitConfirmation(s: Socket, expectedTag: ByteArray, archiveKey: ByteArray) {
         try {
@@ -249,5 +268,8 @@ class TransferClient(
 
         /** The wait for the first archive byte, while the old phone is still exporting. */
         const val FIRST_BYTE_MILLIS = 120_000
+
+        private const val REFUSED = "ECONNREFUSED"
+        private val ERRNO = Regex("\\bE[A-Z]{3,}\\b")
     }
 }

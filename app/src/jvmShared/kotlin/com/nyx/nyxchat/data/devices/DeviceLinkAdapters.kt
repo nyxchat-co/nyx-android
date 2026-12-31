@@ -122,6 +122,8 @@ class OutboxSyncQueue @Inject constructor(private val outbox: SyncOutbox) : Sync
 
     override suspend fun queueForPerson(ownDeviceId: String, items: List<SyncItem>, onQueued: () -> Unit) = outbox.queueForByPerson(ownDeviceId, items, onQueued)
 
+    override suspend fun snapshotBegins(ownDeviceId: String) = outbox.snapshotBegins(ownDeviceId)
+
     override suspend fun nothingOwedTo(ownDeviceId: String) = outbox.nothingOwedTo(ownDeviceId)
 
     override suspend fun owedTo(ownDeviceId: String) = outbox.owedTo(ownDeviceId)

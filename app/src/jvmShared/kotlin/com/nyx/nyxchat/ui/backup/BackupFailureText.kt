@@ -22,7 +22,7 @@ fun TransferFailure.messageRes(): Int = when (this) {
     TransferFailure.InvalidQr -> R.string.transfer_error_invalid_qr
     TransferFailure.Expired -> R.string.transfer_error_expired
     TransferFailure.NoNetwork -> R.string.transfer_error_no_network
-    TransferFailure.Unreachable -> R.string.transfer_error_unreachable
+    TransferFailure.Unreachable, TransferFailure.Blocked, TransferFailure.Refused -> R.string.transfer_error_unreachable
     TransferFailure.AuthFailed -> R.string.transfer_error_auth_failed
     TransferFailure.SasRejected -> R.string.transfer_error_sas_rejected
     TransferFailure.Protocol -> R.string.transfer_error_protocol

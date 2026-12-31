@@ -603,6 +603,7 @@
     <string name="redeem_refused">Dieser Aktivierungscode ist ungültig</string>
     <string name="redeem_unknown">Server nicht erreichbar. Der Aktivierungscode bleibt gespeichert und wird erneut versucht.</string>
     <string name="redeem_already_issued">Dieser Aktivierungscode wurde für diesen Monat bereits verwendet. Er bleibt für den nächsten gespeichert.</string>
+    <string name="subscription_month_used_up">Die Aktivierungen für diesen Monat sind aufgebraucht. Chats starten, Gruppen erstellen und Anrufen geht wieder ab dem %1$s.</string>
     <string name="redeem_not_yet">Noch nicht bereit. Nyx versucht diesen Aktivierungscode von selbst erneut.</string>
     <string name="subscription_section">Abo</string>
     <string name="subscription_failed">Der Kauf ist nicht zustande gekommen. Versuche es erneut.</string>
@@ -611,7 +612,6 @@
     <string name="subscription_plan">Tarif</string>
     <string name="subscription_plan_free">Kostenlos</string>
     <string name="subscription_plan_solo">Persönlich</string>
-    <string name="subscription_plan_lifetime">Lebenslang</string>
     <string name="subscription_plan_family">Familie</string>
     <string name="subscription_paid_by_code">Aktivierungscode</string>
     <string name="subscription_plan_trial">Gratismonat</string>

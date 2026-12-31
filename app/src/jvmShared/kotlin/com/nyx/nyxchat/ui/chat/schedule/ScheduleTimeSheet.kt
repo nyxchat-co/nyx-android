@@ -7,9 +7,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Text
 import androidx.compose.material3.TimePicker
@@ -24,7 +26,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -35,6 +37,7 @@ import com.nyx.nyxchat.domain.chat.ScheduleRules
 import com.nyx.nyxchat.ui.components.BottomSheetModal
 import com.nyx.nyxchat.ui.components.FlatButton
 import com.nyx.nyxchat.ui.components.GlassButton
+import com.nyx.nyxchat.ui.components.LocalModalLook
 import com.nyx.nyxchat.ui.icons.NyxGlyph
 import com.nyx.nyxchat.ui.icons.NyxIcon
 import com.nyx.nyxchat.ui.icons.NyxIcons
@@ -160,7 +163,16 @@ internal fun DatePickerStep(today: LocalDate, pickedDay: Long?, onBack: () -> Un
             color = NyxTheme.colors.content,
             modifier = Modifier.padding(horizontal = 20.dp),
         )
-        DatePicker(state = state, title = null, headline = null, showModeToggle = false, colors = DatePickerDefaults.colors(containerColor = Color.Transparent))
+        // The list of years lies over the days and is filled with this colour, so it cannot be a translucent one
+        val fill = if (LocalModalLook.current.isWindow) MaterialTheme.colorScheme.surface else NyxTheme.colors.sheetGlass.copy(alpha = 1f)
+        DatePicker(
+            state = state,
+            modifier = Modifier.clip(RoundedCornerShape(12.dp)),
+            title = null,
+            headline = null,
+            showModeToggle = false,
+            colors = DatePickerDefaults.colors(containerColor = fill),
+        )
         PickerButtons(
             confirm = stringResource(R.string.schedule_picker_next),
             enabled = state.selectedDateMillis != null,

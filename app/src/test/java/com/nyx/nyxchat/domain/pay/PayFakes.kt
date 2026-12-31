@@ -169,6 +169,14 @@ class MemoryState(override var lapsed: Boolean = false) : PayStateStore {
 
     override var lifetimeOwner: String? = null
 
+    val usedUps = mutableSetOf<String>()
+
+    override fun usedUp(epoch: String): Boolean = epoch in usedUps
+
+    override fun setUsedUp(epoch: String, usedUp: Boolean) {
+        if (usedUp) usedUps += epoch else usedUps -= epoch
+    }
+
     val paidThroughs = mutableMapOf<String, LocalDate>()
 
     override fun paidThrough(kind: String): LocalDate? = paidThroughs[kind]

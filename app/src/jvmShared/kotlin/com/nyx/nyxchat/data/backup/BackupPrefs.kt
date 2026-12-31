@@ -6,7 +6,6 @@ import com.nyx.nyxchat.data.local.preferences.UserPreferences
 import com.nyx.nyxchat.data.tor.MediatorRouteStore
 import com.nyx.nyxchat.domain.control.ProfileCodec
 import com.nyx.nyxchat.domain.model.ThemeMode
-import com.nyx.nyxchat.domain.sync.PrivacyLevelFollower
 import com.nyx.nyxchat.domain.tor.model.PrivacyLevel
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -86,7 +85,6 @@ internal class UserBackupPrefsStore @Inject constructor(
     private val preferences: UserPreferences,
     private val accountDao: AccountDao,
     private val routes: MediatorRouteStore,
-    private val privacy: dagger.Lazy<PrivacyLevelFollower>,
 ) : BackupPrefsStore {
     override suspend fun read(): BackupPrefs {
         val strings = LinkedHashMap<String, String>()
@@ -137,14 +135,11 @@ internal class UserBackupPrefsStore @Inject constructor(
     }
 
     /** A phone with no choice takes the archive's as its first; after that a file only raises the level. */
-    private suspend fun restoreLevel(archived: PrivacyLevel) {
+    private fun restoreLevel(archived: PrivacyLevel) {
         if (!routes.isLevelChosen) {
             routes.chooseInitialLevel(archived)
         } else if (archived > routes.level.value) {
-            // The way every raise is made, so what comes before one happens here too
-            privacy.get().takeOver(archived)
-            // A file's raise holds also when what the level carries along could not be done
-            if (routes.level.value < archived) routes.setLevel(archived)
+            routes.setLevel(archived)
         }
     }
 

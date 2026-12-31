@@ -25,12 +25,12 @@ class MailboxLinkDialerTest {
     @Test
     fun `a mailbox with a hit still pending owes a dial, so the sweep tries it again`() = runTest {
         val registry: MailboxRegistry = mock {
-            onBlocking { owing(any()) } doReturn emptySet()
+            onBlocking { owing(any(), any()) } doReturn emptySet()
             onBlocking { all() } doReturn listOf("a" to key(1), "b" to key(2)).map { (name, key) -> MailboxEntity(did = "did:mb:$name", conversation = name, wakeKey = key, state = "ACTIVE") }
         }
         val store: WakeTagStore = mock { on { read() } doReturn WakeState(pending = setOf(WakeSlot.id(key(2)))) }
 
-        val owing = MailboxLinkDialer(mock(), registry, StorageClock { 1L }, store).mailboxes().map { it.owes }
+        val owing = MailboxLinkDialer(mock(), registry, StorageClock { 1L }, store, mock()).mailboxes().map { it.owes }
 
         assertEquals(listOf(false, true), owing)
     }
@@ -40,14 +40,14 @@ class MailboxLinkDialerTest {
     @Test
     fun `a held link pair is not dialled by the app itself, and one that owes a report is`() = runTest {
         val registry: MailboxRegistry = mock {
-            onBlocking { owing(any()) } doReturn emptySet()
+            onBlocking { owing(any(), any()) } doReturn emptySet()
             onBlocking { all() } doReturn listOf(row("pair", key(1), lastAuthAt = 7), row("chat", key(2)))
         }
         val pacing: PairPacing = mock {
             onBlocking { pairs() } doReturn setOf("did:mb:pair")
             onBlocking { owesReport(7) } doReturn true
         }
-        val dialer = MailboxLinkDialer(mock(), registry, StorageClock { 1L }, mock { on { read() } doReturn WakeState() }, pacing = dagger.Lazy { pacing })
+        val dialer = MailboxLinkDialer(mock(), registry, StorageClock { 1L }, mock { on { read() } doReturn WakeState() }, mock(), pacing = dagger.Lazy { pacing })
 
         assertEquals(listOf("did:mb:pair" to true, "did:mb:chat" to false), dialer.mailboxes().map { it.did to it.owes })
 
@@ -59,7 +59,7 @@ class MailboxLinkDialerTest {
     fun `a dial of the sweep marks its link-up, unless the link is up or the dial fails`() = runTest {
         val links: MailboxLinks = mock()
         val dials = PairDials()
-        val dialer = MailboxLinkDialer(links, mock(), StorageClock { 1L }, mock(), dials = dials)
+        val dialer = MailboxLinkDialer(links, mock(), StorageClock { 1L }, mock(), mock(), dials = dials)
 
         whenever(links.dial("a")).thenReturn(true)
         dialer.dialForSweep("a")
@@ -79,11 +79,11 @@ class MailboxLinkDialerTest {
     @Test
     fun `a new mailbox whose wait is over owes a turn of the sweep`() = runTest {
         val registry: MailboxRegistry = mock {
-            onBlocking { owing(any()) } doReturn emptySet()
+            onBlocking { owing(any(), any()) } doReturn emptySet()
             onBlocking { all() } doReturn listOf(row("new", key(1)), row("chat", key(2)))
         }
         val waits: NewMailboxWait = mock { onBlocking { over() } doReturn setOf("did:mb:new") }
-        val dialer = MailboxLinkDialer(mock(), registry, StorageClock { 1L }, mock { on { read() } doReturn WakeState() }, waits = dagger.Lazy { waits })
+        val dialer = MailboxLinkDialer(mock(), registry, StorageClock { 1L }, mock { on { read() } doReturn WakeState() }, mock(), waits = dagger.Lazy { waits })
 
         assertEquals(listOf(true, false), dialer.mailboxes().map { it.owes })
     }

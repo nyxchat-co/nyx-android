@@ -35,7 +35,6 @@ import com.nyx.nyxchat.domain.call.CallController
 import com.nyx.nyxchat.domain.call.CallEnvironment
 import com.nyx.nyxchat.domain.call.CallEventSink
 import com.nyx.nyxchat.domain.call.GenericRingPort
-import com.nyx.nyxchat.domain.call.RingDismisser
 import com.nyx.nyxchat.domain.call.CallVideo
 import com.nyx.nyxchat.domain.gcall.GroupCallAnnouncer
 import com.nyx.nyxchat.domain.gcall.GroupCallController
@@ -100,10 +99,6 @@ abstract class CallModule {
     @Binds abstract fun groupCallRinger(impl: DesktopGroupCallRinger): GroupCallRinger
 
     companion object {
-        // A desktop is woken by no ring, so it has no ring to dismiss
-        @Provides
-        fun ringDismisser(): RingDismisser = RingDismisser.None
-
         @Provides
         fun callClock(): CallClock = CallClock { elapsedRealtimeMs() }
 

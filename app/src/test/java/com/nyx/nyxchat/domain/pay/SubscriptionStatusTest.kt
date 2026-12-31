@@ -13,6 +13,59 @@ import org.junit.Test
 import java.time.LocalDate
 
 class SubscriptionStatusTest {
+    private data class UsedUp(
+        val name: String,
+        val holdings: List<PlayHolding>? = emptyList(),
+        val code: Boolean = false,
+        val familyCode: Boolean = false,
+        val lifetime: Boolean = false,
+        val storeThrough: LocalDate? = null,
+        val codeThrough: LocalDate? = null,
+        val lapsed: Boolean = false,
+        val linked: Boolean = false,
+        val batch: Boolean = false,
+        val month: FreeMonthState = FreeMonthState.NONE,
+        val tier: Tier,
+        val until: Boolean,
+    )
+
+    @Test
+    fun `a used up month is said only while something held pays on the first of the next, and ends nothing`() {
+        val solo = listOf(held("nyx"))
+        val canceled = listOf(held("nyx", renewing = false))
+        fun day(month: Int, day: Int, year: Int = 2026) = LocalDate.of(year, month, day)
+        listOf(
+            UsedUp("nothing held reads as before", tier = Tier.ENDED, until = false),
+            UsedUp("a renewing store plan", holdings = solo, tier = Tier.ACTIVE, until = true),
+            UsedUp("a canceled one paid past the first", holdings = canceled, storeThrough = day(1, 3, 2027), tier = Tier.ACTIVE, until = true),
+            UsedUp("a canceled one that ends on the first", holdings = canceled, storeThrough = day(1, 2, 2027), tier = Tier.ACTIVE, until = false),
+            UsedUp("a canceled one with no known end has nothing to say it is paid then", holdings = canceled, tier = Tier.ACTIVE, until = false),
+            UsedUp("a canceled one whose date is from before a renewal", holdings = canceled, storeThrough = day(12, 1), tier = Tier.ACTIVE, until = false),
+            UsedUp("a store plan that cannot be asked about", holdings = null, tier = Tier.FREE, until = false),
+            UsedUp("a code with no known end", code = true, tier = Tier.FREE, until = true),
+            UsedUp("a code paid past the first", code = true, codeThrough = day(1, 2, 2027), tier = Tier.FREE, until = true),
+            UsedUp("a code paid through the first", code = true, codeThrough = day(1, 1, 2027), tier = Tier.FREE, until = false),
+            UsedUp("a day already past belongs to an earlier code", code = true, codeThrough = day(12, 1), tier = Tier.FREE, until = true),
+            UsedUp("a lifetime code", code = true, lifetime = true, codeThrough = day(12, 20), tier = Tier.FREE, until = true),
+            UsedUp("a family member code", familyCode = true, codeThrough = day(12, 20), tier = Tier.FREE, until = true),
+            UsedUp("a free month that ends this month", month = FreeMonthState.USED, codeThrough = day(12, 20), tier = Tier.FREE, until = false),
+            UsedUp("a lapse", code = true, lapsed = true, tier = Tier.ENDED, until = false),
+            UsedUp("a linked device", code = true, linked = true, tier = Tier.FREE, until = false),
+            UsedUp("a batch that is in", code = true, batch = true, tier = Tier.ACTIVE, until = false),
+        ).forEach { case ->
+            val status = subscriptionStatus(
+                enforced = true, lapsed = case.lapsed, hasBatch = case.batch, tokensLeft = 0, holdings = case.holdings, hasCode = case.code,
+                hasFamilyCode = case.familyCode, hasLifetime = case.lifetime, lastBought = Plan.SOLO, hadSubscription = true, isLinked = case.linked,
+                freeMonth = case.month, storePaidThrough = case.storeThrough, codePaidThrough = case.codeThrough, monthUsedUp = true,
+                today = day(12, 10),
+            )
+
+            assertEquals(case.name, case.tier, status.tier)
+            assertEquals(case.name, if (case.until) day(1, 1, 2027) else null, status.monthUsedUpUntil)
+            assertFalse(case.name, status.trialStarting)
+        }
+    }
+
     private data class Case(
         val name: String,
         val lapsed: Boolean = false,
