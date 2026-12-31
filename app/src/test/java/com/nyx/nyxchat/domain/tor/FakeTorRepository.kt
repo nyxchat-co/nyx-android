@@ -7,6 +7,7 @@ import com.nyx.nyxchat.domain.tor.model.TorScreen
 import com.nyx.nyxchat.domain.tor.model.TorState
 import com.nyx.nyxchat.domain.tor.repository.TorRepository
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -21,6 +22,8 @@ internal class FakeTorRepository : TorRepository {
 
     val currentRoute = MutableStateFlow(TorRouteState())
     override val route: StateFlow<TorRouteState> get() = currentRoute
+
+    override val networkChanges = MutableSharedFlow<Unit>(extraBufferCapacity = 8)
 
     var saved = TorBridgeConfig()
     val calls = mutableListOf<String>()

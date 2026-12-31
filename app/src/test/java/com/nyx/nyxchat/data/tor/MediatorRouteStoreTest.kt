@@ -234,4 +234,75 @@ class MediatorRouteStoreTest {
         assertFalse(unchosenPreferences.contains(MediatorRouteStore.KEY_PRIVACY_LEVEL))
         assertFalse(MediatorRouteStore(unchosenPreferences).isLevelChosen)
     }
+
+    @Test
+    fun `the way back is one key stored with the level, read only when asked and gone with any change of it`() = runTest {
+        val preferences = FakeKeyValueStore()
+        val store = routeStore(torForAll = true, preferences = preferences)
+        assertEquals(null, store.returnLevel())
+
+        store.keepingWayBack(PrivacyLevel.TOR) {
+            store.setLevel(PrivacyLevel.STANDARD)
+            // What a process that dies here leaves behind: the level and the way back
+            assertEquals("STANDARD", preferences.values[MediatorRouteStore.KEY_PRIVACY_LEVEL])
+            assertTrue((preferences.values[MediatorRouteStore.KEY_RETURN_LEVEL] as String).startsWith("TOR:"))
+        }
+
+        assertEquals(PrivacyLevel.TOR, store.returnLevel())
+        assertEquals("a restart reads it again", PrivacyLevel.TOR, MediatorRouteStore(preferences).returnLevel())
+        assertTrue("the same level is no change", store.setLevel(PrivacyLevel.STANDARD))
+        assertEquals(PrivacyLevel.TOR, store.returnLevel())
+
+        val changes: Map<String, MediatorRouteStore.() -> Unit> = mapOf(
+            "a raise" to { setLevel(PrivacyLevel.MAXIMUM) },
+            "a raise that could not be written" to {
+                preferences.commitFails = true
+                setLevel(PrivacyLevel.TOR)
+                preferences.commitFails = false
+                setOnionEstablished(true)
+            },
+            "a first choice" to { chooseInitialLevel(PrivacyLevel.TOR) },
+        )
+        changes.forEach { (name, change) ->
+            store.setLevel(PrivacyLevel.TOR)
+            store.keepingWayBack(PrivacyLevel.TOR) { store.setLevel(PrivacyLevel.STANDARD) }
+            store.change()
+            assertFalse(name, preferences.contains(MediatorRouteStore.KEY_RETURN_LEVEL))
+        }
+    }
+
+    @Test
+    fun `a lowering by hand leaves no way back, and one that cannot be written leaves neither key moved`() = runTest {
+        val preferences = FakeKeyValueStore()
+        val store = routeStore(torForAll = true, preferences = preferences)
+        preferences.commitFails = true
+        store.keepingWayBack(PrivacyLevel.TOR) { assertFalse(store.setLevel(PrivacyLevel.STANDARD)) }
+        assertFalse(preferences.contains(MediatorRouteStore.KEY_RETURN_LEVEL))
+        assertEquals(PrivacyLevel.TOR, store.level.value)
+
+        preferences.commitFails = false
+        assertTrue(store.setLevel(PrivacyLevel.STANDARD))
+
+        assertFalse(preferences.contains(MediatorRouteStore.KEY_RETURN_LEVEL))
+    }
+
+    @Test
+    fun `a sign-out forgets the way back, and a value that cannot be used is none`() = runTest {
+        val preferences = FakeKeyValueStore()
+        val store = routeStore(torForAll = true, preferences = preferences)
+        store.keepingWayBack(PrivacyLevel.TOR) { store.setLevel(PrivacyLevel.STANDARD) }
+
+        preferences.edit().clear().also(store::keep).apply()
+
+        assertEquals(null, store.returnLevel())
+        assertEquals(PrivacyLevel.STANDARD, MediatorRouteStore(preferences).level.value)
+
+        listOf("STANDARD:1", "paranoid:1", "").forEach { stored ->
+            preferences.values[MediatorRouteStore.KEY_RETURN_LEVEL] = stored
+            assertEquals(stored, null, store.returnLevel())
+        }
+        preferences.values[MediatorRouteStore.KEY_RETURN_LEVEL] = "TOR:1"
+        preferences.readFails = true
+        assertEquals(null, store.returnLevel())
+    }
 }

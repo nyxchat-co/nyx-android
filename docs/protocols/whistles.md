@@ -91,6 +91,23 @@ connected, at most 90 s of it is remembered, it stands still in the background, 
 nothing dials, and a lock forgets it. "Waiting for network" is shown as before. Nothing moves to the clearnet by
 itself.
 
+**The offer of Standard.** A second count, apart from that one, is the waiting since the socket last authenticated;
+it is not paid back, and an authenticated socket, a lock or a level without Tor ends it. At 3 minutes once a full
+round of routes has failed, and at 5 minutes otherwise, a sheet offers Standard: only past the PIN, with the app in
+front, the phone online and neither Tor nor the server's frames calling the clock wrong, and never as a
+notification. A round in which the phone lost its network after a route had been judged is not a failed one. Once
+due it stays for the rest of that wait. "Keep waiting" (the default, and what Back does) holds it until the socket
+has authenticated once. The sheet comes up unasked, so for its first second, each time it comes up, nothing on it
+or beside it answers. At Medium on the main device the one tap runs the same change as Settings. Maximum gets no
+tap, only the way to the privacy level, because leaving it moves chats off their mailboxes over time and over Tor;
+a linked device cannot lower the level and is told where it is set.
+
+That tap stores, in the same commit as the level, one more key of the encrypted preferences
+(`privacy_level_return`: the level left and when), which makes the chat list offer the way back: at the first chance
+in a process, after the phone moved to another network and a day after the list last drew it, until the app leaves
+the foreground. Any change of the level, a sign-out and an erase remove it,
+it is read only past the PIN and it is in no backup. Nyx moves in neither direction by itself.
+
 Calls are offered on that main onion session too: it lists `call/2` and `ice-servers/1`, the call signals and TURN
 requests travel over Tor, and only the call's media leaves it, from the phone's own address to the Nyx call relay.
 A call never changes the privacy level. Before it, on both sides, the app shows the IP sheet (our DID is a mailbox, or

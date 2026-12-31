@@ -90,11 +90,19 @@ class MediatorRouteStore internal constructor(private val preferences: KeyValueS
      */
     fun setLevel(level: PrivacyLevel): Boolean {
         val raising = level > _level.value
+        val editor = preferences.edit().putString(KEY_PRIVACY_LEVEL, level.name)
+        val from = _level.value
+        // In the same commit as the level: a process that dies next has both or neither
+        when {
+            level == from -> Unit
+            level == PrivacyLevel.STANDARD && from == wayBack -> editor.putString(KEY_RETURN_LEVEL, "${from.name}:${System.currentTimeMillis()}")
+            else -> editor.remove(KEY_RETURN_LEVEL)
+        }
         if (raising) {
             _level.value = level
             chosen = true
         }
-        val written = preferences.edit().putString(KEY_PRIVACY_LEVEL, level.name).commit()
+        val written = editor.commit()
         if (raising) {
             raiseUnwritten = !written
         } else if (written) {
@@ -115,7 +123,7 @@ class MediatorRouteStore internal constructor(private val preferences: KeyValueS
      * @return whether the choice is stored; nothing changes when it is not
      */
     fun chooseInitialLevel(level: PrivacyLevel): Boolean {
-        if (!preferences.edit().putString(KEY_PRIVACY_LEVEL, level.name).commit()) {
+        if (!preferences.edit().putString(KEY_PRIVACY_LEVEL, level.name).remove(KEY_RETURN_LEVEL).commit()) {
             Logger.w(TAG, "The privacy level was not stored")
             return false
         }
@@ -125,13 +133,48 @@ class MediatorRouteStore internal constructor(private val preferences: KeyValueS
         return true
     }
 
+    /**
+     * The level the person left through the offer of Standard, while the level is still Standard;
+     * null when there is none or it cannot be read. Read from the preferences at every call and never
+     * when the store is made, so only what runs past the PIN reads it.
+     */
+    fun returnLevel(): PrivacyLevel? {
+        if (_level.value != PrivacyLevel.STANDARD) return null
+        val stored = try {
+            preferences.getString(KEY_RETURN_LEVEL, null)
+        } catch (e: Exception) {
+            Logger.w(TAG, "The level to go back to cannot be read (${e.javaClass.simpleName})")
+            null
+        } ?: return null
+        val name = stored.substringBefore(':')
+        return PrivacyLevel.entries.firstOrNull { it.name == name && it.torForAll }
+    }
+
+    /** The level a move to Standard stores as the way back, while [keepingWayBack] runs. */
+    @Volatile
+    private var wayBack: PrivacyLevel? = null
+
+    /**
+     * Runs [change], made by the offer of Standard or by its way back. While it runs, a move from
+     * [level] to Standard stores [level] and the time under one key, in the commit that stores the
+     * level ([setLevel]). Any other change of the level removes the key.
+     */
+    suspend fun <T> keepingWayBack(level: PrivacyLevel, change: suspend () -> T): T {
+        wayBack = level
+        return try {
+            change()
+        } finally {
+            wayBack = null
+        }
+    }
+
     /** Records that the mediator accepted (or, with `false`, asked again for the dearer proof of) an onion AUTH of this account. */
     fun setOnionEstablished(value: Boolean) {
         established = value
         val editor = preferences.edit().putBoolean(KEY_ONION_ESTABLISHED, value)
         // A raise that was not written is tried again here, over a connection that works
         if (raiseUnwritten) {
-            if (editor.putString(KEY_PRIVACY_LEVEL, _level.value.name).commit()) raiseUnwritten = false
+            if (editor.putString(KEY_PRIVACY_LEVEL, _level.value.name).remove(KEY_RETURN_LEVEL).commit()) raiseUnwritten = false
         } else {
             editor.apply()
         }
@@ -178,5 +221,6 @@ class MediatorRouteStore internal constructor(private val preferences: KeyValueS
         private const val TAG = "MediatorRouteStore"
         const val KEY_PRIVACY_LEVEL = "privacy_level"
         const val KEY_ONION_ESTABLISHED = "main_onion_established"
+        const val KEY_RETURN_LEVEL = "privacy_level_return"
     }
 }

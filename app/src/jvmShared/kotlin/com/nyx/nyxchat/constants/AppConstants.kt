@@ -224,6 +224,18 @@ object AppConstants {
          * stops counting after that long connected.
          */
         const val ONION_STALLED_MS = 90_000L
+
+        /**
+         * How long the main socket over Tor may be waited for, since it last authenticated, before the
+         * Standard level is offered: [ONION_OFFER_ROUND_FAILED_MS] once a full round of routes has
+         * failed, [ONION_OFFER_MS] otherwise. Counted apart from the debt above, which stops at
+         * [ONION_STALLED_MS].
+         */
+        const val ONION_OFFER_ROUND_FAILED_MS = 180_000L
+        const val ONION_OFFER_MS = 300_000L
+
+        /** How long after the chat list last showed the way back from Standard it shows it again. */
+        const val STANDARD_RETURN_AGAIN_MS = 24 * 60 * 60_000L
     }
 
     /**
