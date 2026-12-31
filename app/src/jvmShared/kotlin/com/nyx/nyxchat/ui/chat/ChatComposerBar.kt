@@ -427,6 +427,8 @@ internal fun MessageInputSection(
                 NoPersonalizedLearning(enabled = asksIncognito) {
                     // A window draws its own hands-free recording, whose first button stands at the field's edge
                     val windowRecording = LocalChatLook.current.lockedRecording.takeIf { voiceLocked }
+                    // What a 48dp control leaves to be padded around its 24dp glyph, so the glyph stands 14dp off
+                    val attachInset = Dimensions.composerAttachInset - (Dimensions.minTouchTarget - Dimensions.iconSizeMedium) / 2
                     Row(
                         modifier = Modifier
                             .graphicsLayer { alpha = 1f - holdHint.value }
@@ -436,18 +438,18 @@ internal fun MessageInputSection(
                             .heightIn(min = Dimensions.minTouchTarget)
                             .padding(
                                 // The 24dp "+" attach control sits 14dp from the pill's start edge
-                                // (docs/protocols/attachments.md, "On the device"). The control is a 48dp target around that
-                                // glyph, so the pill pads only what the target does not; without the
-                                // control the text input starts at a text field's usual inset.
+                                // (docs/protocols/attachments.md, "On the device") and the text 14dp from it. The control is
+                                // a 48dp target around that glyph, so the pill pads only what the target does not; without
+                                // the control the text input starts at a text field's usual inset.
                                 start = if ((showsAttach && !isRecording) || (isRecording && windowRecording != null)) {
-                                    Dimensions.composerAttachInset - (Dimensions.minTouchTarget - Dimensions.iconSizeMedium) / 2
+                                    attachInset
                                 } else {
                                     Dimensions.paddingMedium
                                 },
                                 end = 14.dp,
                             ),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(if (showsAttach && !isRecording) attachInset else 10.dp),
                     ) {
                         // While a voice note records, the pill shows its time and the cancel cue
                         // instead of the field (docs/protocols/attachments.md, "On the device")

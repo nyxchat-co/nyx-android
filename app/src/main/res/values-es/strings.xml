@@ -529,7 +529,7 @@
     <string name="contact_info_send_link_hint">¿No podéis compararlo en persona ni en una llamada? Envíale un enlace de verificación fuera de Nyx. Cuando lo abra en su teléfono, se comprobará el mismo código.</string>
     <string name="contact_info_clear_verification">Borrar verificación</string>
     <string name="contact_info_nickname_label">Apodo</string>
-    <string name="contact_info_nickname_hint">Solo tú ves este nombre</string>
+    <string name="contact_info_nickname_hint">Solo tú ves este nombre y esta foto</string>
     <string name="contact_info_nickname_clear">Quitar apodo</string>
     <string name="contact_info_their_name">Su nombre: %1$s</string>
     <string name="contact_info_link_share_text">Abre este enlace en Nyx para verificar nuestro chat: %1$s</string>

@@ -529,7 +529,7 @@
     <string name="contact_info_send_link_hint">直接会ったり通話したりして比べられませんか？Nyxの外で確認リンクを送ってください。相手が自分の端末で開くと、同じコードが確認されます。</string>
     <string name="contact_info_clear_verification">確認を消去</string>
     <string name="contact_info_nickname_label">ニックネーム</string>
-    <string name="contact_info_nickname_hint">この名前はあなただけに表示されます</string>
+    <string name="contact_info_nickname_hint">この名前と写真はあなただけに表示されます</string>
     <string name="contact_info_nickname_clear">ニックネームを削除</string>
     <string name="contact_info_their_name">相手の名前: %1$s</string>
     <string name="contact_info_link_share_text">このリンクをNyxで開いて、私たちのチャットを確認してください: %1$s</string>

@@ -7,6 +7,7 @@ import com.nyx.nyxchat.data.local.database.dao.AccountDao
 import com.nyx.nyxchat.data.local.database.dao.AvatarDao
 import com.nyx.nyxchat.data.local.database.dao.CallDao
 import com.nyx.nyxchat.data.local.database.dao.ContactDao
+import com.nyx.nyxchat.data.local.database.dao.ContactPictureDao
 import com.nyx.nyxchat.data.local.database.dao.ConversationDao
 import com.nyx.nyxchat.data.local.database.dao.HiddenCodeDao
 import com.nyx.nyxchat.data.local.database.dao.MessageDao
@@ -58,6 +59,9 @@ object TestDatabaseModule {
 
     @Provides
     fun provideAvatarDao(appDatabase: AppDatabase): AvatarDao = appDatabase.avatarDao()
+
+    @Provides
+    fun provideContactPictureDao(appDatabase: AppDatabase): ContactPictureDao = appDatabase.contactPictureDao()
 
     @Provides
     fun providePayDao(appDatabase: AppDatabase): com.nyx.nyxchat.data.local.database.dao.PayDao = appDatabase.payDao()

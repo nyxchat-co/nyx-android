@@ -10,6 +10,7 @@ import com.nyx.nyxchat.data.local.database.dao.GroupInviteDao
 import com.nyx.nyxchat.data.local.database.dao.GroupMemberDao
 import com.nyx.nyxchat.data.local.database.dao.GroupRosterOutboxDao
 import com.nyx.nyxchat.data.local.database.dao.MessageDao
+import com.nyx.nyxchat.data.local.database.dao.byChat
 import com.nyx.nyxchat.data.local.database.endOnLock
 import com.nyx.nyxchat.data.local.database.entity.ConversationEntity
 import com.nyx.nyxchat.data.local.database.entity.MessageEntity
@@ -333,14 +334,14 @@ class MessageRepositoryImpl internal constructor(
         }.endOnLock()
         val latestCalls = conversationDao.observeLatestCalls().endOnLock().distinctUntilChanged()
         val memberNicknames = conversationDao.observeMemberContacts().map { it.nicknames() }.distinctUntilChanged()
-        return combine(events, conversationDao.observeNicknames().endOnLock(), memberNicknames, latestCalls) { last, nicknameRows, members, callRows ->
+        return combine(events, conversationDao.observeLocals().endOnLock(), memberNicknames, latestCalls) { last, locals, members, callRows ->
             // Groups carry no calls and a hidden chat leaks none into its row
             val callable = last.entities.filter { it.type == ConversationType.DIRECT.name && !it.isHidden }.map { it.id }.toSet()
             val lastCalls = callRows
                 .filter { it.conversationId in callable }
                 .mapNotNull { row -> ConversationMapper.callOf(row)?.ifNewerThan(last.messages[row.conversationId], last.reactions[row.conversationId])?.let { row.conversationId to it } }
                 .toMap()
-            ConversationMapper.toDomainModels(last.entities, last.messages, last.reactions, nicknameRows.associate { it.id to it.nickname }, lastCalls)
+            ConversationMapper.toDomainModels(last.entities, last.messages, last.reactions, locals.byChat(), lastCalls)
                 .map { if (it.type == ConversationType.GROUP) it.copy(memberNicknames = members) else it }
         }
     }
@@ -860,7 +861,7 @@ class MessageRepositoryImpl internal constructor(
         val entity = conversationDao.getConversationById(conversationId)
         return entity?.let {
             val lastMessage = messageDao.getLatestMessageForConversation(it.id)
-            ConversationMapper.toDomainModel(it, lastMessage?.let { msg -> MessageMapper.toDomainModel(msg) }, conversationDao.nicknameOf(it.id))
+            ConversationMapper.toDomainModel(it, lastMessage?.let { msg -> MessageMapper.toDomainModel(msg) }, conversationDao.localOf(it.id))
         }
     }
 
@@ -889,7 +890,7 @@ class MessageRepositoryImpl internal constructor(
         val entity = matching.firstOrNull { it.status != ConversationStatus.PENDING.name } ?: matching.firstOrNull()
         return entity?.let {
             val lastMessage = messageDao.getLatestMessageForConversation(it.id)
-            ConversationMapper.toDomainModel(it, lastMessage?.let { msg -> MessageMapper.toDomainModel(msg) }, conversationDao.nicknameOf(it.id))
+            ConversationMapper.toDomainModel(it, lastMessage?.let { msg -> MessageMapper.toDomainModel(msg) }, conversationDao.localOf(it.id))
         }
     }
 

@@ -63,4 +63,10 @@ interface ContactRepository {
      * [nickname] is blank. It stays on this phone and shows wherever the person's name does.
      */
     suspend fun setNickname(conversationId: String, nickname: String)
+
+    /**
+     * Gives the contact of the direct chat [conversationId] a picture of the user's own, the JPEG the avatar maker made of a
+     * photo, or takes it away when [jpeg] is null. It is never sent to the contact. Any other chat takes none.
+     */
+    suspend fun setPicture(conversationId: String, jpeg: ByteArray?)
 }

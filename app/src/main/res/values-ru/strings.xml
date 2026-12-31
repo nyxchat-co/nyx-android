@@ -530,7 +530,7 @@
     <string name="contact_info_send_link_hint">Не можете сверить лично или по звонку? Отправьте ссылку для проверки вне Nyx. Когда собеседник откроет её на своём телефоне, будет проверен тот же код.</string>
     <string name="contact_info_clear_verification">Сбросить проверку</string>
     <string name="contact_info_nickname_label">Псевдоним</string>
-    <string name="contact_info_nickname_hint">Это имя видите только вы</string>
+    <string name="contact_info_nickname_hint">Это имя и фото видите только вы</string>
     <string name="contact_info_nickname_clear">Удалить псевдоним</string>
     <string name="contact_info_their_name">Его имя: %1$s</string>
     <string name="contact_info_link_share_text">Откройте эту ссылку в Nyx, чтобы проверить наш чат: %1$s</string>
