@@ -27,13 +27,16 @@ import javax.inject.Singleton
  * unique work name ([UNIQUE_WORK_NAME]), no input data, no tag of our own (WorkManager adds the
  * worker's class name to every request) and no extras; each pass reads its queue from SQLCipher.
  *
- * - **API 34+.** The preparation is [PrepareService], started while the app is visible. The upload,
+ * The preparation is [PrepareService] on every level, started while the app is visible. It needs no network and runs beside
+ * the upload: a source that was picked is read at once, offline or behind a long upload, while its read grant lasts.
+ *
+ * - **API 34+.** The upload,
  *   and the download of what the user tapped, are each a user-initiated data transfer job at
  *   maximum priority, needing any network, with the bytes it moves as its estimate. Scheduling it fails outside visibility; that is
  *   [ScheduleResult.NOT_ALLOWED], and the next foregrounding schedules it. A job already pending or
  *   running under the id is replaced, so it is scheduled only when the manager asks for the upload,
  *   which it does only when no upload pass runs.
- * - **API 26–33.** One expedited `CoroutineWorker` that prepares, uploads and downloads, falling
+ * - **API 26–33.** One expedited `CoroutineWorker` that uploads and downloads, falling
  *   back to ordinary work out of quota,
  *   needing a connected network, with an exponential back-off. A request replaces the one enqueued
  *   under the name ([ExistingWorkPolicy.REPLACE]): the manager asks only when no pass runs in this
@@ -42,7 +45,7 @@ import javax.inject.Singleton
  *   lost, since every pass reads its queue from SQLCipher. WorkManager's own JobScheduler ids stay in
  *   [WORK_MANAGER_JOB_ID_MIN]..[WORK_MANAGER_JOB_ID_MAX], clear of the fixed ids.
  *
- * The note to self needs no network, so its preparation has a pass of its own ([scheduleLocal]):
+ * The note to self needs no network, so its pass is asked for apart from any upload ([scheduleLocal]):
  * on API 34+ [PrepareService], which needs none; on API 26–33 an expedited [LocalTransferWorker]
  * under [LOCAL_UNIQUE_WORK_NAME], with no network constraint, that only prepares and keeps.
  *
@@ -75,9 +78,10 @@ class PlatformTransferScheduler internal constructor(
 
     override fun schedule(prepare: Boolean, upload: Boolean, estimatedUploadBytes: Long): ScheduleResult {
         if (!usesUserInitiatedJobs) {
-            // One job does both
-            enqueueWork(UNIQUE_WORK_NAME, ExistingWorkPolicy.REPLACE, transferWork())
-            return ScheduleResult.SCHEDULED
+            val preparing = !prepare || startPreparation()
+            // The work may be enqueued from the background, where the preparation is refused: what is ready still goes
+            if (upload) enqueueWork(UNIQUE_WORK_NAME, ExistingWorkPolicy.REPLACE, transferWork())
+            return if (preparing) ScheduleResult.SCHEDULED else ScheduleResult.NOT_ALLOWED
         }
         if (prepare && !startPreparation()) return ScheduleResult.NOT_ALLOWED
         return if (upload) scheduleUpload(estimatedUploadBytes) else ScheduleResult.SCHEDULED
@@ -104,6 +108,7 @@ class PlatformTransferScheduler internal constructor(
         if (!usesUserInitiatedJobs) {
             cancelWork(UNIQUE_WORK_NAME)
             cancelWork(LOCAL_UNIQUE_WORK_NAME)
+            stopPreparation()
             return
         }
         jobScheduler()?.let { scheduler ->

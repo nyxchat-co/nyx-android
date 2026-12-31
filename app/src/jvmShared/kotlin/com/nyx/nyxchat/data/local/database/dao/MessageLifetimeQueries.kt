@@ -89,28 +89,19 @@ interface MessageLifetimeQueries {
     suspend fun deleteMessageById(messageId: String): Int
 
     /**
-     * The copies queued for our other devices of the messages of [conversationId] sent as [wireIds], and of what was done to them,
-     * go with them ([SYNC_COPY]). Those of the note to self are queued under the name every device knows it by.
+     * The copies queued for our other devices of the messages of [conversationId] sent as [wireIds], and of what was done to them
+     * ([SYNC_COPY]), whoever wrote them: an id is its sender's choice, so the caller checks the author of each. Those of the note
+     * to self are queued under the name every device knows it by.
      */
     @Query(
-        "DELETE FROM sync_outbox WHERE $SYNC_COPY AND json_extract(item, '$.conv') IN (:conversationId, '${Conversation.NOTE_TO_SELF_SYNC_ID}') AND (json_extract(item, '$.inner.id') IN (:wireIds) OR " +
+        "SELECT * FROM sync_outbox WHERE $SYNC_COPY AND json_extract(item, '$.conv') IN (:conversationId, '${Conversation.NOTE_TO_SELF_SYNC_ID}') AND (json_extract(item, '$.inner.id') IN (:wireIds) OR " +
             // The body of a relayed document is text, and names the message it acts on
             "(CASE WHEN json_valid(json_extract(item, '$.inner.body')) THEN json_extract(json_extract(item, '$.inner.body'), '$.id') END) IN (:wireIds))",
     )
-    suspend fun deleteSyncCopiesOf(conversationId: String, wireIds: List<String>): Int
+    suspend fun syncCopiesNaming(conversationId: String, wireIds: List<String>): List<SyncOutboxEntity>
 
-    /** The queued copy of the one message of [conversationId] sent as [wireId] goes, and what was done to it stays: its view once is used up. */
-    @Query(
-        "DELETE FROM sync_outbox WHERE $SYNC_COPY AND json_extract(item, '$.conv') IN (:conversationId, '${Conversation.NOTE_TO_SELF_SYNC_ID}') AND json_extract(item, '$.inner.id') = :wireId",
-    )
-    suspend fun deleteSyncCopyOfMessage(conversationId: String, wireId: String): Int
-
-    /** The queued copies [deleteSyncCopiesOf] would delete for [wireId], for an edit to rewrite. */
-    @Query(
-        "SELECT * FROM sync_outbox WHERE $SYNC_COPY AND json_extract(item, '$.conv') IN (:conversationId, '${Conversation.NOTE_TO_SELF_SYNC_ID}') AND (json_extract(item, '$.inner.id') = :wireId OR " +
-            "(CASE WHEN json_valid(json_extract(item, '$.inner.body')) THEN json_extract(json_extract(item, '$.inner.body'), '$.id') END) = :wireId)",
-    )
-    suspend fun syncCopiesNaming(conversationId: String, wireId: String): List<SyncOutboxEntity>
+    @Query("DELETE FROM sync_outbox WHERE id IN (:ids)")
+    suspend fun deleteSyncCopies(ids: List<Long>): Int
 
     /** The participants of [conversationId] as stored, to tell whether a message of it is one of ours. */
     @Query("SELECT participants FROM conversations WHERE id = :conversationId")
@@ -123,7 +114,7 @@ interface MessageLifetimeQueries {
     @Query("UPDATE sync_outbox SET item = :item WHERE id = :id")
     suspend fun rewriteSyncCopy(id: Long, item: String): Int
 
-    /** [deleteSyncCopiesOf] for every message of [conversationId], which is deleted. */
+    /** Drops the queued copies of every message of [conversationId], which is deleted, and of what was done to them. */
     @Query("DELETE FROM sync_outbox WHERE $SYNC_COPY AND json_extract(item, '$.conv') = :conversationId")
     suspend fun deleteSyncCopiesIn(conversationId: String): Int
 

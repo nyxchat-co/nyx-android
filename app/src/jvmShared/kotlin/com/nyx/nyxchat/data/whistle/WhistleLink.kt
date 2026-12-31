@@ -36,6 +36,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.Response
 import okhttp3.WebSocket
@@ -113,6 +114,7 @@ internal class WhistleLink(
     private val scope: CoroutineScope,
     private val clock: () -> Long,
     private val random: Random,
+    private val spreadLine: SpreadLine,
 ) {
     private val _state = MutableStateFlow<WhistleLinkState>(WhistleLinkState.Idle)
     val state: StateFlow<WhistleLinkState> = _state.asStateFlow()
@@ -136,6 +138,9 @@ internal class WhistleLink(
 
     @Volatile private var demand = false
 
+    /** A dial asks for the link ([dialAsked]); [giveUp] drops this and nothing else. */
+    @Volatile private var dialDemand = false
+
     @Volatile private var pollOnce = false
 
     private val pins = AtomicInteger(0)
@@ -146,6 +151,9 @@ internal class WhistleLink(
 
     /** The app is in the background: the loop dials nothing until [resume]. */
     @Volatile private var suspended = false
+
+    /** How often the background has taken the link: what was written before that asks for nothing, even once [resume] has run. */
+    @Volatile private var suspensions = 0
 
     /** [retire] was called: the whistle is over, so the owner gives back its port once the link has ended. */
     @Volatile private var retireRequested = false
@@ -160,22 +168,38 @@ internal class WhistleLink(
 
     // what the owner and the wire ask of the link
 
-    /** Something is owed on this account: connect at once and stay until it is done. */
-    fun wake() {
-        if (draining) return
+    /**
+     * Something is owed on this account: connect at once and stay until it is done. While the background holds the link nothing
+     * is kept, or it would dial at the return, together with the main account: what is owed waits for a later authentication.
+     * [onScreen] is true once the app is back and the link is about to [resume].
+     */
+    fun wake(onScreen: Boolean = false) {
+        if (draining || (suspended && !onScreen)) return
         demand = true
         ring()
     }
 
-    /** A wake-log hit while the app is in the background and the stay-connected service runs: dials although the link was suspended. */
-    fun wakeInBackground() {
-        suspended = false
-        wake()
+    /** Something brings the link up and waits for it: it connects as for [wake], until [giveUp]. */
+    fun dialAsked() {
+        if (draining) return
+        dialDemand = true
+        ring()
     }
 
-    /** The dial that was asked for did not come up in time: it is no longer owed. A pin and a hold stay. */
+    /** A wake-log hit while the app is in the background and the stay-connected service runs: dials although the link was suspended. */
+    fun dialAskedInBackground() {
+        suspended = false
+        dialAsked()
+    }
+
+    /** Nobody waits for the [dialAsked] any more: if the background still holds the link, it is not dialled for at the return. */
+    fun dialLeft() {
+        if (suspended) giveUp()
+    }
+
+    /** The dial that was asked for did not come up in time: it is no longer owed. What is owed, a pin and a hold stay. */
     fun giveUp() {
-        demand = false
+        dialDemand = false
         ring()
     }
 
@@ -210,6 +234,7 @@ internal class WhistleLink(
         retireRequested = true
         draining = true
         demand = false
+        dialDemand = false
         pollOnce = false
         if (session?.authenticated == true) _state.value = WhistleLinkState.Draining
         ring()
@@ -226,7 +251,7 @@ internal class WhistleLink(
      * A pin that the background suspended still counts as asking. True when the link ended.
      */
     private fun retireIfIdle(): Boolean {
-        if (demand || pollOnce || pins.get() > 0 || holdUntil > clock() || session != null) return false
+        if (demand || dialDemand || pollOnce || pins.get() > 0 || holdUntil > clock() || session != null) return false
         endedIdle = true
         retire()
         return true
@@ -234,13 +259,15 @@ internal class WhistleLink(
 
     /**
      * The app went to the background: closes the socket, forgets what asked for it and parks the
-     * loop until [resume], so nothing dials while the app is not on screen. A pin stays and a [wake]
-     * that comes meanwhile is kept, and both dial once [resume] runs.
+     * loop until [resume], so nothing dials while the app is not on screen. A pin stays and dials once [resume] runs; what
+     * was in flight, and a [wake] that comes meanwhile, ask for nothing.
      */
     fun suspendForBackground() {
+        suspensions++
         suspended = true
         pollOnce = false
         demand = false
+        dialDemand = false
         holdUntil = 0L
         session?.stop()
     }
@@ -248,6 +275,7 @@ internal class WhistleLink(
     /** Nothing asks for this link any more: it ends by the idle rule, and a later [wake] or [pin] brings it back. */
     fun release() {
         demand = false
+        dialDemand = false
         pollOnce = false
         holdUntil = 0L
         ring()
@@ -269,6 +297,7 @@ internal class WhistleLink(
     fun shutDown() {
         draining = true
         demand = false
+        dialDemand = false
         pollOnce = false
         session?.stop()
         ring()
@@ -286,6 +315,7 @@ internal class WhistleLink(
         if (!fits(packed)) return AckResult.Failed("The frame is over the onion limit")
         val waiter = ackTracker.register(id)
         live.inFlight.incrementAndGet()
+        val taken = suspensions
         var result: AckResult = AckResult.NotConnected
         try {
             if (!live.write(packed)) {
@@ -305,8 +335,8 @@ internal class WhistleLink(
             return result
         } finally {
             live.inFlight.decrementAndGet()
-            // A send the mediator did not answer is owed again: the link dials again for it
-            if (!draining && result !is AckResult.Acked && result !is AckResult.Nacked) demand = true
+            // A send the mediator did not answer is owed again: the link dials again for it, unless the background stopped it
+            if (!draining && suspensions == taken && result !is AckResult.Acked && result !is AckResult.Nacked) demand = true
         }
     }
 
@@ -329,8 +359,8 @@ internal class WhistleLink(
      * frame goes only on an authenticated socket whose session, from the AUTH ACK, lists every
      * feature in [requires]; it carries `body.session` and a fresh id, from the whistle DID to the
      * mediator. Nothing is written when the link is not up; [ControlResult.NotSent] says so. A request
-     * that lost its socket, or whose socket refused the frame, leaves a demand on the link ([wake]),
-     * so the link is dialled again for the item that asked.
+     * that lost its socket, or whose socket refused the frame, leaves a demand on the link ([wake]), so the link is dialled
+     * again for the item that asked, unless the background took the link meanwhile.
      */
     suspend fun request(type: String, requires: Set<MediatorFeature>, members: JSONObject, timeoutMs: Long): ControlReply {
         val live = session?.takeIf { it.authenticated && !it.isRetired() }
@@ -354,16 +384,17 @@ internal class WhistleLink(
         if (!fits(frame)) return ControlReply(ControlResult.NotSent(Reason.FRAME_TOO_LARGE), connectionId)
         val waiter = correlator.register(connectionId, id) ?: return ControlReply(ControlResult.NotSent(Reason.ID_IN_USE), connectionId)
         live.inFlight.incrementAndGet()
+        val taken = suspensions
         try {
             if (!live.write(frame)) {
                 // The socket is closing: the request is owed again, so the link dials again for it
-                wake()
+                if (suspensions == taken) wake()
                 return ControlReply(ControlResult.NotSent(Reason.SOCKET_REFUSED), connectionId)
             }
             val result = withTimeoutOrNull(timeoutMs) { waiter.await() } ?: ControlResult.TimedOut
             // A request that lost its socket is owed again, as a send is: with no other reason the link
             // would stay down, and the transfer that asked would wait for a pin it does not have
-            if (result == ControlResult.ConnectionLost) wake()
+            if (result == ControlResult.ConnectionLost && suspensions == taken) wake()
             return ControlReply(result, connectionId)
         } finally {
             live.inFlight.decrementAndGet()
@@ -382,7 +413,7 @@ internal class WhistleLink(
         }
     }
 
-    private fun hasReason(): Boolean = !suspended && (demand || pollOnce || pins.get() > 0 || holdUntil > clock())
+    private fun hasReason(): Boolean = !suspended && (demand || dialDemand || pollOnce || pins.get() > 0 || holdUntil > clock())
 
     private suspend fun run() {
         var failures = 0
@@ -397,7 +428,7 @@ internal class WhistleLink(
                 if (draining) break
                 if (torStatus.value != TorStatus.Ready) {
                     awaitTor()
-                    if (kind == LinkKind.MAILBOX) spreadAfterTor()
+                    spreadAfterTor()
                     continue
                 }
                 pollOnce = false
@@ -435,6 +466,7 @@ internal class WhistleLink(
                         retireRequested = true
                         draining = true
                         demand = false
+                        dialDemand = false
                         pollOnce = false
                     }
                 }
@@ -463,10 +495,19 @@ internal class WhistleLink(
         _state.value = WhistleLinkState.Idle
     }
 
-    /** Mailbox links that waited for Tor together do not dial together: each takes a gap of its own, unless its chat is on screen. */
+    /** Links that waited for Tor together do not dial together: each takes a gap of its own in [spreadLine], unless its chat is on screen. */
     private suspend fun spreadAfterTor() {
         if (draining || !hasReason() || pins.get() > 0 || torStatus.value != TorStatus.Ready) return
-        withTimeoutOrNull(catchUpGap(random)) { while (pins.get() == 0 && !draining) bell.receive() }
+        coroutineScope {
+            val gap = launch { spreadLine.wait(catchUpGap(random)) }
+            while (gap.isActive && pins.get() == 0 && !draining) {
+                select {
+                    gap.onJoin {}
+                    bell.onReceive {}
+                }
+            }
+            gap.cancel()
+        }
     }
 
     private val finished = AtomicBoolean(false)
@@ -578,7 +619,7 @@ internal class WhistleLink(
         /** Whether the link has a reason to stay: work in hand, or, unless the whistle is over, a pin, a hold or a demand. */
         fun busy(): Boolean {
             val inHand = inFlight.get() > 0 || acksOwed.get() > 0 || ackTracker.pendingCount > 0 || flush?.isActive == true
-            return inHand || (!draining && (pins.get() > 0 || holdUntil > clock() || demand))
+            return inHand || (!draining && (pins.get() > 0 || holdUntil > clock() || demand || dialDemand))
         }
     }
 
@@ -729,6 +770,7 @@ internal class WhistleLink(
                     authDeadline = Long.MAX_VALUE
                     _state.value = if (draining) WhistleLinkState.Draining else WhistleLinkState.Authenticated
                     demand = false
+                    dialDemand = false
                     try {
                         account.setEstablished(whistleDid, true)
                     } catch (e: CancellationException) {

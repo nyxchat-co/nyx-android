@@ -1,22 +1,50 @@
 package com.nyx.nyxchat.data.attachments.transfer
 
 import androidx.room.Room
+import com.nyx.nyxchat.BuildConfig
 import com.nyx.nyxchat.data.attachments.AttachmentFileStore
 import com.nyx.nyxchat.data.attachments.control.BlobControlFailure
 import com.nyx.nyxchat.data.local.database.TestAppDatabase
+import com.nyx.nyxchat.data.local.database.entity.MailboxEntity
+import com.nyx.nyxchat.data.navia.NaviaManager
+import com.nyx.nyxchat.data.tor.TorBridgeStore
+import com.nyx.nyxchat.data.tor.TorController
+import com.nyx.nyxchat.data.tor.TorStatus
+import com.nyx.nyxchat.data.wake.WakeState
+import com.nyx.nyxchat.data.whistle.MailboxLinkDialer
+import com.nyx.nyxchat.data.whistle.MailboxLinks
+import com.nyx.nyxchat.data.whistle.MailboxRegistry
+import com.nyx.nyxchat.data.whistle.RecordingDeliveries
+import com.nyx.nyxchat.data.whistle.RecordingPow
+import com.nyx.nyxchat.data.whistle.ScriptedSockets
+import com.nyx.nyxchat.data.whistle.WhistlePacked
 import com.nyx.nyxchat.domain.attachment.model.TransferState
+import com.nyx.nyxchat.domain.auth.LockDeadlineCheck
+import com.nyx.nyxchat.domain.message.AppVisibility
+import com.nyx.nyxchat.domain.message.DeliveredReceiptQueue
 import com.nyx.nyxchat.domain.model.ConversationType
 import com.nyx.nyxchat.domain.repository.WebSocketRepository
+import com.nyx.nyxchat.domain.storage.StorageClock
 import com.nyx.nyxchat.domain.websocket.model.ControlResult
+import com.nyx.nyxchat.domain.whistle.MailboxHold
+import com.nyx.nyxchat.domain.whistle.MailboxReach
+import com.nyx.nyxchat.unpackedOf
+import com.nyx.nyxchat.utils.Base64Url
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import org.json.JSONArray
+import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -27,6 +55,8 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.mockito.kotlin.any
+import org.mockito.kotlin.doAnswer
+import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
@@ -57,6 +87,7 @@ class AutoDownloadsTest {
         const val NOW = 20_000L * 86_400_000
         const val GROUP_ID = "group-1"
         const val WHISTLE_ID = "whistle-1"
+        const val MAILBOX = "did:peer:2.mailbox"
     }
 
     @get:Rule
@@ -70,6 +101,11 @@ class AutoDownloadsTest {
     private val tapped = TappedDownloads()
     private val connections = MutableSharedFlow<Unit>()
     private var usable = true
+
+    /** The chats on a mailbox at Maximum, and the mailboxes whose link is up. */
+    private val onMailbox = mutableSetOf<String>()
+    private val up = mutableSetOf<String>()
+    private val authentications = MutableSharedFlow<String>()
 
     private val conditions = object : DownloadConditions {
         override val foreground = MutableStateFlow(true)
@@ -108,7 +144,10 @@ class AutoDownloadsTest {
         ioDispatcher = StandardTestDispatcher(testScheduler),
     )
 
-    private fun TestScope.autoDownloads() = AutoDownloads(
+    private fun TestScope.autoDownloads(
+        hold: MailboxHold = MailboxHold(linkUp = { it in up }) { it.startsWith(MAILBOX) },
+        authentications: Flow<String> = this@AutoDownloadsTest.authentications,
+    ) = AutoDownloads(
         session = { usable },
         store = dagger.Lazy { store },
         downloader = dagger.Lazy { downloader() },
@@ -118,6 +157,12 @@ class AutoDownloadsTest {
         connections = connections,
         scope = backgroundScope,
         sleep = { },
+        mailboxChats = object : MailboxChats {
+            override suspend fun mailboxDidOf(conversationId: String): String? = mailboxOf(conversationId).takeIf { conversationId in onMailbox }
+        },
+        hold = hold,
+        authentications = authentications,
+        random = Random(1),
     )
 
     /** A received message [messageId] with one item of [kind] in [state], in [conversationId], of a blob of its own. */
@@ -131,9 +176,11 @@ class AutoDownloadsTest {
         database.messageDao().insertMessage(testReceivedMessage(messageId, conversationId = conversationId))
         val itemId = "$messageId-item"
         val blobId = messageId.padEnd(22, 'A')
-        database.attachmentDao().insertAttachments(listOf(testReceivedItem(itemId, messageId, state, sealed, kind = kind, blobId = blobId, localFile = localFile)))
+        database.attachmentDao().insertAttachments(listOf(testReceivedItem(itemId, messageId, state, sealed, kind = kind, blobId = blobId, localFile = localFile).copy(conversationId = conversationId)))
         return itemId
     }
+
+    private fun mailboxOf(conversationId: String) = if (conversationId == TEST_CONVERSATION_ID) MAILBOX else "$MAILBOX-$conversationId"
 
     private suspend fun state(itemId: String) = database.attachmentDao().getAttachment(itemId)!!.transferState
 
@@ -560,6 +607,9 @@ class AutoDownloadsTest {
             conditions = conditions,
             webSocketRepository = webSocketRepository,
             scope = backgroundScope,
+            mailboxChats = NoMailboxChats,
+            hold = MailboxHold.None,
+            mailboxLinks = dagger.Lazy { mock<MailboxLinks> { on { authentications } doReturn MutableSharedFlow() } },
         )
 
         // When
@@ -655,5 +705,225 @@ class AutoDownloadsTest {
         assertEquals(50, grants.downloadRequests.size)
         assertEquals(50, items.count { state(it) == TransferState.AVAILABLE.name })
         assertEquals(TransferState.REMOTE.name, state(items.last()))
+    }
+
+    @Test
+    fun `should start what waits in a mailbox chat at its mailbox's authentication, and at no other event`() = runTest {
+        // Given - a download a process that died left, in a chat on a mailbox whose link is up
+        onMailbox += TEST_CONVERSATION_ID
+        up += MAILBOX
+        val item = received("left", state = TransferState.DOWNLOADING)
+        answers(1)
+        var asked: String? = null
+        downloads.onGet = { asked = MailboxReach.current()?.mailbox }
+        val auto = autoDownloads()
+        auto.resumeAfterPin()
+        runCurrent()
+
+        // When - the main account connects, the network changes and the app is left and opened
+        connections.emit(Unit)
+        conditions.network.value = DownloadNetwork.METERED
+        runCurrent()
+        conditions.foreground.value = false
+        runCurrent()
+        conditions.foreground.value = true
+        runCurrent()
+
+        // Then
+        assertEquals(0, grants.downloadRequests.size)
+
+        // When
+        authentications.emit(MAILBOX)
+        runCurrent()
+
+        // Then - asked, and under the reach of that mailbox alone, so that nothing is woken
+        assertEquals(TransferState.AVAILABLE.name, state(item))
+        assertEquals(MAILBOX, asked)
+    }
+
+    @Test
+    fun `should download what just arrived on a mailbox, and ask nothing for it while the link is down`() = runTest {
+        onMailbox += TEST_CONVERSATION_ID
+        val item = received("arrived")
+        answers(1)
+        val auto = autoDownloads()
+
+        auto.enqueue("arrived")
+        runCurrent()
+
+        assertEquals("nothing is asked and nothing is counted", TransferState.REMOTE.name, state(item))
+        assertEquals(0, grants.downloadRequests.size)
+
+        up += MAILBOX
+        authentications.emit(MAILBOX)
+        runCurrent()
+
+        assertEquals(TransferState.AVAILABLE.name, state(item))
+    }
+
+    @Test
+    fun `should go on with a mailbox download the background or another network cut, while its link stays up`() = runTest {
+        // Given - a download under way in a mailbox chat
+        onMailbox += TEST_CONVERSATION_ID
+        up += MAILBOX
+        val item = received("arrived")
+        val hang = CompletableDeferred<Unit>()
+        downloads.answers += { _, sink ->
+            sink.write(sealed.bytes, 0, 70_000)
+            hang.await()
+            BlobGetResult.Received(70_000)
+        }
+        // For the download that goes on: its grant, and the GET after the one that hangs
+        grants.grantDownload(sealed.ciphertextSize)
+        answers(1)
+        val auto = autoDownloads()
+        auto.enqueue("arrived")
+        runCurrent()
+        assertEquals(TransferState.DOWNLOADING.name, state(item))
+
+        // When - the app is left and opened: the link was kept, so it authenticates no more
+        conditions.foreground.value = false
+        runCurrent()
+        conditions.foreground.value = true
+        runCurrent()
+
+        // Then
+        assertEquals(TransferState.AVAILABLE.name, state(item))
+    }
+
+    @Test
+    fun `should try a mailbox download again a while after its tries were spent, while its link stays up`() = runTest {
+        onMailbox += TEST_CONVERSATION_ID
+        up += MAILBOX
+        val item = received("arrived")
+        grants.failDownload(BlobControlFailure.NotSent(ControlResult.NotSent.Reason.NOT_CONNECTED))
+        val auto = autoDownloads()
+        auto.enqueue("arrived")
+        runCurrent()
+        assertEquals(TransferState.DOWNLOADING.name, state(item))
+
+        // The wait is drawn between one minute and two
+        answers(1)
+        advanceTimeBy(59_000)
+        runCurrent()
+        assertEquals("not at once", 1, grants.downloadRequests.size)
+        advanceTimeBy(61_001)
+        runCurrent()
+
+        assertEquals(TransferState.AVAILABLE.name, state(item))
+    }
+
+    @Test
+    fun `should run one download at a time in each mailbox chat, each on its own link that is up`() = runTest {
+        // Given - two voice notes in one mailbox chat and one in another, no GET answering
+        onMailbox += TEST_CONVERSATION_ID
+        onMailbox += GROUP_ID
+        up += MAILBOX
+        up += mailboxOf(GROUP_ID)
+        received("first")
+        received("second")
+        received("other", conversationId = GROUP_ID)
+        val hang = CompletableDeferred<Unit>()
+        repeat(3) {
+            grants.grantDownload(sealed.ciphertextSize)
+            downloads.answers += { _, _ ->
+                hang.await()
+                BlobGetResult.Received(0)
+            }
+        }
+        val auto = autoDownloads()
+
+        auto.enqueue("first")
+        auto.enqueue("second")
+        auto.enqueue("other")
+        runCurrent()
+
+        assertEquals(listOf("first", "other"), grants.downloadRequests.map { it.first.trimEnd('A') })
+    }
+
+    @Test
+    fun `should never dial for a mailbox download, which the sweep brings when the link does not come up by itself`() = runTest {
+        // Given - over the real links: one download a process that died left, one message that has just arrived, no link up
+        onMailbox += TEST_CONVERSATION_ID
+        database.mailboxDao().insert(MailboxEntity(did = MAILBOX, conversation = TEST_CONVERSATION_ID, wakeKey = "key", state = "ACTIVE"))
+        val started = received("started", state = TransferState.DOWNLOADING)
+        val arrived = received("arrived")
+        answers(2)
+        val sockets = ScriptedSockets()
+        val navia: NaviaManager = mock()
+        val tor: TorController = mock()
+        whenever(tor.status).thenReturn(MutableStateFlow<TorStatus>(TorStatus.Ready))
+        val registry = MailboxRegistry(navia, dagger.Lazy { database.mailboxDao() })
+        val links = mailboxLinks(sockets, navia, tor, registry)
+        val auto = autoDownloads(hold = MailboxHold(linkUp = links::isUp) { it == MAILBOX }, authentications = links.authentications)
+
+        // When - an hour with nothing that brings the link up
+        auto.resumeAfterPin()
+        auto.enqueue("arrived")
+        advanceTimeBy(60 * 60_000L)
+
+        // Then - nothing was dialled for either
+        assertEquals(emptyList<String>(), sockets.dids)
+        assertEquals(0, grants.downloadRequests.size)
+
+        // When - the sweep, which finds the mailbox owing and dials it
+        val dialer = MailboxLinkDialer(links, registry, StorageClock { NOW }, mock { on { read() } doReturn WakeState() }, HeldDownloads(testAutoDownloadPolicy { NOW }, conditions, tapped))
+        assertTrue("nothing is owed for the download that was started", dialer.mailboxes().single { it.did == MAILBOX }.owes)
+        backgroundScope.launch { dialer.dial(MAILBOX) }
+        advanceTimeBy(10_000)
+
+        // Then - both came over the link the sweep brought up
+        assertEquals(TransferState.AVAILABLE.name to TransferState.AVAILABLE.name, state(started) to state(arrived))
+        assertEquals(1, sockets.dids.size)
+        assertFalse("still owed", dialer.mailboxes().single { it.did == MAILBOX }.owes)
+    }
+
+    /** The mailbox links as the app wires them, with a mediator that authenticates each socket a second after it opens. */
+    private suspend fun TestScope.mailboxLinks(sockets: ScriptedSockets, navia: NaviaManager, tor: TorController, registry: MailboxRegistry): MailboxLinks {
+        var authId = ""
+        doAnswer {
+            authId = JSONObject(it.getArgument<String>(0)).getString("id")
+            WhistlePacked(it.getArgument(1), it.getArgument(0), null)
+        }.whenever(navia).packWhistleDirectIfOpen(any(), any(), any())
+        backgroundScope.launch {
+            while (sockets.sockets.isEmpty()) delay(100)
+            val socket = sockets.sockets.first()
+            val listener = sockets.listeners.first()
+            delay(1_000)
+            val hello = JSONObject()
+                .put("type", "https://didcomm.org/navia/1.0/hello")
+                .put("challenge", Base64Url.encode(ByteArray(16) { (it + 1).toByte() }))
+                .put("pow", JSONObject().put("alg", "sha256").put("bits_known", 8).put("bits_new", 20))
+            listener.onMessage(socket, hello.toString())
+            delay(100)
+            val ack = "{\"protected\":\"eyJ\",\"ciphertext\":\"ACK\"}"
+            val body = JSONObject().put("ids", JSONArray(listOf(authId))).put("session", JSONObject().put("nonce", "nonce").put("features", JSONArray(listOf("blob/1"))))
+            whenever(navia.unpackIfOpen(ack)).thenReturn(
+                unpackedOf(id = "mediator-auth", msgType = "https://didcomm.org/navia/1.0/ack", body = body.toString(), from = BuildConfig.FIXED_MEDIATOR_DID, to = listOf(MAILBOX)),
+            )
+            listener.onMessage(socket, ack)
+        }
+        val visibility = object : AppVisibility {
+            override fun isVisible(): Boolean = true
+            override val starts: Flow<Unit> = MutableSharedFlow()
+            override val stops: Flow<Unit> = MutableSharedFlow()
+        }
+        return MailboxLinks(
+            tor = tor,
+            bridges = TorBridgeStore(InMemoryAutoDownloadPreferences()),
+            sockets = sockets,
+            pow = RecordingPow(),
+            navia = navia,
+            deliveries = RecordingDeliveries(),
+            visibility = visibility,
+            registry = registry,
+            attributes = dagger.Lazy { mock() },
+            receipts = dagger.Lazy { DeliveredReceiptQueue.None },
+            lockDeadline = dagger.Lazy { LockDeadlineCheck { false } },
+            scope = backgroundScope,
+            clock = { testScheduler.currentTime },
+            random = Random(7),
+            maximum = { true },
+        ).also { it.onSessionOpen() }
     }
 }

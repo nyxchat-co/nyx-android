@@ -9,10 +9,9 @@ enum class ScheduleResult {
 }
 
 /**
- * Starts the transfer jobs (`docs/protocols/attachments.md`, "On the device"): on API 34+ the preparation under [PrepareService],
- * and the upload and the tapped downloads as user-initiated data transfer jobs
- * ([UserTransferJobService]); on API 26–33 one expedited WorkManager job ([TransferWorker]) that
- * does all three.
+ * Starts the transfer jobs (`docs/protocols/attachments.md`, "On the device"): the preparation under [PrepareService], and
+ * beside it the upload and the tapped downloads, on API 34+ as user-initiated data transfer jobs
+ * ([UserTransferJobService]) and on API 26–33 as one expedited WorkManager job ([TransferWorker]).
  */
 interface TransferScheduler {
     /**

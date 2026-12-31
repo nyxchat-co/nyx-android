@@ -56,7 +56,7 @@
     <!--
         Attachment transfers (docs/protocols/attachments.md, "On the device"): the upload as a user-initiated data
         transfer job on API 34+, preparation under PrepareService (mediaProcessing on API 35+,
-        dataSync on API 34), and the WorkManager job of API 26-33 in the foreground as dataSync.
+        dataSync below), and the WorkManager job of API 26-33 in the foreground as dataSync.
     -->
     <uses-permission android:name="android.permission.RUN_USER_INITIATED_JOBS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />

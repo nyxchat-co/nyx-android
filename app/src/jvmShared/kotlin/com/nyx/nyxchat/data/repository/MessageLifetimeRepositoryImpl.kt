@@ -167,7 +167,7 @@ class MessageLifetimeRepositoryImpl internal constructor(
             attachmentDao.deletePreviewsForMessage(messageId)
             attachmentDao.deleteForMessage(messageId)
             messageDao.clearViewOnceContent(messageId)
-            messageDao.getMessageById(messageId)?.let { messageDao.deleteSyncCopyOfMessage(it.conversationId, it.wireId) }
+            messageDao.getMessageById(messageId)?.let { MessageControlOps.removeSyncCopyOfMessage(messageDao, it) }
             names
         }
         withContext(NonCancellable) {
