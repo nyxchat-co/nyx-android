@@ -153,11 +153,16 @@ class DesktopUpdateControllerTest {
         soft.value = SoftUpdate(UpdateLevel.URGENT, 101)
         runCurrent()
 
+        assertEquals(FlexibleUpdate.Available(101), updates.banner.value)
+
+        soft.value = SoftUpdate(UpdateLevel.URGENT, 102)
+        runCurrent()
         updates.dismiss()
         runCurrent()
 
         assertTrue(updates.urgent.value)
-        assertEquals(FlexibleUpdate.Available(101), updates.banner.value)
+        assertEquals(FlexibleUpdate.Available(102), updates.banner.value)
+        assertEquals(101, dismissals.code)
     }
 
     @Test
