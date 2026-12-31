@@ -76,7 +76,11 @@ class RootRequests @Inject constructor(
 
     private val waiting = ConcurrentHashMap<String, CompletableDeferred<Answer>>()
 
-    /** The asks served in this run of the app, by device and id, with their answers; null while one is worked on. */
+    /**
+     * The asks served in this run of the app, by device and id: null while one is worked on, then how it ended, for one that
+     * [MAKES_SOMETHING]. No code, no transfer secret and nothing an answer named stays here, so a lock has nothing to drop, and
+     * every erase ends the process.
+     */
     private val served = LinkedHashMap<String, Answer?>()
 
     /** The asks of [askOnce] that have no answer yet, by what they ask for. */
@@ -183,9 +187,12 @@ class RootRequests @Inject constructor(
             Logger.w(TAG, "A request of a linked device failed: ${e.javaClass.simpleName}")
             failed(ask.id, ERROR_FAILED)
         }
-        synchronized(served) { served[key] = answer }
+        // Any other ask runs again, which makes nothing twice
+        synchronized(served) { if (ask.op in MAKES_SOMETHING) served[key] = outcomeOf(answer) else served.remove(key) }
         return answer
     }
+
+    private fun outcomeOf(answer: Answer) = Answer(answer.id, answer.ok, JSONObject().apply { answer.result.opt("error")?.let { put("error", it) } })
 
     private suspend fun run(ask: Ask, nowMs: Long): Answer = when (ask.op) {
         LinkItems.OP_SHOW_CODE -> ops.showCode()?.let { done(ask.id, JSONObject().put("code", it)) } ?: failed(ask.id, ERROR_FAILED)
@@ -250,6 +257,7 @@ class RootRequests @Inject constructor(
 
         /** The request was made too long ago by the clock of the main device, or ahead of it. */
         const val ERROR_STALE = "stale"
+        private val MAKES_SOMETHING = setOf(LinkItems.OP_TAKE_CODE, LinkItems.OP_CREATE_GROUP, LinkItems.OP_ACCEPT_GROUP, LinkItems.OP_INVITE_GROUP)
         private val MAKES_UNDER_A_ROOT = setOf(LinkItems.OP_SHOW_CODE, LinkItems.OP_TAKE_CODE, LinkItems.OP_CREATE_GROUP, LinkItems.OP_ACCEPT_GROUP, LinkItems.OP_INVITE_GROUP)
         private const val MAX_MEMBERS = 100
         private const val MAX_SERVED = 64

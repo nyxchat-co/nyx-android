@@ -46,6 +46,7 @@ class RootRequestsTest {
     private val invited = mutableListOf<Pair<String, List<String>>>()
     private val created = mutableListOf<List<String>>()
     private var shown = 0
+    private var packed = 0
     private var making: CompletableDeferred<Unit>? = null
     private val accepted = mutableListOf<Triple<String, String?, String?>>()
     private var maximum = false
@@ -89,7 +90,10 @@ class RootRequestsTest {
             return true
         }
 
-        override suspend fun history(): String? = null
+        override suspend fun history(): String {
+            packed++
+            return "transfer-qr"
+        }
     }
 
     private val linkedDevice = OwnDeviceEntity("d-linked", "Tablet", "android", main = false, linkOurDid = "did:peer:l1", linkPeerDid = "did:peer:l2")
@@ -281,7 +285,42 @@ class RootRequestsTest {
         assertEquals(1, created.size)
         val answers = wire.sent.map { LinkItems.parseAnswer(it.items.single() as SyncItem.Other)!! }
         assertEquals(listOf("a1" to true, "a1" to true), answers.map { it.id to it.ok })
-        assertEquals("group-1", answers.last().result.getString("group_id"))
+        assertEquals("group-1", answers.first().result.getString("group_id"))
+    }
+
+    @Test
+    fun `what is kept of an answer is how it ended, and nothing it named`() = runTest {
+        asMain()
+        val asks = listOf(
+            askOf("qr", id = "a-take"),
+            Ask("a-make", LinkItems.OP_CREATE_GROUP, JSONObject().put("name", "Friends").put("members", JSONArray())),
+        )
+        val refused = askOf("", id = "a-empty")
+
+        (asks + refused).forEach { ask ->
+            requests.take(linkedDevice.toDomain(), ask)
+            requests.take(linkedDevice.toDomain(), ask)
+        }
+
+        val again = wire.sent.chunked(2).map { LinkItems.parseAnswer(it.last().items.single() as SyncItem.Other)!! }
+        assertEquals(listOf("a-take" to true, "a-make" to true, "a-empty" to false), again.map { it.id to it.ok })
+        assertEquals(listOf("{}", "{}", JSONObject().put("error", RootRequests.ERROR_FAILED).toString()), again.map { it.result.toString() })
+        assertEquals(listOf("qr"), taken)
+    }
+
+    @Test
+    fun `an ask for a code or for the history runs each time, and its secret is not kept`() = runTest {
+        asMain()
+
+        listOf(LinkItems.OP_SHOW_CODE, LinkItems.OP_HISTORY).forEach { op ->
+            val ask = Ask("a-$op", op, JSONObject())
+            requests.take(linkedDevice.toDomain(), ask)
+            requests.take(linkedDevice.toDomain(), ask)
+        }
+
+        assertEquals(2, shown)
+        assertEquals(2, packed)
+        assertTrue(wire.sent.all { LinkItems.parseAnswer(it.items.single() as SyncItem.Other)!!.ok })
     }
 
     @Test
