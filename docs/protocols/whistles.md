@@ -77,7 +77,8 @@ separate fixed isolation key so the organisation a device looks at is not seen n
 
 The setting "Use Tor for all chats" moves the main account the same way (same hosts, own isolation keys for the
 socket and for blobs; the AUTH adds `"account": "main"`). It is off until chosen, a stored value that cannot be
-read counts as on, and nothing but the person's confirmed action ever moves a chat back to the clearnet. With it
+read counts as on, and nothing but the person's own tap ever moves a chat back to the clearnet: the confirmed one
+in Settings, or the button of the offer of Standard below. With it
 on, link previews are off and every clearnet client of the app refuses requests before any DNS lookup.
 
 Its socket pings every 30 s (a whistle's every 20 s), and its open, from the SOCKS connect to the answer of the
@@ -91,22 +92,26 @@ connected, at most 90 s of it is remembered, it stands still in the background, 
 nothing dials, and a lock forgets it. "Waiting for network" is shown as before. Nothing moves to the clearnet by
 itself.
 
-**The offer of Standard.** A second count, apart from that one, is the waiting since the socket last authenticated;
-it is not paid back, and an authenticated socket, a lock or a level without Tor ends it. At 3 minutes once a full
-round of routes has failed, and at 5 minutes otherwise, a sheet offers Standard: only past the PIN, with the app in
-front, the phone online and neither Tor nor the server's frames calling the clock wrong, and never as a
-notification. A round in which the phone lost its network after a route had been judged is not a failed one. Once
-due it stays for the rest of that wait. "Keep waiting" (the default, and what Back does) holds it until the socket
-has authenticated once. The sheet comes up unasked, so for its first second, each time it comes up, nothing on it
-or beside it answers. At Medium on the main device the one tap runs the same change as Settings. Maximum gets no
-tap, only the way to the privacy level, because leaving it moves chats off their mailboxes over time and over Tor;
-a linked device cannot lower the level and is told where it is set.
+**The offer of Standard.** A second count, apart from that one, is the time Tor has not been connected since the
+socket last authenticated; it is not paid back, and an authenticated socket, a lock or a level without Tor ends it.
+While Tor is connected it does not grow: a server that stays silent, or is made to, brings up the strip and nothing
+more. At 3 minutes once a full round of routes has failed, and at 5 minutes otherwise, a sheet offers Standard:
+only past the PIN, with the app in front, the phone online (a sign-in portal is not) and neither Tor nor the
+server's frames calling the clock wrong, and never as a notification. A round in which the phone lost its network
+after a route had been judged is not a failed one. Once due it stays for the rest of that wait. "Keep waiting"
+(the default, and what Back does) holds it until the socket has authenticated once, and after the second one the
+process offers no more. The sheet comes up unasked, so for its first second, each time it comes up or back in front
+of what lay over it, nothing on it or beside it answers. At Medium on the main device the one tap runs the same
+change as Settings. Maximum gets no tap, only the way to the privacy level, because leaving it moves chats off
+their mailboxes over time and over Tor; a linked device cannot lower the level and is told where it is set.
 
 That tap stores, in the same commit as the level, one more key of the encrypted preferences
-(`privacy_level_return`: the level left and when), which makes the chat list offer the way back: at the first chance
-in a process, after the phone moved to another network and a day after the list last drew it, until the app leaves
-the foreground. Any change of the level, a sign-out and an erase remove it,
-it is read only past the PIN and it is in no backup. Nyx moves in neither direction by itself.
+(`privacy_level_return`: the name of the level left), which makes the chat list offer the way back: at the first
+chance in a process, after the phone moved to another network, after a tap on it that failed and a day after the
+list last drew it, until the app leaves the foreground. While the key is there the push transport stays the one of
+the level left ([push](push.md)). Any change of the level, a sign-out and an erase remove it, and it is in no backup.
+By a rule of the code the chat list reads it only past the PIN; the push registrar reads it, like the level,
+whenever it picks a transport. Nyx moves in neither direction by itself.
 
 Calls are offered on that main onion session too: it lists `call/2` and `ice-servers/1`, the call signals and TURN
 requests travel over Tor, and only the call's media leaves it, from the phone's own address to the Nyx call relay.

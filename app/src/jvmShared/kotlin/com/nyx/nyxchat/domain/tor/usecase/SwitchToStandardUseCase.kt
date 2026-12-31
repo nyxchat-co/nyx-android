@@ -16,13 +16,13 @@ class SwitchToStandardUseCase @Inject constructor(
     private val session: SessionUsableCheck,
     private val observeStandardReturn: ObserveStandardReturnUseCase,
 ) {
-    /** Null when nothing was tried: the session is locked, or the level is no longer Medium. */
+    /** Null when nothing was changed: the session is locked, or the level is no longer Medium. */
     suspend operator fun invoke(): PrivacyLevelResult? {
         if (!session.usableOrFalse()) return null
         val from = routes.privacyLevel.value
         if (from != PrivacyLevel.TOR) return null
         // Before the level moves, so the row is not there the moment there is a way back
         observeStandardReturn.switching()
-        return routes.keepingWayBack(from) { setPrivacyLevel(PrivacyLevel.STANDARD) }
+        return routes.keepingWayBack(from) { setPrivacyLevel.ifStill(from, PrivacyLevel.STANDARD) }
     }
 }

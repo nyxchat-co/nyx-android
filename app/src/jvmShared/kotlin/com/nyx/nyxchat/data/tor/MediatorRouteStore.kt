@@ -95,7 +95,7 @@ class MediatorRouteStore internal constructor(private val preferences: KeyValueS
         // In the same commit as the level: a process that dies next has both or neither
         when {
             level == from -> Unit
-            level == PrivacyLevel.STANDARD && from == wayBack -> editor.putString(KEY_RETURN_LEVEL, "${from.name}:${System.currentTimeMillis()}")
+            level == PrivacyLevel.STANDARD && from == wayBack -> editor.putString(KEY_RETURN_LEVEL, from.name)
             else -> editor.remove(KEY_RETURN_LEVEL)
         }
         if (raising) {
@@ -146,8 +146,7 @@ class MediatorRouteStore internal constructor(private val preferences: KeyValueS
             Logger.w(TAG, "The level to go back to cannot be read (${e.javaClass.simpleName})")
             null
         } ?: return null
-        val name = stored.substringBefore(':')
-        return PrivacyLevel.entries.firstOrNull { it.name == name && it.torForAll }
+        return PrivacyLevel.entries.firstOrNull { it.name == stored && it.torForAll }
     }
 
     /** The level a move to Standard stores as the way back, while [keepingWayBack] runs. */
@@ -156,8 +155,8 @@ class MediatorRouteStore internal constructor(private val preferences: KeyValueS
 
     /**
      * Runs [change], made by the offer of Standard or by its way back. While it runs, a move from
-     * [level] to Standard stores [level] and the time under one key, in the commit that stores the
-     * level ([setLevel]). Any other change of the level removes the key.
+     * [level] to Standard stores the name of [level] under a key of its own, in the commit that stores
+     * the level ([setLevel]). Any other change of the level removes the key.
      */
     suspend fun <T> keepingWayBack(level: PrivacyLevel, change: suspend () -> T): T {
         wayBack = level

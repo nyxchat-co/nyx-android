@@ -52,13 +52,15 @@ internal data class OfferReading(
 )
 
 /**
- * How long the main socket has been waited for over Tor since it last authenticated. Unlike the debt
- * of the connection strip it is not paid back: an authenticated socket ends it, and so do a lock and
- * a level without Tor. It stands still in the background, with no network and while nothing dials.
+ * How long Tor has not connected since the main socket last authenticated. Unlike the debt of the
+ * connection strip it is not paid back: an authenticated socket ends it, and so do a lock and a level
+ * without Tor. It stands still in the background, with no network, while nothing dials and while Tor
+ * is connected: a server that stays silent over a working Tor, or is made to, brings up nothing.
  *
- * Once it reaches its limit the offer stays [due] for as long as that wait goes on, whatever the
- * routes do next, so it does not close under the person's finger. "Keep waiting" holds it back until
- * the socket has authenticated once, across a lock too.
+ * Once it reaches its limit the offer stays [due] for as long as the wait for the socket goes on,
+ * whatever Tor and its routes do next, so it does not close under the person's finger. "Keep waiting"
+ * holds it back until the socket has authenticated once, across a lock too, and the second one of a
+ * process for good.
  *
  * Pure: [after] steps it with a reading and the time it was read at, on any clock that never runs
  * backwards.
@@ -69,14 +71,22 @@ internal data class OfferWait(
     val waitedMs: Long = 0,
     val due: Boolean = false,
     val keptWaiting: Boolean = false,
+    val keeps: Int = 0,
     val torClockWrong: Boolean = false,
 ) {
-    private val counting: Boolean
+    private val waiting: Boolean
         get() = with(reading) { sessionOpen && level.torForAll && dialling && !connected && online && foreground }
+
+    private val counting: Boolean get() = waiting && reading.tor != TorState.Connected
 
     /** The level to make the offer at, or null while there is none to make. */
     val offeredAt: PrivacyLevel?
-        get() = reading.level.takeIf { counting && due && !keptWaiting && !torClockWrong && !reading.clockFault }
+        get() = reading.level.takeIf {
+            waiting && due && !keptWaiting && keeps < AppConstants.Mediator.ONION_OFFER_KEEPS && !torClockWrong && !reading.clockFault
+        }
+
+    /** The person chose to wait. Two taps on one sheet are one. */
+    fun keepWaiting(): OfferWait = if (keptWaiting) this else copy(keptWaiting = true, keeps = keeps + 1)
 
     /** How long until the wait reaches its limit, or null while it does not grow towards one. */
     val dueInMs: Long? get() = if (counting && !due) limit(reading) - waitedMs else null
@@ -88,12 +98,15 @@ internal data class OfferWait(
             counting -> waitedMs + (nowMs - atMs)
             else -> waitedMs
         }
+        // Reached while Tor was not connected, at the limit of then or of now
+        val reached = (counting && waited >= limit(reading)) || (next.tor != TorState.Connected && waited >= limit(next))
         return OfferWait(
             reading = next,
             atMs = nowMs,
             waitedMs = waited,
-            due = !over && (due || waited >= limit(reading) || waited >= limit(next)),
+            due = !over && (due || reached),
             keptWaiting = keptWaiting && !next.connected,
+            keeps = keeps,
             // Tor says it once and goes on trying: held until Tor names another reason or gets through
             torClockWrong = when (val tor = next.tor) {
                 is TorState.Failed -> tor.reason == TorFailure.CLOCK_SKEWED
@@ -113,7 +126,7 @@ private sealed interface OfferInput {
 }
 
 /**
- * The offer of Standard while all chats go through Tor and it has not connected for a few minutes
+ * The offer of Standard while all chats go through Tor and Tor has not connected for a few minutes
  * ([OfferWait]): with the app in front, unlocked, the phone online and the clock not known to be
  * wrong. Null otherwise. It only offers; [SwitchToStandardUseCase] is what a tap runs.
  *
@@ -167,7 +180,8 @@ class ObserveStandardOfferUseCase internal constructor(
         tor.state,
         clockFault,
     ) { socket, (online, foreground), route, state, fault ->
-        socket.copy(online = online, foreground = foreground, roundFailed = route.unreachable, tor = state, clockFault = fault)
+        // Behind a sign-in portal the app has a network and Tor has no way out, which its route says
+        socket.copy(online = online && !route.offline, foreground = foreground, roundFailed = route.unreachable, tor = state, clockFault = fault)
     }.distinctUntilChanged()
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -175,7 +189,7 @@ class ObserveStandardOfferUseCase internal constructor(
         .scan(OfferWait(atMs = clock())) { wait, input ->
             when (input) {
                 is OfferInput.Read -> wait.after(input.reading, clock())
-                OfferInput.KeepWaiting -> wait.copy(keptWaiting = true)
+                OfferInput.KeepWaiting -> wait.keepWaiting()
             }
         }
         .transformLatest { wait ->
@@ -190,7 +204,7 @@ class ObserveStandardOfferUseCase internal constructor(
 
     operator fun invoke(): StateFlow<StandardOffer?> = offer
 
-    /** The person chose to wait: nothing is offered again until the socket has authenticated once. */
+    /** The person chose to wait: nothing is offered again until the socket has authenticated once, and after the second time never. */
     fun keepWaiting() {
         keeps.tryEmit(Unit)
     }

@@ -52,6 +52,9 @@ internal data class ReturnRow(
     /** The person is switching right now: it is not said back to them at once. */
     fun onSwitching(nowMs: Long): ReturnRow = copy(showing = null, shownAtMs = nowMs, networkChanged = false)
 
+    /** The tap on the row did not raise the level: it is due, however lately it was drawn. */
+    fun onNotGoneBack(): ReturnRow = copy(shownAtMs = null)
+
     private fun isDue(nowMs: Long): Boolean {
         val last = shownAtMs ?: return true
         // A clock that was set back would otherwise hold it for as long as it was moved
@@ -125,6 +128,9 @@ class ObserveStandardReturnUseCase internal constructor(
         val now = clock()
         step { it.onSwitching(now) }
     }
+
+    /** The way back was tried and the level is not back. */
+    fun notGoneBack() = step(ReturnRow::onNotGoneBack)
 
     private fun step(change: (ReturnRow) -> ReturnRow) {
         row.update { change(it).eligibility(isEligible(), clock()) }

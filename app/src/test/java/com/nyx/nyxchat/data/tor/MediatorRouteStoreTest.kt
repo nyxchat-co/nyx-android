@@ -242,10 +242,13 @@ class MediatorRouteStoreTest {
         assertEquals(null, store.returnLevel())
 
         store.keepingWayBack(PrivacyLevel.TOR) {
+            val writes = preferences.writes
             store.setLevel(PrivacyLevel.STANDARD)
-            // What a process that dies here leaves behind: the level and the way back
+            // One write holds both, so a process that dies has the level and the way back or neither
+            assertEquals(writes + 1, preferences.writes)
             assertEquals("STANDARD", preferences.values[MediatorRouteStore.KEY_PRIVACY_LEVEL])
-            assertTrue((preferences.values[MediatorRouteStore.KEY_RETURN_LEVEL] as String).startsWith("TOR:"))
+            // The name of the level and nothing about when
+            assertEquals("TOR", preferences.values[MediatorRouteStore.KEY_RETURN_LEVEL])
         }
 
         assertEquals(PrivacyLevel.TOR, store.returnLevel())
@@ -297,11 +300,11 @@ class MediatorRouteStoreTest {
         assertEquals(null, store.returnLevel())
         assertEquals(PrivacyLevel.STANDARD, MediatorRouteStore(preferences).level.value)
 
-        listOf("STANDARD:1", "paranoid:1", "").forEach { stored ->
+        listOf("STANDARD", "paranoid", "").forEach { stored ->
             preferences.values[MediatorRouteStore.KEY_RETURN_LEVEL] = stored
             assertEquals(stored, null, store.returnLevel())
         }
-        preferences.values[MediatorRouteStore.KEY_RETURN_LEVEL] = "TOR:1"
+        preferences.values[MediatorRouteStore.KEY_RETURN_LEVEL] = "TOR"
         preferences.readFails = true
         assertEquals(null, store.returnLevel())
     }

@@ -7,14 +7,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nyx.nyxchat.R
 import com.nyx.nyxchat.domain.tor.model.StandardOffer
@@ -27,6 +29,7 @@ import com.nyx.nyxchat.ui.settings.components.SettingsDefaults
 import com.nyx.nyxchat.ui.theme.ButtonSize
 import com.nyx.nyxchat.ui.theme.Dimensions
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /** The sheet of the offer of Standard, while there is one. Compose it only past the PIN: it leaves with the screen it stands on. */
 @Composable
@@ -48,20 +51,24 @@ fun StandardOfferHost(viewModel: StandardOfferViewModel = hiltViewModel()) {
  *
  * It comes up unasked, perhaps under a finger that is typing, so for its first second nothing on it
  * or beside it does anything: a touch, an accessibility service, Enter and Back alike. Each time it
- * comes up is a first second.
+ * comes up is a first second, and each time it is back in front of what lay over it.
  */
 @Composable
-internal fun StandardOfferSheet(offer: StandardOffer, onKeepWaiting: () -> Unit, onSwitch: () -> Unit, onOpenSettings: () -> Unit) {
+internal fun StandardOfferSheet(
+    offer: StandardOffer,
+    onKeepWaiting: () -> Unit,
+    onSwitch: () -> Unit,
+    onOpenSettings: () -> Unit,
+    // Read inside the sheet: its window is the one a dialog over it takes the focus from
+    windowFocused: @Composable () -> Boolean = { LocalWindowInfo.current.isWindowFocused },
+) {
     // Held here and not in what a button calls, so every way of pressing it goes through it, and the buttons look the same
     var armed by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
-        delay(ARMED_AFTER_MS)
-        armed = true
-    }
     val keepWaiting: () -> Unit = { if (armed) onKeepWaiting() }
     val switchToStandard: () -> Unit = { if (armed) onSwitch() }
     val openSettings: () -> Unit = { if (armed) onOpenSettings() }
     BottomSheetModal(title = stringResource(R.string.tor_offer_title), onDismiss = keepWaiting) {
+        ArmedWhileInFront(windowFocused()) { armed = it }
         val window = LocalModalLook.current.isWindow
         val wait = stringResource(R.string.tor_offer_wait)
         val switch = stringResource(R.string.tor_offer_switch)
@@ -91,6 +98,26 @@ internal fun StandardOfferSheet(offer: StandardOffer, onKeepWaiting: () -> Unit,
                     FlatButton(text = settings, onClick = openSettings, fillMaxWidth = true, size = ButtonSize.Medium, fitOneLine = true)
                 }
             }
+        }
+    }
+}
+
+/**
+ * [onArmed] hears true a second after the sheet comes to the front, and false as soon as it leaves it: a dialog over it
+ * takes the focus, a call screen or the phone's lock the resume. A window that gets its focus late, or never, arms a
+ * second after whichever came last.
+ */
+@Composable
+private fun ArmedWhileInFront(focused: Boolean, onArmed: (Boolean) -> Unit) {
+    val scope = rememberCoroutineScope()
+    LifecycleResumeEffect(focused) {
+        val arming = scope.launch {
+            delay(ARMED_AFTER_MS)
+            onArmed(true)
+        }
+        onPauseOrDispose {
+            arming.cancel()
+            onArmed(false)
         }
     }
 }

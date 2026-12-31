@@ -14,6 +14,7 @@ import com.nyx.nyxchat.domain.tor.usecase.SwitchToStandardUseCase
 import com.nyx.nyxchat.domain.wake.FakeStayConnectedRepository
 import com.nyx.nyxchat.domain.wake.usecase.SetStayConnectedUseCase
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -27,7 +28,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.stub
 import org.mockito.kotlin.whenever
 
 /** The switch of the offer of Standard ([SwitchToStandardUseCase]), the way back in the chat list and its tap. */
@@ -56,11 +59,11 @@ class StandardReturnTest {
 
             override suspend fun isMain() = main
         }
-        private val setLevel = SetPrivacyLevelUseCase(routes, push, SetStayConnectedUseCase(FakeStayConnectedRepository()), devices = { devices })
+        val setLevel = SetPrivacyLevelUseCase(routes, push, SetStayConnectedUseCase(FakeStayConnectedRepository()), devices = { devices })
         private val check = SessionUsableCheck { usable }
         val row by lazy { ObserveStandardReturnUseCase(routes, tor, session, visibility, scope.backgroundScope) { nowMs } }
         val switch by lazy { SwitchToStandardUseCase(routes, setLevel, check, row) }
-        val goBack = ReturnFromStandardUseCase(routes, setLevel, check)
+        val goBack by lazy { ReturnFromStandardUseCase(routes, setLevel, check, row) }
 
         fun background() {
             visibility.visible = false
@@ -80,6 +83,14 @@ class StandardReturnTest {
     }
 
     private fun TestScope.rig() = Rig(this)
+
+    /** What a change carries along takes a moment, as in the app: whoever follows the level runs meanwhile. */
+    private fun Rig.slowPush(then: () -> Unit = {}) = push.stub {
+        onBlocking { selectTransport() } doSuspendableAnswer {
+            delay(10)
+            then()
+        }
+    }
 
     @Test
     fun `the switch lowers to Standard as Settings does, and stores the way back with it`() = runTest {
@@ -230,8 +241,55 @@ class StandardReturnTest {
     }
 
     @Test
+    fun `a raise that lands between the tap on the sheet and the change is not lowered again`() = runTest {
+        val rig = rig()
+        rig.slowPush()
+        rig.routes.startAt(PrivacyLevel.STANDARD)
+        // One change holds the lock at Medium, and a raise waits behind it
+        launch { rig.setLevel.takeOver(PrivacyLevel.TOR) }
+        launch { rig.setLevel.takeOver(PrivacyLevel.MAXIMUM) }
+        runCurrent()
+
+        assertNull(rig.switch())
+
+        assertEquals(PrivacyLevel.MAXIMUM, rig.routes.privacyLevel.value)
+    }
+
+    @Test
+    fun `a raise that lands between the tap on the row and the change is not lowered again`() = runTest {
+        val rig = rig()
+        rig.slowPush()
+        rig.routes.startAt(PrivacyLevel.MAXIMUM)
+        // A lowering holds the lock at Standard, and a raise waits behind it
+        launch { rig.setLevel(PrivacyLevel.STANDARD) }
+        launch { rig.setLevel.takeOver(PrivacyLevel.MAXIMUM) }
+        runCurrent()
+        rig.routes.remembered = PrivacyLevel.TOR
+
+        assertNull(rig.goBack())
+
+        assertEquals(PrivacyLevel.MAXIMUM, rig.routes.privacyLevel.value)
+    }
+
+    @Test
+    fun `a way back that failed is still there to be tapped`() = runTest {
+        val rig = rig()
+        rig.cameByTheOffer()
+        val showing = rig.row()
+        runCurrent()
+        rig.row.drawn()
+        rig.slowPush { throw IllegalStateException("no file") }
+
+        assertEquals(PrivacyLevelResult.FAILED, rig.goBack())
+        runCurrent()
+
+        assertTrue(showing.value != null)
+    }
+
+    @Test
     fun `the row is not there after the switch, not even for a moment, and comes a day later`() = runTest {
         val rig = rig()
+        rig.slowPush()
         val showing = rig.row()
         val seen = mutableListOf<Int?>()
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { showing.collect(seen::add) }

@@ -48,7 +48,7 @@ class StandardOfferViewModel @Inject constructor(
         if (!switching.compareAndSet(expect = false, update = true)) return
         appScope.launch {
             try {
-                notifier.levelFailure(switchToStandard())
+                notifier.reportingLevelChange { switchToStandard() }
             } finally {
                 switching.value = false
             }

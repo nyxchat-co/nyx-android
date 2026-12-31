@@ -5,7 +5,7 @@ import com.nyx.nyxchat.di.ApplicationScope
 import com.nyx.nyxchat.domain.tor.usecase.ObserveStandardReturnUseCase
 import com.nyx.nyxchat.domain.tor.usecase.ReturnFromStandardUseCase
 import com.nyx.nyxchat.ui.inapp.InAppNotifier
-import com.nyx.nyxchat.ui.toroffer.levelFailure
+import com.nyx.nyxchat.ui.toroffer.reportingLevelChange
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
@@ -35,7 +35,7 @@ class StandardReturnViewModel @Inject constructor(
         if (!going.compareAndSet(false, true)) return
         appScope.launch {
             try {
-                notifier.levelFailure(returnFromStandard())
+                notifier.reportingLevelChange { returnFromStandard() }
             } finally {
                 going.set(false)
             }

@@ -1,21 +1,31 @@
 package com.nyx.nyxchat.ui.toroffer
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.runComposeUiTest
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.nyx.nyxchat.domain.tor.model.PrivacyLevel
 import com.nyx.nyxchat.domain.tor.model.StandardOffer
 import com.nyx.nyxchat.ui.chats.StandardReturnBanner
@@ -36,6 +46,8 @@ class StandardOfferSheetTest {
         mainClock.advanceTimeBy(1_100)
     }
 
+    private var windowFocused by mutableStateOf(true)
+
     @Composable
     private fun Sheet(offer: StandardOffer) {
         MyApplicationTheme {
@@ -44,6 +56,7 @@ class StandardOfferSheetTest {
                 onKeepWaiting = { taps += "wait" },
                 onSwitch = { taps += "switch" },
                 onOpenSettings = { taps += "settings" },
+                windowFocused = { windowFocused },
             )
         }
     }
@@ -83,6 +96,45 @@ class StandardOfferSheetTest {
             mainClock.advanceTimeBy(100)
             offered = true
             taps.clear()
+        }
+    }
+
+    private class Front : LifecycleOwner {
+        val registry = LifecycleRegistry.createUnsafe(this)
+        override val lifecycle: Lifecycle get() = registry
+    }
+
+    @Test
+    fun `the first second starts over each time the sheet is back in front`() = runComposeUiTest {
+        val front = Front()
+        mainClock.autoAdvance = false
+        setContent {
+            CompositionLocalProvider(LocalLifecycleOwner provides front) {
+                Sheet(StandardOffer(PrivacyLevel.TOR, linked = false))
+            }
+        }
+        runOnUiThread { front.registry.currentState = Lifecycle.State.RESUMED }
+        mainClock.advanceTimeBy(1_100)
+        val covers: Map<String, Pair<() -> Unit, () -> Unit>> = mapOf(
+            "a call window over it, or the screen's lock" to Pair(
+                { front.registry.currentState = Lifecycle.State.STARTED },
+                { front.registry.currentState = Lifecycle.State.RESUMED },
+            ),
+            "a dialog over it" to Pair({ windowFocused = false }, { windowFocused = true }),
+        )
+
+        covers.forEach { (name, cover) ->
+            runOnUiThread(cover.first)
+            mainClock.advanceTimeBy(5_000)
+            runOnUiThread(cover.second)
+            mainClock.advanceTimeBy(100)
+            taps.clear()
+            pressEverything()
+            assertEquals(name, emptyList<String>(), taps)
+
+            mainClock.advanceTimeBy(1_000)
+            pressEverything()
+            assertEquals(name, setOf("wait", "switch", "settings"), taps.toSet())
         }
     }
 
@@ -131,8 +183,13 @@ class StandardOfferSheetTest {
     fun `the whole row of the way back is the button`() = runComposeUiTest {
         setContent { MyApplicationTheme { StandardReturnBanner(onClick = { taps += "back" }) } }
 
-        onNodeWithText("You are on Standard. Go back to Medium").performClick()
+        // Its two far corners, away from the words
+        onRoot().performTouchInput {
+            click(Offset(1f, 1f))
+            click(Offset(width - 2f, 1f))
+        }
+        onNodeWithText("You are on Standard. Go back to Medium").assertHasClickAction()
 
-        assertEquals(listOf("back"), taps)
+        assertEquals(listOf("back", "back"), taps)
     }
 }

@@ -76,6 +76,7 @@ internal fun newPushRegistrar(
     endpointSignal: PushEndpointSignal = PushEndpointSignal(),
     endpointWaitMillis: Long = 1_000L,
     level: () -> PrivacyLevel = { PrivacyLevel.STANDARD },
+    wayBackStored: () -> Boolean = { false },
 ): PushRegistrar = PushRegistrar(
     control = control,
     store = store,
@@ -91,6 +92,7 @@ internal fun newPushRegistrar(
     today = today,
     googlePush = availability::googlePush,
     level = level,
+    wayBackStored = wayBackStored,
 )
 
 // fakes shared by the registrar tests
