@@ -47,6 +47,7 @@ import com.nyx.nyxchat.domain.call.CallEvent
 import com.nyx.nyxchat.domain.control.ControlFrameSender
 import com.nyx.nyxchat.domain.control.handler.IncomingControlFrameHandler
 import com.nyx.nyxchat.domain.control.handler.IncomingGroupCallHandler
+import com.nyx.nyxchat.domain.control.handler.IncomingMessageDeleteHandler
 import com.nyx.nyxchat.domain.gcall.GroupCall
 import com.nyx.nyxchat.domain.gcall.GroupCallCodec
 import com.nyx.nyxchat.domain.gcall.GroupCallController
@@ -334,8 +335,9 @@ class ClosedAppGroupRingTest {
         private val sender: ControlFrameSender = mock {
             onBlocking { resolve(THEM) } doReturn ControlFrameSender.Resolved(Conversation(GROUP, "G", emptyList(), null, 0, false, 0, 0, ConversationType.GROUP, ConversationStatus.ACTIVE, null), US)
         }
+        private val messageDelete: IncomingMessageDeleteHandler = mock { onBlocking { handleMessage(any()) } doReturn false }
         private val controlFrames = IncomingControlFrameHandler(
-            mock(), mock(), mock(), mock(), mock(), mock(), mock(), mock(), mock(), mock(),
+            mock(), mock(), mock(), mock(), messageDelete, mock(), mock(), mock(), mock(), mock(),
             IncomingGroupCallHandler(sender, calls, announcer, { controller }, endCheck, mock(), clock),
             mock(), mock(), mock(), mock(),
         )

@@ -12,10 +12,15 @@ interface MainDeviceLevel {
     val level: PrivacyLevel?
 
     /**
-     * Keeps [level], told by the main device in a `settings` item of [rev], unless a level it told under a higher rev is held.
-     * False in that case.
+     * Keeps [level], told by the main device in a `settings` item of [rev], unless a level it told under a higher rev is held or
+     * [rev] is more than 366 days past our clock. False in those cases.
      */
     fun remember(level: PrivacyLevel, rev: Long): Boolean
+
+    /** On a main device, the highest level a linked device raised to that is not in force and stored yet; null when there is none. */
+    var untaken: PrivacyLevel?
+        get() = null
+        set(value) = Unit
 
     /**
      * The person raised this linked device to [level] with a `settings` item of [rev]. The main device takes a raise over, so

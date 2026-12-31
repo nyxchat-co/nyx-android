@@ -17,7 +17,10 @@ import com.nyx.nyxchat.domain.invite.usecase.RequestWithQrUseCase
 import com.nyx.nyxchat.domain.sync.SyncItem
 import com.nyx.nyxchat.domain.sync.SyncWire
 import com.nyx.nyxchat.domain.tor.model.PrivacyLevel
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.json.JSONArray
@@ -46,6 +49,8 @@ class RootRequestsTest {
     private val invited = mutableListOf<Pair<String, List<String>>>()
     private val created = mutableListOf<List<String>>()
     private var shown = 0
+    private var packed = 0
+    private var making: CompletableDeferred<Unit>? = null
     private val accepted = mutableListOf<Triple<String, String?, String?>>()
     private var maximum = false
     private var elapsedMs = 0L
@@ -76,6 +81,7 @@ class RootRequestsTest {
         }
 
         override suspend fun createGroup(name: String, members: List<String>): String? {
+            making?.await()
             created += members
             return "group-1"
         }
@@ -90,7 +96,10 @@ class RootRequestsTest {
             return true
         }
 
-        override suspend fun history(): String? = null
+        override suspend fun history(): String {
+            packed++
+            return "transfer-qr"
+        }
     }
 
     private val arrival = FakeHistoryArrival()
@@ -125,7 +134,7 @@ class RootRequestsTest {
     /** This install is the main device: its own-device row names a linked one. */
     private suspend fun asMain() = database.deviceDao().putOwnDevice(linkedDevice)
 
-    private fun askOf(code: String) = Ask("a1", LinkItems.OP_TAKE_CODE, JSONObject().put("code", code))
+    private fun askOf(code: String, id: String = "a1") = Ask(id, LinkItems.OP_TAKE_CODE, JSONObject().put("code", code))
 
     private fun sentAnswer(): Answer = LinkItems.parseAnswer(wire.sent.last().items.single() as SyncItem.Other)!!
 
@@ -194,7 +203,7 @@ class RootRequestsTest {
     fun `the main device sends the group invites a linked device just asked for, and answers an old or a future request as stale`() = runTest {
         asMain()
         val now = 100 * 60_000L
-        fun askAt(at: Long?) = Ask("a1", LinkItems.OP_INVITE_GROUP, JSONObject().put("group_id", "g1").put("members", JSONArray().put("did:peer:ana")).put("at", at))
+        fun askAt(at: Long?) = Ask("a-$at", LinkItems.OP_INVITE_GROUP, JSONObject().put("group_id", "g1").put("members", JSONArray().put("did:peer:ana")).put("at", at))
 
         for (at in listOf(now - 10 * 60_000L, now + 10 * 60_000L)) {
             requests.take(linkedDevice.toDomain(), askAt(at), now)
@@ -224,7 +233,7 @@ class RootRequestsTest {
         maximum = true
 
         for ((op, args) in rootAsks()) {
-            requests.take(linkedDevice.toDomain(), Ask("a1", op, args), 0)
+            requests.take(linkedDevice.toDomain(), Ask("a-$op", op, args), 0)
             assertEquals(op, RootRequests.ERROR_MAIN_ONLY, sentAnswer().result.getString("error"))
         }
 
@@ -327,6 +336,72 @@ class RootRequestsTest {
     }
 
     @Test
+    fun `an ask that comes again is answered as before, and nothing is made twice`() = runTest {
+        asMain()
+        val ask = Ask("a1", LinkItems.OP_CREATE_GROUP, JSONObject().put("name", "Friends").put("members", JSONArray()))
+
+        requests.take(linkedDevice.toDomain(), ask)
+        requests.take(linkedDevice.toDomain(), ask)
+
+        assertEquals(1, created.size)
+        val answers = wire.sent.map { LinkItems.parseAnswer(it.items.single() as SyncItem.Other)!! }
+        assertEquals(listOf("a1" to true, "a1" to true), answers.map { it.id to it.ok })
+        assertEquals("group-1", answers.first().result.getString("group_id"))
+    }
+
+    @Test
+    fun `what is kept of an answer is how it ended, and nothing it named`() = runTest {
+        asMain()
+        val asks = listOf(
+            askOf("qr", id = "a-take"),
+            Ask("a-make", LinkItems.OP_CREATE_GROUP, JSONObject().put("name", "Friends").put("members", JSONArray())),
+        )
+        val refused = askOf("", id = "a-empty")
+
+        (asks + refused).forEach { ask ->
+            requests.take(linkedDevice.toDomain(), ask)
+            requests.take(linkedDevice.toDomain(), ask)
+        }
+
+        val again = wire.sent.chunked(2).map { LinkItems.parseAnswer(it.last().items.single() as SyncItem.Other)!! }
+        assertEquals(listOf("a-take" to true, "a-make" to true, "a-empty" to false), again.map { it.id to it.ok })
+        assertEquals(listOf("{}", "{}", JSONObject().put("error", RootRequests.ERROR_FAILED).toString()), again.map { it.result.toString() })
+        assertEquals(listOf("qr"), taken)
+    }
+
+    @Test
+    fun `an ask for a code or for the history runs each time, and its secret is not kept`() = runTest {
+        asMain()
+
+        listOf(LinkItems.OP_SHOW_CODE, LinkItems.OP_HISTORY).forEach { op ->
+            val ask = Ask("a-$op", op, JSONObject())
+            requests.take(linkedDevice.toDomain(), ask)
+            requests.take(linkedDevice.toDomain(), ask)
+        }
+
+        assertEquals(2, shown)
+        assertEquals(2, packed)
+        assertTrue(wire.sent.all { LinkItems.parseAnswer(it.items.single() as SyncItem.Other)!!.ok })
+    }
+
+    @Test
+    fun `an ask that is still worked on is not run beside itself`() = runTest {
+        asMain()
+        val held = CompletableDeferred<Unit>()
+        making = held
+        val ask = Ask("a1", LinkItems.OP_CREATE_GROUP, JSONObject().put("name", "Friends").put("members", JSONArray()))
+        val first = launch(start = CoroutineStart.UNDISPATCHED) { requests.take(linkedDevice.toDomain(), ask) }
+
+        requests.take(linkedDevice.toDomain(), ask)
+        assertTrue(wire.sent.isEmpty())
+        held.complete(Unit)
+        first.join()
+
+        assertEquals(1, created.size)
+        assertEquals(1, wire.sent.size)
+    }
+
+    @Test
     fun `a group asked for too long ago is not made, and one from a 1_0 device that names no time is`() = runTest {
         asMain()
         val now = 100 * 60_000L
@@ -396,7 +471,7 @@ class RootRequestsTest {
         )
         for ((outcome, error) in cases) {
             takeResult = outcome
-            requests.take(linkedDevice.toDomain(), askOf("{\"did\":1}"))
+            requests.take(linkedDevice.toDomain(), askOf("{\"did\":1}", id = error))
             val answer = sentAnswer()
             assertFalse(answer.ok)
             assertEquals(error, answer.result.getString("error"))

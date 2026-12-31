@@ -1,6 +1,13 @@
 package com.nyx.nyxchat.data.whistle
 
 import androidx.room.Room
+import com.nyx.nyxchat.data.attachments.transfer.DownloadConditions
+import com.nyx.nyxchat.data.attachments.transfer.DownloadNetwork
+import com.nyx.nyxchat.data.attachments.transfer.HeldDownloads
+import com.nyx.nyxchat.data.attachments.transfer.TappedDownloads
+import com.nyx.nyxchat.data.attachments.transfer.sealObject
+import com.nyx.nyxchat.data.attachments.transfer.testAutoDownloadPolicy
+import com.nyx.nyxchat.data.attachments.transfer.testReceivedItem
 import com.nyx.nyxchat.data.local.database.TestAppDatabase
 import com.nyx.nyxchat.data.local.database.entity.ConversationEntity
 import com.nyx.nyxchat.data.local.database.entity.GroupInviteEntity
@@ -9,16 +16,19 @@ import com.nyx.nyxchat.data.local.database.entity.MailboxEntity
 import com.nyx.nyxchat.data.local.database.entity.MessageEntity
 import com.nyx.nyxchat.data.local.database.entity.OwnDeviceEntity
 import com.nyx.nyxchat.data.local.database.entity.SyncOutboxEntity
+import com.nyx.nyxchat.domain.attachment.model.TransferState
 import com.nyx.nyxchat.domain.model.ConversationStatus
 import com.nyx.nyxchat.domain.model.ConversationType
 import com.nyx.nyxchat.domain.model.MessageStatus
 import com.nyx.nyxchat.domain.model.MessageType
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.kotlin.mock
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
@@ -119,5 +129,43 @@ class MailboxOwingTest {
         database.groupInviteDao().insertGroupInvite(GroupInviteEntity("i1", "g", "did:peer:2.invited=", "did:peer:2.group", "n1", "Bob", 2_000L, "QUEUED"))
 
         assertEquals(listOf("did:mb:invited"), database.mailboxDao().owing(NOW))
+    }
+
+    @Test
+    fun `a download started and not finished owes a dial, once the link has not come up for a few minutes`() = runTest {
+        val now = 10_000_000L
+        downloadsAt(now, "stalled" to now - 6 * 60_000L, "fresh" to now - 60_000L, "done" to now - 6 * 60_000L)
+
+        assertEquals(setOf("did:mb:stalled"), MailboxRegistry(mock(), dagger.Lazy { database.mailboxDao() }).owing(now))
+    }
+
+    @Test
+    fun `a download held for an unmetered network owes no dial until one comes, unless the person tapped it`() = runTest {
+        val now = 10_000_000L
+        downloadsAt(now, "held" to now - 6 * 60_000L, "tapped" to now - 6 * 60_000L, type = ConversationType.GROUP, kind = "IMAGE")
+        val network = MutableStateFlow(DownloadNetwork.METERED)
+        val conditions = object : DownloadConditions {
+            override val foreground = MutableStateFlow(true)
+            override val network = network
+        }
+        val tapped = TappedDownloads().apply { add("tapped-item") }
+        val held = HeldDownloads(testAutoDownloadPolicy { now }, conditions, tapped)
+        val registry = MailboxRegistry(mock(), dagger.Lazy { database.mailboxDao() })
+
+        assertEquals(setOf("did:mb:tapped"), registry.owing(now, held::held))
+
+        network.value = DownloadNetwork.UNMETERED
+        assertEquals(setOf("did:mb:held", "did:mb:tapped"), registry.owing(now, held::held))
+    }
+
+    /** A chat on a mailbox for each name, its link last up at the time given, with one item started; done for "done". */
+    private suspend fun downloadsAt(now: Long, vararg chats: Pair<String, Long>, type: ConversationType = ConversationType.DIRECT, kind: String = "FILE") {
+        for ((name, authed) in chats) {
+            database.conversationDao().insertConversation(ConversationEntity(id = name, displayName = null, participants = "[]", timestamp = 0, type = type.name, status = ConversationStatus.ACTIVE.name))
+            database.mailboxDao().insert(MailboxEntity(did = "did:mb:$name", conversation = name, wakeKey = name, state = "ACTIVE", lastAuthAt = authed))
+            message(name, MessageStatus.DELIVERED, minOf(2000L, now), ours = false)
+            val state = if (name == "done") TransferState.AVAILABLE else TransferState.DOWNLOADING
+            database.attachmentDao().insertAttachments(listOf(testReceivedItem("$name-item", "$name-m", state, sealObject(ByteArray(8)), kind = kind).copy(conversationId = name)))
+        }
     }
 }

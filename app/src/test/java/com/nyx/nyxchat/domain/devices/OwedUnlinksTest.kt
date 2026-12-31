@@ -14,6 +14,7 @@ import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -24,6 +25,7 @@ class OwedUnlinksTest {
 
     private class Book(val rows: MutableMap<String, OwnDevice> = mutableMapOf(), val debts: MutableMap<String, OwnDevice> = mutableMapOf(), inner: DeviceBook = mock()) : DeviceBook by inner {
         override suspend fun isMain() = true
+        override suspend fun ownDevices() = rows.values.toList()
         override suspend fun ownDeviceById(id: String) = rows[id]
         override suspend fun deleteOwnDevice(id: String) {
             rows.remove(id)
@@ -41,10 +43,27 @@ class OwedUnlinksTest {
     private val book = Book().also { it.rows[device.id] = device }
     private val transport: LinkTransport = mock { onBlocking { send(any(), any(), any(), any()) } doReturn WireResult.ACKED }
     private val queue: SyncQueue = mock()
+    private val mainLevel: MainDeviceLevel = mock()
+
+    private fun unlinking() = UnlinkDeviceUseCase(book, DeviceWithdrawal { emptyList() }, queue, transport, mainLevel)
+
+    @Test
+    fun `a raise still owed to a linked device goes with the last one, unlinked or gone of its own`() = runTest {
+        val other = OwnDevice("d2", "Laptop", "desktop", main = false, linkOurDid = "did:peer:ours2", linkPeerDid = "did:peer:lap")
+        // Scanned and never answered: it has asked for nothing
+        val pending = OwnDevice("d3", "", "", main = false, linkOurDid = "did:peer:ours3", linkPeerDid = "did:peer:new")
+        for (row in listOf(other, pending)) book.rows[row.id] = row
+
+        unlinking().left(other.id)
+        verifyNoInteractions(mainLevel)
+
+        unlink(reached = true)
+        verify(mainLevel).untaken = null
+    }
 
     private suspend fun unlink(reached: Boolean): UnlinkDeviceUseCase.Outcome {
         whenever(queue.nothingOwedTo(device.id)).thenReturn(reached)
-        return UnlinkDeviceUseCase(book, DeviceWithdrawal { emptyList() }, queue, transport)(device.id)
+        return unlinking()(device.id)
     }
 
     @Test
@@ -68,6 +87,7 @@ class OwedUnlinksTest {
             },
             queue,
             transport,
+            mainLevel,
         ).left(device.id)
 
         assertEquals(listOf(device.id), withdrawn)

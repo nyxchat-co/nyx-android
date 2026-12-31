@@ -13,6 +13,7 @@ import com.nyx.nyxchat.unpackedOf
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -32,6 +33,7 @@ import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.io.IOException
 import java.util.Base64
 import kotlin.math.abs
 import kotlin.random.Random
@@ -96,6 +98,7 @@ class WhistleLinkTest {
         scope = backgroundScope,
         clock = { testScheduler.currentTime },
         random = Random(1),
+        spreadLine = SpreadLine(),
     )
 
     private fun hello(alg: String = "sha256", known: Int = 8, new: Int = 20, challenge: String = this.challenge, box: Int? = null): String = JSONObject()
@@ -168,7 +171,7 @@ class WhistleLinkTest {
     }
 
     @Test
-    fun `a waiting link dials the moment Tor is ready`() = runTest {
+    fun `a waiting link takes a gap of its own after Tor is ready, so that accounts never dial together`() = runTest {
         stubNavia()
         tor.value = TorStatus.Bootstrapping(40)
         val link = link()
@@ -177,10 +180,26 @@ class WhistleLinkTest {
         assertTrue(sockets.attempts.isEmpty())
 
         tor.value = TorStatus.Ready
-        runCurrent()
+        advanceTimeBy(AppConstants.Mailbox.CATCH_UP_GAP_MIN_MS - 1)
+        assertTrue("dialled the moment Tor was ready", sockets.attempts.isEmpty())
+        advanceTimeBy(AppConstants.Mailbox.CATCH_UP_GAP_MAX_MS)
 
         assertEquals(listOf(0), sockets.attempts)
         assertEquals(WhistleLinkState.Connecting, link.state.value)
+    }
+
+    @Test
+    fun `a waiting link of a chat on screen dials the moment Tor is ready`() = runTest {
+        stubNavia()
+        tor.value = TorStatus.Bootstrapping(40)
+        val link = link()
+        link.pin()
+        runCurrent()
+
+        tor.value = TorStatus.Ready
+        runCurrent()
+
+        assertEquals(listOf(0), sockets.attempts)
     }
 
     @Test
@@ -503,23 +522,27 @@ class WhistleLinkTest {
     }
 
     @Test
-    fun `a wake in the background is kept and dials at the foreground, not before`() = runTest {
+    fun `a wake or a poll in the background opens no socket, there or at the return, and a wake with the app back does`() = runTest {
         stubNavia()
         val link = link()
         link.suspendForBackground()
 
         link.wake()
         link.poll()
-        runCurrent()
         advanceTimeBy(AppConstants.Whistle.REDIAL_MAX_MS * 2)
-        runCurrent()
         assertTrue("A suspended link opens no socket", sockets.attempts.isEmpty())
         assertEquals("Nor does it ask Tor", 0, torAsks)
 
         link.resume()
+        advanceTimeBy(60_000L)
+        assertTrue("dialled at the return for a wake from the background", sockets.attempts.isEmpty())
+
+        link.suspendForBackground()
+        link.wake(onScreen = true)
+        link.resume()
         runCurrent()
 
-        assertEquals(1, sockets.attempts.size)
+        assertEquals(listOf(0), sockets.attempts)
     }
 
     @Test
@@ -872,6 +895,47 @@ class WhistleLinkTest {
         assertEquals("did:peer:2.EzOrganisation", frame.getJSONObject("body").getString("target"))
         assertTrue(sockets.sockets[0].sent.contains(packedDirect.last()))
         asking.cancel()
+    }
+
+    @Test
+    fun `what was in flight when the app left is not dialled for at the return`() = runTest {
+        val link = linkWithSendAndRequestInFlight()
+
+        link.suspendForBackground()
+        cancelledSocketEnds()
+        runCurrent()
+        link.resume()
+        advanceTimeBy(60_000L)
+
+        assertEquals("dialled at the return, when the main account connects", 1, sockets.attempts.size)
+    }
+
+    @Test
+    fun `what was in flight when the app left asks for nothing even when it ends after the return`() = runTest {
+        val link = linkWithSendAndRequestInFlight()
+
+        // Back before either of the two has heard that the socket is gone
+        link.suspendForBackground()
+        link.resume()
+        cancelledSocketEnds()
+        advanceTimeBy(60_000L)
+
+        assertEquals(1, sockets.attempts.size)
+    }
+
+    /** What a cancelled socket reports to its listener, which the fake does not do by itself. */
+    private fun cancelledSocketEnds() = sockets.listeners[0].onFailure(sockets.sockets[0], IOException("Canceled"), null)
+
+    private suspend fun TestScope.linkWithSendAndRequestInFlight(): WhistleLink {
+        stubNavia()
+        val link = link()
+        authenticateWithSession(link, listOf("blob/1"))
+        val written = sockets.sockets[0].sent.size
+        backgroundScope.launch { link.request(uploadType, setOf(MediatorFeature.BLOB), members(), 30_000L) }
+        backgroundScope.launch { link.send(WhistlePacked(WHISTLE_DID, direct("SEND"), "send-1"), 30_000L) }
+        runCurrent()
+        assertEquals("both are in flight", written + 2, sockets.sockets[0].sent.size)
+        return link
     }
 
     @Test

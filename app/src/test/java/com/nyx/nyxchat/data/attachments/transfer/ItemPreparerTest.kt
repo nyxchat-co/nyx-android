@@ -7,6 +7,8 @@ import com.nyx.nyxchat.data.attachments.crypto.NyxBlob
 import com.nyx.nyxchat.data.attachments.media.FakeVideoTranscoder
 import com.nyx.nyxchat.data.attachments.media.ImageReencoder
 import com.nyx.nyxchat.data.attachments.media.Thumbnailer
+import com.nyx.nyxchat.data.attachments.transfer.testConversation
+import com.nyx.nyxchat.data.attachments.transfer.testMessage
 import com.nyx.nyxchat.data.local.database.TestAppDatabase
 import com.nyx.nyxchat.data.local.database.entity.AttachmentEntity
 import com.nyx.nyxchat.domain.attachment.model.TransferState
@@ -82,9 +84,15 @@ class ItemPreparerTest {
         database.close()
     }
 
-    private fun TestScope.preparer(): ItemPreparer {
+    private fun TestScope.preparer(draws: Boolean = false): ItemPreparer {
         val files = AttachmentFileStore({ emptyList() }, StandardTestDispatcher(testScheduler), { noBackupDir })
-        return ItemPreparer(store, sources, files, cipher, ImageReencoder(), Thumbnailer(), transcoder, { usable }, FixedMediaQuality(), StandardTestDispatcher(testScheduler))
+        return ItemPreparer(store, sources, files, cipher, ImageReencoder(), Thumbnailer(), transcoder, { usable }, FixedMediaQuality(), StandardTestDispatcher(testScheduler), { draws }, LargestClass)
+    }
+
+    /** Draws the largest class on offer, so the draw shows. */
+    private object LargestClass : kotlin.random.Random() {
+        override fun nextBits(bitCount: Int): Int = 0
+        override fun nextInt(until: Int): Int = until - 1
     }
 
     @Test
@@ -269,6 +277,53 @@ class ItemPreparerTest {
         assertNull(stored.blobKey)
         assertEquals(SOURCE, stored.sourceUri)
         assertTrue(File(noBackupDir, "attachments").listFiles().orEmpty().isEmpty())
+    }
+
+    // the padding class of copies
+
+    private suspend fun picked(id: String, messageId: String, content: ByteArray): AttachmentEntity {
+        sources.add(SOURCE, content)
+        val row = testItem(id, messageId, TransferState.PREPARING, size = content.size.toLong(), sourceUri = SOURCE)
+        database.attachmentDao().insertAttachments(listOf(row))
+        return row
+    }
+
+    @Test
+    fun `should draw a larger class at Maximum for a file that goes to several chats, and for no other`() = runTest {
+        // Given - one pick in two chats, each with an item still to read it
+        val content = Random(8).nextBytes(150_000)
+        database.conversationDao().insertConversation(testConversation(id = "second-chat"))
+        database.messageDao().insertMessage(testMessage("second-message", conversationId = "second-chat"))
+        val first = picked(ITEM_ID, MESSAGE_ID, content)
+        picked("second-item", "second-message", content)
+
+        // When
+        val shared = (preparer(draws = true).prepare(first) as PrepareOutcome.Prepared).item
+
+        // Then - two classes above its own of 163 840, and still the same file
+        assertEquals(229_376L, shared.paddedSize)
+        val file = File(File(noBackupDir, "attachments"), shared.localFile!!)
+        val decrypted = ByteArrayOutputStream()
+        file.inputStream().use { cipher.decrypt(it, decrypted, shared.blobKey!!, shared.size, shared.paddedSize, shared.digest!!) }
+        assertArrayEquals(content, decrypted.toByteArray())
+    }
+
+    @Test
+    fun `should keep the class of its size for a file that goes to one chat`() = runTest {
+        val row = picked(ITEM_ID, MESSAGE_ID, Random(9).nextBytes(150_000))
+
+        val alone = (preparer(draws = true).prepare(row) as PrepareOutcome.Prepared).item
+
+        assertEquals(163_840L, alone.paddedSize)
+    }
+
+    @Test
+    fun `should draw for a photo encrypted again from this device's copy, keeping one that downloads by itself small enough to`() = runTest {
+        val row = ownCopyItem()
+
+        val again = (preparer(draws = true).prepare(row) as PrepareOutcome.Prepared).item
+
+        assertEquals(229_376L, again.paddedSize)
     }
 
     // this device's own copy

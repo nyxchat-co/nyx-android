@@ -29,6 +29,12 @@ interface MediatorRouteRepository {
      */
     suspend fun setPrivacyLevel(level: PrivacyLevel): Boolean
 
+    /** Whether the level is a guess: the stored one could not be read, and none was stored since. */
+    val isLevelGuessed: Boolean
+
+    /** Writes again a raise that could not be written; true when the level in force is the stored one. */
+    fun storeRaise(): Boolean
+
     /** Whether a raise of the level is under way, while [privacyLevel] still reads as before it. */
     val raisePending: StateFlow<Boolean>
 

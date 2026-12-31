@@ -51,10 +51,16 @@ class MediatorRouteStore internal constructor(private val preferences: KeyValueS
     @Volatile
     private var raiseUnwritten = false
 
+    /** Whether the level is a guess: the stored one could not be read, and none was stored since. */
+    @Volatile
+    var isLevelGuessed = false
+        private set
+
     init {
         val stored = readLevel()
         _level.value = stored.level
         chosen = stored.chosen
+        isLevelGuessed = stored.guessed
     }
 
     private val _raisePending = MutableStateFlow(false)
@@ -123,6 +129,7 @@ class MediatorRouteStore internal constructor(private val preferences: KeyValueS
             _level.value = level
             chosen = true
         }
+        if (raising || written) isLevelGuessed = false
         if (!written) Logger.w(TAG, "The privacy level was not stored")
         return written
     }
@@ -139,6 +146,7 @@ class MediatorRouteStore internal constructor(private val preferences: KeyValueS
             return false
         }
         raiseUnwritten = false
+        isLevelGuessed = false
         _level.value = level
         chosen = true
         return true
@@ -178,6 +186,12 @@ class MediatorRouteStore internal constructor(private val preferences: KeyValueS
         }
     }
 
+    /** Writes again a raise that could not be written; true when the level in force is the stored one. */
+    fun storeRaise(): Boolean {
+        if (raiseUnwritten && preferences.edit().putString(KEY_PRIVACY_LEVEL, _level.value.name).remove(KEY_RETURN_LEVEL).commit()) raiseUnwritten = false
+        return !raiseUnwritten
+    }
+
     /** Records that the mediator accepted (or, with `false`, asked again for the dearer proof of) an onion AUTH of this account. */
     fun setOnionEstablished(value: Boolean) {
         established = value
@@ -205,7 +219,7 @@ class MediatorRouteStore internal constructor(private val preferences: KeyValueS
     }
 
     /** What the preferences hold of the level: nothing stored reads as an unchosen [PrivacyLevel.MAXIMUM]. */
-    private data class Stored(val level: PrivacyLevel, val chosen: Boolean)
+    private data class Stored(val level: PrivacyLevel, val chosen: Boolean, val guessed: Boolean = false)
 
     private fun readLevel(): Stored = try {
         val stored = preferences.getString(KEY_PRIVACY_LEVEL, null)
@@ -213,12 +227,13 @@ class MediatorRouteStore internal constructor(private val preferences: KeyValueS
         if (stored == null) {
             Stored(PrivacyLevel.MAXIMUM, chosen = false)
         } else {
-            Stored(PrivacyLevel.entries.firstOrNull { it.name == stored } ?: PrivacyLevel.MAXIMUM, chosen = true)
+            val level = PrivacyLevel.entries.firstOrNull { it.name == stored }
+            Stored(level ?: PrivacyLevel.MAXIMUM, chosen = true, guessed = level == null)
         }
     } catch (e: Exception) {
         // The type only: a Keystore error can quote what it failed on. The level is Maximum all the same, so nothing leaves the Tor route
         Logger.w(TAG, "The privacy level cannot be read (${e.javaClass.simpleName}) - Tor and mailboxes stay on")
-        Stored(PrivacyLevel.MAXIMUM, chosen = true)
+        Stored(PrivacyLevel.MAXIMUM, chosen = true, guessed = true)
     }
 
     private fun readEstablished(): Boolean = try {

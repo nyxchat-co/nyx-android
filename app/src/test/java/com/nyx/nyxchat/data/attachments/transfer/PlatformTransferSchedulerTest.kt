@@ -123,8 +123,29 @@ class PlatformTransferSchedulerTest {
         assertEquals("WorkManager's own class-name tag only", setOf(TransferWorker::class.java.name), request.tags)
         assertEquals(Data.EMPTY, workSpecField(request, "input"))
         assertEquals(true, workSpecField(request, "expedited"))
-        assertEquals(0, preparationsStarted)
+        assertEquals("the preparation is the service's, which needs no network", 1, preparationsStarted)
         assertEquals(emptyList<JobInfo>(), pendingJobs())
+    }
+
+    @Test
+    @Config(sdk = [30])
+    fun `should read a pick with no work enqueued when there is nothing to upload yet, below API 34`() {
+        val result = scheduler(sdkInt = 30).schedule(prepare = true, upload = false, estimatedUploadBytes = 1_000)
+
+        assertEquals(ScheduleResult.SCHEDULED, result)
+        assertEquals(1, preparationsStarted)
+        assertEquals("a running upload is not replaced for a new pick", emptyList<Triple<String, ExistingWorkPolicy, OneTimeWorkRequest>>(), enqueued)
+    }
+
+    @Test
+    @Config(sdk = [30])
+    fun `should still hand over what is ready when the preparation is refused below API 34`() {
+        preparationAllowed = false
+
+        val result = scheduler(sdkInt = 30).schedule(prepare = true, upload = true, estimatedUploadBytes = 1_000)
+
+        assertEquals(ScheduleResult.NOT_ALLOWED, result)
+        assertEquals(1, enqueued.size)
     }
 
     @Test
@@ -262,6 +283,7 @@ class PlatformTransferSchedulerTest {
 
         // Then
         assertEquals(listOf(PlatformTransferScheduler.UNIQUE_WORK_NAME, PlatformTransferScheduler.LOCAL_UNIQUE_WORK_NAME), cancelledWork)
+        assertEquals("the preparation service is stopped too", 1, preparationsStopped)
     }
 
     private fun requiredNetwork(request: OneTimeWorkRequest): NetworkType = (workSpecField(request, "constraints") as Constraints).requiredNetworkType

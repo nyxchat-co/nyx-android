@@ -28,6 +28,8 @@ internal class FakeMediatorRouteRepository(chosen: Boolean = true) : MediatorRou
     override var isAvailable = true
     var lowerFails = false
     var raiseUnstored = false
+    private var unwritten = false
+    override var isLevelGuessed = false
     override val raisePending = MutableStateFlow(false)
     val raiseUnderWay: Boolean get() = raisePending.value
     val calls = mutableListOf<PrivacyLevel>()
@@ -78,7 +80,13 @@ internal class FakeMediatorRouteRepository(chosen: Boolean = true) : MediatorRou
         // As the store does: the way back changes with the level, in one step
         if (level != this.level.value) remembered = wayBack.takeIf { level == PrivacyLevel.STANDARD && it == this.level.value }
         this.level.value = level
+        if (raising) unwritten = raiseUnstored
         return !(raising && raiseUnstored)
+    }
+
+    override fun storeRaise(): Boolean {
+        if (!raiseUnstored) unwritten = false
+        return !unwritten
     }
 }
 

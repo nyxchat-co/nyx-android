@@ -19,12 +19,12 @@ class MailboxLinkDialerTest {
     @Test
     fun `a mailbox with a hit still pending owes a dial, so the sweep tries it again`() = runTest {
         val registry: MailboxRegistry = mock {
-            onBlocking { owing(any()) } doReturn emptySet()
+            onBlocking { owing(any(), any()) } doReturn emptySet()
             onBlocking { all() } doReturn listOf("a" to key(1), "b" to key(2)).map { (name, key) -> MailboxEntity(did = "did:mb:$name", conversation = name, wakeKey = key, state = "ACTIVE") }
         }
         val store: WakeTagStore = mock { on { read() } doReturn WakeState(pending = setOf(WakeSlot.id(key(2)))) }
 
-        val owing = MailboxLinkDialer(mock(), registry, StorageClock { 1L }, store).mailboxes().map { it.owes }
+        val owing = MailboxLinkDialer(mock(), registry, StorageClock { 1L }, store, mock()).mailboxes().map { it.owes }
 
         assertEquals(listOf(false, true), owing)
     }

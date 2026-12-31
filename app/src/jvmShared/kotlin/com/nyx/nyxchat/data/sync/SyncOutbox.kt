@@ -8,6 +8,10 @@ import com.nyx.nyxchat.data.local.database.entity.SyncRevEntity
 import com.nyx.nyxchat.di.ApplicationScope
 import com.nyx.nyxchat.domain.control.ChatDeleteCodec
 import com.nyx.nyxchat.domain.control.ControlWire
+import com.nyx.nyxchat.domain.control.MessageDeleteCodec
+import com.nyx.nyxchat.domain.control.MessageEditCodec
+import com.nyx.nyxchat.domain.control.PinCodec
+import com.nyx.nyxchat.domain.control.ReactionCodec
 import com.nyx.nyxchat.domain.control.Revisions
 import com.nyx.nyxchat.domain.control.WireResult
 import com.nyx.nyxchat.domain.devices.ContactRow
@@ -25,6 +29,7 @@ import com.nyx.nyxchat.domain.sync.SentSync
 import com.nyx.nyxchat.domain.sync.SyncItem
 import com.nyx.nyxchat.domain.sync.SyncRules
 import com.nyx.nyxchat.domain.sync.SyncWire
+import com.nyx.nyxchat.domain.tor.model.PrivacyLevel
 import com.nyx.nyxchat.domain.whistle.ChatSpacing
 import com.nyx.nyxchat.domain.whistle.MailboxHold
 import com.nyx.nyxchat.domain.whistle.MailboxReach
@@ -40,6 +45,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONException
 import org.json.JSONObject
+import java.util.Locale
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -122,29 +128,28 @@ class SyncOutbox internal constructor(
         val conv = if (note) Conversation.NOTE_TO_SELF_SYNC_ID else conversationId
         // A chat the other device does not know yet goes ahead of its first message; the note is every device's own
         if (!note) announceContacts(conversationId)
-        if (enqueue(SyncItem.Sent(conv, inner))) {
-            if (note) passNote() else passChat(conv)
-        }
+        // The item is kept; the send does not wait for the pass lock, which a hand-over of many frames holds
+        if (enqueue(SyncItem.Sent(conv, inner))) behind { if (note) passNote() else passChat(conv) }
+    }
+
+    /** Runs [passes] after the caller, with the reach it has. */
+    private suspend fun behind(passes: suspend () -> Unit) {
+        if (scope == null) passes() else scope.launch(MailboxReach.current() ?: EmptyCoroutineContext) { guarded(passes) }
     }
 
     /**
      * A note to self goes on the link pair of every other device. At Maximum those are mailboxes of their own, so the devices
-     * after the first follow it a gap apart ([ChatSpacing]), without holding up the person's send.
+     * after the first follow it a gap apart ([ChatSpacing]).
      */
     private suspend fun passNote() {
         val devices = dao.ownDevices()
         if (!routes.perConversation() || devices.size < 2) return passChat(Conversation.NOTE_TO_SELF_SYNC_ID)
         val frame = Trigger.Frame(Conversation.NOTE_TO_SELF_SYNC_ID, dial = false)
         pass(frame, only = devices.first().id)
-        val others: suspend () -> Unit = {
-            guarded {
-                for (device in devices.drop(1)) {
-                    spacing.next()
-                    pass(frame, only = device.id)
-                }
-            }
+        for (device in devices.drop(1)) {
+            spacing.next()
+            pass(frame, only = device.id)
         }
-        if (scope == null) others() else scope.launch(MailboxReach.current() ?: EmptyCoroutineContext) { others() }
     }
 
     /** Reads the mailboxes of [conversationId] while it stands: once it is deleted nothing else names them. */
@@ -209,8 +214,8 @@ class SyncOutbox internal constructor(
         QueuedLeave(item.conv, erase = body.optBoolean("erase"), at = inner.getLong("created_time"))
     }.distinct()
 
-    private suspend fun leaveRows(): List<Pair<SyncOutboxEntity, SyncItem.Sent>> = dao.ownDevices().flatMap { dao.syncItemsOf(it.id) }.mapNotNull { row ->
-        (SyncWire.parseItem(row.item) as? SyncItem.Sent)?.takeIf { SyncWire.typeOf(it) == DidCommTypes.GROUP_LEAVE }?.let { row to it }
+    private suspend fun leaveRows(): List<Pair<SyncOutboxEntity, SyncItem.Sent>> = dao.queuedSyncLeaves().mapNotNull { row ->
+        (SyncWire.parseItem(row.item) as? SyncItem.Sent)?.let { row to it }
     }
 
     override suspend fun joined(groupId: String) = dao.dropRev("$CONTACT_SCOPE$groupId")
@@ -232,13 +237,14 @@ class SyncOutbox internal constructor(
     }
 
     /**
-     * A message a stale sender missed us with, relayed to the linked devices by the main device ([StaleListRelay]). Fails when
-     * it cannot be queued: the message is acknowledged after this.
+     * A message of a sender that did not fan it out to the linked devices [to], relayed by the main device ([StaleListRelay]).
+     * [tookAway] says that a relayed delete removed something here. Fails when it cannot be queued: the message is
+     * acknowledged after this.
      */
-    suspend fun relay(conversationId: String, from: String, receivedAt: Long, inner: String) {
+    suspend fun relay(conversationId: String, from: String, receivedAt: Long, inner: String, to: List<OwnDeviceEntity>, tookAway: Boolean = false) {
         // Behind an inbound frame, so it only waits: it leaves behind the next user frame of the chat or at a connect
         announceContacts(conversationId)
-        if (enqueue(SyncItem.Recv(conversationId, from, receivedAt, inner))) flushSoon()
+        if (enqueue(SyncItem.Recv(conversationId, from, receivedAt, inner), targets = to, tookAway = tookAway)) flushSoon()
     }
 
     /** The chat was read up to [until]; a read still queued for it is replaced when this one is later. Waits for a frame to leave behind. */
@@ -301,7 +307,7 @@ class SyncOutbox internal constructor(
         for (item in items.flatMap(::pieces)) {
             if (!SyncRules.mayTravel(item.t, senderIsMain = main, receiverIsMain = device.main)) continue
             val json = SyncWire.encode(item).toString()
-            if (dao.countSyncItem(device.id, json) == 0) dao.enqueueSync(SyncOutboxEntity(ownDeviceId = device.id, item = json, queuedAt = clock()))
+            if (dao.countSyncItem(device.id, json) == 0) insert(device.id, item, json)
         }
     }
 
@@ -312,23 +318,24 @@ class SyncOutbox internal constructor(
     suspend fun owedTo(ownDeviceId: String): Int = owedOnPair(ownDeviceId).size
 
     /** At Maximum a chat's items wait for that chat's mailbox, which a new device may not have yet: they are no sign the link pair is stuck. */
-    private suspend fun owedOnPair(ownDeviceId: String): List<SyncOutboxEntity> {
-        val rows = dao.syncItemsOf(ownDeviceId)
-        if (!routes.perConversation()) return rows
-        return rows.filter {
-            val conversation = scopeOf(it).conversation
-            conversation == null || conversation == Conversation.NOTE_TO_SELF_SYNC_ID
-        }
-    }
+    private suspend fun owedOnPair(ownDeviceId: String): List<SyncOutboxEntity> = if (!routes.perConversation()) dao.syncItemsOf(ownDeviceId) else dao.syncItemsOfNoChat(ownDeviceId) + dao.syncItemsIn(ownDeviceId, Conversation.NOTE_TO_SELF_SYNC_ID)
 
     /** The account's name or level changed on this device; what a queued item of the account's settings still holds stays in the one that leaves. */
-    override suspend fun settingsChanged(name: String?, level: String?): Long? {
+    override suspend fun settingsChanged(name: String?, level: String?): Long? = queueSettings(name, level, ::nextRev)
+
+    override suspend fun levelByItself(level: String): Long? = queueSettings(null, level, ::followingRev)
+
+    override suspend fun toldLevel(): String? = dao.revOf(TOLD_LEVEL_SCOPE)?.let { PrivacyLevel.entries.getOrNull(it.toInt()) }?.name?.lowercase(Locale.ROOT)
+
+    private suspend fun queueSettings(name: String?, level: String?, revFor: suspend (String) -> Long): Long? {
         var queued: Long? = null
         guarded {
             if (name == null && level == null || dao.ownDevices().isEmpty()) return@guarded
-            val rev = nextRev(SETTINGS_SCOPE)
+            val rev = revFor(SETTINGS_SCOPE)
             if (!enqueue(SyncItem.Settings(rev, name, level))) return@guarded
             queued = rev
+            // The ordinal of the level, in the column of a rev: what [toldLevel] answers from
+            PrivacyLevel.entries.firstOrNull { it.name.equals(level, ignoreCase = true) }?.let { dao.putRev(SyncRevEntity(TOLD_LEVEL_SCOPE, it.ordinal.toLong())) }
             flushSoon()
         }
         return queued
@@ -351,6 +358,13 @@ class SyncOutbox internal constructor(
     }
 
     override suspend fun fromMailbox(did: String, queuedBy: Long) = guarded { pass(Trigger.LinkUp(did, queuedBy)) }
+
+    override suspend fun sessionReady(ourDid: String, peerDid: String) = guarded {
+        if (!routes.perConversation()) return@guarded
+        // A device of ours has just made a session on a chat's mailbox: what waited for it may leave on that mailbox alone
+        if (dao.ownDevices().none { device -> dao.devicesOfOwn(device.id).any { it.deviceDid == peerDid } }) return@guarded
+        pass(Trigger.LinkUp(ourDid, clock()))
+    }
 
     override suspend fun linkPairHeard() {
         val from = MailboxReach.current()?.mailbox ?: return
@@ -506,38 +520,52 @@ class SyncOutbox internal constructor(
      * holds its own items only, and the pass goes on.
      */
     private suspend fun deliver(device: OwnDeviceEntity, trigger: Trigger, from: String?): Boolean {
-        val rows = dao.syncItemsOf(device.id)
-        if (!routes.perConversation()) return trigger is Trigger.LinkUp || sendRows(rows, device.linkOurDid, device.linkPeerDid)
-        for ((scope, group) in rows.groupBy(::scopeOf)) {
-            val conversation = scope.conversation
+        if (!routes.perConversation()) return trigger is Trigger.LinkUp || sendRows(dao.syncItemsOf(device.id), device.linkOurDid, device.linkPeerDid)
+        // Read once, and only when a chat has no mailboxes of its own any more
+        var kept: Map<String, Via>? = null
+        for (waiting in waitingOn(device.id)) {
+            val conversation = waiting.conversation
             // The note is no chat's mailbox: its items go on the link pair, behind a frame of their own
             val linkPair = device.linkOurDid to device.linkPeerDid
             val named = if (conversation == null || conversation == Conversation.NOTE_TO_SELF_SYNC_ID) linkPair else routes.pairOf(device, conversation)
-            val via = if (named == null) viaOf(group) else null
-            val pair = named ?: via?.let { it.ours to it.theirs }
-            if (via != null && via.mailbox && !mailboxes.holds(via.ours)) {
+            val via = if (named != null || conversation == null) null else (kept ?: keptRoutes(device.id).also { kept = it })[conversation]
+            if (conversation != null && via != null && via.mailbox && !mailboxes.holds(via.ours)) {
                 // The mailbox the row was to leave from is gone for good, and no other carries a chat's item
-                group.forEach { dao.removeSyncItem(it.id) }
+                dao.removeSyncItemsIn(device.id, conversation)
                 continue
             }
-            if (pair == null) {
-                // A message a stale sender missed is not relayed before the chat's mailbox exists; the rest waits for it
-                group.filter { SyncWire.parseItem(it.item) is SyncItem.Recv }.forEach { dao.removeSyncItem(it.id) }
-                continue
-            }
-            val rows = if (carriesReports(trigger, pair.first)) group else group.filterNot(::isKeysReport)
-            if (!mailboxes.holds(pair.first)) {
-                // Nothing on the main connection behind a frame of a mailbox, which would tie the two in time
-                if (from == null && trigger.takes(conversation) && !sendRows(rows, pair.first, pair.second)) return false
-                continue
-            }
-            val dial = heldDial(trigger, device, conversation, pair.first) ?: continue
-            if (trigger is Trigger.Person) dialledForPerson[pair.first] = clock()
-            val due = if (trigger is Trigger.LinkUp) rows.filter { it.queuedAt <= trigger.queuedBy } else rows
-            sendRows(due, pair.first, pair.second, dial)
+            // With no mailboxes yet, the chat's items wait for them
+            val pair = named ?: via?.let { it.ours to it.theirs } ?: continue
+            val held = mailboxes.holds(pair.first)
+            // Nothing on the main connection behind a frame of a mailbox, which would tie the two in time
+            if (!held && (from != null || !trigger.takes(conversation))) continue
+            val dial = if (held) heldDial(trigger, device, conversation, pair.first) ?: continue else true
+            if (held && trigger is Trigger.Person) dialledForPerson[pair.first] = clock()
+            var rows = waiting.rows ?: dao.syncItemsIn(device.id, checkNotNull(conversation))
+            if (!carriesReports(trigger, pair.first)) rows = rows.filterNot(::isKeysReport)
+            if (held && trigger is Trigger.LinkUp) rows = rows.filter { it.queuedAt <= trigger.queuedBy }
+            // A held mailbox that is down holds its own items only
+            if (!sendRows(rows, pair.first, pair.second, dial) && !held) return false
         }
         return true
     }
+
+    /**
+     * What goes in frames of its own for one device, oldest first: a chat, whose [rows] are read once it is known that they
+     * may go, or the rows of one root among those of no chat.
+     */
+    private class Waiting(val conversation: String?, val oldest: Long, val rows: List<SyncOutboxEntity>?)
+
+    private suspend fun waitingOn(ownDeviceId: String): List<Waiting> {
+        val chats = dao.waitingChats(ownDeviceId).map { Waiting(it.conv, it.oldest, rows = null) }
+        val others = dao.syncItemsOfNoChat(ownDeviceId).groupBy(::rootOf).values.map { Waiting(null, it.first().id, it) }
+        return (chats + others).sortedBy { it.oldest }
+    }
+
+    private suspend fun keptRoutes(ownDeviceId: String): Map<String, Via> = dao.keptRouteRows(ownDeviceId).mapNotNull { row ->
+        val item = JSONObject(row.item)
+        item.optJSONArray(VIA)?.let { item.optString("conv") to Via(it.getString(0), it.getString(1), mailbox = it.optBoolean(2, true)) }
+    }.toMap()
 
     /**
      * Whether a pass of [trigger] may take the reports of this device's keys that wait for the pair of [ourDid]. A report names a mailbox just
@@ -554,7 +582,7 @@ class SyncOutbox internal constructor(
 
     private suspend fun sendRows(rows: List<SyncOutboxEntity>, ourDid: String, peerDid: String, dial: Boolean = true): Boolean {
         for (batch in batches(rows)) {
-            val body = JSONObject().put("items", org.json.JSONArray(batch.map { row -> JSONObject(row.item).apply { remove(VIA) } }))
+            val body = JSONObject().put("items", org.json.JSONArray(batch.map { row -> JSONObject(row.item).apply { LOCAL_KEYS.forEach(::remove) } }))
             val envelope = DeviceFrames.frameOf(SyncWire.TYPE, body.toString(), ourDid, peerDid)
             when (wire.send(envelope, ourDid, peerDid, dial)) {
                 WireResult.ACKED, WireResult.REFUSED -> batch.forEach { dao.removeSyncItem(it.id) }
@@ -565,32 +593,14 @@ class SyncOutbox internal constructor(
         return true
     }
 
-    /** The mailboxes a row of a chat that is gone keeps, or null. */
-    private fun viaOf(rows: List<SyncOutboxEntity>): Via? = rows.firstNotNullOfOrNull { row ->
-        JSONObject(row.item).optJSONArray(VIA)?.let { Via(it.getString(0), it.getString(1), mailbox = it.optBoolean(2, true)) }
-    }
-
     private fun isKeysReport(row: SyncOutboxEntity): Boolean = (SyncWire.parseItem(row.item) as? SyncItem.Other)?.t == LinkItems.DEVICE_KEYS
 
-    /** What one frame may carry at Maximum: the items of one chat, or the linking items of one root, or the rest. */
-    private data class Scope(val conversation: String?, val key: String)
-
-    private fun scopeOf(row: SyncOutboxEntity): Scope {
-        val conv = when (val item = SyncWire.parseItem(row.item)) {
-            is SyncItem.Sent -> item.conv
-            is SyncItem.Recv -> item.conv
-            is SyncItem.Read -> item.conv
-            is SyncItem.Conv -> item.conv
-            is SyncItem.LocalDelete -> item.conv
-            else -> null
-        }
-        if (conv != null) return Scope(conv, "conv:$conv")
-        val root = try {
-            JSONObject(row.item).optString("root").ifBlank { null } ?: JSONObject(row.item).optJSONArray("lists")?.optJSONObject(0)?.optString("root")?.ifBlank { null }
-        } catch (e: JSONException) {
-            null
-        }
-        return Scope(null, "root:$root")
+    /** The root an item of linking is about: at Maximum one frame carries the items of one root. */
+    private fun rootOf(row: SyncOutboxEntity): String? = try {
+        val item = JSONObject(row.item)
+        item.optString("root").ifBlank { null } ?: item.optJSONArray("lists")?.optJSONObject(0)?.optString("root")?.ifBlank { null }
+    } catch (e: JSONException) {
+        null
     }
 
     /** At Maximum a `lists` item is cut into one per root, so no frame names two chats. */
@@ -616,12 +626,47 @@ class SyncOutbox internal constructor(
     }
 
     /**
-     * Queues [item] for every device that may take it from us; true when a row was written. A `read` takes the
+     * Whether the message [item] relays, or the one it says something about, is gone here: deleted, expired, or looked at once.
+     * No purge would take a copy queued after that. What asks for a delete is no copy.
+     */
+    private suspend fun isOfGoneMessage(item: SyncItem.Recv): Boolean {
+        val inner = JSONObject(item.inner)
+        val type = inner.optString("type")
+        if (type == MessageDeleteCodec.TYPE_MESSAGE_DELETE) return false
+        // An id is its sender's choice, so a message is the sender's and the id together
+        val targets = mutableListOf(item.from to inner.optString("id"))
+        if (type == ReactionCodec.TYPE_REACTION || type == PinCodec.TYPE_PIN || type == MessageEditCodec.TYPE_MESSAGE_EDIT) {
+            val body = try {
+                JSONObject(inner.optString("body"))
+            } catch (e: JSONException) {
+                null
+            }
+            // An edit is of a message of its own sender; a reaction and a pin name the sender
+            if (body != null) targets += (if (type == MessageEditCodec.TYPE_MESSAGE_EDIT) item.from else body.optString("from").ifBlank { item.from }) to body.optString("id")
+        }
+        return targets.any { (sender, id) -> dao.isGoneMessage(item.conv, sender, id, clock()) }
+    }
+
+    /** Writes the row of [item] for one device, at Maximum with the chat's queue capped; false for the copy of a message that is gone here. */
+    private suspend fun insert(ownDeviceId: String, item: SyncItem, json: String): Boolean {
+        val row = SyncOutboxEntity(ownDeviceId = ownDeviceId, item = json, queuedAt = clock())
+        val capped = conversationOf(item)?.takeIf { routes.perConversation() }
+        return dao.enqueueSyncUnless(row, capped, MAX_CHAT_ITEMS, MAX_CHAT_BYTES) { item is SyncItem.Recv && isOfGoneMessage(item) }
+    }
+
+    private fun conversationOf(item: SyncItem): String? = when (item) {
+        is SyncItem.Sent -> item.conv
+        is SyncItem.Recv -> item.conv
+        else -> null
+    }
+
+    /**
+     * Queues [item] for every device of [targets] that may take it from us; true when a row was written. A `read` takes the
      * place of the one still queued for its chat when it is later, and a `settings` item takes the place of the
      * queued one with the name or level it does not carry itself.
      */
-    private suspend fun enqueue(item: SyncItem, via: Map<String, Via> = emptyMap()): Boolean {
-        val devices = dao.ownDevices()
+    private suspend fun enqueue(item: SyncItem, via: Map<String, Via> = emptyMap(), targets: List<OwnDeviceEntity>? = null, tookAway: Boolean = false): Boolean {
+        val devices = targets ?: dao.ownDevices()
         if (devices.isEmpty()) return false
         val main = directory.isMain()
         var queued = false
@@ -634,30 +679,43 @@ class SyncOutbox internal constructor(
                 item is SyncItem.Settings -> (waiting.second as SyncItem.Settings).let { before -> SyncItem.Settings(item.rev, item.name ?: before.name, item.level ?: before.level) }
                 else -> item
             }
-            val json = SyncWire.encode(next).also { encoded -> via[device.id]?.let { encoded.put(VIA, org.json.JSONArray(listOf(it.ours, it.theirs, it.mailbox))) } }.toString()
+            val json = SyncWire.encode(next).also { encoded ->
+                via[device.id]?.let { encoded.put(VIA, org.json.JSONArray(listOf(it.ours, it.theirs, it.mailbox))) }
+                if (tookAway) encoded.put(HELD, 1)
+            }.toString()
             if (waiting == null && dao.countSyncItem(device.id, json) > 0) continue
             waiting?.let { dao.removeSyncItem(it.first) }
-            dao.enqueueSync(SyncOutboxEntity(ownDeviceId = device.id, item = json, queuedAt = clock()))
-            queued = true
+            if (insert(device.id, next, json)) queued = true
         }
         return queued
     }
 
     /** The row, and its item, that [item] replaces in the queue of [ownDeviceId]: the `read` of the same chat or the `settings`; null for any other item. */
     private suspend fun waitingLike(ownDeviceId: String, item: SyncItem): Pair<Long, SyncItem>? {
-        if (item !is SyncItem.Read && item !is SyncItem.Settings) return null
-        for (row in dao.syncItemsOf(ownDeviceId)) {
-            val queued = SyncWire.parseItem(row.item) ?: continue
-            if (item is SyncItem.Read && queued is SyncItem.Read && queued.conv == item.conv) return row.id to queued
-            if (item is SyncItem.Settings && queued is SyncItem.Settings) return row.id to queued
-        }
-        return null
+        val row = when (item) {
+            is SyncItem.Read -> dao.waitingSyncItem(ownDeviceId, item.t, item.conv)
+            is SyncItem.Settings -> dao.waitingSyncItem(ownDeviceId, item.t, "")
+            else -> null
+        } ?: return null
+        return SyncWire.parseItem(row.item)?.let { row.id to it }
     }
 
     /** A rev above the one this device last took or sent for [scope], and above the clock, so a change made later wins on every device. */
     private suspend fun nextRev(scope: String): Long = revLock.withLock {
         val now = clock()
         val rev = maxOf(now, Revisions.held(dao.revOf(scope) ?: 0L, now) + 1)
+        dao.putRev(SyncRevEntity(scope, rev))
+        rev
+    }
+
+    /**
+     * One above the rev held for [scope], without the clock: for what no change of the person's made, so it outranks none made
+     * elsewhere. A rev held past the ceiling of [Revisions] counts for nothing, and the clock is taken then, as for a change.
+     */
+    private suspend fun followingRev(scope: String): Long = revLock.withLock {
+        val now = clock()
+        val held = dao.revOf(scope) ?: 0L
+        val rev = if (Revisions.isSound(held, now)) held + 1 else now
         dao.putRev(SyncRevEntity(scope, rev))
         rev
     }
@@ -682,11 +740,21 @@ class SyncOutbox internal constructor(
         /** Kept with a queued row and never sent: the mailboxes it leaves between, once its chat is gone. */
         private const val VIA = "via"
 
+        /** Kept with a relayed delete that removed something here, and never sent: the cap drops it last. */
+        private const val HELD = "held"
+
+        private val LOCAL_KEYS = listOf(VIA, HELD)
+
+        /** At Maximum, how many items of one chat wait for one device, and how many bytes of them. */
+        const val MAX_CHAT_ITEMS = 1_000
+        const val MAX_CHAT_BYTES = 2L * 1024 * 1024
+
         /** How long a copy of a message waits for a device that does not take it. */
         private const val COPY_MAX_AGE_MS = 30L * 24 * 60 * 60 * 1000
 
         const val CONV_SCOPE = "conv:"
         const val SETTINGS_SCOPE = "settings"
+        const val TOLD_LEVEL_SCOPE = "settings-told"
         const val CONTACT_SCOPE = "contact:"
         const val CONTACT_SEEDED = "contact-seeded"
         const val FLUSH_DEBOUNCE_MS = 2_000L

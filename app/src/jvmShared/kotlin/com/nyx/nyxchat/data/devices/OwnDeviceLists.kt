@@ -63,6 +63,7 @@ class OwnDeviceLists internal constructor(
     private val devicesOf: suspend (peerRoot: String) -> List<String> = { listOf(it) },
     private val release: suspend (conversationId: String, recipient: String) -> Unit = { _, _ -> },
     private val transaction: DatabaseTransactionRunner = InPlace,
+    private val forgetDevice: suspend (deviceDid: String) -> Unit = {},
     private val scope: CoroutineScope? = null,
 ) : RebindLists {
 
@@ -103,6 +104,7 @@ class OwnDeviceLists internal constructor(
         // At Maximum a frame sent to every chat at once would tie the mailboxes together in time: the row waits for a frame of its chat
         { conversationId, recipient -> if (!routes.perConversation()) controlRepository.get().releaseDevices(conversationId, recipient) },
         transaction,
+        { deviceDid -> ratchet.get().forgetDevice(deviceDid) },
         scope,
     )
 
@@ -122,8 +124,14 @@ class OwnDeviceLists internal constructor(
         var list = dao.getList(keys.root)?.takeIf { it.own }
         if (known == null) {
             if (usedLocally(keys.did) || dao.linkedDevicesOf(keys.root).size >= DeviceFrames.MAX_LINKED) return Logger.d(TAG, "Device keys refused: the DID is in use or the list is full")
+        } else if (known.rootDid != keys.root || known.ownerDeviceId != device.id) {
+            return Logger.d(TAG, "Device keys refused: the DID belongs to another")
+        }
+        // The list names it: signed now for a DID filed here, and also for one an earlier run filed without signing
+        val named = list?.let { DeviceListBlob.devicesOf(it.blob) }.orEmpty()
+        if (known?.retiredAt == null && keys.did !in named) {
             list = transaction {
-                dao.putDevice(DeviceEntity(keys.did, keys.root, keys.ik, ownerDeviceId = device.id))
+                if (known == null) dao.putDevice(DeviceEntity(keys.did, keys.root, keys.ik, ownerDeviceId = device.id))
                 val signed = sign(keys.root) ?: return@transaction null
                 val handedOver = handOverSpares(chat)
                 outbox.queueQuietFor(device.id, listOf(LinkItems.lists(OwnLists(listOf(OwnList(keys.root, signed.blob)), handedOver))))
@@ -132,8 +140,6 @@ class OwnDeviceLists internal constructor(
                 signed
             } ?: return
             outbox.flushLinking()
-        } else if (known.rootDid != keys.root || known.ownerDeviceId != device.id) {
-            return Logger.d(TAG, "Device keys refused: the DID belongs to another")
         }
         val blob = list?.blob ?: return
         // At once, as at a removal: a contact that does not know the new device takes it for an app too old to hear it in a call, and drops its first message
@@ -163,13 +169,18 @@ class OwnDeviceLists internal constructor(
 
     /**
      * Signs the next version of the lists without the devices of [ownDeviceId], and owes each peer of those roots the new
-     * list, quietly. The device's rows are retired, so no frame of it is taken again. The roots that changed are returned.
+     * list, quietly. The sessions with the device's DIDs are dropped and its rows retired, so no frame of it is taken again.
+     * The roots that changed are returned.
      */
     suspend fun withdraw(ownDeviceId: String): List<String> {
         val gone = dao.devicesOfOwn(ownDeviceId)
         val changed = ArrayList<String>()
         for (row in gone) {
-            dao.retireDevice(row.deviceDid, clock())
+            // One write: a frame of the device is opened before it, and what that stored goes here, or after it, and finds the row retired
+            transaction {
+                forgetDevice(row.deviceDid)
+                dao.retireDevice(row.deviceDid, clock())
+            }
             val list = sign(row.rootDid) ?: continue
             changed += row.rootDid
             val chat = roots.of(row.rootDid) ?: continue

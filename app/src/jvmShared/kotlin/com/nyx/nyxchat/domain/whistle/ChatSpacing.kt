@@ -26,8 +26,16 @@ class ChatSpacing(private val maximum: () -> Boolean, private val random: Random
 
     /** Waits before the next chat of one act. */
     suspend fun next() {
-        if (maximum()) delay(catchUpGap(random))
+        if (maximum()) gap()
     }
+
+    /** Waits one gap at every level: between two whistle accounts, which the mediator is never to see dial together. */
+    suspend fun gap() {
+        delay(drawGapMs())
+    }
+
+    /** The length of one gap, for a caller that counts the time already passed against it. */
+    fun drawGapMs(): Long = catchUpGap(random)
 
     /**
      * Runs [turn] for each of [chats], one act on several. Below Maximum in their order with no wait. At Maximum the chats of

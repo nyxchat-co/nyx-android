@@ -59,7 +59,7 @@ class IncomingAttachmentRepositoryImpl internal constructor(
     private val attachmentDao: AttachmentDao,
     private val transaction: DatabaseTransactionRunner,
     private val codec: AttachmentDescriptorCodec,
-    private val onFetched: () -> Unit,
+    private val onFetched: (String) -> Unit,
 ) : IncomingAttachmentRepository {
 
     @Inject
@@ -70,7 +70,7 @@ class IncomingAttachmentRepositoryImpl internal constructor(
         transaction: DatabaseTransactionRunner,
         codec: AttachmentDescriptorCodec,
         blobDeletes: Lazy<WhistleBlobDeletes>,
-    ) : this(messageDao, conversationDao, attachmentDao, transaction, codec, { blobDeletes.get().wake() })
+    ) : this(messageDao, conversationDao, attachmentDao, transaction, codec, { blobDeletes.get().fetched(it) })
 
     override suspend fun storeDescriptor(
         conversation: Conversation,
@@ -153,7 +153,7 @@ class IncomingAttachmentRepositoryImpl internal constructor(
             moved += changed
             if (changed > 0 && state == PeerFetchState.FETCHED) fetched = true
         }
-        if (fetched) onFetched()
+        if (fetched) onFetched(messageId)
         return moved
     }
 

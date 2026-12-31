@@ -21,6 +21,7 @@ import com.nyx.nyxchat.domain.model.Conversation
 import com.nyx.nyxchat.ui.chat.components.MessageItemDefaults
 import com.nyx.nyxchat.ui.chat.components.textBubbleMaxWidth
 import com.nyx.nyxchat.ui.chat.selection.MessageAction
+import com.nyx.nyxchat.ui.components.GlassHaze
 import com.nyx.nyxchat.ui.components.glassFill
 import com.nyx.nyxchat.ui.theme.ChatMessageBody
 import com.nyx.nyxchat.ui.theme.Dimensions
@@ -46,6 +47,7 @@ import com.nyx.nyxchat.ui.theme.NyxTheme
  * @param attachButton goes on the composer's attach button, so [attachMenu] knows where to stand
  * @param messageFrame holds one message and gives it a menu of its own, which is null while it has none; [content] opens that
  *   menu with [onMenu] on a press of the secondary button
+ * @param ground takes the wallpaper as the lowest layer of what glass among the messages blurs; null where none stands there
  * @param messageList goes on the list of messages, so a look can lead the keyboard into it
  * @param belowList goes on what stands under the messages
  * @param marksOnOwnSide the selection mark of our own message stands at the end of its row, on the side of its bubble
@@ -75,6 +77,7 @@ internal class ChatLook(
     val attachMenu: (@Composable (AttachMenuUi) -> Unit)? = null,
     val attachButton: Modifier = Modifier,
     val messageFrame: (@Composable (menu: (() -> MessageMenuUi?)?, own: Boolean, content: @Composable (onMenu: (() -> Unit)?) -> Unit) -> Unit)? = null,
+    val ground: GlassHaze? = null,
     val messageList: Modifier = Modifier,
     val belowList: Modifier = Modifier,
     val marksOnOwnSide: Boolean = false,

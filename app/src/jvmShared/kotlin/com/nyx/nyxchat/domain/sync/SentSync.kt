@@ -22,6 +22,9 @@ interface SentSync {
     /** The link of our mailbox [did] came up: the items that go out from it and were queued by [queuedBy] leave on it, and nothing dials. */
     suspend fun fromMailbox(did: String, queuedBy: Long)
 
+    /** A session arrived between our held mailbox [ourDid] and [peerDid]: what waits for a device of ours that [peerDid] is leaves on it. */
+    suspend fun sessionReady(ourDid: String, peerDid: String) = Unit
+
     /** [conversationId] was read up to [until]. The item waits for a frame to leave behind. */
     suspend fun read(conversationId: String, until: Long)
 
@@ -39,6 +42,15 @@ interface SentSync {
      * Returns the rev of the `settings` item queued for it, null when none was.
      */
     suspend fun settingsChanged(name: String? = null, level: String? = null): Long?
+
+    /**
+     * [level] as this main device tells it by itself, with no change of the person's behind it: under one above the rev held and not the
+     * clock, so it outranks no change a linked device made that has yet to arrive. The rev, or null when nothing was queued.
+     */
+    suspend fun levelByItself(level: String): Long? = null
+
+    /** The level last queued for the account's other devices, or null when none was. */
+    suspend fun toldLevel(): String? = null
 
     /** [conversationId] was deleted on this device: the other devices delete it too. */
     suspend fun chatDeleted(conversationId: String)

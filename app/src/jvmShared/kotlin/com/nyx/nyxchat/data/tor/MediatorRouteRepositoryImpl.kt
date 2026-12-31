@@ -22,6 +22,10 @@ class MediatorRouteRepositoryImpl @Inject constructor(
 
     override val isLevelChosen: Boolean get() = store.isLevelChosen
 
+    override val isLevelGuessed: Boolean get() = store.isLevelGuessed
+
+    override fun storeRaise(): Boolean = store.storeRaise()
+
     override fun chooseInitialLevel(level: PrivacyLevel): Boolean = store.chooseInitialLevel(level)
 
     override val raisePending: StateFlow<Boolean> get() = store.raisePending
