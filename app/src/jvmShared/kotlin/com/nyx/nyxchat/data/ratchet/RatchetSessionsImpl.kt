@@ -1,11 +1,14 @@
 package com.nyx.nyxchat.data.ratchet
 
 import com.nyx.nyxchat.constants.AppConstants
+import com.nyx.nyxchat.data.navia.MediatorAuthAdvertiser
+import com.nyx.nyxchat.domain.backup.BackupOutdated
 import com.nyx.nyxchat.domain.devices.LinkedDevices
 import com.nyx.nyxchat.domain.devices.MainReplacedGuard
 import com.nyx.nyxchat.domain.devices.PeerDevices
 import com.nyx.nyxchat.domain.model.ConversationType
 import com.nyx.nyxchat.domain.model.InboundChannel
+import com.nyx.nyxchat.domain.pay.PayFunding
 import com.nyx.nyxchat.domain.ratchet.RatchetSessions
 import com.nyx.nyxchat.domain.repository.ControlOutboxRepository
 import com.nyx.nyxchat.domain.repository.DeviceListsRepository
@@ -47,6 +50,9 @@ class RatchetSessionsImpl internal constructor(
     private val lists: dagger.Lazy<DeviceListsRepository>,
     private val mainReplaced: MainReplacedGuard,
     private val devices: LinkedDevices,
+    private val advertiser: dagger.Lazy<MediatorAuthAdvertiser>,
+    private val backup: BackupOutdated,
+    private val pay: PayFunding,
     private val now: () -> Long,
 ) : RatchetSessions {
 
@@ -62,7 +68,10 @@ class RatchetSessionsImpl internal constructor(
         lists: dagger.Lazy<DeviceListsRepository>,
         mainReplaced: MainReplacedGuard,
         devices: LinkedDevices,
-    ) : this(service, messages, directory, initSender, control, chatLines, peerDevices, lists, mainReplaced, devices, { System.currentTimeMillis() })
+        advertiser: dagger.Lazy<MediatorAuthAdvertiser>,
+        backup: BackupOutdated,
+        pay: PayFunding,
+    ) : this(service, messages, directory, initSender, control, chatLines, peerDevices, lists, mainReplaced, devices, advertiser, backup, pay, { System.currentTimeMillis() })
 
     /** When the last resend of history to each pair (our DID, peer DID) started and was done. */
     private val resentAt = ConcurrentHashMap<Pair<String, String>, Long>()
@@ -78,15 +87,27 @@ class RatchetSessionsImpl internal constructor(
             if (InboundChannel.isRatchet(json)) return
             val from = json.optString("from").takeIf { it.isNotEmpty() } ?: return
             val ourDid = json.optJSONArray("to")?.optString(0)?.takeIf { it.isNotEmpty() } ?: return
-            val outcome = service.get().acceptInit(ourDid, from, InboundChannel.createdTimeOf(json), json.optJSONObject("body")) { devices ->
+            var left: String? = null
+            val outcome = service.get().acceptInit(ourDid, from, InboundChannel.createdTimeOf(json), json.optJSONObject("body")) { devices, movedBack ->
                 when {
                     // Our main device with another key on the link pair: the old phone holds the link keys too, so the pair is shut until the user confirms
                     directory.isMainLinkPeer(ourDid, from) -> mainReplaced.markReplaced()
                     // A root with another identity key starts a new list generation, in a group as in a chat; a linked device's key comes from its list
                     peerDevices.rootOf(from) == from && !directory.isOwnRoot(from) -> lists.get().startGeneration(ourDid, from, devices)
                 }
-                val chat = messages.get().findConversationByParticipantDid(from)?.takeIf { it.type == ConversationType.DIRECT }
-                if (chat != null) chatLines.get().applyDeviceRestored(chat.id)
+                // A chat that moved back is named by the move, not looked up by the sender's DID
+                val chat = movedBack?.conversationId ?: messages.get().findConversationByParticipantDid(from)?.takeIf { it.type == ConversationType.DIRECT }?.id
+                if (chat != null) chatLines.get().applyDeviceRestored(chat)
+                if (movedBack != null) {
+                    left = movedBack.peerDid
+                    backup.mark()
+                }
+            }
+            if (outcome == InitOutcome.ACCEPTED_FORMER_DID) {
+                // The ring verifier of the pair is derived from both DIDs
+                advertiser.get().advertiseLater(ourDid)
+                // Once the move is committed: nothing is sent to the DID the contact leaves, so nothing should pay for its mark
+                left?.let { pay.forget(listOf(it)) }
             }
             Logger.d(TAG, "Init settled: ${outcome.name}")
         } catch (e: JSONException) {

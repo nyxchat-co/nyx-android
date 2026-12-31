@@ -25,7 +25,7 @@ object InboundChannel {
 
     /**
      * Top-level field of the handler document: the outer `created_time` in seconds, which Navia's
-     * unpack checked is current. Written for a bare frame only, since an `init` is ordered by it.
+     * unpack checked is current. An `init` is ordered by it, and so is a contact's move to another DID.
      */
     const val FIELD_CREATED_TIME = "created_time"
 
