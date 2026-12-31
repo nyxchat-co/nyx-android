@@ -561,6 +561,7 @@ class QrScanViewModel @Inject constructor(
                 error = when (reply.error) {
                     RootRequests.ERROR_INVALID -> QrScanError.INVALID_FORMAT
                     RootRequests.ERROR_KNOWN -> QrScanError.ALREADY_CONTACT
+                    RootRequests.ERROR_MAIN_ONLY -> QrScanError.MAIN_DEVICE_ONLY
                     else -> QrScanError.INVITATION_SEND_FAILED
                 },
             )
@@ -702,7 +703,10 @@ class QrScanViewModel @Inject constructor(
         when (val reply = roots.ask(LinkItems.OP_TAKE_CODE, JSONObject().put("code", words))) {
             is RootRequests.Reply.Done -> _uiState.value = _uiState.value.copy(codeEntry = CodeEntryState(sent = true))
             RootRequests.Reply.TimedOut, RootRequests.Reply.NoMainDevice -> codeProblem(CodeEntryProblem.MainDeviceAway)
-            is RootRequests.Reply.Failed -> codeProblem(CodeEntryProblem.Failed).also { Logger.d(TAG, "[SENDER] The main device refused the code: ${reply.error}") }
+            is RootRequests.Reply.Failed -> {
+                codeProblem(if (reply.error == RootRequests.ERROR_MAIN_ONLY) CodeEntryProblem.MainDeviceOnly else CodeEntryProblem.Failed)
+                Logger.d(TAG, "[SENDER] The code was refused: ${reply.error}")
+            }
         }
     }
 

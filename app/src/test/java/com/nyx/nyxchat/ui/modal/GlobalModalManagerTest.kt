@@ -1060,6 +1060,18 @@ class GlobalModalManagerTest {
     }
 
     @Test
+    fun `should say to use the main device when a group can only be made there`() = runTest {
+        whenever(createGroupUseCase(any(), anyOrNull(), any())).thenReturn(Result.failure(GroupFailure.MainDeviceOnly()))
+        globalModalManager.showCreateGroupModal()
+        globalModalManager.updateGroupName("Weekend plans")
+
+        globalModalManager.createGroup()
+        advanceUntilIdle()
+
+        assertEquals(R.string.maximum_from_main_device, globalModalManager.createGroupModalState.first().error)
+    }
+
+    @Test
     fun `should leave the next create-group modal alone when a cancelled create ends`() = runTest {
         val first = CompletableDeferred<Result<Conversation>>()
         whenever(createGroupUseCase(any(), anyOrNull(), any())).doSuspendableAnswer { first.await() }

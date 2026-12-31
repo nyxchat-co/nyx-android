@@ -333,6 +333,7 @@ class QrScanViewModelTest {
             com.nyx.nyxchat.domain.devices.RootRequests.Reply.Failed(com.nyx.nyxchat.domain.devices.RootRequests.ERROR_KNOWN) to QrScanError.ALREADY_CONTACT,
             com.nyx.nyxchat.domain.devices.RootRequests.Reply.Failed(com.nyx.nyxchat.domain.devices.RootRequests.ERROR_FAILED) to QrScanError.INVITATION_SEND_FAILED,
             com.nyx.nyxchat.domain.devices.RootRequests.Reply.TimedOut to QrScanError.MAIN_DEVICE_AWAY,
+            com.nyx.nyxchat.domain.devices.RootRequests.Reply.Failed(com.nyx.nyxchat.domain.devices.RootRequests.ERROR_MAIN_ONLY) to QrScanError.MAIN_DEVICE_ONLY,
         )
         for ((reply, error) in cases) {
             stubScanReady()
@@ -1201,6 +1202,17 @@ class QrScanViewModelTest {
         viewModel.onCodeSubmitted(codeText, "")
 
         assertEquals(CodeEntryProblem.MainDeviceAway, viewModel.uiState.value.codeEntry.problem)
+    }
+
+    @Test
+    fun `a linked device told that only the main device takes a typed code says so`() = runTest(testDispatcher) {
+        viewModel = codeRig()
+        whenever(deviceDirectory.isMain()).thenReturn(false)
+        whenever(rootRequests.ask(any(), any(), any())).thenReturn(com.nyx.nyxchat.domain.devices.RootRequests.Reply.Failed(com.nyx.nyxchat.domain.devices.RootRequests.ERROR_MAIN_ONLY))
+
+        viewModel.onCodeSubmitted(codeText, "")
+
+        assertEquals(CodeEntryProblem.MainDeviceOnly, viewModel.uiState.value.codeEntry.problem)
     }
 
     @Test

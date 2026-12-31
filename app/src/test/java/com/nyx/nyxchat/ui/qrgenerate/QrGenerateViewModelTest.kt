@@ -152,6 +152,27 @@ class QrGenerateViewModelTest {
     }
 
     @Test
+    fun `a code only the main device may show is said at once`() = runTest(testDispatcher) {
+        whenever(getUserProfileUseCase()).thenReturn(GetUserProfileUseCase.Result.Success(testUser("Test User")))
+        whenever(generateInviteQrCodeWithRetryUseCase("Test User")).thenReturn(GenerateInviteQrCodeWithRetryUseCase.Result.MainDeviceOnly)
+
+        viewModel = QrGenerateViewModel(
+            generateInviteQrCodeWithRetryUseCase,
+            getUserProfileUseCase,
+            observeWebSocketConnectionUseCase,
+            qrErrorProvider,
+            markInviteExportedUseCase,
+            createInviteCodeUseCase,
+            revokeInviteCodeUseCase,
+            testDispatcher,
+            connectionRig.await,
+        )
+
+        assertFalse("Should not be loading", viewModel.uiState.value.isLoading)
+        verify(qrErrorProvider).showQrError(BannerMessage.Resource(R.string.maximum_from_main_device))
+    }
+
+    @Test
     fun `an unexpected failure shows the generic error string, never the failure's text`() = runTest(testDispatcher) {
         // Given - the profile read throws with text naming a DID
         whenever(getUserProfileUseCase()).thenAnswer { throw IllegalStateException("no profile row for did:peer:2.EzOurs") }

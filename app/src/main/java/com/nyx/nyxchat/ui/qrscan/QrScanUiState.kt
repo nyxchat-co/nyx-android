@@ -86,6 +86,9 @@ enum class QrScanError {
 
     /** This is a linked device, and its main device already has a chat with the code's owner. */
     ALREADY_CONTACT,
+
+    /** This is a linked device at Maximum: a code is taken on the main device only. */
+    MAIN_DEVICE_ONLY,
 }
 
 /**
@@ -119,6 +122,7 @@ fun QrScanError.messageRes(): Int = when (this) {
     QrScanError.CODE_NO_LONGER_VALID -> R.string.invite_error_no_longer_valid
     QrScanError.MAIN_DEVICE_AWAY -> R.string.word_code_error_main_device
     QrScanError.ALREADY_CONTACT -> R.string.qr_scan_error_already_contact
+    QrScanError.MAIN_DEVICE_ONLY -> R.string.maximum_from_main_device
 }
 
 /** Why a typed one-time code was not sent, or sent and refused. The text of the code never travels with it. */
@@ -148,6 +152,9 @@ sealed interface CodeEntryProblem {
 
     /** A linked device's request waits for the main device, which did not answer in time. */
     data object MainDeviceAway : CodeEntryProblem
+
+    /** A linked device at Maximum: the code is taken on the main device only. */
+    data object MainDeviceOnly : CodeEntryProblem
 }
 
 /** The code just read is the code of the contact [contactName], whose chat [conversationId] exists; [verifiable] after a camera scan, which the person may call "verified in person". */

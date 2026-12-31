@@ -41,11 +41,16 @@ class RootRequestsTest {
     private val taken = mutableListOf<String>()
     private val invited = mutableListOf<Pair<String, List<String>>>()
     private val created = mutableListOf<List<String>>()
+    private var shown = 0
+    private val accepted = mutableListOf<String>()
     private var maximum = false
     private var takeResult: RequestWithQrUseCase.Outcome = RequestWithQrUseCase.Outcome.Sent("conv-1")
 
     private val ops = object : RootOps {
-        override suspend fun showCode(): String? = "code"
+        override suspend fun showCode(): String? {
+            shown++
+            return "code"
+        }
 
         override suspend fun takeCode(code: String): RequestWithQrUseCase.Outcome {
             taken += code
@@ -62,7 +67,10 @@ class RootRequestsTest {
             return true
         }
 
-        override suspend fun acceptGroup(groupId: String): Boolean = true
+        override suspend fun acceptGroup(groupId: String): Boolean {
+            accepted += groupId
+            return true
+        }
 
         override suspend fun history(): String? = null
     }
@@ -177,27 +185,50 @@ class RootRequestsTest {
         assertTrue(invited.isEmpty())
     }
 
+    /** Every ask that has the main device make something under a root, each as one that would be served below Maximum. */
+    private fun rootAsks() = listOf(
+        LinkItems.OP_SHOW_CODE to JSONObject(),
+        LinkItems.OP_TAKE_CODE to JSONObject().put("code", "one two three"),
+        LinkItems.OP_CREATE_GROUP to JSONObject().put("name", "Friends"),
+        LinkItems.OP_ACCEPT_GROUP to JSONObject().put("group_id", "g1"),
+        LinkItems.OP_INVITE_GROUP to JSONObject().put("group_id", "g1").put("members", JSONArray().put("did:peer:ana")).put("at", 0),
+    )
+
     @Test
-    fun `a main device at Maximum sends no invite for a linked one`() = runTest {
+    fun `a main device at Maximum does nothing a linked one asks of its roots, and says so at once`() = runTest {
         asMain()
         maximum = true
 
-        requests.take(linkedDevice.toDomain(), Ask("a1", LinkItems.OP_INVITE_GROUP, JSONObject().put("group_id", "g1").put("members", JSONArray().put("did:peer:ana")).put("at", 0)), 0)
+        for ((op, args) in rootAsks()) {
+            requests.take(linkedDevice.toDomain(), Ask("a1", op, args), 0)
+            assertEquals(op, RootRequests.ERROR_MAIN_ONLY, sentAnswer().result.getString("error"))
+        }
 
-        assertEquals(RootRequests.ERROR_MAIN_ONLY, sentAnswer().result.getString("error"))
-        assertTrue(invited.isEmpty())
+        assertEquals(0, shown)
+        assertTrue(taken.isEmpty() && created.isEmpty() && accepted.isEmpty() && invited.isEmpty())
     }
 
     @Test
-    fun `a main device makes the group with the contacts a linked one names, and at Maximum makes it empty`() = runTest {
-        asMain()
-        val ask = Ask("a1", LinkItems.OP_CREATE_GROUP, JSONObject().put("name", "Friends").put("members", JSONArray().put("did:peer:ana")))
-
-        requests.take(linkedDevice.toDomain(), ask)
+    fun `a linked device at Maximum sends none of those asks`() = runTest {
+        asLinked()
         maximum = true
-        requests.take(linkedDevice.toDomain(), ask)
 
-        assertEquals(listOf(listOf("did:peer:ana"), emptyList()), created)
+        for ((op, args) in rootAsks()) {
+            for (reply in listOf(requests.ask(op, args, timeoutMs = 100), requests.askOnce(op, args, timeoutMs = 100))) {
+                assertEquals(op, RootRequests.ERROR_MAIN_ONLY, (reply as? RootRequests.Reply.Failed)?.error)
+            }
+        }
+
+        assertTrue(wire.sent.isEmpty())
+    }
+
+    @Test
+    fun `a main device makes the group with the contacts a linked one names`() = runTest {
+        asMain()
+
+        requests.take(linkedDevice.toDomain(), Ask("a1", LinkItems.OP_CREATE_GROUP, JSONObject().put("name", "Friends").put("members", JSONArray().put("did:peer:ana"))))
+
+        assertEquals(listOf(listOf("did:peer:ana")), created)
         assertTrue(sentAnswer().ok)
     }
 

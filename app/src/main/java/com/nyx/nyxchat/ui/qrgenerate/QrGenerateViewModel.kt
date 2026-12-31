@@ -147,6 +147,13 @@ class QrGenerateViewModel @Inject constructor(
                                 )
                                 qrErrorProvider.showQrError(BannerMessage.Resource(R.string.error_needs_connection))
                             }
+                            GenerateInviteQrCodeWithRetryUseCase.Result.MainDeviceOnly -> {
+                                _uiState.value = _uiState.value.copy(
+                                    isLoading = false,
+                                    isGeneratingQrCode = false,
+                                )
+                                qrErrorProvider.showQrError(BannerMessage.Resource(R.string.maximum_from_main_device))
+                            }
                             is GenerateInviteQrCodeWithRetryUseCase.Result.Error -> {
                                 _uiState.value = _uiState.value.copy(
                                     isLoading = false,

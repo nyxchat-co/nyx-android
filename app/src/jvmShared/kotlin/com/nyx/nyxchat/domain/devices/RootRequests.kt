@@ -74,8 +74,12 @@ class RootRequests @Inject constructor(
     /** The asks of [askOnce] that have no answer yet, by what they ask for. */
     private val unanswered = ConcurrentHashMap<String, Sent>()
 
-    /** Asks the main device to run [op] with [args], and waits up to [timeoutMs] for its answer. */
+    /**
+     * Asks the main device to run [op] with [args], and waits up to [timeoutMs] for its answer. What [mainOnly] names is not sent:
+     * the answer here is the main device's own [ERROR_MAIN_ONLY].
+     */
     suspend fun ask(op: String, args: JSONObject = JSONObject(), timeoutMs: Long = TIMEOUT_MS): Reply {
+        if (mainOnly(op)) return Reply.Failed(ERROR_MAIN_ONLY)
         val main = mainDevice() ?: return Reply.NoMainDevice
         val sent = send(main, op, args)
         try {
@@ -90,12 +94,21 @@ class RootRequests @Inject constructor(
      * the wait here ran out: until it is too old for that, the same [op] and [args] wait for that ask and send no other.
      */
     suspend fun askOnce(op: String, args: JSONObject, timeoutMs: Long = TIMEOUT_MS, nowMs: Long = System.currentTimeMillis()): Reply {
+        if (mainOnly(op)) return Reply.Failed(ERROR_MAIN_ONLY)
         val main = mainDevice() ?: return Reply.NoMainDevice
         unanswered.filterValues { nowMs - it.atMs > ASK_MAX_AGE_MS }.keys.forEach(::forget)
         val what = "$op $args"
         val sent = unanswered[what] ?: send(main, op, args.put("at", nowMs), nowMs).also { unanswered[what] = it }
         return sent.reply(timeoutMs).also { if (it != Reply.TimedOut) forget(what) }
     }
+
+    /**
+     * At Maximum, what has the main device make something under a root is done only where the person asks for it: the request on
+     * the link pair, and what it makes on a mailbox right after, would tie the account's devices to that chat for the mediator.
+     * The history is not one of these: its transfer is on the local network and registers nothing. A level that cannot be read
+     * reads as Maximum.
+     */
+    private fun mainOnly(op: String) = op in MAKES_UNDER_A_ROOT && maximum.isLevelChosen && maximum.isOn()
 
     private suspend fun mainDevice(): OwnDevice? = devices.ownDevices().firstOrNull { it.main }
 
@@ -129,7 +142,8 @@ class RootRequests @Inject constructor(
     suspend fun take(from: OwnDevice, ask: Ask, nowMs: Long = System.currentTimeMillis()) {
         if (!devices.isMain() || from.main) return
         val answer = try {
-            run(ask, nowMs)
+            // Before any work: a linked device on an older app still asks
+            if (mainOnly(ask.op)) failed(ask.id, ERROR_MAIN_ONLY) else run(ask, nowMs)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -156,8 +170,7 @@ class RootRequests @Inject constructor(
         }
         LinkItems.OP_CREATE_GROUP -> {
             val name = ask.args.optString("name").takeIf { it.isNotBlank() }
-            // Nobody is invited on a request at Maximum, for the reason given at the invite below: the group is made empty
-            val members = if (maximum.isLevelChosen && maximum.isOn()) emptyList() else ask.args.optJSONArray("members")?.let(::strings).orEmpty()
+            val members = ask.args.optJSONArray("members")?.let(::strings).orEmpty()
             when {
                 // 1.0 sends no time with this ask
                 ask.args.has("at") && isStale(ask, nowMs) -> failed(ask.id, ERROR_STALE)
@@ -169,8 +182,6 @@ class RootRequests @Inject constructor(
             val id = ask.args.optString("group_id").takeIf { it.isNotBlank() }
             val members = ask.args.optJSONArray("members")?.let(::strings).orEmpty()
             when {
-                // The request on the link pair and the invite on the contact's mailbox would tie the two for the mediator
-                maximum.isLevelChosen && maximum.isOn() -> failed(ask.id, ERROR_MAIN_ONLY)
                 isStale(ask, nowMs) -> failed(ask.id, ERROR_STALE)
                 id != null && members.isNotEmpty() && ops.inviteToGroup(id, members) -> done(ask.id, JSONObject())
                 else -> failed(ask.id, ERROR_FAILED)
@@ -205,6 +216,7 @@ class RootRequests @Inject constructor(
 
         /** The request was made too long ago by the clock of the main device, or ahead of it. */
         const val ERROR_STALE = "stale"
+        private val MAKES_UNDER_A_ROOT = setOf(LinkItems.OP_SHOW_CODE, LinkItems.OP_TAKE_CODE, LinkItems.OP_CREATE_GROUP, LinkItems.OP_ACCEPT_GROUP, LinkItems.OP_INVITE_GROUP)
         private const val MAX_MEMBERS = 100
         private const val ASK_MAX_AGE_MS = 10 * 60 * 1_000L
         private const val TAG = "DEVICE_LINK"
