@@ -1288,4 +1288,20 @@ class MessageRepositoryImplOutboxTest {
         joinedAt = 0L,
         isCurrentUser = isCurrentUser,
     )
+
+    @Test
+    fun `should settle only the rows of the mailbox whose link came up`() = runTest {
+        val held = MailboxHold { it.startsWith("did:mb:") }
+        val repository = repositoryWith(NoOutgoingAttachments, held)
+        whenever(messageDao.getStaleSendingMessages(any())).thenReturn(listOf(failedEntity().copy(id = "main-row", status = MessageStatus.SENDING.name)))
+        whenever(messageDao.getMessagesWithStaleSendingRecipients(any())).thenReturn(listOf("main-group", "own-group"))
+        whenever(messageDao.getMessageById("main-group")).thenReturn(failedEntity().copy(id = "main-group"))
+        whenever(messageDao.getMessageById("own-group")).thenReturn(failedEntity().copy(id = "own-group", senderId = "did:mb:one"))
+
+        repository.failStaleSendingMessagesOf("did:mb:one", olderThan = 500L)
+
+        verify(messageDao, never()).transitionStatus(org.mockito.kotlin.eq("main-row"), any(), any())
+        verify(messageDao, never()).failStaleSendingRecipients(org.mockito.kotlin.eq("main-group"), any(), any())
+        verify(messageDao).failStaleSendingRecipients(org.mockito.kotlin.eq("own-group"), any(), any())
+    }
 }

@@ -1,5 +1,11 @@
 package com.nyx.nyxchat.domain.message.schedule
 
+import kotlin.random.Random
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.launch
+import com.nyx.nyxchat.constants.AppConstants
+import com.nyx.nyxchat.domain.whistle.ChatSpacing
 import com.nyx.nyxchat.domain.auth.SessionUsableCheck
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -154,5 +160,20 @@ class SendDueScheduledMessagesUseCaseTest {
 
         assertEquals(1, claimed)
         assertEquals(listOf("b"), scheduled.claims.map { it.first })
+    }
+
+    @Test
+    fun `should send to the next chat a gap after the one before at the maximum level`() = runTest {
+        scheduled.rows.value = listOf(scheduledMessage("a", 1_000, "one"), scheduledMessage("b", 2_000, "two"), scheduledMessage("a2", 3_000, "one"))
+        val spaced = SendDueScheduledMessagesUseCase(SessionUsableCheck { true }, { scheduled }, alarm, ScheduleClock { now }, ChatSpacing({ true }, Random(1)))
+
+        val pass = launch { spaced() }
+        runCurrent()
+        assertEquals(listOf("a", "a2"), scheduled.claims.map { it.first })
+
+        advanceTimeBy(AppConstants.Mailbox.CATCH_UP_GAP_MAX_MS)
+        runCurrent()
+        assertEquals(listOf("a", "a2", "b"), scheduled.claims.map { it.first })
+        assertTrue(pass.isCompleted)
     }
 }

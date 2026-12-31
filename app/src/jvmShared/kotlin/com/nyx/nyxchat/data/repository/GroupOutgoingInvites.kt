@@ -38,6 +38,8 @@ internal suspend fun GroupRepositoryImpl.inviteMember(
     // An invite that failed before the mediator could have taken it ends EXPIRED, so the contact can
     // be invited again; one that may have reached the mediator stays PENDING for its accept
     var storedNonce: String? = null
+    // The nonce of a queued invite taken for this send; one that did not leave is queued again
+    var claimedNonce: String? = null
     var mayBeOut = false
     var resendWindowOpened = false
     return try {
@@ -60,9 +62,11 @@ internal suspend fun GroupRepositoryImpl.inviteMember(
         // Who created the group, when we know: the only DID the invitee will accept a removal from
         val adminDid = selfMember?.adminDid
 
+        // One stored for this round and not sent yet: this is its first send, under its row and nonce
+        val queued = groupInviteDao.getQueuedInvite(groupId, contactPairwiseDid)
         // A contact whose invite still waits gets that same invite again: same nonce, same row, so
         // the one accept settles it and the invitee's device finds the invite it may already hold
-        val pending = groupInviteDao.getPendingInvitesForGroup(groupId).firstOrNull { it.inviteePairwiseDid == contactPairwiseDid }
+        val pending = if (queued != null) null else groupInviteDao.getPendingInvitesForGroup(groupId).firstOrNull { it.inviteePairwiseDid == contactPairwiseDid }
         if (pending != null) {
             // Joined through somebody else and tied to us since: nothing to send, no bundle to mint
             if (contactPairwiseDid in getInviteStanding(groupId).memberPairwiseDids) {
@@ -80,9 +84,10 @@ internal suspend fun GroupRepositoryImpl.inviteMember(
         }
 
         // Generate nonce for this invite
-        val nonce = pending?.nonce ?: generateSecureNonce()
+        val known = pending ?: queued
+        val nonce = known?.nonce ?: generateSecureNonce()
 
-        val invite = pending?.let { GroupMapper.toDomainModel(it) } ?: GroupInvite(
+        val invite = known?.let { GroupMapper.toDomainModel(it).copy(status = GroupInviteStatus.PENDING) } ?: GroupInvite(
             id = UUID.randomUUID().toString(),
             groupId = groupId,
             inviteeContactId = contactPairwiseDid,
@@ -101,12 +106,12 @@ internal suspend fun GroupRepositoryImpl.inviteMember(
         // cannot slip past it.
         // Before the write: a cancellation after its commit still expires it. A resend writes
         // nothing, and a failed one leaves its invite PENDING.
-        if (pending == null) storedNonce = nonce
+        if (known == null) storedNonce = nonce
         val stored = transaction {
             if (contactPairwiseDid in getInviteStanding(groupId).removedPairwiseDids) {
                 false
             } else {
-                if (pending == null) groupInviteDao.insertGroupInvite(GroupMapper.toEntity(invite))
+                if (known == null) groupInviteDao.insertGroupInvite(GroupMapper.toEntity(invite))
                 true
             }
         }
@@ -160,6 +165,14 @@ internal suspend fun GroupRepositoryImpl.inviteMember(
                 if (!webSocketRepository.canSendFrom(ourPairwiseDid)) {
                     return Result.failure(GroupFailure.SocketNotConnected())
                 }
+                if (queued != null) {
+                    // Just before the send, so the accept finds it waiting. Cancelled or taken meanwhile: not sent twice
+                    claimedNonce = nonce
+                    if (groupInviteDao.claimQueued(nonce) == 0) {
+                        claimedNonce = null
+                        return Result.failure(GroupFailure.ResendTooSoon())
+                    }
+                }
                 // The invitee answers to our group DID, and may have no token of their own to mark it with
                 pay.fund(emptyList(), MarkKind.IN, ourGroupDid, group = true)
                 mayBeOut = true
@@ -194,6 +207,51 @@ internal suspend fun GroupRepositoryImpl.inviteMember(
         if (resendWindowOpened && !mayBeOut) inviteResends.release(groupId, contactPairwiseDid)
         val unsent = storedNonce.takeUnless { mayBeOut }
         if (unsent != null) withContext(NonCancellable) { groupInviteDao.updateInviteStatusByNonce(unsent, GroupInviteStatus.EXPIRED.name) }
+        val unclaimed = claimedNonce.takeUnless { mayBeOut }
+        if (unclaimed != null) withContext(NonCancellable) { groupInviteDao.requeue(unclaimed) }
+    }
+}
+
+/** A failure that no later attempt gets past: a queued invite ends with it. Anything else leaves it queued. */
+internal fun Throwable.endsQueuedInvite(): Boolean =
+    this is GroupFailure.NoDirectChat || this is GroupFailure.GroupFull || this is GroupFailure.NotGroupMember || this is GroupFailure.AlreadyMember || this is GroupFailure.RejoinRefused
+
+/**
+ * The body of [queueGroupInvites]: the invites of a round as rows, all or none. A contact who is a member, invited or kept
+ * out already is left to its own turn, which says so.
+ */
+internal suspend fun GroupRepositoryImpl.storeQueuedInvites(groupId: String, invites: List<Pair<String, String>>) = transaction {
+    val ourGroupDid = getOurGroupDid(groupId) ?: return@transaction
+    val standing = getInviteStanding(groupId)
+    val taken = standing.memberPairwiseDids + standing.invitedPairwiseDids + standing.removedPairwiseDids
+    val now = System.currentTimeMillis()
+    for ((contactPairwiseDid, contactName) in invites) {
+        if (contactPairwiseDid in taken) continue
+        groupInviteDao.insertGroupInvite(
+            GroupMapper.toEntity(
+                GroupInvite(
+                    id = UUID.randomUUID().toString(),
+                    groupId = groupId,
+                    inviteeContactId = contactPairwiseDid,
+                    inviterGroupDid = ourGroupDid,
+                    nonce = generateSecureNonce(),
+                    contactName = contactName,
+                    createdAt = now,
+                    status = GroupInviteStatus.QUEUED,
+                ),
+            ),
+        )
+    }
+}
+
+/** The body of [sendQueuedInvites]: each queued invite a pass may take ([MailboxHold.takes]), while the connection is there. */
+internal suspend fun GroupRepositoryImpl.sendQueued(link: String?) {
+    for (row in groupInviteDao.getQueuedInvites()) {
+        // With no chat left to send it on, the send below ends it
+        val ourPairwiseDid = findOurPairwiseDid(row.inviteePairwiseDid)
+        if (ourPairwiseDid != null && !mailboxes.takes(ourPairwiseDid, link)) continue
+        if (ourPairwiseDid != null && !webSocketRepository.canSendFrom(ourPairwiseDid)) continue
+        sendGroupInvite(row.groupId, row.inviteePairwiseDid, row.contactName)
     }
 }
 
@@ -223,7 +281,8 @@ internal suspend fun GroupRepositoryImpl.readInviteTies(groupId: String): Invite
     val invited = HashSet<String>()
     for (invite in groupInviteDao.getAllInvitesForGroup(groupId)) {
         if (invite.inviteePairwiseDid.isBlank()) continue
-        if (invite.status == GroupInviteStatus.PENDING.name) invited += invite.inviteePairwiseDid
+        // One waiting for its turn reads as invited: it will go without being asked again
+        if (invite.status == GroupInviteStatus.PENDING.name || invite.status == GroupInviteStatus.QUEUED.name) invited += invite.inviteePairwiseDid
         invite.accepterGroupDid?.let { ties += invite.inviteePairwiseDid to it }
     }
     for (invite in groupInviteDao.getAcceptedIncomingInvites(groupId)) {

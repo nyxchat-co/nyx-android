@@ -1,5 +1,9 @@
 package com.nyx.nyxchat.domain.conversation.usecase
 
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.awaitCancellation
+import org.mockito.kotlin.doSuspendableAnswer
 import com.nyx.nyxchat.domain.control.usecase.FlushControlOutboxUseCase
 import com.nyx.nyxchat.domain.group.GroupFailure
 import com.nyx.nyxchat.domain.model.AppError
@@ -299,4 +303,20 @@ class DeleteConversationUseCaseTest {
         status = status,
         avatarUrl = null,
     )
+
+    @Test
+    fun `should still delete the blobs and tell the peer when the screen is left while our devices are told`() = runTest {
+        val sync: SentSync = mock { onBlocking { chatDeleted("direct-1") } doSuspendableAnswer { awaitCancellation() } }
+        val telling = DeleteConversationUseCase(messageRepository, groupRepository, whistleRepository, messageDeletion, flush, TestScope(UnconfinedTestDispatcher(testScheduler)), sync = dagger.Lazy { sync })
+        whenever(messageRepository.getConversationById("direct-1")).thenReturn(conversation("direct-1", ConversationType.DIRECT, ConversationStatus.ACTIVE))
+        whenever(messageDeletion.leftoversOf("direct-1")).thenReturn(leftovers)
+
+        val screen = launch { telling("direct-1", forEveryone = true) }
+        runCurrent()
+        screen.cancel()
+        runCurrent()
+
+        verify(messageDeletion).clearLeftovers("direct-1", leftovers)
+        verify(flush).invoke()
+    }
 }

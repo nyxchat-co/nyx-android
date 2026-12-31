@@ -37,6 +37,25 @@ interface GroupInviteDao {
     @Query("SELECT * FROM group_invites WHERE group_id = :groupId AND status = 'PENDING' ORDER BY created_at DESC")
     suspend fun getPendingInvitesForGroup(groupId: String): List<GroupInviteEntity>
 
+    /** The invites stored for a round that have not had their turn, oldest first. */
+    @Query("SELECT * FROM group_invites WHERE status = 'QUEUED' ORDER BY created_at ASC")
+    suspend fun getQueuedInvites(): List<GroupInviteEntity>
+
+    @Query("SELECT * FROM group_invites WHERE group_id = :groupId AND invitee_pairwise_did = :inviteeDid AND status = 'QUEUED' LIMIT 1")
+    suspend fun getQueuedInvite(groupId: String, inviteeDid: String): GroupInviteEntity?
+
+    /** Takes the queued invite of [nonce] for its send, just before it: 1 when it was still queued. */
+    @Query("UPDATE group_invites SET status = 'PENDING' WHERE nonce = :nonce AND status = 'QUEUED'")
+    suspend fun claimQueued(nonce: String): Int
+
+    /** Gives back a claim ([claimQueued]) whose invite did not leave. */
+    @Query("UPDATE group_invites SET status = 'QUEUED' WHERE nonce = :nonce AND status = 'PENDING'")
+    suspend fun requeue(nonce: String)
+
+    /** Ends the queued invite of [inviteeDid], which can never be sent. */
+    @Query("UPDATE group_invites SET status = 'EXPIRED' WHERE group_id = :groupId AND invitee_pairwise_did = :inviteeDid AND status = 'QUEUED'")
+    suspend fun expireQueued(groupId: String, inviteeDid: String)
+
     /** Whether an invite for [groupId] that was out by [writtenAt] still waits for its answer. */
     @Query("SELECT EXISTS(SELECT 1 FROM group_invites WHERE group_id = :groupId AND status = 'PENDING' AND created_at <= :writtenAt)")
     suspend fun hasPendingInviteBy(groupId: String, writtenAt: Long): Boolean
@@ -105,9 +124,10 @@ interface GroupInviteDao {
 
     /**
      * Follows a contact whose chat moved to [to]: the accepted invites that tie a group member to the contact by [from] tie them
-     * by [to] instead, so the member keeps the chat, the picture and the colour of the contact.
+     * by [to] instead, so the member keeps the chat, the picture and the colour of the contact. One that waits for its turn
+     * goes to [to].
      */
-    @Query("UPDATE group_invites SET invitee_pairwise_did = :to WHERE invitee_pairwise_did = :from AND accepter_group_did IS NOT NULL")
+    @Query("UPDATE group_invites SET invitee_pairwise_did = :to WHERE invitee_pairwise_did = :from AND (accepter_group_did IS NOT NULL OR status = 'QUEUED')")
     suspend fun repointInviteePairwise(from: String, to: String): Int
 
     /** The same for the invites we accepted, which name the inviter by their pairwise DID. */
@@ -115,9 +135,9 @@ interface GroupInviteDao {
     suspend fun repointInviterPairwise(from: String, to: String): Int
 
     /**
-     * Mark every PENDING invite of a group CANCELLED: we left the group they invite into.
+     * Mark every PENDING or QUEUED invite of a group CANCELLED: we left the group they invite into.
      */
-    @Query("UPDATE group_invites SET status = 'CANCELLED' WHERE group_id = :groupId AND status = 'PENDING'")
+    @Query("UPDATE group_invites SET status = 'CANCELLED' WHERE group_id = :groupId AND status IN ('PENDING', 'QUEUED')")
     suspend fun cancelPendingInvitesForGroup(groupId: String)
 
     /**

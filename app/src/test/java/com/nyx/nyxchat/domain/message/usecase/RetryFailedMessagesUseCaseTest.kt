@@ -129,7 +129,8 @@ class RetryFailedMessagesUseCaseTest {
         verify(messageRepository).resendMessage(OLDEST_ID)
         verify(messageRepository, times(1)).resendMessage(NEWEST_ID)
         // An account on mailboxes alone has no other pass that settles what a killed process left in SENDING
-        verify(messageRepository, times(2)).failStaleSendingMessages(any())
+        verify(messageRepository).failStaleSendingMessages(any())
+        verify(messageRepository).failStaleSendingMessagesOf(org.mockito.kotlin.eq("did:mb:one"), any())
     }
 
     @Test
@@ -968,5 +969,21 @@ class RetryFailedMessagesUseCaseTest {
 
         // Then - the sweep swallows it: a broken outbox must not break reconnection
         assertEquals(RetryFailedMessagesUseCase.Result(attempted = 0, resent = 0, skipped = 0), result)
+    }
+
+    @Test
+    fun `the sweep behind a mailbox's link settles its rows only, whatever their age the first time`() = runTest {
+        whenever(messageRepository.getFailedMessages()).thenReturn(emptyList())
+
+        val before = System.currentTimeMillis()
+        val sweeps = useCase()
+        sweeps.fromMailbox("did:mb:one")
+        sweeps.fromMailbox("did:mb:one")
+
+        val bounds = argumentCaptor<Long>()
+        verify(messageRepository, times(2)).failStaleSendingMessagesOf(org.mockito.kotlin.eq("did:mb:one"), bounds.capture())
+        verify(messageRepository, never()).failStaleSendingMessages(any())
+        assertTrue(bounds.firstValue >= before)
+        assertTrue(bounds.secondValue < before)
     }
 }

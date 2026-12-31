@@ -396,27 +396,45 @@ class MessageRepositoryImpl internal constructor(
     /** Whether [conversationId] is a note-to-self conversation, by its stored type. */
     internal suspend fun isNoteToSelf(conversationId: String): Boolean = conversationDao.getConversationById(conversationId)?.type == ConversationType.NOTE_TO_SELF.name
 
-    private suspend fun sendToConversation(message: Message): Message = tracked(message.id) {
-        // Store message locally with SENDING status, under the lifetime the chat has now: its clock
-        // starts when the mediator takes it
-        val messageWithSendingStatus = message.copy(status = MessageStatus.SENDING, ttlSecs = message.ttlSecs ?: MessageControlOps.lifetimeOf(conversationDao.getConversationById(message.conversationId)))
-        storeMessage(messageWithSendingStatus, received = false)
+    override suspend fun storeToSend(message: Message): Message {
+        if (isNoteToSelf(message.conversationId)) return keepNote(message)
+        return tracked(message.id) { storeSending(message) }
+    }
+
+    override suspend fun sendStored(messageId: String): Message? = tracked(messageId) { holders ->
+        val message = getMessage(messageId) ?: return@tracked null
+        // Cancelled or sent meanwhile, or a flush of its mailbox has it now
+        if (holders > 1 || message.status != MessageStatus.SENDING) return@tracked message
+        firstSend(message)
+    }
+
+    private suspend fun sendToConversation(message: Message): Message = tracked(message.id) { firstSend(storeSending(message)) }
+
+    /** Stores [message] as on its way, under the lifetime the chat has now: its clock starts when the mediator takes it. */
+    private suspend fun storeSending(message: Message): Message {
+        val sending = message.copy(status = MessageStatus.SENDING, ttlSecs = message.ttlSecs ?: MessageControlOps.lifetimeOf(conversationDao.getConversationById(message.conversationId)))
+        storeMessage(sending, received = false)
 
         conversationDao.updateTimestamp(message.conversationId, message.timestamp, clock())
+        return sending
+    }
 
+    /** The first send of a stored message. The caller holds it in [tracked]. */
+    private suspend fun firstSend(messageWithSendingStatus: Message): Message {
         // A whistle that is still PENDING has the opener DID as its only recipient, and nothing but
         // the open is ever packed to it. The row stays queued as it is and goes out after the
         // accept ([flushWhistleQueue]).
-        if (isPendingWhistle(message.conversationId)) {
+        if (isPendingWhistle(messageWithSendingStatus.conversationId)) {
             Logger.i(TAG, "Message queued: the whistle is still pending")
-            return@tracked messageWithSendingStatus
+            return messageWithSendingStatus
         }
 
-        firstSends += message.id
-        try {
+        val id = messageWithSendingStatus.id
+        firstSends += id
+        return try {
             dispatch(messageWithSendingStatus)
         } finally {
-            firstSends -= message.id
+            firstSends -= id
         }
     }
 
@@ -546,13 +564,18 @@ class MessageRepositoryImpl internal constructor(
      * transfer layer's and is skipped, except one with a `PREPARING` item whose source grant is
      * gone: it fails with its items (`docs/protocols/attachments.md`, "On the device").
      */
-    override suspend fun failStaleSendingMessages(olderThan: Long): Int {
+    override suspend fun failStaleSendingMessages(olderThan: Long): Int = failStale(olderThan, link = null)
+
+    override suspend fun failStaleSendingMessagesOf(link: String, olderThan: Long): Int = failStale(olderThan, link)
+
+    private suspend fun failStale(olderThan: Long, link: String?): Int {
         // While the mediator refuses this build nothing could be sent, so a SENDING row is queued,
         // not stranded: it waits for the update, and the sweep that follows it settles the rest
         if (webSocketRepository.updateRequired.value != null) return 0
         val stranded = messageDao.getStaleSendingMessages(olderThan)
         var settled = 0
         for (entity in stranded) {
+            if (link != null && !mailboxes.takes(entity.senderId, link)) continue
             // Checked as each row comes up rather than once for all: a transfer's descriptor
             // dispatch takes a row that was SENDING already, so it can start while this runs
             if (inFlight.holds(entity.id)) continue
@@ -579,6 +602,7 @@ class MessageRepositoryImpl internal constructor(
         for (messageId in messageDao.getMessagesWithStaleSendingRecipients(olderThan)) {
             // A row claimed since the query is newer than the bound, so the statement leaves it
             if (inFlight.holds(messageId)) continue
+            if (link != null && messageDao.getMessageById(messageId)?.let { mailboxes.takes(it.senderId, link) } != true) continue
             messageDao.failStaleSendingRecipients(messageId, before = olderThan, now = clock())
         }
         if (settled > 0) {

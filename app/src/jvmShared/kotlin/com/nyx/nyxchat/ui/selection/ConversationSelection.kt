@@ -275,16 +275,18 @@ class ConversationSelection internal constructor(
         appScope.launch {
             val failed = withContext(ioDispatcher) {
                 when (action) {
-                    ConversationAction.DELETE -> targets.withIndex().count { (index, target) ->
-                        // Each delete that tells someone writes another chat's mailbox ([ChatSpacing])
-                        if (index > 0 && (alsoOnOtherSide || target.type == ConversationType.GROUP)) spacing.next()
-                        val outcome = deleteOne(target, alsoOnOtherSide)
-                        // Alone, an unreachable whistle asks the person what to do; among others it counts as a failure
-                        if (outcome == DeleteOutcome.UNREACHABLE && targets.size == 1) {
-                            askUnreachable(target)
-                            false
-                        } else {
-                            outcome != DeleteOutcome.DONE
+                    ConversationAction.DELETE -> if (spacing.isMaximum && targets.size > 1) {
+                        deleteInTurns(targets, alsoOnOtherSide)
+                    } else {
+                        targets.count { target ->
+                            val outcome = deleteOne(target, alsoOnOtherSide)
+                            // Alone, an unreachable whistle asks the person what to do; among others it counts as a failure
+                            if (outcome == DeleteOutcome.UNREACHABLE && targets.size == 1) {
+                                askUnreachable(target)
+                                false
+                            } else {
+                                outcome != DeleteOutcome.DONE
+                            }
                         }
                     }
                     ConversationAction.CLOSE_WHISTLE ->
@@ -299,6 +301,34 @@ class ConversationSelection internal constructor(
                 tellFailed(if (action == ConversationAction.DELETE) R.string.error_conversation_delete_failed else R.string.error_whistle_close_failed)
             }
         }
+    }
+
+    /**
+     * Deletes [targets] at Maximum, where what each delete tells goes a gap after the last ([ChatSpacing]): every chat is
+     * deleted here first, so an app that closes during a gap loses none of it. A delete that tells nobody waits for no turn.
+     *
+     * @return how many failed
+     */
+    private suspend fun deleteInTurns(targets: List<Conversation>, alsoOnOtherSide: Boolean): Int {
+        var failed = 0
+        val stored = targets.mapNotNull { target ->
+            try {
+                target to deleteConversation.store(target.id, alsoOnOtherSide)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Logger.w(TAG, "Failed to delete a conversation: ${e.javaClass.simpleName}")
+                failed++
+                null
+            }
+        }
+        val (telling, quiet) = stored.partition { (target, _) -> target.type == ConversationType.GROUP || alsoOnOtherSide && DeleteReach.offeredFor(target) }
+        val send: suspend (Pair<Conversation, DeleteConversationUseCase.Stored>) -> Unit = { (target, delete) ->
+            if (deleteOne(target, alsoOnOtherSide) { delete.send() } != DeleteOutcome.DONE) failed++
+        }
+        quiet.forEach { send(it) }
+        spacing.inTurn(telling, { (target, _) -> target.participants.firstOrNull { it.isCurrentUser }?.userId }, turn = send)
+        return failed
     }
 
     /** The unreachable whistle's dialog: ask the organisation again. */
@@ -506,8 +536,12 @@ class ConversationSelection internal constructor(
      * A failure is told once for the batch by the caller; a whistle whose organisation could not be
      * asked is deleted nowhere.
      */
-    private suspend fun deleteOne(conversation: Conversation, alsoOnOtherSide: Boolean): DeleteOutcome = try {
-        when (val result = deleteConversation(conversation.id, forEveryone = alsoOnOtherSide)) {
+    private suspend fun deleteOne(
+        conversation: Conversation,
+        alsoOnOtherSide: Boolean,
+        delete: suspend () -> DeleteConversationUseCase.Result = { deleteConversation(conversation.id, forEveryone = alsoOnOtherSide) },
+    ): DeleteOutcome = try {
+        when (val result = delete()) {
             is DeleteConversationUseCase.Result.Success -> {
                 Logger.d(TAG, "Conversation deleted")
                 DeleteOutcome.DONE

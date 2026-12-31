@@ -58,12 +58,16 @@ class AccountRootOps @Inject constructor(
 
     override suspend fun inviteToGroup(groupId: String, members: List<String>): Boolean {
         var all = true
-        for ((index, member) in members.withIndex()) {
-            // Each invite goes to another chat
-            if (index > 0) spacing.next()
+        // Whom the picker does not list here is answered as a stranger, so a request finds out no hidden chat
+        val chats = members.associateWith { member ->
+            messages.findConversationByParticipantDid(member)?.takeIf { it.type == ConversationType.DIRECT && it.status == ConversationStatus.ACTIVE && !it.isHidden }
+        }
+        val listed = members.mapNotNull { member -> chats[member]?.let { member to it.name.orEmpty() } }
+        // At Maximum the invites go a gap apart, so all of them are stored first: an app that closes meanwhile loses none
+        if (spacing.isMaximum && listed.size > 1) sendInviteUseCase.queue(groupId, listed)
+        spacing.inTurn(members, { member -> chats[member]?.participants?.firstOrNull { it.isCurrentUser }?.userId }) { member ->
             val failure = try {
-                // Whom the picker does not list here is answered as a stranger, so a request finds out no hidden chat
-                val chat = messages.findConversationByParticipantDid(member)?.takeIf { it.type == ConversationType.DIRECT && it.status == ConversationStatus.ACTIVE && !it.isHidden }
+                val chat = chats[member]
                 if (chat == null) GroupFailure.NoDirectChat() else sendInviteUseCase(groupId, member, chat.name.orEmpty()).exceptionOrNull()
             } catch (e: CancellationException) {
                 throw e
@@ -71,9 +75,10 @@ class AccountRootOps @Inject constructor(
                 e
             }
             // A member already, or an invite that went a moment ago: nothing is missing
-            if (failure == null || failure is GroupFailure.AlreadyMember || failure is GroupFailure.ResendTooSoon) continue
-            Logger.w(TAG, "A group invite a linked device asked for was not sent: ${failure.javaClass.simpleName}")
-            all = false
+            if (failure != null && failure !is GroupFailure.AlreadyMember && failure !is GroupFailure.ResendTooSoon) {
+                Logger.w(TAG, "A group invite a linked device asked for was not sent: ${failure.javaClass.simpleName}")
+                all = false
+            }
         }
         return all
     }

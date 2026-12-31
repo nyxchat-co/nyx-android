@@ -212,7 +212,18 @@ class GroupRepositoryImpl @Inject constructor(
         groupId: String,
         contactPairwiseDid: String,
         contactName: String,
-    ): Result<GroupInvite> = inviteMember(groupId, contactPairwiseDid, contactName)
+    ): Result<GroupInvite> = inviteMember(groupId, contactPairwiseDid, contactName).also { result ->
+        if (result.exceptionOrNull()?.endsQueuedInvite() == true) groupInviteDao.expireQueued(groupId, contactPairwiseDid)
+    }
+
+    override suspend fun queueGroupInvites(groupId: String, invites: List<Pair<String, String>>) = storeQueuedInvites(groupId, invites)
+
+    override suspend fun sendQueuedInvites(link: String?) = sendQueued(link)
+
+    override suspend fun sendOwedLeave(groupId: String) {
+        deliverRemove(groupId) { true }
+        deliverLeave(groupId)
+    }
 
     /**
      * One read of the group's rows, tombstones included, and of the invites that tie its group DIDs

@@ -1,5 +1,7 @@
 package com.nyx.nyxchat.domain.message.schedule
 
+import com.nyx.nyxchat.constants.AppConstants
+import com.nyx.nyxchat.domain.whistle.ChatSpacing
 import com.nyx.nyxchat.domain.auth.SessionUsableCheck
 import com.nyx.nyxchat.domain.auth.firstOrRefusal
 import com.nyx.nyxchat.domain.auth.usableOrFalse
@@ -36,6 +38,7 @@ class SendDueScheduledMessagesUseCase(
     private val scheduled: () -> ScheduledMessageRepository,
     private val alarm: ScheduledSendAlarm,
     private val clock: ScheduleClock,
+    private val spacing: ChatSpacing = ChatSpacing.None,
 ) {
     @Inject
     constructor(
@@ -43,8 +46,13 @@ class SendDueScheduledMessagesUseCase(
         scheduled: dagger.Lazy<ScheduledMessageRepository>,
         alarm: ScheduledSendAlarm,
         clock: ScheduleClock,
-    ) : this(session, { scheduled.get() }, alarm, clock)
+        spacing: ChatSpacing,
+    ) : this(session, { scheduled.get() }, alarm, clock, spacing)
 
+    /** One pass at a time; a pass at Maximum waits between chats without keeping "Send now" out. */
+    private val passLock = Mutex()
+
+    /** A claim and its stamp. */
     private val lock = Mutex()
 
     /** The stamp the last claim took, so the next one is later whatever the clock says. */
@@ -57,14 +65,31 @@ class SendDueScheduledMessagesUseCase(
      */
     suspend operator fun invoke(): Int? {
         if (!usable()) return null
-        return lock.withLock {
+        return passLock.withLock {
             val repository = scheduled()
             var claimed = 0
-            for (message in repository.dueMessages(clock.now())) {
-                if (!usable()) break
-                if (sent(repository, message.id)) claimed++
+            // Messages due together in several chats go a gap apart at Maximum, a chat's own together
+            val chats = repository.dueMessages(clock.now()).groupBy { it.conversationId }.values.toList()
+            val spread = spacing.isMaximum && chats.size > 1
+            // Should the process end during a gap, the alarm brings the rest
+            if (spread) alarm.arm(clock.now() + chats.size * AppConstants.Mailbox.CATCH_UP_GAP_MAX_MS)
+            // A lock ends the pass, so no further gap is waited for
+            var locked = false
+            spacing.inTurn(chats, { it.first().senderId }, stopped = { locked }) { chat ->
+                lock.withLock {
+                    // Read again after a gap: one may have been sent, moved or deleted meanwhile
+                    val still = if (spread) repository.dueMessages(clock.now()).mapTo(HashSet()) { it.id } else null
+                    for (message in chat) {
+                        if (!usable()) {
+                            locked = true
+                            break
+                        }
+                        if (still != null && message.id !in still) continue
+                        if (sent(repository, message.id)) claimed++
+                    }
+                }
             }
-            rearm(repository)
+            lock.withLock { rearm(repository) }
             claimed
         }
     }

@@ -330,20 +330,31 @@ class ConversationSelectionTest {
     }
 
     @Test
-    fun `at the maximum level a delete of several for everyone takes a gap between chats`() = runTest {
+    fun `every chat of a delete of several is deleted here before the first delete leaves, and the rest wait their gap`() = runTest {
         val rig = rig(maximum = true)
         val sel = selection(rig)
+        val left = mutableListOf<String>()
+        listOf("a", "b").forEach { id ->
+            whenever(rig.deleteConversation.store(id, true)).thenReturn(
+                DeleteConversationUseCase.Stored {
+                    left += id
+                    DeleteConversationUseCase.Result.Success
+                },
+            )
+        }
         sel.selectAll(listOf(a, b))
         sel.onAction(ConversationAction.DELETE)
 
         sel.onConfirm(alsoOnOtherSide = true)
         runCurrent()
-        verify(rig.deleteConversation).invoke("a", true)
-        verify(rig.deleteConversation, never()).invoke("b", true)
+
+        verify(rig.deleteConversation).store("a", true)
+        verify(rig.deleteConversation).store("b", true)
+        assertEquals(listOf("a"), left)
 
         advanceTimeBy(AppConstants.Mailbox.CATCH_UP_GAP_MAX_MS)
         runCurrent()
-        verify(rig.deleteConversation).invoke("b", true)
+        assertEquals(listOf("a", "b"), left)
     }
 
     @Test

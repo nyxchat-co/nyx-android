@@ -143,6 +143,8 @@ class RetryPendingGroupFramesUseCase @Inject constructor(
     private suspend fun sweep(): Summary {
         groupRepository.finishLeaves()
         val summary = replayQueues()
+        // The invites of a round the app was closed in the middle of
+        groupRepository.sendQueuedInvites()
         deleteKeysOfEndedMemberships()
         return summary
     }
@@ -207,6 +209,7 @@ class RetryPendingGroupFramesUseCase @Inject constructor(
         groupRepository.getGroupsWithPendingInviteAnswer().forEach { groupRepository.resendPendingInviteAnswer(it, did) }
         groupRepository.getGroupsWithPendingRemove().forEach { groupRepository.resendPendingRemove(it, did) }
         groupRepository.getGroupsWithPendingLeave().forEach { groupRepository.resendPendingLeave(it, did) }
+        groupRepository.sendQueuedInvites(did)
     }
 
     /** The counts of one sweep, over the four queues. */

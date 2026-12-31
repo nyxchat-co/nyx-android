@@ -1,5 +1,6 @@
 package com.nyx.nyxchat.domain.chat.usecase
 
+import kotlinx.coroutines.coroutineScope
 import com.nyx.nyxchat.di.ApplicationScope
 import com.nyx.nyxchat.domain.UseCase
 import com.nyx.nyxchat.domain.attachment.repository.AttachmentTransferRepository
@@ -73,10 +74,13 @@ data class ForwardResult(val targets: Int, val refusedTargets: Int)
  * over the chat budget. A target that takes no forward (a whistle thread among them) is left out
  * and counted in [ForwardResult.refusedTargets].
  *
- * The sending runs in the application scope, one coroutine for each chat, the chat's messages in
- * order: a chat that is offline does not hold up the others, and leaving the screen does not stop
- * a forward the user confirmed. At Maximum each chat starts a gap after the one before it ([ChatSpacing]). A message that fails in one chat does not stop the rest; it stays
- * there as a failed message the user can resend.
+ * The work runs in the application scope, so leaving the screen does not stop a forward the user
+ * confirmed. Every message and attachment copy is stored for every chat first, as on its way, and
+ * only then sent: an app that closes part way through sends the rest later. Below Maximum the chats
+ * send at once, one coroutine for each, the chat's messages in order, so a chat that is offline does
+ * not hold up the others. At Maximum they take turns a gap apart ([ChatSpacing.inTurn]). A message
+ * that fails in one chat does not stop the rest; it stays there as a failed message the user can
+ * resend.
  */
 @Singleton
 class ForwardMessagesUseCase @Inject constructor(
@@ -134,49 +138,81 @@ class ForwardMessagesUseCase @Inject constructor(
         if (targets.isEmpty()) throw AppError.ValidationError("None of the chats takes a forward", field = FIELD_TARGETS)
 
         val sends = targets.mapNotNull { target -> ourDidIn(target)?.let { target to it } }
-        scope.launch {
-            sends.forEachIndexed { index, (target, ourDid) ->
-                if (index > 0) spacing.next()
-                launch { forwardInto(target, ourDid, messages, comment) }
-            }
-        }
+        scope.launch { storeThenSend(sends, messages, comment) }
         return ForwardResult(targets = targets.size, refusedTargets = targetIds.size - targets.size)
     }
 
-    /** Sends [messages] and then [comment] into [target], in order; a message that fails is logged, by its type only, and the rest go on. */
-    private suspend fun forwardInto(target: Conversation, ourDid: String, messages: List<Message>, comment: String) {
+    /** What one chat is to get: its target, our DID in it and what was stored for it, in the order to send. */
+    private class Chat(val target: Conversation, val ourDid: String, val stored: List<Stored>)
+
+    private class Stored(val messageId: String, val isAttachment: Boolean)
+
+    private suspend fun storeThenSend(sends: List<Pair<Conversation, String>>, messages: List<Message>, comment: String) {
+        val chats = ArrayList<Chat>()
+        try {
+            for ((target, ourDid) in sends) chats += Chat(target, ourDid, storeFor(target, ourDid, messages, comment))
+            if (spacing.isMaximum) {
+                spacing.inTurn(chats, { it.ourDid }, turn = ::send)
+            } else {
+                coroutineScope { chats.forEach { chat -> launch { send(chat) } } }
+            }
+        } finally {
+            // A turn that did not come leaves its copies to the next transfer job
+            chats.forEach { chat -> chat.stored.filter { it.isAttachment }.forEach { transfers.releaseSend(it.messageId) } }
+        }
+    }
+
+    /** Stores [messages] and then [comment] for [target]; one that fails is logged, by its type only, and the rest go on. */
+    private suspend fun storeFor(target: Conversation, ourDid: String, messages: List<Message>, comment: String): List<Stored> {
+        val stored = ArrayList<Stored>()
         for (message in messages) {
-            try {
+            attempt("A message was not forwarded") {
                 if (message.type == MessageType.TEXT) {
-                    sendMessage(SendMessageParams(conversationId = target.id, content = message.content, senderId = ourDid))
-                } else if (!forwardAttachment(target, ourDid, message)) {
-                    Logger.w(TAG, "An item was gone before it could be forwarded")
+                    stored += Stored(sendMessage.store(SendMessageParams(conversationId = target.id, content = message.content, senderId = ourDid)).id, isAttachment = false)
+                } else {
+                    val copy = copyAttachment(target, ourDid, message)
+                    if (copy == null) Logger.w(TAG, "An item was gone before it could be forwarded") else stored += Stored(copy, isAttachment = true)
                 }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                // The type only: a throwable passed to Logger skips its sanitiser.
-                Logger.w(TAG, "A message was not forwarded: ${e.javaClass.simpleName}")
             }
         }
-        if (comment.isEmpty()) return
+        if (comment.isNotEmpty()) {
+            attempt("A comment was not sent") {
+                stored += Stored(sendMessage.store(SendMessageParams(conversationId = target.id, content = comment, senderId = ourDid)).id, isAttachment = false)
+            }
+        }
+        return stored
+    }
+
+    /** Sends what [storeFor] stored for one chat, in order. */
+    private suspend fun send(chat: Chat) {
+        for (stored in chat.stored) {
+            attempt("A message was not forwarded") {
+                if (!stored.isAttachment) return@attempt sendMessage.send(stored.messageId)
+                withContext(NonCancellable) { transfers.enqueueSend(stored.messageId) }
+                if (!chat.target.isNoteToSelf) requestFirstTransferPermission()
+                Logger.d(TAG, "Forwarded an attachment message")
+            }
+        }
+    }
+
+    private suspend fun attempt(failure: String, block: suspend () -> Unit) {
         try {
-            sendMessage(SendMessageParams(conversationId = target.id, content = comment, senderId = ourDid))
+            block()
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Logger.w(TAG, "A comment was not sent: ${e.javaClass.simpleName}")
+            // The type only: a throwable passed to Logger skips its sanitiser.
+            Logger.w(TAG, "$failure: ${e.javaClass.simpleName}")
         }
     }
 
     /**
-     * Makes [message] again in [target] under a new id, with its items encrypted afresh, and hands
-     * it to the transfer layer. The rows and the hand-over finish together, whatever becomes of the
-     * caller.
+     * Makes [message] again in [target] under a new id, with its items encrypted afresh, held back
+     * from the transfer layer until the chat's turn.
      *
-     * @return false when an item could not be copied
+     * @return the new message's id, or null when an item could not be copied
      */
-    private suspend fun forwardAttachment(target: Conversation, ourDid: String, message: Message): Boolean {
+    private suspend fun copyAttachment(target: Conversation, ourDid: String, message: Message): String? {
         val draft = Message(
             id = UUID.randomUUID().toString(),
             conversationId = target.id,
@@ -186,14 +222,8 @@ class ForwardMessagesUseCase @Inject constructor(
             status = MessageStatus.SENDING,
             type = message.type,
         )
-        withContext(NonCancellable) {
-            forwardAttachments.createForward(draft, message.id)?.also { transfers.enqueueSend(it.id) }
-        } ?: return false
-        if (!target.isNoteToSelf) {
-            requestFirstTransferPermission()
-        }
-        Logger.d(TAG, "Forwarded an attachment message")
-        return true
+        transfers.holdSend(draft.id)
+        return withContext(NonCancellable) { forwardAttachments.createForward(draft, message.id)?.id }
     }
 
     /** The shared flow's first-transfer request; it never stops the forward. */

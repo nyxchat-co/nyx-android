@@ -82,6 +82,12 @@ interface MessageRepository {
      */
     suspend fun sendMessage(message: Message): Message
 
+    /** The first half of [sendMessage]: stores [message] as on its way without sending it, for an act on several chats. */
+    suspend fun storeToSend(message: Message): Message
+
+    /** Sends a message [storeToSend] stored, unless it was sent or removed meanwhile. */
+    suspend fun sendStored(messageId: String): Message?
+
     /**
      * Persist a message that arrived from a peer and surface it in its conversation.
      *
@@ -245,6 +251,12 @@ interface MessageRepository {
      * @return how many rows were settled.
      */
     suspend fun failStaleSendingMessages(olderThan: Long): Int
+
+    /**
+     * [failStaleSendingMessages] behind the link of one mailbox, [link], that came up: its rows only, so that the
+     * waiting messages of other chats do not turn red for it.
+     */
+    suspend fun failStaleSendingMessagesOf(link: String, olderThan: Long): Int
 
     /**
      * The messages written while the socket was down and left `SENDING` for a connection (a first

@@ -147,6 +147,9 @@ class RetryFailedMessagesUseCase @Inject constructor(
      */
     private val firstSweep = AtomicBoolean(true)
 
+    /** The mailboxes whose link has been swept behind in this process: the first pass of each is [firstSweep] for its rows. */
+    private val sweptLinks = ConcurrentHashMap.newKeySet<String>()
+
     /** A sweep is running or waiting for its turn: another request for one only asks it for a last pass. */
     private val sweepRequested = AtomicBoolean(false)
 
@@ -193,9 +196,12 @@ class RetryFailedMessagesUseCase @Inject constructor(
         sweepRequested.set(false)
     }
 
-    /** Replays what failed from our mailbox [did], whose link has just come up. Messages still `SENDING` are its own queue's. */
+    /** Replays what failed from our mailbox [did], whose link has just come up, and settles the rows stranded there. */
     override suspend fun fromMailbox(did: String) {
-        sweepLock.withLock { guarded { sweep(onlyDeferred = false, link = did) } }
+        sweepLock.withLock {
+            val staleAfterMs = if (sweptLinks.add(did)) 0L else STALE_SENDING_TIMEOUT_MS
+            guarded { sweep(onlyDeferred = false, staleAfterMs = staleAfterMs, link = did) }
+        }
     }
 
     /**
@@ -312,9 +318,9 @@ class RetryFailedMessagesUseCase @Inject constructor(
             0
         } else {
             try {
-                messageRepository.failStaleSendingMessages(
-                    olderThan = System.currentTimeMillis() - staleAfterMs,
-                )
+                val olderThan = System.currentTimeMillis() - staleAfterMs
+                // Behind one mailbox's link only its rows: the waiting messages of other chats are not turned red for it
+                if (link == null) messageRepository.failStaleSendingMessages(olderThan) else messageRepository.failStaleSendingMessagesOf(link, olderThan)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

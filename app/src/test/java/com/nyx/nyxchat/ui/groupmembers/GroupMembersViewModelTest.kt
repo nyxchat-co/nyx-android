@@ -71,14 +71,14 @@ class GroupMembersViewModelTest {
         const val CAROL_DID = "did:peer:carol"
     }
 
-    private fun viewModel() = GroupMembersViewModel(
+    private fun viewModel(spacing: ChatSpacing = ChatSpacing({ false }, Random(1))) = GroupMembersViewModel(
         getConversationsUseCase = getConversationsUseCase,
         getGroupInviteStandingUseCase = getGroupInviteStandingUseCase,
         sendGroupInviteUseCase = sendGroupInviteUseCase,
         navigationHandler = navigationHandler,
         notifier = notifier,
         savedStateHandle = SavedStateHandle(mapOf(GroupMembersViewModel.ARG_GROUP_ID to GROUP_ID)),
-        spacing = ChatSpacing({ false }, Random(1)),
+        spacing = spacing,
         appScope = CoroutineScope(mainDispatcherRule.testDispatcher),
     )
 
@@ -795,4 +795,22 @@ class GroupMembersViewModelTest {
         createdAt = 0L,
         status = GroupInviteStatus.PENDING,
     )
+
+    @Test
+    fun `every invite of a round is stored as waiting before the first one goes`() = runTest {
+        whenever(getConversationsUseCase()).thenReturn(flowOf(listOf(directConversation("c1", ALICE_DID, "Alice"), directConversation("c2", BOB_DID, "Bob"))))
+        whenever(sendGroupInviteUseCase(eq(GROUP_ID), any(), any())).thenReturn(Result.success(groupInvite(ALICE_DID)))
+        val vm = viewModel(ChatSpacing({ true }, Random(1)))
+        advanceUntilIdle()
+        vm.onCandidateToggled(ALICE_DID)
+        vm.onCandidateToggled(BOB_DID)
+
+        vm.onInviteClicked()
+        advanceUntilIdle()
+
+        org.mockito.kotlin.inOrder(sendGroupInviteUseCase) {
+            verify(sendGroupInviteUseCase).queue(GROUP_ID, listOf(ALICE_DID to "Alice", BOB_DID to "Bob"))
+            verify(sendGroupInviteUseCase).invoke(GROUP_ID, ALICE_DID, "Alice")
+        }
+    }
 }

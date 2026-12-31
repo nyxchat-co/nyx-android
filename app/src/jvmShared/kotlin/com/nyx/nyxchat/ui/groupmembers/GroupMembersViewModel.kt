@@ -245,9 +245,11 @@ class GroupMembersViewModel @Inject constructor(
         val tooSoon = mutableSetOf<String>()
         var sentByMain = false
         var stop: AppError.ActionFailed? = null
-        for ((index, candidate) in selected.withIndex()) {
-            // Each invite goes to another chat
-            if (index > 0) spacing.next()
+        // At Maximum the invites go a gap apart, so all of them are stored first: an app that closes meanwhile loses none
+        if (spacing.isMaximum && selected.size > 1) sendGroupInviteUseCase.queue(groupId, selected.map { it.pairwiseDid to it.ownName })
+        val ran = mutableSetOf<String>()
+        spacing.inTurn(selected, { it.ourDid }, stopped = { stop != null }) { candidate ->
+            ran += candidate.pairwiseDid
             // A cancellation ends the fan-out; it is not a failed invite
             val result = try {
                 sendGroupInviteUseCase(
@@ -270,13 +272,11 @@ class GroupMembersViewModel @Inject constructor(
                 Logger.w(TAG, "Group invite failed for one member: ${result.exceptionOrNull()?.javaClass?.simpleName}")
                 failed += candidate.pairwiseDid
                 stop = result.exceptionOrNull()?.let(::stopOf)
-                if (stop != null) {
-                    // None of the others can go either, and the person is told why rather than left to read it from the failed marks
-                    failed += selected.dropWhile { it !== candidate }.map { it.pairwiseDid }
-                    break
-                }
+
             }
         }
+        // None of the others can go either, and the person is told why rather than left to read it from the failed marks
+        if (stop != null) failed += selected.map { it.pairwiseDid }.filterNot { it in ran }
         return Round(failed, tooSoon, sentByMain, stop)
     }
 
