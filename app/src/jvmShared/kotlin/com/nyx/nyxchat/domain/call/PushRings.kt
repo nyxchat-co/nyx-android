@@ -40,13 +40,17 @@ internal class PushRings(private val clock: CallClock) {
     /** [ended] while no offer and no group call has shown whose it was. */
     private val unexplained: PushRing? get() = ended?.takeUnless { it.claimed || it.end == GenericRing.TAKEN || it.end == GenericRing.NONE }
 
-    fun start(wake: Wake) {
-        up = PushRing().apply { add(wake) }
+    fun start(wake: Wake, dismiss: DismissToken?) {
+        up = PushRing().apply {
+            add(wake)
+            this.dismiss = dismiss
+        }
     }
 
     /** A 1:1 offer is the call that rang: the ring is taken, and every wake of it with it. */
     fun adopt(): PushRing? = up?.also { ring ->
         ring.end = GenericRing.TAKEN
+        ring.dropDismiss()
         ring.wakes.forEach { settle(it.ringId) }
         up = null
     }
@@ -54,6 +58,7 @@ internal class PushRings(private val clock: CallClock) {
     /** Ends the ring that is up. [remember] keeps the [outcome] for the offer that drains later. */
     fun finish(outcome: CallOutcome, notify: Boolean, remember: Boolean) {
         up?.let { ring ->
+            ring.dropDismiss()
             // A caller who left before the person declined the others has not been told of, and one who has an outcome keeps it
             val told = ring.wakes.filter { it.ringId in ring.ringIds || (outcome != CallOutcome.DECLINED && settledOf(it.ringId).outcome == null) }
             told.forEach { settle(it.ringId, outcome.takeIf { remember }) }
@@ -184,6 +189,9 @@ internal class PushRing : GenericRingPort.Ring {
 
     val consent = Consent()
 
+    /** What dismisses the ring of the wake that started this one. No later caller's: one decline tells one caller. */
+    var dismiss: DismissToken? = null
+
     /** The ids that rang as Answer was tapped: the Answer is theirs, and of no ring that came since. */
     private var answeredIds = emptySet<Long>()
 
@@ -213,6 +221,15 @@ internal class PushRing : GenericRingPort.Ring {
     }
 
     fun holds(ringId: Long) = wakes.any { it.ringId == ringId }
+
+    /** Hands [dismiss] over, once, while the caller of the starting wake still rings. */
+    fun takeDismiss(): DismissToken? = dismiss?.takeIf { wakes.first().ringId in ringIds }?.also { dismiss = null }
+
+    /** No dismiss is posted for this ring any more. */
+    fun dropDismiss() {
+        dismiss?.wipe()
+        dismiss = null
+    }
 }
 
 internal class Wake(val ringId: Long, val deadlineMs: Long)

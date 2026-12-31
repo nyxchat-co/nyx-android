@@ -29,6 +29,9 @@ interface MediatorRouteRepository {
      */
     suspend fun setPrivacyLevel(level: PrivacyLevel): Boolean
 
+    /** Says that a raise of the level is under way, or over: until it is over nothing is said or sent that holds only below it. */
+    fun setRaisePending(pending: Boolean)
+
     /**
      * Stores the first choice of a level, which [setPrivacyLevel] does not for the level an unchosen
      * account already reads as. Nothing runs yet that has to move with it.

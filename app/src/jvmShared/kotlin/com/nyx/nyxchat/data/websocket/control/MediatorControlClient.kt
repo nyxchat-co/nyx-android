@@ -73,6 +73,10 @@ class MediatorControlClient @Inject constructor(
     val connection: StateFlow<MediatorConnection?>
         get() = correlator.connection
 
+    /** The id of the current connection, or null while there is none. */
+    val connectionId: Int?
+        get() = correlator.connection.value?.id
+
     /** True when the current connection's session lists [feature]. */
     fun lists(feature: MediatorFeature): Boolean = correlator.connection.value?.lists(feature) == true
 

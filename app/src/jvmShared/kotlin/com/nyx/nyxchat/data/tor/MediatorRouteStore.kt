@@ -57,6 +57,13 @@ class MediatorRouteStore internal constructor(private val preferences: KeyValueS
         chosen = stored.chosen
     }
 
+    /**
+     * A raise of the level is under way and the level still reads as before, so whatever holds only below the new one asks this
+     * too. Kept in memory: a process that dies reads the level that was stored.
+     */
+    @Volatile
+    var isRaisePending: Boolean = false
+
     /** The level in force; moves on every [setLevel]. */
     val level: StateFlow<PrivacyLevel> = _level.asStateFlow()
 

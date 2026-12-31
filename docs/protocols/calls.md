@@ -22,7 +22,8 @@ All frames below are control frames from the socket DID to the mediator with the
   is off the main socket: its own link sends `navia/1.0/call-auth` with `call_auth` (the verifier, or `null` to clear it)
   after it authenticates and whenever its conversation turns ACTIVE, is blocked or is unblocked.
 - **`navia/1.0/call-relay`** is the only way a call message travels. Body: `next` (the callee's pairwise DID),
-  `auth` (the base64url ring token of the callee's DID, derived once per send; no caller DID travels), `ttl_s` (1 to 86 400), optional `wake: {"kind": "ring"}` (an `offer` only)
+  `auth` (the base64url ring token of the callee's DID, derived once per send; no caller DID travels), `ttl_s` (1 to 86 400), optional `wake: {"kind": "ring"}` (an `offer` only),
+  optional `dismiss: true` beside that wake (see "Ring dismiss")
   and `json`, the inner JWE as `packNoForward` returned it, which the mediator never opens. The body is at most
   64 KiB. The mediator checks the session and the body, claims the message id against replays, applies
   rate limits, then authorises: `not_callable` when `next` does not resolve, is not callable, is a whistle DID,
@@ -63,6 +64,29 @@ All frames below are control frames from the socket DID to the mediator with the
   nothing when the key is gone (no ring wake sent, the offer ACKed, another sender, older than 50 s), when the
   callee has no registration, or for a mailbox DID. A second cancel sends nothing, so the ring caps are enough. The
   starter of a group call cancels its rings the same way (see [group calls](group-calls.md), "Ring wake").
+- **Ring dismiss.** A locked phone holds no key to sign a decline with. The `call-relay` of a one-to-one offer on the main socket carries
+  `dismiss: true`; a group ring and a relay on a mailbox link never do. Where the callee's ringing registration says it takes a dismiss
+  (see [push](push.md), "Registration"), the ring wake holds an 8-byte secret beside the ring id, and zeros otherwise; nothing the caller
+  is answered says which. A peer that does not send the member, or does not read the secret, behaves as before.
+  - The callee posts `POST /ring/v1/dismiss` on the mediator's clearnet origin, with no account and nothing else, the body being the
+    base64url of `ring id || secret` (22 characters). Only after the person tapped Decline on the generic ring, on its screen or its
+    notification, before the offer was read and before any Answer; the keys may still be open then. A decline of an offer that was
+    read is signed, and nothing is posted. Nothing else posts: not a hang-up (the system and the app make one), a ring that runs out
+    or is cancelled, silencing, a swipe, a busy phone or glare.
+  - One decline posts one token, that of the wake that started the ring. A caller whose wake joined it later rings out, so one decline
+    never tells two callers that they reached one phone. The token is held in memory only and wiped once used or once the ring ends.
+  - Nothing is looked up or sent unless, at that moment, the level reads as Standard, chosen, with no raise under way, and the
+    install holds its push registration. The request opens no key, database or socket: it goes on a connection of its own of the
+    pinned client, with the fixed User-Agent, no cookie and no redirect, gives up after 4 s, is never sent again and its answer is
+    not read (`RingDismissClient`). A Decline on the notification keeps its broadcast open until the post is over, 5 s at most.
+  - The mediator then writes `navia/1.0/call-ring-dismissed`, `{"request_id": <id of the call-relay>}`, to the socket that sent the
+    relay. The caller takes it only as the mediator's own direct frame, on the connection of its main socket that the relay went out
+    on, naming the offer of the current call while that is unanswered, once. The peer did not sign it and the mediator could write it
+    itself, so it is a ring timeout and never a decline: the call shows "No answer" and `end{timeout}` goes out, so the callee's other
+    devices stop ringing and keep their missed call.
+  - What it costs: the mediator learns that the ring was dismissed, from the address the phone already uses at Standard. The caller,
+    who is told "No answer" at once, learns that the phone is at Standard and had not opened the offer, which in the usual case
+    means it was locked. Two callers who work together can over several tries learn that two contact DIDs ring one phone.
 - **Limits.** Ring relays: 60 a minute per sender-recipient pair, 120 a minute per sender; ring wakes 600 an
   hour per recipient (over it the relay is queued and the wake suppressed, with no NACK, so callers learn
   nothing about others); any `call-relay` 1 200 a minute per account and 20 a second per socket;
@@ -183,7 +207,8 @@ the next at once; those after it wait as always.
   had connected; the caller of one that only rang here is told nothing.
 - **What the callee withholds.** Before accepting, the callee sends no answer, no `ice`, no `ringing`, no TURN
   request, creates no PeerConnection and opens neither microphone nor camera, so nothing is gathered and the TURN
-  provider learns nothing. A decline from a generic ring without keys sends nothing; the caller sees no answer. More
+  provider learns nothing. A decline from a generic ring without keys sends no call signal; the caller sees no answer, at
+  once where the ring takes a dismiss ("Ring dismiss" above) and after its own 60 s otherwise. More
   than 3 rings from the same peer in 2 minutes become silent missed calls.
 - **Video.** The camera never turns on because of a remote message. Turning it off or on is `track.setEnabled`;
   upgrading an audio call is a `renegotiate{media}` and the other side answers `recvonly` until its own user
@@ -250,7 +275,9 @@ The desktop app shares a screen or one window; the phones only view it.
   app's settings once the system no longer asks.
 - The Telecom call is registered without hold, so a cellular call the person answers ends the Nyx call, one-to-one or
   group, with an ordinary hang-up. A one-to-one ring that Telecom ends so is filed as missed and nothing goes to the caller, who rings on;
-  on Android only a disconnect with the cause `REJECTED`, the person's own refusal on a car or a headset, declines.
+  on Android only a disconnect with the cause `REJECTED`, the person's own refusal on a car or a headset, declines, and only 2 s or
+  more after the call was added, with the audio mode quiet or ringing (no phone call and no other app's call). Any other such end
+  is silent, like the rest.
 - A second caller shows as a card at the top of the call screen that says "Incoming call" and names nobody, with Answer and
   Decline, also for a muted chat. It lies over the picture in a video call. It makes no sound and does not vibrate. It goes when the caller gives up, at the
   offer's deadline (60 s once its Answer was tapped), or when the first call ends, after which the second rings on the same screen. A PIN pad
