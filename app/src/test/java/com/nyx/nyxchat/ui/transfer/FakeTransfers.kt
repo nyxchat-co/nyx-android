@@ -141,4 +141,8 @@ class FakeSessions(val sender: FakeSender = FakeSender(), val receiver: FakeRece
     override fun newSender(skipSas: Boolean): TransferSender = sender
 
     override fun newReceiver(skipSas: Boolean): TransferReceiver = receiver
+
+    var localNetwork = true
+
+    override fun hasLocalNetwork() = localNetwork
 }

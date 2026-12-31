@@ -48,13 +48,17 @@ interface TransferReceiver : TransferSession {
 
 /**
  * Makes transfer sessions. A session keeps the foreground service running from its creation until
- * it finishes, and a new session replaces nothing: callers hold at most one.
+ * it finishes, one of the link mode only once the two devices have met, and a new session replaces nothing: callers hold at most one.
  */
 interface TransferSessions {
     /** [skipSas] is the link mode: the code reached the other device over a link pair and no digits are compared. */
     fun newSender(skipSas: Boolean = false): TransferSender
 
+    /** In the link mode nobody started the dial, so it goes to an address of a network this device is on, or nowhere. */
     fun newReceiver(skipSas: Boolean = false): TransferReceiver
+
+    /** Whether this device is on a network where a receiver of the link mode could reach another. */
+    fun hasLocalNetwork(): Boolean
 }
 
 /**

@@ -20,7 +20,7 @@ import javax.inject.Inject
  * Keeps the process alive while a device-to-device transfer runs, on the old phone and on the new
  * one (foreground service type `dataSync`). It holds no transfer logic and no key: the screen that
  * runs the [TransferServer] or [TransferClient] starts it while visible and stops it when the
- * session ends. Its intent carries only which side it is, which picks the notification text.
+ * session ends. Its intent carries only which [Kind] it is, which picks the notification text.
  *
  * The notification is ongoing and silent, on the transfers channel (secret on the lock screen), and
  * says one fixed text: never an address, a code or a name. The platform's `dataSync` time limit
@@ -32,6 +32,13 @@ class TransferService : Service() {
     @Inject
     lateinit var strings: AppLanguageStrings
 
+    /** What the service runs for. The history of a linked device comes by itself, so its text names neither messages nor another device. */
+    enum class Kind(val text: Int) {
+        SENDING(R.string.notification_transfer_device_sending),
+        RECEIVING(R.string.notification_transfer_device_receiving),
+        LINKED(R.string.wake_connection_notification_title),
+    }
+
     /** A session of this process asked for the service. */
     private var started = false
 
@@ -39,9 +46,9 @@ class TransferService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         started = true
-        val sending = intent?.getBooleanExtra(EXTRA_SENDING, true) ?: true
+        val kind = intent?.getStringExtra(EXTRA_KIND)?.let(Kind::valueOf) ?: Kind.SENDING
         try {
-            ServiceCompat.startForeground(this, NOTIFICATION_ID, notification(sending), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+            ServiceCompat.startForeground(this, NOTIFICATION_ID, notification(kind), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
         } catch (e: IllegalStateException) {
             // Started outside the foreground (ForegroundServiceStartNotAllowedException): the type only.
             Logger.w(TAG, "Transfer refused a foreground start: ${e.javaClass.simpleName}")
@@ -60,31 +67,27 @@ class TransferService : Service() {
         stopSelf()
     }
 
-    private fun notification(sending: Boolean): Notification {
-        val text = if (sending) R.string.notification_transfer_device_sending else R.string.notification_transfer_device_receiving
-        return NotificationChannelSpec.TRANSFERS.builder(this)
-            .setSmallIcon(R.drawable.logo)
-            .setContentTitle(strings.getString(text))
-            .setProgress(0, 0, true)
-            .setOngoing(true)
-            .setOnlyAlertOnce(true)
-            .setSilent(true)
-            .setCategory(NotificationCompat.CATEGORY_PROGRESS)
-            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
-            .build()
-    }
+    private fun notification(kind: Kind): Notification = NotificationChannelSpec.TRANSFERS.builder(this)
+        .setSmallIcon(R.drawable.logo)
+        .setContentTitle(strings.getString(kind.text))
+        .setProgress(0, 0, true)
+        .setOngoing(true)
+        .setOnlyAlertOnce(true)
+        .setSilent(true)
+        .setCategory(NotificationCompat.CATEGORY_PROGRESS)
+        .setForegroundServiceBehavior(if (kind == Kind.LINKED) NotificationCompat.FOREGROUND_SERVICE_DEFERRED else NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
+        .build()
 
     companion object {
         private const val TAG = "TransferService"
-        private const val EXTRA_SENDING = "sending"
+        private const val EXTRA_KIND = "kind"
         const val NOTIFICATION_ID = 2_004
 
-        /** The intent that starts it; [sending] is true on the old phone. */
-        fun intent(context: Context, sending: Boolean): Intent = Intent(context, TransferService::class.java).putExtra(EXTRA_SENDING, sending)
+        fun intent(context: Context, kind: Kind): Intent = Intent(context, TransferService::class.java).putExtra(EXTRA_KIND, kind.name)
 
         /** Starts the service; false when the platform refused because the app is not in the foreground. */
-        fun start(context: Context, sending: Boolean): Boolean = try {
-            ContextCompat.startForegroundService(context, intent(context, sending))
+        fun start(context: Context, kind: Kind): Boolean = try {
+            ContextCompat.startForegroundService(context, intent(context, kind))
             true
         } catch (e: IllegalStateException) {
             false
