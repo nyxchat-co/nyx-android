@@ -9,6 +9,7 @@ import com.nyx.nyxchat.data.security.PinMacKey
 import com.nyx.nyxchat.data.storage.StoragePreferences
 import com.nyx.nyxchat.desktop.security.DesktopAppDirs
 import com.nyx.nyxchat.desktop.storage.DesktopSettings
+import com.nyx.nyxchat.domain.version.repository.FlexibleUpdateDismissals
 import com.nyx.nyxchat.desktop.storage.OpenFiles
 import com.nyx.nyxchat.desktop.storage.sealedPreferences
 import com.nyx.nyxchat.domain.chat.ReactionUsageStore
@@ -46,6 +47,9 @@ object PreferencesModule {
     @Provides
     @Singleton
     fun desktopSettings(dirs: DesktopAppDirs, @KekMac key: PinMacKey, open: OpenFiles, inApp: InAppNotifier): DesktopSettings = DesktopSettings(sealed(dirs, key, open, inApp, "desktop_prefs"))
+
+    @Provides
+    fun updateDismissals(settings: DesktopSettings): FlexibleUpdateDismissals = settings
 
     private fun sealed(dirs: DesktopAppDirs, key: PinMacKey, open: OpenFiles, inApp: InAppNotifier, name: String): KeyValueStore =
         open.track(sealedPreferences(File(dirs.files, "$name.enc"), key) { inApp.error(R.string.desktop_key_store_unavailable) })
