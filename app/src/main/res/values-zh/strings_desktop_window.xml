@@ -55,8 +55,6 @@
     <string name="desktop_double_click">双击消息</string>
     <string name="desktop_double_click_description">双击消息气泡时执行的操作</string>
     <string name="desktop_computer_linked">这是关联设备。设备的添加和移除都在手机上进行。</string>
-    <string name="desktop_history_title">消息记录</string>
-    <string name="desktop_history_note">这台电脑已有你的联系人，但还没有消息记录。要获取记录，请让这台电脑和手机连接同一个 Wi-Fi 网络。</string>
     <string name="desktop_unlink_computer">取消关联这台电脑</string>
     <string name="desktop_unlink_description">Nyx 会退出你的账户并从这里清除。手机上的内容全部保留。</string>
     <string name="desktop_unlink_title">取消关联这台电脑？</string>

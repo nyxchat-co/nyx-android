@@ -44,14 +44,6 @@
     <string name="maximum_from_main_device">No nível Máximo, faz isto no teu dispositivo principal.</string>
     <string name="device_clocks_differ">A hora dos teus dois dispositivos é diferente. Define-a como automática em ambos e tenta de novo.</string>
     <string name="qr_scan_error_already_contact">Já tens uma conversa com este contacto.</string>
-    <string name="linked_devices_history_note">Este dispositivo tem os teus contactos, mas ainda não tem o histórico de mensagens.</string>
-    <string name="linked_devices_history_hint">Para o obteres, liga este dispositivo e o dispositivo principal à mesma rede Wi-Fi. Noutra rede, este dispositivo começa sem histórico.</string>
-    <string name="linked_devices_history_action">Transferir histórico</string>
-    <string name="linked_devices_history_running">A receber o teu histórico do dispositivo principal</string>
-    <string name="linked_devices_history_done">O teu histórico já está aqui.</string>
-    <string name="linked_devices_history_not_on_network">Não foi possível contactar o dispositivo principal nesta rede. Liga os dois dispositivos à mesma rede Wi-Fi e tenta de novo.</string>
-    <string name="linked_devices_history_main_away">O teu dispositivo principal não respondeu. Abre o Nyx nele e tenta de novo.</string>
-    <string name="linked_devices_history_failed">O histórico não chegou. Tenta de novo.</string>
     <string name="main_replaced_title">O teu dispositivo principal mudou</string>
     <string name="main_replaced_message">Confirma neste dispositivo que foste tu. Até o fazeres, este dispositivo não aceita nada do teu dispositivo principal.</string>
     <string name="main_replaced_confirm">Fui eu</string>

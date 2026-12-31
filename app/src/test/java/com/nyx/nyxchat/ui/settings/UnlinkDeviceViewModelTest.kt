@@ -2,7 +2,6 @@ package com.nyx.nyxchat.ui.settings
 
 import androidx.lifecycle.viewModelScope
 import com.nyx.nyxchat.domain.devices.DeviceLeaver
-import com.nyx.nyxchat.domain.devices.FetchHistoryUseCase
 import com.nyx.nyxchat.ui.security.PinStepUpTestKit
 import com.nyx.nyxchat.ui.security.typePin
 import kotlinx.coroutines.Dispatchers
@@ -20,10 +19,9 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Test
-import org.mockito.kotlin.mock
 
 @OptIn(ExperimentalCoroutinesApi::class)
-class LinkedHistoryViewModelTest {
+class UnlinkDeviceViewModelTest {
     private val dispatcher = StandardTestDispatcher()
     private var left = 0
     private var told = 0
@@ -38,8 +36,7 @@ class LinkedHistoryViewModelTest {
         Dispatchers.resetMain()
     }
 
-    private fun TestScope.viewModel() = LinkedHistoryViewModel(
-        mock<FetchHistoryUseCase>(),
+    private fun TestScope.viewModel() = UnlinkDeviceViewModel(
         dagger.Lazy { DeviceLeaver { left++ } },
         {
             delay(1_000)

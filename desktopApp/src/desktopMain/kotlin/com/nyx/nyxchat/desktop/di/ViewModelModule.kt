@@ -38,7 +38,7 @@ import com.nyx.nyxchat.ui.pinsetup.PinSetupViewModel
 import com.nyx.nyxchat.ui.pinsetup.PostPinRouteViewModel
 import com.nyx.nyxchat.ui.privacylevel.PrivacyLevelSetupViewModel
 import com.nyx.nyxchat.ui.settings.SettingsViewModel
-import com.nyx.nyxchat.ui.settings.LinkedHistoryViewModel
+import com.nyx.nyxchat.ui.settings.UnlinkDeviceViewModel
 import com.nyx.nyxchat.ui.settings.tor.TorSettingsViewModel
 import com.nyx.nyxchat.ui.toroffer.StandardOfferViewModel
 import com.nyx.nyxchat.ui.transfer.LinkJoinViewModel
@@ -184,8 +184,8 @@ interface ViewModelModule {
 
     @Binds
     @IntoMap
-    @ClassKey(LinkedHistoryViewModel::class)
-    fun linkedHistory(viewModel: LinkedHistoryViewModel): ViewModel
+    @ClassKey(UnlinkDeviceViewModel::class)
+    fun unlinkDevice(viewModel: UnlinkDeviceViewModel): ViewModel
 
     @Binds
     @IntoMap

@@ -44,14 +44,6 @@
     <string name="maximum_from_main_device">최대 수준에서는 주 기기에서 하세요.</string>
     <string name="device_clocks_differ">두 기기의 시간이 서로 다릅니다. 둘 다 자동으로 설정한 후 다시 시도하세요.</string>
     <string name="qr_scan_error_already_contact">이미 이 연락처와 채팅이 있습니다.</string>
-    <string name="linked_devices_history_note">이 기기에는 연락처는 있지만 아직 메시지 기록이 없습니다.</string>
-    <string name="linked_devices_history_hint">기록을 받으려면 이 기기와 기본 기기를 같은 Wi-Fi 네트워크에 연결하세요. 다른 네트워크에서는 기록 없이 시작합니다.</string>
-    <string name="linked_devices_history_action">기록 전송</string>
-    <string name="linked_devices_history_running">기본 기기에서 기록을 받는 중</string>
-    <string name="linked_devices_history_done">기록이 도착했습니다.</string>
-    <string name="linked_devices_history_not_on_network">이 네트워크에서 기본 기기에 연결할 수 없습니다. 두 기기를 같은 Wi-Fi 네트워크에 연결하고 다시 시도하세요.</string>
-    <string name="linked_devices_history_main_away">기본 기기가 응답하지 않았습니다. 기본 기기에서 Nyx를 열고 다시 시도하세요.</string>
-    <string name="linked_devices_history_failed">기록이 도착하지 않았습니다. 다시 시도하세요.</string>
     <string name="main_replaced_title">기본 기기가 바뀌었습니다</string>
     <string name="main_replaced_message">이 기기에서 본인이 한 일임을 확인하세요. 확인하기 전까지 이 기기는 기본 기기로부터 아무것도 받지 않습니다.</string>
     <string name="main_replaced_confirm">제가 했습니다</string>

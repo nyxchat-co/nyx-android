@@ -44,14 +44,6 @@
     <string name="maximum_from_main_device">「最大」では、この操作はメインデバイスから行ってください。</string>
     <string name="device_clocks_differ">2台のデバイスの時刻が異なります。両方とも自動に設定してから、もう一度お試しください。</string>
     <string name="qr_scan_error_already_contact">このコンタクトとのチャットはすでにあります。</string>
-    <string name="linked_devices_history_note">このデバイスには連絡先はありますが、メッセージ履歴はまだありません。</string>
-    <string name="linked_devices_history_hint">履歴を受け取るには、このデバイスとメインデバイスを同じWi-Fiネットワークに接続してください。別のネットワークでは、履歴なしで始まります。</string>
-    <string name="linked_devices_history_action">履歴を転送</string>
-    <string name="linked_devices_history_running">メインデバイスから履歴を受信中</string>
-    <string name="linked_devices_history_done">履歴が届きました。</string>
-    <string name="linked_devices_history_not_on_network">このネットワークではメインデバイスに接続できません。両方のデバイスを同じWi-Fiネットワークに接続して、もう一度お試しください。</string>
-    <string name="linked_devices_history_main_away">メインデバイスから応答がありません。メインデバイスでNyxを開いて、もう一度お試しください。</string>
-    <string name="linked_devices_history_failed">履歴が届きませんでした。もう一度お試しください。</string>
     <string name="main_replaced_title">メインデバイスが変更されました</string>
     <string name="main_replaced_message">あなた自身が行ったことを、このデバイスで確認してください。確認するまで、このデバイスはメインデバイスからの内容を一切受け付けません。</string>
     <string name="main_replaced_confirm">自分で行いました</string>
