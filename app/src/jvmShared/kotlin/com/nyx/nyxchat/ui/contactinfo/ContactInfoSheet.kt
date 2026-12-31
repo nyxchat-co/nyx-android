@@ -37,6 +37,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nyx.nyxchat.R
 import com.nyx.nyxchat.domain.control.ContactSecurity
@@ -126,6 +128,8 @@ internal fun ContactInfoContent(
     // However the sheet closes, a name still in the field is saved
     val saveOnClose by rememberUpdatedState(onNicknameSave)
     DisposableEffect(Unit) { onDispose { saveOnClose() } }
+    // And when the app leaves the screen: the lock deadline or a killed process closes nothing
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP, onEvent = onNicknameSave)
     BottomSheetModal(
         // A window's panel is titled by what it is, and names the contact under the picture
         title = if (isWindow) stringResource(R.string.chat_menu_action_contact_info) else security?.contactName.orEmpty(),

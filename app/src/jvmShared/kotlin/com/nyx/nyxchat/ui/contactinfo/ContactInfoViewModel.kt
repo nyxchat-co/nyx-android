@@ -120,7 +120,9 @@ class ContactInfoViewModel @AssistedInject constructor(
     fun onNicknameSaved() {
         val security = _uiState.value.security ?: return
         val typed = _uiState.value.nicknameDraft?.trim() ?: return
-        storeNickname(security, typed.takeIf { it.isNotEmpty() && it != security.theirName })
+        // Their name may be longer than the field takes: cut as the field cuts it, it is still their name
+        val theirs = security.theirName.take(AppConstants.Validation.MAX_NICKNAME_LENGTH).trim()
+        storeNickname(security, typed.takeIf { it.isNotEmpty() && it != theirs })
     }
 
     /** The user went back to the name the contact chose. */

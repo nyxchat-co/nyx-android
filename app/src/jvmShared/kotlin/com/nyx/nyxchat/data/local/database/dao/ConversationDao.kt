@@ -380,6 +380,14 @@ interface ConversationDao {
     )
     fun observeLatestCalls(): Flow<List<CallEntity>>
 
+    // A repeated pairing folds one chat into another and the row of the folded one goes: the name and the picture the user gave
+    // its contact go to the kept one, each only when that one has none
+    @Query("UPDATE contacts SET nickname = (SELECT nickname FROM contacts WHERE id = :from) WHERE id = :to AND nickname IS NULL")
+    suspend fun moveNickname(from: String, to: String)
+
+    @Query("UPDATE OR IGNORE contact_pictures SET conversation_id = :to WHERE conversation_id = :from")
+    suspend fun movePicture(from: String, to: String)
+
     /** What the user put on the contact of the chat [id]: the nickname and the picture's revision. */
     @Query(
         "SELECT (SELECT nickname FROM contacts WHERE id = :id) AS nickname, " +

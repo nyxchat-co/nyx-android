@@ -1,5 +1,6 @@
 package com.nyx.nyxchat.ui.contactinfo
 
+import com.nyx.nyxchat.constants.AppConstants
 import com.nyx.nyxchat.domain.control.ContactSecurity
 import com.nyx.nyxchat.domain.control.usecase.ClearContactVerificationUseCase
 import com.nyx.nyxchat.domain.control.usecase.ConfirmDigitsMatchUseCase
@@ -238,6 +239,19 @@ class ContactInfoViewModelTest {
 
         verify(contacts, times(3)).setNickname("chat", "")
         verify(contacts, times(3)).setNickname(org.mockito.kotlin.any(), org.mockito.kotlin.any())
+    }
+
+    @Test
+    fun `should store no nickname for their long name as the field cuts it`() = runTest {
+        // The cut falls after a space, which the save trims away
+        val theirs = "x".repeat(AppConstants.Validation.MAX_NICKNAME_LENGTH - 1) + " and more"
+        whenever(verification.securityOf("chat")).thenReturn(security(false).copy(contactName = theirs, theirName = theirs))
+        val viewModel = viewModel()
+
+        viewModel.onNicknameDraftChanged(theirs)
+        viewModel.onNicknameSaved()
+
+        verifyNoInteractions(contacts)
     }
 
     @Test
