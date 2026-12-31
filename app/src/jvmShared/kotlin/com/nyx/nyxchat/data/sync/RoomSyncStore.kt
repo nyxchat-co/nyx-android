@@ -142,7 +142,14 @@ class RoomSyncStore @Inject constructor(
         val late = receivedAt < clock.nowMillis() - InboundSync.LATE_AFTER_MS
         // A call that started long ago is not one to join
         if (late && type == DidCommTypes.GCALL_START) return null
-        val document = documentOf(inner, from, receivedAt)
+        // Our DID in the chat, which tells a frame kept for a roster what group it is of. A sender with a member row, one who
+        // left included, has no roster to wait for
+        val to = if (groupMemberDao.findMemberByGroupDid(from) != null) {
+            emptyList()
+        } else {
+            listOfNotNull(conversationDao.getConversationById(conversationId)?.let { ourDidIn(ConversationMapper.toDomainModel(it)) })
+        }
+        val document = documentOf(inner, from, receivedAt, to)
         if (late) InboundSync.markLate(document)
         val id = inner.optString("id")
         val isNews = late && (type == DidCommTypes.CHAT_MESSAGE || type == DidCommTypes.ATTACHMENT) && messageDao.findBySenderAndWireId(from, id) == null
@@ -164,13 +171,13 @@ class RoomSyncStore @Inject constructor(
         kinds.forEach(notifier::notifyLate)
     }
 
-    private fun documentOf(inner: JSONObject, from: String, receivedAt: Long): JSONObject {
+    private fun documentOf(inner: JSONObject, from: String, receivedAt: Long, to: List<String> = emptyList()): JSONObject {
         val body = inner.opt("body")
         return InboundMessageJson.build(
             id = inner.optString("id"),
             type = inner.optString("type"),
             from = from,
-            to = emptyList(),
+            to = to,
             body = if (body is String) body else body?.toString().orEmpty(),
             receivedAt = receivedAt,
             channel = InboundChannel.RATCHET,

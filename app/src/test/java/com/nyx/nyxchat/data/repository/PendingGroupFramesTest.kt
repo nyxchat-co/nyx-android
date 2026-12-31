@@ -67,7 +67,7 @@ class PendingGroupFramesTest {
         database.conversationDao().insertConversation(ConversationEntity(id = GROUP_ID, displayName = "G", participants = "[]", timestamp = 1L, type = "GROUP"))
         database.groupMemberDao().insertMember(member(OUR_DID, isSelf = true))
         whenever(messageRepository.getConversationById(GROUP_ID)).thenReturn(mock<Conversation>())
-        pending = PendingGroupFrames(database.groupPendingFrameDao(), database.groupMemberDao(), messageRepository, { chat }, { attachment }, { mock() }, { staleList }) { now }
+        pending = PendingGroupFrames(database.groupPendingFrameDao(), database.groupMemberDao(), messageRepository, { chat }, { attachment }, { mock() }, { staleList }, { mock() }) { now }
     }
 
     @After

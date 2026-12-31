@@ -8,6 +8,7 @@ import com.nyx.nyxchat.data.local.database.entity.ControlOutboxKind
 import com.nyx.nyxchat.data.local.database.entity.DeviceEntity
 import com.nyx.nyxchat.data.local.database.entity.OwnDeviceEntity
 import com.nyx.nyxchat.data.local.database.mapper.ConversationMapper
+import com.nyx.nyxchat.data.local.database.transaction.DatabaseTransactionRunner
 import com.nyx.nyxchat.data.sync.RecordingStore
 import com.nyx.nyxchat.data.sync.RecordingWire
 import com.nyx.nyxchat.data.sync.SyncOutbox
@@ -65,6 +66,16 @@ class OwnDeviceListsTest {
     private var signFails = false
     private val forgotten = mutableListOf<Pair<String, Boolean>>()
     private val signedVersions = mutableListOf<Long>()
+
+    /** Of each DID forgotten inside a write, whether that write had retired its row when it ended. */
+    private val retiredWithTheForgetting = mutableListOf<Pair<String, Boolean>>()
+
+    private fun watched(real: DatabaseTransactionRunner) = object : DatabaseTransactionRunner {
+        override suspend fun <R> invoke(block: suspend () -> R): R = real {
+            val before = forgotten.size
+            block().also { forgotten.drop(before).forEach { (did, _) -> retiredWithTheForgetting += did to (database.deviceDao().getDevice(did)?.retiredAt != null) } }
+        }
+    }
     private val linkedRow = OwnDeviceEntity("d1", "Tablet", "android", main = false, linkOurDid = "did:peer:l1", linkPeerDid = "did:peer:l2")
 
     private val signer = object : ListSigner {
@@ -110,7 +121,7 @@ class OwnDeviceListsTest {
             ringTokens = { _, _, _ -> if (ringTokensFail) throw SQLiteFullException("database or disk is full (code 13 SQLITE_FULL)") },
             devicesOf = { peer -> listOf(peer) + peerDevices },
             release = { _, recipient -> released += recipient },
-            transaction = database.transactionRunner(),
+            transaction = watched(database.transactionRunner()),
             // With whether the row was still live when its sessions went
             forgetDevice = { did -> forgotten += did to (database.deviceDao().getDevice(did)?.retiredAt == null) },
         )
@@ -155,13 +166,14 @@ class OwnDeviceListsTest {
     }
 
     @Test
-    fun `removing a device forgets the sessions of each of its DIDs before the row is retired`() = runTest {
+    fun `removing a device forgets the sessions of each of its DIDs in the write that retires the row`() = runTest {
         lists.takeKeys(linkedRow, keys())
         database.deviceDao().putDevice(DeviceEntity(OTHER_DEVICE, ROOT, ByteArray(32) { 9 }, ownerDeviceId = "d2"))
 
         lists.withdraw("d1")
 
         assertEquals(listOf(DEVICE to true), forgotten)
+        assertEquals(listOf(DEVICE to true), retiredWithTheForgetting)
     }
 
     @Test

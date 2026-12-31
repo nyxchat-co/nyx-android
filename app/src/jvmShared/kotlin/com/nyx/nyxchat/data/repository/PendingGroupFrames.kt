@@ -4,8 +4,10 @@ import com.nyx.nyxchat.constants.AppConstants
 import com.nyx.nyxchat.data.local.database.dao.GroupMemberDao
 import com.nyx.nyxchat.data.local.database.dao.GroupPendingFrameDao
 import com.nyx.nyxchat.data.local.database.entity.GroupPendingFrameEntity
+import com.nyx.nyxchat.data.sync.SyncStore
 import com.nyx.nyxchat.domain.attachment.handler.IncomingAttachmentMessageHandler
 import com.nyx.nyxchat.domain.chat.handler.IncomingChatMessageHandler
+import com.nyx.nyxchat.domain.control.InboundSync
 import com.nyx.nyxchat.domain.control.handler.IncomingGroupInfoHandler
 import com.nyx.nyxchat.domain.group.PendingGroupFrameBuffer
 import com.nyx.nyxchat.domain.model.DidCommTypes
@@ -48,6 +50,7 @@ class PendingGroupFrames internal constructor(
     private val attachmentHandler: Provider<IncomingAttachmentMessageHandler>,
     private val groupInfoHandler: Provider<IncomingGroupInfoHandler>,
     private val staleList: Provider<StaleListHandler>,
+    private val sync: Provider<SyncStore>,
     private val clock: () -> Long,
 ) : PendingGroupFrameBuffer {
     @Inject
@@ -59,7 +62,8 @@ class PendingGroupFrames internal constructor(
         attachmentHandler: Provider<IncomingAttachmentMessageHandler>,
         groupInfoHandler: Provider<IncomingGroupInfoHandler>,
         staleList: Provider<StaleListHandler>,
-    ) : this(frameDao, memberDao, messageRepository, chatHandler, attachmentHandler, groupInfoHandler, staleList, System::currentTimeMillis)
+        sync: Provider<SyncStore>,
+    ) : this(frameDao, memberDao, messageRepository, chatHandler, attachmentHandler, groupInfoHandler, staleList, sync, System::currentTimeMillis)
 
     override suspend fun hold(frame: JSONObject, from: String, wireId: String): Boolean {
         val groupId = groupAddressedBy(frame)
@@ -109,6 +113,8 @@ class PendingGroupFrames internal constructor(
                     // Only now does the frame have a chat, which a linked device may have to be told of too
                     staleList.get().handleMessage(row.frame, newCall = false, tookAway = false)
                     frameDao.delete(row.id)
+                    // A linked device's: relayed late, so filed with no notification of its own
+                    if (InboundSync.isLate(JSONObject(row.frame))) sync.get().tellOfLate(setOf(row.groupId))
                 }
             } catch (e: CancellationException) {
                 throw e

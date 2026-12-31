@@ -52,6 +52,8 @@ class RoomRatchetPeerDirectory @Inject constructor(
         return root == devices.rootOf(peerDid) && isOwnRoot(root)
     }
 
+    override suspend fun isRetired(did: String): Boolean = devices.isRetired(did)
+
     /** A linked device names its roots in its own device rows; the main device has none, and holds the signed list of each root it owns. */
     override suspend fun isOwnRoot(did: String): Boolean = deviceDao.thisDevices().any { it.rootDid == did } || deviceDao.getList(did)?.own == true
 

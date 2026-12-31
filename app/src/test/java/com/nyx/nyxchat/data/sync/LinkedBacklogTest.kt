@@ -2,6 +2,8 @@ package com.nyx.nyxchat.data.sync
 
 import androidx.room.Room
 import com.nyx.nyxchat.data.devices.DeviceDirectory
+import com.nyx.nyxchat.data.devices.OutboxSyncQueue
+import com.nyx.nyxchat.data.devices.RoomDeviceBook
 import com.nyx.nyxchat.data.local.database.TestAppDatabase
 import com.nyx.nyxchat.data.local.database.entity.ConversationEntity
 import com.nyx.nyxchat.data.local.database.entity.DeviceEntity
@@ -10,10 +12,13 @@ import com.nyx.nyxchat.data.local.database.entity.MessageEntity
 import com.nyx.nyxchat.data.local.database.entity.MessageTombstoneEntity
 import com.nyx.nyxchat.data.local.database.entity.OwnDeviceEntity
 import com.nyx.nyxchat.data.local.database.entity.SyncOutboxEntity
+import com.nyx.nyxchat.data.local.database.transaction.DatabaseTransactionRunner
 import com.nyx.nyxchat.domain.control.MessageDeleteCodec
 import com.nyx.nyxchat.domain.control.MessageEditCodec
 import com.nyx.nyxchat.domain.control.ReactionCodec
+import com.nyx.nyxchat.domain.control.WireResult
 import com.nyx.nyxchat.domain.control.usecase.FlushControlOutboxUseCase
+import com.nyx.nyxchat.domain.devices.UnlinkDeviceUseCase
 import com.nyx.nyxchat.domain.model.ConversationStatus
 import com.nyx.nyxchat.domain.model.ConversationType
 import com.nyx.nyxchat.domain.model.DidCommTypes
@@ -35,7 +40,10 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.any
 import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.spy
+import org.mockito.kotlin.whenever
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
@@ -134,7 +142,7 @@ class LinkedBacklogTest {
             Cap("below Maximum", false, 1_000, 1, 1_001),
         )) {
             maximum = level
-            database.deviceDao().clearSyncOutboxOf("d1")
+            database.deviceDao().syncItemsOf("d1").forEach { database.deviceDao().removeSyncItem(it.id) }
             seed(recv("other-chat", conv = "c2"))
             repeat(waiting) { seed(if (it % 2 == 0) recv("m$it", body = "x".repeat(size)) else sent("m$it", body = "x".repeat(size))) }
 
@@ -148,6 +156,79 @@ class LinkedBacklogTest {
     }
 
     private data class Cap(val case: String, val maximum: Boolean, val waiting: Int, val size: Int, val kept: Int)
+
+    private class Over(val case: String, val first: List<SyncItem>, val filler: (Int) -> SyncItem, val last: Pair<String, String>, val dropped: String, val kept: String)
+
+    @Test
+    fun `over the cap the sender with the most copies loses its oldest, its rosters last`() = runTest {
+        val roster = DidCommTypes.GROUP_MEMBERS
+        // What waits first, what fills the chat up to the cap, the sender and type of one more, what that drops and what stays
+        for (over in listOf(
+            Over("a flood pushes out its own", listOf(recv("older")), { recv("o$it", from = OTHER) }, OTHER to TEXT, "o0", "older"),
+            Over("our own copies are a sender", listOf(recv("older")), { sent("s$it") }, OTHER to TEXT, "s0", "older"),
+            Over("a roster goes last among its sender's", listOf(recv("roster", roster, from = OTHER)), { recv("o$it", from = OTHER) }, OTHER to TEXT, "o0", "roster"),
+            Over("junk rosters push out only their own", listOf(recv("older")), { recv("r$it", roster, from = OTHER) }, OTHER to roster, "r0", "older"),
+            Over("level senders lose their oldest first", emptyList(), { recv("m$it", from = if (it < 500) PEER else OTHER) }, "did:peer:third" to TEXT, "m0", "m500"),
+        )) {
+            database.deviceDao().removeSyncItemsIn("d1", "c1")
+            over.first.forEach { seed(it) }
+            repeat(1_000 - over.first.size) { seed(over.filler(it)) }
+
+            relay("one-more", over.last.second, from = over.last.first)
+
+            val left = queued()
+            assertEquals(over.case, 1_000, left.size)
+            assertTrue(over.case, over.dropped !in left && over.kept in left && "one-more" in left)
+        }
+    }
+
+    @Test
+    fun `over the byte limit the sender with the most bytes loses its oldest, however few copies it has`() = runTest {
+        val large = "x".repeat(32_000)
+        repeat(100) { seed(recv("p$it")) }
+        repeat(64) { seed(recv("o$it", body = large, from = OTHER)) }
+
+        relay("one-more", body = large, from = OTHER)
+
+        val left = queued()
+        assertEquals(List(100) { "p$it" }, left.filter { it.startsWith("p") })
+        assertTrue("o0" !in left && "o1" in left && "one-more" in left)
+    }
+
+    @Test
+    fun `a message deleted while its copy is being queued is not queued`() = runTest {
+        val dao = spy(database.deviceDao())
+        // The delete lands after the outbox has looked at the item and before its row is written
+        doSuspendableAnswer {
+            database.messageDao().insertTombstone(MessageTombstoneEntity(PEER, "gone", "c1", NOW, NOW + DAY))
+            0
+        }.whenever(dao).countSyncItem(any(), any())
+        val racing = SyncOutbox(dao, DeviceDirectory(dao), RecordingStore(), wire, routes, mailboxes = MailboxHold { it.startsWith("did:mb:") }) { now }
+
+        racing.relay("c1", PEER, now, inner("gone"), database.deviceDao().ownDevices())
+
+        assertEquals(emptyList<String>(), queued())
+    }
+
+    @Test
+    fun `removing a linked device takes its queue with it, whether it was told or not`() = runTest {
+        for ((case, result, outcome) in listOf(
+            Triple("told", WireResult.ACKED, UnlinkDeviceUseCase.Outcome.Removed),
+            Triple("not reached", WireResult.HELD, UnlinkDeviceUseCase.Outcome.RemovedUnreached),
+        )) {
+            database.deviceDao().putOwnDevice(OwnDeviceEntity("d2", "Tablet", "android", main = false, linkOurDid = "did:peer:l-ours", linkPeerDid = "did:peer:l-theirs"))
+            database.deviceDao().enqueueSync(SyncOutboxEntity(ownDeviceId = "d2", item = SyncWire.encode(recv("waiting")).toString(), queuedAt = now))
+            wire.result = result
+            val transaction = object : DatabaseTransactionRunner {
+                override suspend fun <R> invoke(block: suspend () -> R): R = block()
+            }
+            val unlink = UnlinkDeviceUseCase(RoomDeviceBook(database.deviceDao(), transaction), { emptyList() }, OutboxSyncQueue(outbox), mock())
+
+            assertEquals(case, outcome, unlink("d2"))
+
+            assertEquals(case, emptyList<SyncOutboxEntity>(), database.deviceDao().syncItemsOf("d2"))
+        }
+    }
 
     @Test
     fun `what this account asks for itself is neither counted nor dropped for the cap`() = runTest {

@@ -94,6 +94,8 @@ class StaleListRelayTest {
         database.close()
     }
 
+    private suspend fun empty(device: String) = database.deviceDao().syncItemsOf(device).forEach { database.deviceDao().removeSyncItem(it.id) }
+
     /** This device is the main one: the other device of the account is linked, and our list names its DID. */
     private suspend fun asMain() {
         linkDevice("d1")
@@ -270,7 +272,7 @@ class StaleListRelayTest {
 
             assertEquals(case, listOf("recv"), queuedFor("d1"))
             assertTrue(case, owedLists().isEmpty())
-            database.deviceDao().clearSyncOutboxOf("d1")
+            empty("d1")
         }
     }
 
@@ -310,8 +312,8 @@ class StaleListRelayTest {
             check(message(dl))
 
             assertEquals("$maximumLevel $dl", expected, listOf("d1", "d2").filter { queuedFor(it).isNotEmpty() })
-            database.deviceDao().clearSyncOutboxOf("d1")
-            database.deviceDao().clearSyncOutboxOf("d2")
+            empty("d1")
+            empty("d2")
         }
     }
 

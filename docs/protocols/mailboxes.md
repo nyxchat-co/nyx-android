@@ -120,8 +120,9 @@ after 30 days.
 A linked device whose DID in a chat is not yet named by our signed list gets the chat's messages from the main device,
 also below Maximum and whatever list the sender named. At Maximum they wait for that chat's mailbox, or for a session with
 one of our device DIDs on it. The linked device asks its root for that session once the root's list names its DID. For each
-device and chat the queue keeps the newest 1,000 copies and 2 MiB; what this account asks for itself (a delete, a leave, a
-removal) is not counted. A delete a peer sent is capped the same way for each sender, one that took a message away going
-last, and ages out after 30 days. A hidden chat is relayed only for a stale list, and hiding a chat drops the received
+device and chat the queue keeps 1,000 copies and 2 MiB. Over the number, the sender with the most copies loses its oldest;
+over the size, the sender with the most bytes does; a sender's member lists go after its other copies, and our own sends
+count as one sender. What this account asks for itself (a delete, a leave, a removal) is not counted. A delete a peer sent
+is capped alone for each sender, one that took a message away going last, and ages out after 30 days. A hidden chat is relayed only for a stale list, and hiding a chat drops the received
 copies that wait. A message relayed more than 5 minutes after the main device got it is filed without a notification of its
 own: the linked device posts one silent notice, at most once per chat in 5 minutes.

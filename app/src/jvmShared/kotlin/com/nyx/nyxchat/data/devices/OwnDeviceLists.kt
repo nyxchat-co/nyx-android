@@ -148,9 +148,11 @@ class OwnDeviceLists internal constructor(
         val gone = dao.devicesOfOwn(ownDeviceId)
         val changed = ArrayList<String>()
         for (row in gone) {
-            // Before the row is retired: a run that stops in between finds it and forgets it again
-            forgetDevice(row.deviceDid)
-            dao.retireDevice(row.deviceDid, clock())
+            // One write: a frame of the device is opened before it, and what that stored goes here, or after it, and finds the row retired
+            transaction {
+                forgetDevice(row.deviceDid)
+                dao.retireDevice(row.deviceDid, clock())
+            }
             val list = sign(row.rootDid) ?: continue
             changed += row.rootDid
             val chat = roots.of(row.rootDid) ?: continue

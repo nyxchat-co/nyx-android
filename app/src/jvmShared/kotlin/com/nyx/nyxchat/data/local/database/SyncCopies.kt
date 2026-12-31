@@ -19,3 +19,7 @@ internal const val SYNC_PASSING = "(($SYNC_COPY) OR json_extract(item, '$.t') = 
 
 /** A peer's delete relayed to a linked device: it outlives the message it takes away, so it is capped on its own. */
 internal const val SYNC_RELAYED_DELETE = "json_extract(item, '$.t') = 'recv' AND json_extract(item, '$.inner.type') = '${MessageDeleteCodec.TYPE_MESSAGE_DELETE}'"
+
+/** What a row of `sync_outbox` is to the cap of its chat: [SYNC_COPY], [SYNC_RELAYED_DELETE], or neither. */
+internal const val KIND_COPY = 1
+internal const val KIND_RELAYED_DELETE = 2

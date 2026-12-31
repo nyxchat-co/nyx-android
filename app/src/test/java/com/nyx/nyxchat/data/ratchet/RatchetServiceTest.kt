@@ -117,6 +117,8 @@ class RatchetServiceTest {
         val movedBack: RatchetPeerDirectory.MovedPeer? = null,
         /** Our root, by each DID of ours that root's own list names: on a linked device. */
         val namedBy: Map<String, String> = emptyMap(),
+        /** The device DIDs that were removed. */
+        val retired: Set<String> = emptySet(),
     ) {
         val chatLines: MessageControlRepository = mock()
         val database: TestAppDatabase
@@ -145,6 +147,8 @@ class RatchetServiceTest {
             open += database
             directory = object : RatchetPeerDirectory {
                 override suspend fun isKnownPeer(ourDid: String, peerDid: String) = (ourDid to peerDid) in known
+
+                override suspend fun isRetired(did: String) = did in retired
 
                 override suspend fun movedFrom(ourDid: String, formerDid: String) = movedBack
 
@@ -423,6 +427,19 @@ class RatchetServiceTest {
         b.clock = NOW + 95 * day
         b.service.acceptInit(B, A, b.clock / 1000, init("restored", Device("a2", setOf(A to B)).service.mintBundle(A)))
         assertEquals(listOf(NOW + 28 * day, NOW + 60 * day), b.returns)
+    }
+
+    @Test
+    fun `a removed device gets no record back, from its init or from one of ours`() = runTest {
+        val a = Device("a", setOf(A to B))
+        // Judged a peer before the write, as when a removal runs in between
+        val b = Device("b", setOf(B to A), retired = setOf(A))
+
+        assertEquals(InitOutcome.REFUSED_UNKNOWN_PEER, b.service.acceptInit(B, A, NOW / 1000, init("new", a.service.mintBundle(A))))
+        assertNull(b.service.buildInit(B, A, InitReason.FAILED))
+
+        assertNull(b.database.ratchetDao().getPeer(B, A))
+        assertFalse(b.service.hasSession(B, A))
     }
 
     @Test
