@@ -124,8 +124,8 @@ turns, one chat at a time:
   30 and 120 s, doubling with each further failure up to 5 to 10 min, until a turn moves something. The chat of that turn
   comes again after a wait drawn from one that doubles from 30 s to 5 min, or when its mailbox authenticates;
 - a mailbox chat's turn also waits while the main account still has attachments to send, up to a time drawn between 5 and
-  10 minutes, and then one gap more, so the two halves of one act do not go side by side. An upload of the main account that has just ended, and Tor
-  becoming ready, when the main account connects, are each followed by a gap too;
+  10 minutes, and then one gap more, so the two halves of one act do not go side by side. An upload of the main account that
+  has just ended, and Tor becoming ready, when the main account connects, are each followed by a gap too;
 - a connection of the main account starts none of them;
 - an automatic download takes no turn and never dials. It starts when its message arrives on the mailbox or when the
   mailbox authenticates, and at no connection of the main account, foregrounding or change of network. It runs on its own
