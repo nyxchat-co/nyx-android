@@ -61,4 +61,32 @@ class DeviceMinterTest {
             assertEquals("maximum=$maximum chosen=$chosen", expected, made)
         }
     }
+
+    @Test
+    fun `a level raised during a pass ends it, so no mailbox follows another`() = runTest {
+        var maximum = false
+        val made = mutableListOf<String>()
+        val devices: DeviceBook = mock {
+            onBlocking { isMain() } doReturn false
+            onBlocking { thisDeviceRoots() } doReturn emptySet()
+        }
+        val transport: LinkTransport = mock {
+            onBlocking { mintDeviceDid(any()) } doAnswer { call ->
+                made += call.arguments[0] as String
+                // The person raises the level while the first DID is made
+                maximum = true
+                "did:peer:mine-${call.arguments[0]}"
+            }
+            onBlocking { mintBundle(any()) } doReturn TEST_PEER_BUNDLE
+        }
+        val mode = object : MaxAnonymityMode {
+            override fun isOn() = maximum
+
+            override val isLevelChosen = true
+        }
+        val roots = RootChats { listOf("c1", "c2", "c3").map { RootChat("did:peer:root-$it", it, emptyList(), isNew = true) } }
+
+        assertEquals(1, DeviceMinter(roots, transport, devices, mock(), mode).mintAll())
+        assertEquals(listOf("c1"), made)
+    }
 }

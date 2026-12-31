@@ -13,7 +13,7 @@ import javax.inject.Singleton
  *
  * At Maximum each DID is a mailbox, and mailboxes made in a burst, or one for every chat the account has, would tie the
  * chats of the account together for the mediator. There only a chat made after the link gets one ([RootChat.isNew]), one
- * at a time on the schedule of the chat moves; the chats the link brought get none by themselves.
+ * a pass, on the schedule of the chat moves; the chats the link brought get none by themselves.
  */
 @Singleton
 class DeviceMinter @Inject constructor(
@@ -30,20 +30,27 @@ class DeviceMinter @Inject constructor(
         return waiting(devices.thisDeviceRoots()).size
     }
 
+    private fun atMaximum() = mode.isLevelChosen && mode.isOn()
+
     /** The chats this device still makes a DID for, of those not in [done]. */
     private suspend fun waiting(done: Set<String>): List<RootChat> {
-        val onlyNew = mode.isLevelChosen && mode.isOn()
+        val onlyNew = atMaximum()
         return roots.all().filter { it.root !in done && (!onlyNew || it.isNew) }
     }
 
     private val pass = Mutex()
 
-    /** How many roots got a DID in this pass. One pass at a time: two would each make a DID for the same root. */
+    /**
+     * How many roots got a DID in this pass. One pass at a time: two would each make a DID for the same root. The level is read
+     * before each DID: at Maximum a pass makes one, and a pass that began below it makes no more once the level is raised, or the
+     * chats left would each get a mailbox, one right after another.
+     */
     suspend fun mintAll(limit: Int = MAX_PER_PASS): Int = pass.withLock {
+        val beganAtMaximum = atMaximum()
         var count = 0
         // A group the account has left comes last: no list ever answers for it
         for (chat in waiting(devices.thisDeviceRoots()).partition { roots.isListed(it.root) }.let { (listed, left) -> listed + left }) {
-            if (count >= limit) break
+            if (count >= limit || atMaximum() && (!beganAtMaximum || count > 0)) break
             val did = transport.mintDeviceDid(chat.conversationId) ?: continue
             val bundles = chat.peers.mapNotNull { peer -> transport.mintBundle(did)?.let { peer to it } }
             val ik = (bundles.firstOrNull()?.second ?: transport.mintBundle(did))?.ik ?: continue
@@ -56,7 +63,7 @@ class DeviceMinter @Inject constructor(
                 }
             }
             // At Maximum the report waits for the link pair's own link: sent behind the mint, it would tie the new mailbox to the account
-            if (!(mode.isLevelChosen && mode.isOn())) outbox.flush()
+            if (!atMaximum()) outbox.flush()
             count++
         }
         count
