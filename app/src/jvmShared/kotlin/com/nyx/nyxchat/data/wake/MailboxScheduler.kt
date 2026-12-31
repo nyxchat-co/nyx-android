@@ -27,8 +27,8 @@ import kotlin.random.Random
  * The sweep and the catch-up take no turn while Tor is down, and a dial that does not come up is given up: links kept
  * waiting would all dial in the second Tor returned.
  *
- * A mailbox that owes something the person did is due at once and swept first, one a gap like any other; one that did not
- * come up is not put first again for [OWED_RETRY_MS].
+ * A mailbox that owes something the person did is due at once and swept first, one a gap like any other, taking turns with
+ * those merely due. One tried for it is left alone for [OWED_RETRY_MS], unless its ordinary period passes before that.
  *
  * Links are opened and closed through a [MailboxDialer]; time and chance are parameters, so a test
  * runs it on virtual time.
@@ -129,14 +129,19 @@ class MailboxScheduler(
     /** When each owing mailbox was put first. */
     private val sweptOwing = java.util.concurrent.ConcurrentHashMap<String, Long>()
 
+    /** Whether the sweep's last pick owed something: the next one then goes to a mailbox that is merely due, when there is one. */
+    @Volatile private var owedLast = false
+
     /** Dials the next mailbox of the sweep, or none when none is due. Returns its DID. */
     suspend fun sweepOnce(): String? {
         if (!dialer.ready()) return null
         val now = clock()
         val boxes = dialer.mailboxes()
-        sweptOwing.values.removeAll { now - it >= OWED_RETRY_MS }
-        val next = nextSweep(boxes, hot().toSet(), now, random, sweptOwing.keys) ?: return null
-        if (boxes.any { it.did == next && it.owes }) sweptOwing[next] = now
+        // A clock set back ends the wait too
+        sweptOwing.values.removeAll { now - it !in 0 until OWED_RETRY_MS }
+        val next = nextSweep(boxes, hot().toSet(), now, random, sweptOwing.keys, ordinaryFirst = owedLast) ?: return null
+        owedLast = boxes.any { it.did == next && it.owes && !sweptOwing.containsKey(next) }
+        if (owedLast) sweptOwing[next] = now
         return next.takeIf { bringUp(it) }
     }
 
@@ -189,16 +194,17 @@ class MailboxScheduler(
          * not connected for a day; any other: for a week), the least recently connected first, picked at
          * random from the oldest quarter. Null when none is due.
          */
-        fun nextSweep(mailboxes: List<MailboxActivity>, hot: Set<String>, now: Long, random: Random, tried: Set<String> = emptySet()): String? {
+        fun nextSweep(mailboxes: List<MailboxActivity>, hot: Set<String>, now: Long, random: Random, tried: Set<String> = emptySet(), ordinaryFirst: Boolean = false): String? {
             val due = mailboxes.filter { box ->
                 val active = now - box.lastTrafficAtMs <= AppConstants.Mailbox.SWEEP_ACTIVE_WINDOW_MS
                 val period = if (active) AppConstants.Mailbox.SWEEP_ACTIVE_PERIOD_MS else AppConstants.Mailbox.SWEEP_IDLE_PERIOD_MS
-                box.did !in hot && (box.owes || now - box.lastConnectedAtMs >= period)
+                box.did !in hot && ((box.owes && box.did !in tried) || now - box.lastConnectedAtMs >= period)
             }.sortedBy { it.lastConnectedAtMs }
             if (due.isEmpty()) return null
-            val owing = due.filter { it.owes && it.did !in tried }
-            if (owing.isNotEmpty()) return owing.random(random).did
-            val oldestQuarter = due.take(ceil(due.size / OLDEST_FRACTION).toInt().coerceAtLeast(1))
+            val (owing, ordinary) = due.partition { it.owes && it.did !in tried }
+            if (owing.isNotEmpty() && !(ordinaryFirst && ordinary.isNotEmpty())) return owing.random(random).did
+            val pool = ordinary.ifEmpty { due }
+            val oldestQuarter = pool.take(ceil(pool.size / OLDEST_FRACTION).toInt().coerceAtLeast(1))
             return oldestQuarter.random(random).did
         }
 

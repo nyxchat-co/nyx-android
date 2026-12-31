@@ -304,4 +304,26 @@ class MailboxSchedulerTest {
             assertTrue("gap $gap", gap in AppConstants.Mailbox.SWEEP_GAP_MIN_MS..AppConstants.Mailbox.SWEEP_GAP_MAX_MS)
         }
     }
+
+    @Test
+    fun `a mailbox that owes and was tried a moment ago is left alone until its ordinary period`() {
+        val now = 30L * 24 * 60 * 60 * 1000
+        val box = MailboxActivity("a", now, now, owes = true)
+
+        assertNull(MailboxScheduler.nextSweep(listOf(box), emptySet(), now, Random(1), setOf("a")))
+    }
+
+    @Test
+    fun `mailboxes that owe do not keep the sweep from the others`() = runTest {
+        val dialer = FakeDialer()
+        val scheduler = scheduler(dialer)
+        advanceTimeBy(30L * 24 * 60 * 60 * 1000)
+        val now = currentTime
+        dialer.boxes = (1..3).map { MailboxActivity("owes$it", now, now, owes = true) } + MailboxActivity("idle", 0L, 0L)
+
+        scheduler.sweepOnce()
+        scheduler.sweepOnce()
+
+        assertTrue("idle" in dialer.dials.map { it.first })
+    }
 }

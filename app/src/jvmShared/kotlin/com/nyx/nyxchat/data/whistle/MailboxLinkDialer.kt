@@ -1,5 +1,7 @@
 package com.nyx.nyxchat.data.whistle
 
+import com.nyx.nyxchat.data.wake.WakeSlot
+import com.nyx.nyxchat.data.wake.WakeTagStore
 import com.nyx.nyxchat.data.wake.MailboxActivity
 import com.nyx.nyxchat.data.wake.MailboxDialer
 import com.nyx.nyxchat.domain.storage.StorageClock
@@ -12,11 +14,14 @@ class MailboxLinkDialer @Inject internal constructor(
     private val links: MailboxLinks,
     private val registry: MailboxRegistry,
     private val clock: StorageClock,
+    private val wake: WakeTagStore,
 ) : MailboxDialer {
 
     override suspend fun mailboxes(): List<MailboxActivity> {
         val owing = registry.owing(clock.nowMillis())
-        return registry.all().map { MailboxActivity(it.did, it.lastAuthAt, it.lastTrafficAt, owes = it.did in owing) }
+        // A hit whose link has not come up since is owed too: the sweep tries it again, also after a new start
+        val hit = wake.read().pending
+        return registry.all().map { MailboxActivity(it.did, it.lastAuthAt, it.lastTrafficAt, owes = it.did in owing || (hit.isNotEmpty() && WakeSlot.id(it.wakeKey) in hit)) }
     }
 
     override suspend fun mailboxOf(wakeKey: String): String? = registry.byWakeKey(wakeKey)?.did

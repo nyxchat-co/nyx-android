@@ -86,6 +86,7 @@ class MailboxSessionWiring @Inject internal constructor(
                 links.authentications.collect { did ->
                     val at = clock.nowMillis()
                     launch {
+                        settleHit(did)
                         queue.withLock { flushQueue(did) }
                         flushOutbox(did, at)
                     }
@@ -134,8 +135,15 @@ class MailboxSessionWiring @Inject internal constructor(
         }
     }
 
+    /** The hit of [did] is served: its link came up, and what waited there arrives on it. */
+    private suspend fun settleHit(did: String) = attempt {
+        val key = registry.wakeKeyOf(did) ?: return@attempt
+        withContext(io) { store.settle(WakeSlot.id(key)) }
+    }
+
+    /** Dials the mailboxes of [hit] and of the slots that hit before and have not been up since, which the store keeps. */
     private suspend fun dialHits(hit: Set<String>) {
-        val ids = hit + withContext(io) { store.takePending() }
+        val ids = hit + withContext(io) { store.read().pending }
         if (ids.isEmpty()) return
         val keys = registry.observeWake().firstOrRefusal().map { it.wakeKey }.filter { WakeSlot.id(it) in ids }.toSet()
         if (keys.isNotEmpty()) scheduler.onHits(keys)

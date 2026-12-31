@@ -124,8 +124,9 @@ class WakeTagStoreTest {
 
         store.sync(listOf(WakeKey(key(1))))
 
-        assertEquals(setOf(WakeSlot.id(key(1))), store.takePending())
-        assertEquals(emptySet<String>(), store.takePending())
+        assertEquals(setOf(WakeSlot.id(key(1))), store.read().pending)
+        store.settle(WakeSlot.id(key(1)))
+        assertEquals(emptySet<String>(), store.read().pending)
     }
 
     @Test

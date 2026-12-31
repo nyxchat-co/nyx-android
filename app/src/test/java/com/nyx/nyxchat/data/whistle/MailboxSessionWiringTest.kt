@@ -227,7 +227,7 @@ class MailboxSessionWiringTest {
     @Test
     fun `a slot that hit while no one listened is dialled when the session opens`() = runTest {
         rows.value = listOf(MailboxWakeRow(KEY_A, "ACTIVE", CONVERSATION, null))
-        whenever(store.takePending()).thenReturn(setOf(WakeSlot.id(KEY_A)))
+        whenever(store.read()).thenReturn(WakeState(pending = setOf(WakeSlot.id(KEY_A))))
         wiring()
         runCurrent()
         advanceTimeBy(3_001L)
@@ -300,5 +300,23 @@ class MailboxSessionWiringTest {
         val KEY_B: String = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(ByteArray(32) { 2 })
         val KEY_C: String = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(ByteArray(32) { 3 })
         const val CONVERSATION = "conversation-1"
+    }
+
+    @Test
+    fun `a hit stays in the store until its mailbox authenticates`() = runTest {
+        rows.value = listOf(MailboxWakeRow(KEY_A, "ACTIVE", CONVERSATION, null))
+        whenever(store.read()).thenReturn(WakeState(pending = setOf(WakeSlot.id(KEY_A))))
+        whenever(registry.wakeKeyOf(BOX_A)).thenReturn(KEY_A)
+        wiring()
+        runCurrent()
+        advanceTimeBy(3_001L)
+        runCurrent()
+        assertEquals(listOf(BOX_A), dialer.dialed)
+        org.mockito.kotlin.verify(store, org.mockito.kotlin.never()).settle(any())
+
+        authentications.emit(BOX_A)
+        runCurrent()
+
+        verify(store).settle(WakeSlot.id(KEY_A))
     }
 }
