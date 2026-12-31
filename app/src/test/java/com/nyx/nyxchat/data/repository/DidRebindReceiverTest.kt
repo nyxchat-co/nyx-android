@@ -129,9 +129,6 @@ class DidRebindReceiverTest {
     }
 
     @Test
-<<<<<<< HEAD
-    fun `the list that comes with a rebind is handed to the device lists in the write that moves the chat, and a move without it fails`() = runTest {
-=======
     fun `the contact's participant keeps the DID it moved away from and the time of its move`() = runTest {
         givenChat()
         whenever(messageDao.getQuotingRowsOf(any())).thenReturn(emptyList())
@@ -149,8 +146,7 @@ class DidRebindReceiverTest {
     }
 
     @Test
-    fun `the list that comes with a rebind is handed to the device lists once the chat moved`() = runTest {
->>>>>>> 9575b909 (Take a chat back to its former DID when the contact restores a backup from before its move)
+    fun `the list that comes with a rebind is handed to the device lists in the write that moves the chat, and a move without it fails`() = runTest {
         givenChat()
         val list = byteArrayOf(5, 6, 7)
         val body = JSONObject(frame(TEST_PEER_BUNDLE.encoded())).getJSONObject("body").put("devices", com.nyx.nyxchat.utils.Base64Url.encode(list))

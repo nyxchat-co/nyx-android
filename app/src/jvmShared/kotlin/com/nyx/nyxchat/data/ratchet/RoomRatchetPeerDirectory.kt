@@ -3,6 +3,7 @@ package com.nyx.nyxchat.data.ratchet
 import com.nyx.nyxchat.data.backup.RestoredHistory
 import com.nyx.nyxchat.data.devices.DeviceDirectory
 import com.nyx.nyxchat.data.diag.DiagLog
+import com.nyx.nyxchat.data.local.database.dao.ContactDao
 import com.nyx.nyxchat.data.local.database.dao.ConversationDao
 import com.nyx.nyxchat.data.local.database.dao.DeviceDao
 import com.nyx.nyxchat.data.local.database.dao.GroupInviteDao
@@ -31,6 +32,7 @@ import javax.inject.Singleton
 @Singleton
 class RoomRatchetPeerDirectory @Inject constructor(
     private val conversationDao: ConversationDao,
+    private val contactDao: ContactDao,
     private val groupMemberDao: GroupMemberDao,
     private val groupInviteDao: GroupInviteDao,
     private val messageDao: MessageDao,
@@ -87,6 +89,7 @@ class RoomRatchetPeerDirectory @Inject constructor(
             if (it.isCurrentUser) it else it.copy(userId = formerDid, formerDid = null, formerUntil = null)
         }
         messageDao.rebindSender(chat.id, moved.peerDid, formerDid)
+        contactDao.setDid(chat.id, formerDid)
         groupInviteDao.repointInviteePairwise(moved.peerDid, formerDid)
         groupInviteDao.repointInviterPairwise(moved.peerDid, formerDid)
         conversationDao.updateParticipants(chat.id, ConversationMapper.serializeParticipants(participants))
