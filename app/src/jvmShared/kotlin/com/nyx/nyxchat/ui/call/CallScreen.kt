@@ -211,7 +211,7 @@ internal fun PinStep(onVerified: () -> Unit, loginFor: @Composable (pad: String)
     val login = loginFor(pad)
     val ui by login.uiState.collectAsState()
     // A ring is no time to set the fingerprint up, so the pad never does
-    LaunchedEffect(Unit) { login.loadUserData(enrols = false) }
+    LaunchedEffect(Unit) { login.loadUserData(onCallPad = true) }
     LaunchedEffect(ui.loginSuccess) { if (ui.loginSuccess) onVerified() }
     // The view model lives as long as the window, so what was typed goes with the pad
     DisposableEffect(login) { onDispose { login.forgetTypedPin() } }

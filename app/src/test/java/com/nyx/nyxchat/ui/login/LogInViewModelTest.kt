@@ -32,6 +32,7 @@ import com.nyx.nyxchat.domain.notification.usecase.ClearIncomingNotificationsUse
 import com.nyx.nyxchat.domain.notification.usecase.RequestNotificationPermissionUseCase
 import com.nyx.nyxchat.domain.onboarding.usecase.RepairSetupFlagUseCase
 import com.nyx.nyxchat.domain.push.usecase.RemovePushRegistrationUseCase
+import com.nyx.nyxchat.domain.security.DeviceLockState
 import com.nyx.nyxchat.domain.security.usecase.SetBiometricsEnabledUseCase
 import com.nyx.nyxchat.domain.usecase.navia.NaviaInitializer
 import com.nyx.nyxchat.domain.user.usecase.GetLockScreenProfileUseCase
@@ -44,6 +45,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
@@ -122,6 +124,7 @@ class LogInViewModelTest {
     private val keyGate = KeyGate()
     private val databaseLock: DatabaseLock = mock()
     private val vault = FakeBiometricVault(keyGate)
+    private val phone = FakePhoneLock()
     private val manager = AuthenticationStateManager(
         naviaInitializer = naviaInitializer,
         disconnectWebSocketUseCase = Provider { disconnectWebSocketUseCase },
@@ -663,7 +666,7 @@ class LogInViewModelTest {
         vault.block = false
         manager.setSetupCompletedState(true)
         val viewModel = viewModel(profileWithBiometrics(enabled = true))
-        viewModel.loadUserData(enrols = false)
+        viewModel.loadUserData(onCallPad = true)
         advanceUntilIdle()
 
         viewModel.onPinChange(PIN)
@@ -678,15 +681,122 @@ class LogInViewModelTest {
     @Test
     fun `the fingerprint is offered with a block, and no longer once its key is invalidated`() = runTest {
         val viewModel = viewModel(profileWithBiometrics(enabled = true))
-        viewModel.loadUserData(enrols = false)
+        viewModel.loadUserData(onCallPad = true)
         advanceUntilIdle()
         assertTrue(viewModel.uiState.value.offersFingerprint)
 
+        viewModel.onBiometricCancelled()
         vault.prepared = BiometricVault.UnlockCipher.Invalidated
         viewModel.requestBiometricAuthentication()
         advanceUntilIdle()
 
         assertFalse(viewModel.uiState.value.offersFingerprint)
+    }
+
+    @Test
+    fun `a cipher the Keystore refuses does not spend the one automatic prompt`() = runTest {
+        val viewModel = viewModel(profileWithBiometrics(enabled = true))
+        vault.prepared = BiometricVault.UnlockCipher.Unavailable
+        viewModel.loadUserData()
+        advanceUntilIdle()
+        assertFalse(viewModel.uiState.value.showError)
+
+        vault.prepared = null
+        viewModel.loadUserData()
+        advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value.showBiometricPrompt)
+    }
+
+    @Test
+    fun `a tap on the fingerprint that the Keystore refuses says to unlock the phone`() = runTest {
+        val viewModel = viewModel(profileWithBiometrics(enabled = true))
+        vault.prepared = BiometricVault.UnlockCipher.Unavailable
+
+        viewModel.requestBiometricAuthentication()
+        advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value.showError)
+        assertEquals("string:${R.string.login_unlock_phone_first}", viewModel.uiState.value.errorMessage)
+    }
+
+    @Test
+    fun `a second request while a prompt is prepared or shown raises no second one`() = runTest {
+        val viewModel = viewModel(profileWithBiometrics(enabled = true))
+        vault.held = CompletableDeferred()
+        viewModel.requestBiometricAuthentication()
+        viewModel.requestBiometricAuthentication()
+        viewModel.loadUserData()
+        runCurrent()
+        assertEquals(1, vault.prepareUnlockCalls)
+
+        vault.held?.complete(Unit)
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.showBiometricPrompt)
+        viewModel.requestBiometricAuthentication()
+        advanceUntilIdle()
+
+        assertEquals(1, vault.prepareUnlockCalls)
+    }
+
+    @Test
+    fun `the call's pad has no fingerprint while the phone is locked, and offers it once when that lock goes`() = runTest {
+        phone.locked.value = true
+        val viewModel = viewModel(profileWithBiometrics(enabled = true))
+        viewModel.loadUserData(onCallPad = true)
+        advanceUntilIdle()
+        viewModel.requestBiometricAuthentication()
+        advanceUntilIdle()
+        assertFalse(viewModel.uiState.value.offersFingerprint)
+        assertFalse(viewModel.uiState.value.showBiometricPrompt)
+        assertEquals(0, vault.prepareUnlockCalls)
+
+        phone.locked.value = false
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.offersFingerprint)
+        assertTrue(viewModel.uiState.value.showBiometricPrompt)
+
+        phone.locked.value = true
+        advanceUntilIdle()
+        assertFalse(viewModel.uiState.value.offersFingerprint)
+        assertFalse(viewModel.uiState.value.showBiometricPrompt)
+
+        phone.locked.value = false
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.offersFingerprint)
+        assertFalse(viewModel.uiState.value.showBiometricPrompt)
+        assertEquals(1, vault.prepareUnlockCalls)
+    }
+
+    @Test
+    fun `a pad that has gone no longer follows the phone's lock`() = runTest {
+        phone.locked.value = true
+        val viewModel = viewModel(profileWithBiometrics(enabled = true))
+        viewModel.loadUserData(onCallPad = true)
+        advanceUntilIdle()
+
+        viewModel.forgetTypedPin()
+        phone.locked.value = false
+        advanceUntilIdle()
+
+        assertFalse(viewModel.uiState.value.showBiometricPrompt)
+        assertEquals(0, phone.locked.subscriptionCount.value)
+    }
+
+    @Test
+    fun `a fingerprint that passes on the call's pad as the phone is locked opens nothing`() = runTest {
+        manager.setSetupCompletedState(true)
+        val viewModel = viewModel(profileWithBiometrics(enabled = true))
+        viewModel.loadUserData(onCallPad = true)
+        advanceUntilIdle()
+
+        phone.locked.value = true
+        viewModel.onBiometricSuccess(vault.cipher)
+        advanceUntilIdle()
+
+        assertFalse(viewModel.uiState.value.loginSuccess)
+        assertFalse(manager.isAuthenticated.value)
+        assertTrue(keyGate.isCleared)
     }
 
     @Test
@@ -1269,7 +1379,18 @@ class LogInViewModelTest {
         scheduleBiometricRekey = ScheduleBiometricRekeyUseCase(vault),
         setBiometricsEnabled = setBiometricsEnabled,
         repairSetupFlag = repairSetupFlag,
+        deviceLockState = phone,
     ).also { it.globalErrorHandler = errorHandler }
+
+    private class FakePhoneLock : DeviceLockState {
+        val locked = MutableStateFlow(false)
+
+        override fun hasSecureLockScreen() = true
+
+        override fun isKeyguardLocked() = locked.value
+
+        override fun keyguardLocked(): Flow<Boolean> = locked
+    }
 
     /**
      * A [BiometricVault] with a switch for each answer. A good unlock loads the keys into the gate,
@@ -1305,6 +1426,7 @@ class LogInViewModelTest {
 
         override suspend fun prepareUnlock(): BiometricVault.UnlockCipher {
             prepareUnlockCalls++
+            held?.await()
             return prepared ?: BiometricVault.UnlockCipher.Ready(cipher)
         }
 

@@ -21,12 +21,14 @@ import com.nyx.nyxchat.domain.auth.usecase.UnlockWithBiometricUseCase
 import com.nyx.nyxchat.domain.auth.usecase.ValidatePinUseCase
 import com.nyx.nyxchat.domain.backup.RecoverInterruptedRestoreUseCase
 import com.nyx.nyxchat.domain.onboarding.usecase.RepairSetupFlagUseCase
+import com.nyx.nyxchat.domain.security.DeviceLockState
 import com.nyx.nyxchat.domain.security.usecase.SetBiometricsEnabledUseCase
 import com.nyx.nyxchat.domain.user.usecase.GetLockScreenProfileUseCase
 import com.nyx.nyxchat.ui.base.BaseViewModel
 import com.nyx.nyxchat.ui.base.isCancellation
 import com.nyx.nyxchat.ui.notification.AppLanguageStrings
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -66,7 +68,10 @@ data class LogInUiState(
     val chatsUnreadable: Boolean = false,
     /** The database with the chats is damaged, found at this PIN or in the session it opened. */
     val chatsDamaged: Boolean = false,
-    /** Biometrics are on and the vault has a block for them, so a pad with no fingerprint page of its own shows the key. */
+    /**
+     * Biometrics are on and the vault has a block for them, so a pad with no fingerprint page of its own shows the key. On the call's
+     * pad only while the phone's own lock is off.
+     */
     val offersFingerprint: Boolean = false,
 )
 
@@ -92,6 +97,7 @@ constructor(
     private val scheduleBiometricRekey: ScheduleBiometricRekeyUseCase,
     private val setBiometricsEnabled: SetBiometricsEnabledUseCase,
     private val repairSetupFlag: RepairSetupFlagUseCase,
+    private val deviceLockState: DeviceLockState,
 ) : BaseViewModel() {
     private val _uiState = MutableStateFlow(LogInUiState())
     val uiState: StateFlow<LogInUiState> = _uiState.asStateFlow()
@@ -129,8 +135,17 @@ constructor(
     // The PIN login that follows raises one enrolment prompt, exactly once.
     private var biometricEnrolDue = false
 
-    // Whether this pad may raise that prompt. The call's does not: the caller waits, and the login screen offers it at its next PIN
-    private var enrols = true
+    // The pad over a call. It raises no enrolment prompt, since the caller waits and the login screen offers it at its next PIN. It can
+    // stand over the phone's own lock, where one touch must not open Nyx, so it has the fingerprint only while that lock is off
+    private var onCallPad = false
+    private var lockWatch: Job? = null
+
+    private var isPreparingPrompt = false
+
+    /** A second prompt beside the first would take both down. */
+    private val isPromptUnderWay: Boolean get() = isPreparingPrompt || _uiState.value.showBiometricPrompt
+
+    private val isFingerprintBarred: Boolean get() = onCallPad && deviceLockState.isKeyguardLocked()
 
     private var isCountdownRunning = false
 
@@ -240,7 +255,7 @@ constructor(
             if (biometricWaitsOnLockout && !_uiState.value.isLockedOut) {
                 biometricWaitsOnLockout = false
                 biometricPromptOffered = true
-                launchWithErrorHandling(showGlobalBanner = false) { preparePrompt(promptNow = false) }
+                launchWithErrorHandling(showGlobalBanner = false) { offerPrompt(promptNow = false) }
             }
         }
     }
@@ -249,10 +264,10 @@ constructor(
      * Loads whether biometrics unlock the app, which picks the layout. Only the lock screen's
      * profile is read: the display name and avatar are in the database, which the PIN opens, so
      * the greeting has no name. A failure shows the PIN pad, which works without any of it, so it
-     * raises no banner. A pad with [enrols] off goes on without the enrolment prompt.
+     * raises no banner. [onCallPad] is the pad over a call: no enrolment, and no fingerprint over the phone's lock.
      */
-    fun loadUserData(enrols: Boolean = true) {
-        this.enrols = enrols
+    fun loadUserData(onCallPad: Boolean = false) {
+        this.onCallPad = onCallPad
         launchWithErrorHandling(showGlobalBanner = false) {
             try {
                 when (val result = getLockScreenProfileUseCase()) {
@@ -262,11 +277,13 @@ constructor(
                         _uiState.value =
                             _uiState.value.copy(
                                 // The spinner stays while the biometric cipher is prepared, so the PIN pad does not flash
-                                isLoading = profile.biometricsEnabled,
+                                isLoading = profile.biometricsEnabled && !onCallPad,
                                 biometricsEnabled = profile.biometricsEnabled,
                                 showPinInput = true,
                             )
-                        if (profile.biometricsEnabled) {
+                        if (profile.biometricsEnabled && onCallPad) {
+                            followPhoneLock()
+                        } else if (profile.biometricsEnabled) {
                             try {
                                 prepareBiometricLogin(pinShown)
                             } finally {
@@ -315,6 +332,7 @@ constructor(
             biometricEnrolDue = true
             return
         }
+        if (isFingerprintBarred) return withdrawFingerprint()
         _uiState.value = _uiState.value.copy(offersFingerprint = true)
         if (biometricPromptOffered) {
             _uiState.value = _uiState.value.copy(showPinInput = pinShown)
@@ -323,13 +341,49 @@ constructor(
         biometricPromptOffered = true
         val pinFirst = pinBeforeBiometric.isDue()
         _uiState.value = _uiState.value.copy(pinFirst = pinFirst)
-        if (pinFirst) return
+        if (pinFirst || isPromptUnderWay) return
         // The notice about damaged chats is read first; the fingerprint button opens the prompt
-        preparePrompt(promptNow = !_uiState.value.chatsDamaged)
+        offerPrompt(promptNow = !_uiState.value.chatsDamaged)
     }
 
-    /** Prepares a decrypt cipher and shows the fingerprint screen, with the prompt when [promptNow]. */
-    private suspend fun preparePrompt(promptNow: Boolean) {
+    /** The call pad's fingerprint comes and goes with the phone's own lock, until the pad goes. */
+    private fun followPhoneLock() {
+        lockWatch?.cancel()
+        lockWatch = viewModelScope.launch {
+            deviceLockState.keyguardLocked().collect { locked ->
+                try {
+                    if (locked) withdrawFingerprint() else prepareBiometricLogin(pinShown = true)
+                } catch (e: Exception) {
+                    if (e.isCancellation) throw e
+                    handleError(e, showGlobalBanner = false)
+                }
+            }
+        }
+    }
+
+    private fun withdrawFingerprint() {
+        _uiState.value =
+            _uiState.value.copy(
+                offersFingerprint = false,
+                showPinInput = true,
+                showBiometricPrompt = false,
+                biometricCipher = null,
+                biometricRetry = false,
+            )
+    }
+
+    private suspend fun offerPrompt(promptNow: Boolean, tapped: Boolean = false) {
+        isPreparingPrompt = true
+        try {
+            preparePrompt(promptNow, tapped)
+        } finally {
+            isPreparingPrompt = false
+        }
+    }
+
+    /** Prepares a decrypt cipher and shows the fingerprint screen, with the prompt when [promptNow]. [tapped] is the fingerprint button. */
+    private suspend fun preparePrompt(promptNow: Boolean, tapped: Boolean) {
+        if (isFingerprintBarred) return withdrawFingerprint()
         if (_uiState.value.isLockedOut) {
             // The PIN lockout covers the fingerprint too; the offer is not spent
             biometricWaitsOnLockout = true
@@ -337,7 +391,10 @@ constructor(
             _uiState.value = _uiState.value.copy(showPinInput = true)
             return
         }
-        when (val prepared = prepareBiometricUnlock()) {
+        val prepared = prepareBiometricUnlock()
+        // The phone can lock while the cipher is made
+        if (isFingerprintBarred) return withdrawFingerprint()
+        when (prepared) {
             is BiometricVault.UnlockCipher.Ready ->
                 _uiState.value = _uiState.value.copy(
                     showPinInput = false,
@@ -345,7 +402,15 @@ constructor(
                     biometricCipher = prepared.cipher,
                 )
             BiometricVault.UnlockCipher.Invalidated -> onBiometricInvalidated()
-            BiometricVault.UnlockCipher.Unavailable -> _uiState.value = _uiState.value.copy(showPinInput = true)
+            BiometricVault.UnlockCipher.Unavailable -> {
+                // A refusal that can pass does not spend the one prompt raised by itself
+                biometricPromptOffered = false
+                _uiState.value = _uiState.value.copy(showPinInput = true)
+                if (tapped) {
+                    _uiState.value =
+                        _uiState.value.copy(showError = true, errorMessage = strings.getString(R.string.login_unlock_phone_first))
+                }
+            }
         }
     }
 
@@ -415,6 +480,7 @@ constructor(
     /** The digits and a PIN on hold leave memory: the pad is gone for good, which this view model may outlive. */
     fun forgetTypedPin() {
         padsGone++
+        lockWatch?.cancel()
         pinOnHold = null
         typedPin = ""
     }
@@ -450,7 +516,7 @@ constructor(
                 if (_uiState.value.pinFirst) pinBeforeBiometric.onUnlocked()
 
                 // The keys are in the gate: a biometric block is wrapped before HOME shows
-                if (biometricEnrolDue && enrols) startBiometricEnrol() else finishLogin()
+                if (biometricEnrolDue && !onCallPad) startBiometricEnrol() else finishLogin()
             }
             is ValidatePinUseCase.Result.InvalidPin -> {
                 val attemptInfo = getPinAttemptInfoUseCase().first()
@@ -564,8 +630,10 @@ constructor(
 
     /** The fingerprint button: a prompt needs a fresh cipher, since one serves a single prompt. */
     fun requestBiometricAuthentication() {
-        if (isValidating) return
-        launchWithErrorHandling { preparePrompt(promptNow = true) }
+        if (isValidating || isPromptUnderWay) return
+        // Set before the launch, so that a second tap in the same frame is turned away too
+        isPreparingPrompt = true
+        launchWithErrorHandling { offerPrompt(promptNow = true, tapped = true) }
     }
 
     /**
@@ -582,7 +650,7 @@ constructor(
             }
             isBiometricUnlocking = true
             try {
-                unlockWithFingerprint(cipher) { pad == padsGone }
+                unlockWithFingerprint(cipher) { pad == padsGone && !isFingerprintBarred }
             } catch (e: ChatsRefusedException) {
                 showChatsRefused(e)
             } finally {
@@ -641,7 +709,7 @@ constructor(
         }
         biometricRetried = true
         _uiState.value = _uiState.value.copy(biometricRetry = true)
-        preparePrompt(promptNow = true)
+        offerPrompt(promptNow = true)
     }
 
     /** The PIN pad with a notice, so a failed fingerprint login is never silent. Biometrics and the block stay. */

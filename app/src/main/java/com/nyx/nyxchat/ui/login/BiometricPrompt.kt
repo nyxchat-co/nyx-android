@@ -21,7 +21,8 @@ internal fun showBiometricPrompt(
     onSucceeded: (Cipher?) -> Unit,
     onEnded: () -> Unit,
 ): (() -> Unit)? {
-    val activity = context as? FragmentActivity ?: return null
+    // A window that has saved its state takes no prompt: the library drops the request and calls nobody back
+    val activity = (context as? FragmentActivity)?.takeUnless { it.supportFragmentManager.isStateSaved } ?: return null
     val biometricManager = BiometricManager.from(activity)
 
     when (biometricManager.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG)) {
