@@ -131,7 +131,7 @@ class RatchetSessionsImpl internal constructor(
                 flushing {
                     if (mailboxes.holds(ready.ourDid)) return@flushing
                     later.after(ready.ourDid, ready.peerDid, serve(ratchet, ready.ourDid, ready.peerDid))
-                    directory.parkSpare(ready.ourDid, ready.peerDid) { ratchet.mintBundle(ready.ourDid) }
+                    if (!ratchet.isHeld(ready.ourDid, ready.peerDid)) directory.parkSpare(ready.ourDid, ready.peerDid) { ratchet.mintBundle(ready.ourDid) }
                     onSessionReady(ready.ourDid to ready.peerDid)
                 }
             }
@@ -146,7 +146,7 @@ class RatchetSessionsImpl internal constructor(
                 withContext(MailboxReach(mailboxes.wireDidOf(ready.ourDid))) {
                     // No timer writes a held mailbox: a resend put off stays owed until its link is next up
                     if (mailboxes.goesNow(ready.ourDid)) serve(ratchet, ready.ourDid, ready.peerDid)
-                    directory.parkSpare(ready.ourDid, ready.peerDid) { ratchet.mintBundle(ready.ourDid) }
+                    if (!ratchet.isHeld(ready.ourDid, ready.peerDid)) directory.parkSpare(ready.ourDid, ready.peerDid) { ratchet.mintBundle(ready.ourDid) }
                     onSessionReady(ready.ourDid to ready.peerDid)
                 }
             }
@@ -212,7 +212,7 @@ class RatchetSessionsImpl internal constructor(
             }
             // A session made while nothing collected [RatchetService.sessionReady] still parks its spare
             for (peer in directory.allPeers()) {
-                if (ratchet.hasSession(peer.ourDid, peer.peerDid)) directory.parkSpare(peer.ourDid, peer.peerDid) { ratchet.mintBundle(peer.ourDid) }
+                if (ratchet.hasSession(peer.ourDid, peer.peerDid) && !ratchet.isHeld(peer.ourDid, peer.peerDid)) directory.parkSpare(peer.ourDid, peer.peerDid) { ratchet.mintBundle(peer.ourDid) }
             }
             val served = pairs.filterNot { mailboxes.holds(it.first) }
             for ((ourDid, peerDid) in served) {
@@ -270,6 +270,8 @@ class RatchetSessionsImpl internal constructor(
      * a whistle account both do.
      */
     private suspend fun serve(ratchet: RatchetService, ourDid: String, peerDid: String, due: Boolean = false): Long = serving.withLock {
+        // Served once it is released, which announces it
+        if (ratchet.isHeld(ourDid, peerDid)) return@withLock 0L
         val owed = ratchet.owedOf(ourDid, peerDid)
         if (owed?.hello == true && initSender.get().sendHello(ourDid, peerDid)) ratchet.helloDone(ourDid, peerDid)
         messages.get().flushAwaitingSession(ourDid, peerDid)

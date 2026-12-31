@@ -202,6 +202,8 @@ internal suspend fun MessageRepositoryImpl.foldDirect(conversationId: String, ke
         if (moved > 0) {
             conversationDao.addMovedMessageActivity(keptId, entity.unreadCount, entity.timestamp)
         }
+        conversationDao.moveNickname(conversationId, keptId)
+        conversationDao.movePicture(conversationId, keptId)
         contactDao.deleteContactById(conversationId)
         conversationDao.deleteConversationById(conversationId)
         ConversationMapper.toDomainModel(entity).participants.firstOrNull { it.isCurrentUser }?.userId.orEmpty()

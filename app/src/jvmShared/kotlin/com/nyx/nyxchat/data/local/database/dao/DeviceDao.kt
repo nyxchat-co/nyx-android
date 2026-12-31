@@ -26,6 +26,10 @@ abstract class DeviceDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     abstract suspend fun putList(list: DeviceListEntity)
 
+    /** Every live device DID and every list tag: a new value means the devices of some account changed. */
+    @Query("SELECT device_did FROM devices WHERE retired_at IS NULL UNION ALL SELECT tag FROM device_lists")
+    abstract fun observeListState(): kotlinx.coroutines.flow.Flow<List<String>>
+
     @Query("SELECT * FROM devices WHERE device_did = :deviceDid")
     abstract suspend fun getDevice(deviceDid: String): DeviceEntity?
 

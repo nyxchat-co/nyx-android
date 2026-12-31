@@ -14,11 +14,13 @@ import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
+import androidx.sqlite.execSQL
 import com.nyx.nyxchat.R
 import com.nyx.nyxchat.data.attachments.decode.DecodeSelfCheck
 import com.nyx.nyxchat.data.attachments.media.FfmpegTool
 import com.nyx.nyxchat.data.attachments.media.Mp4VoiceReader
 import com.nyx.nyxchat.domain.attachment.model.VideoSupport
+import com.nyx.nyxchat.data.local.driver.EncryptedSQLiteDriver
 import com.nyx.nyxchat.data.call.rust.NYX_WINDOW_TITLE
 import com.nyx.nyxchat.desktop.di.DaggerDesktopComponent
 import com.nyx.nyxchat.desktop.di.StorageModule
@@ -28,6 +30,7 @@ import com.nyx.nyxchat.desktop.media.DesktopVoice
 import com.nyx.nyxchat.desktop.security.DesktopAppDirs
 import com.nyx.nyxchat.desktop.security.InstanceLock
 import com.nyx.nyxchat.desktop.shell.HANDOVER_FLAG
+import com.nyx.nyxchat.desktop.shell.HeapTrim
 import com.nyx.nyxchat.desktop.shell.LockWatcher
 import com.nyx.nyxchat.desktop.shell.handleShortcut
 import com.nyx.nyxchat.desktop.shell.ShortcutMenuBar
@@ -37,12 +40,15 @@ import com.nyx.nyxchat.desktop.window.ScreenShareStopWindow
 import com.nyx.nyxchat.utils.logging.Logger
 import com.nyx.nyxchat.desktop.shell.WindowClose
 import com.nyx.nyxchat.resources.AndroidResources
+import java.awt.AWTError
 import java.awt.Desktop
+import java.awt.Toolkit
 import java.awt.desktop.AppReopenedListener
 import java.awt.event.WindowAdapter
 import java.awt.event.WindowEvent
 import java.io.File
 import java.nio.file.Files
+import java.security.SecureRandom
 import javax.imageio.ImageIO
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -62,14 +68,18 @@ private const val UNBOUND_NOTICE_MARKER = "vault-unbound-notice-shown"
 private const val TAG = "Desktop"
 
 /**
- * Runs every start-up check of the packaged app and writes the outcome to [result]; the exit code is 0 when all held. The
- * checks end with the decoders of a contact's bytes: a picture through the decode child, and the voice note of an Android
- * phone through the voice decoder of this system, the child on macOS and Windows and the isolated FFmpeg on Linux.
+ * Runs every start-up check of the packaged app and writes the outcome to [result]; the exit code is 0 when all held. An
+ * encrypted database is opened with the packaged library, and on Windows the screen reader bridge is loaded. The checks end with
+ * the decoders of a contact's bytes: a picture through the decode child, and the voice note of an Android phone through the voice
+ * decoder of this system, the child on macOS and Windows and the isolated FFmpeg on Linux.
  */
 private fun selfCheck(result: File): Int {
     val work = Files.createTempDirectory("nyx-self-check").toFile()
     try {
         verifyInstall()
+        val key = ByteArray(32).also(SecureRandom()::nextBytes)
+        EncryptedSQLiteDriver(key).use { driver -> driver.open(File(work, "check.db").path).use { it.execSQL("CREATE TABLE t(v)") } }
+        loadScreenReaderBridge()?.let { failure -> error("The screen reader bridge did not load: ${failure.javaClass.simpleName} ${failure.message}") }
         val ffmpeg = FfmpegTool.bundled()
         check(ffmpeg != null || !System.getProperty("os.name").startsWith("Linux")) { "This Linux app holds no FFmpeg" }
         ffmpeg?.verify()
@@ -83,8 +93,27 @@ private fun selfCheck(result: File): Int {
     } catch (e: Exception) {
         result.writeText("failed ${e.message}\n")
         return 1
+    } catch (e: LinkageError) {
+        result.writeText("failed ${e.message}\n")
+        return 1
     } finally {
         work.deleteRecursively()
+    }
+}
+
+/**
+ * On Windows the launcher names the Java Access Bridge, and AWT fails its first caller when the bridge cannot load. AWT keeps the
+ * toolkit it had made by then, so taking that failure here lets the app run on without a screen reader.
+ */
+private fun loadScreenReaderBridge(): Error? {
+    if (!System.getProperty("os.name").startsWith("Windows")) return null
+    return try {
+        Toolkit.getDefaultToolkit()
+        null
+    } catch (e: AWTError) {
+        e
+    } catch (e: LinkageError) {
+        e
     }
 }
 
@@ -100,6 +129,7 @@ fun main(args: Array<String>) {
     ImageIO.setUseCache(false)
     Thread.setDefaultUncaughtExceptionHandler { _, e -> Logger.e(TAG, "A thread ended on ${e.javaClass.simpleName}") }
     verifyInstall()
+    loadScreenReaderBridge()?.let { Logger.w(TAG, "No screen reader bridge: ${it.javaClass.simpleName}") }
     val dirs = DesktopAppDirs.system().apply { create() }
     val instance = InstanceLock.acquire(dirs, waitMillis = if (HANDOVER_FLAG in args) HANDOVER_WAIT_MS else 0) ?: return
     val secrets = systemDeviceSecretStore(dirs)
@@ -116,19 +146,22 @@ fun main(args: Array<String>) {
     component.network.start()
     Thread({ VideoSupport.set(component.video.support()) }, "video-support").apply { isDaemon = true }.start()
     component.chatTimers.start()
+    component.desktopUpdates.start()
     val session = SystemSession.of(System.getProperty("os.name"))
+    val holdsSession = {
+        component.calls.state.value.holdsSession ||
+            component.groupCalls.state.value.isEngaged ||
+            component.joinProgress.step.value.underway ||
+            component.voiceRecorder.state.value.holdsSession ||
+            component.voicePlayback.isPlaying ||
+            component.fetchHistory.underway
+    }
+    val heapTrim = HeapTrim(component.windowFocus.changes, holdsSession)
     val watcher = LockWatcher(
         idle = session.idle,
         systemLocked = session.locked,
         sessionOpen = { component.keyGate.isOpen },
-        holdsSession = {
-            component.calls.state.value.holdsSession ||
-                component.groupCalls.state.value.isEngaged ||
-                component.joinProgress.step.value.underway ||
-                component.voiceRecorder.state.value.holdsSession ||
-                component.voicePlayback.isPlaying ||
-                component.fetchHistory.underway
-        },
+        holdsSession = holdsSession,
         idleLimitMs = { component.userPreferences.getAppLockTimeoutMs(component.userPreferences.appLockTimeoutDefaultMs) },
         wallClock = System::currentTimeMillis,
         monotonicClock = { System.nanoTime() / 1_000_000 },
@@ -202,6 +235,9 @@ fun main(args: Array<String>) {
         }
         LaunchedEffect(Unit) {
             withContext(Dispatchers.Default) { watcher.run() }
+        }
+        LaunchedEffect(Unit) {
+            withContext(Dispatchers.Default) { heapTrim.run() }
         }
         val locale by component.languages.locale.collectAsState()
         val windowHidden by component.screenShare.hidden.collectAsState()

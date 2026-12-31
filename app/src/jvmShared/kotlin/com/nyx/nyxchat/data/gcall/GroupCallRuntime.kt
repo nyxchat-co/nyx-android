@@ -38,6 +38,7 @@ import com.nyx.nyxchat.domain.gcall.GroupCallPairCipher
 import com.nyx.nyxchat.domain.gcall.GroupCallPeek
 import com.nyx.nyxchat.domain.gcall.GroupCallPhase
 import com.nyx.nyxchat.domain.gcall.GroupCallRepository
+import com.nyx.nyxchat.domain.gcall.GroupCallSeats
 import com.nyx.nyxchat.domain.gcall.GroupCallSightings
 import com.nyx.nyxchat.domain.gcall.GroupCallStart
 import com.nyx.nyxchat.domain.gcall.GroupCallState
@@ -65,6 +66,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.map
@@ -107,6 +109,7 @@ class GroupCallRuntime @Inject constructor(
     private val auth: dagger.Lazy<AuthenticationStateManager>,
     private val rings: dagger.Lazy<GroupRingSender>,
     private val session: dagger.Lazy<SessionUsableCheck>,
+    private val seats: dagger.Lazy<GroupCallSeats>,
     control: MediatorControlClient,
     @ApplicationScope private val scope: CoroutineScope,
 ) : GroupCallController {
@@ -117,8 +120,18 @@ class GroupCallRuntime @Inject constructor(
         .map { it?.lists(MediatorFeature.GCALL) == true }
         .stateIn(scope, SharingStarted.Eagerly, false)
 
-    /** @property confirmed the person confirmed the IP sheet for this very call */
-    private class Live(val call: GroupCall, val secret: ByteArray, val ourDid: String, val confirmed: Boolean) {
+    private class Heard {
+        var muted: Boolean? = null
+        var camera: Boolean? = null
+        var sharing = false
+    }
+
+    /**
+     * @property root our DID in the group
+     * @property seat the DID we sit under in the room: [root] on the main device, this device's own DID on a linked one
+     * @property confirmed the person confirmed the IP sheet for this very call
+     */
+    private class Live(val call: GroupCall, val secret: ByteArray, val root: String, val seat: String, val confirmed: Boolean) {
         var pid: String? = null
 
         /** Our pseudonyms of earlier seats, which the SFU can keep in the room until it notices that they are gone. */
@@ -133,6 +146,20 @@ class GroupCallRuntime @Inject constructor(
         /** The members but us, by their group DID. */
         @Volatile
         var roster: Map<String, RosterEntry> = emptyMap()
+
+        /** The seats those members may take, seat DID to root. */
+        @Volatile
+        var seats: Map<String, String> = emptyMap()
+
+        /** The seats our own account may take besides ours. */
+        @Volatile
+        var siblings: Set<String> = emptySet()
+
+        /** What each participant last said of its microphone, camera and screen, for a seat that is shown only later or again. */
+        val heard = HashMap<String, Heard>()
+
+        /** The participants that are seats of our own account, ours of an earlier run included: never keyed, never shown. */
+        val own = LinkedHashSet<String>()
 
         /** The call holds its room's route, given back once when it ends. */
         var holdsRoom = false
@@ -151,8 +178,8 @@ class GroupCallRuntime @Inject constructor(
         /** The participants whose pseudonym belongs to no one on the roster yet, with whether they were there before us. */
         val unmapped = LinkedHashMap<String, Boolean>()
 
-        /** The member each pid's key proved, kept for a key that arrives before its sender is present. */
-        val keyed = HashMap<String, String>()
+        /** The member and the seat each pid's key proved, kept for a key that arrives before its sender is present. */
+        val keyed = HashMap<String, Pair<String, String>>()
     }
 
     private val systemHooks = GroupCallHooks(hangUp = ::hangUp, held = ::setHeld)
@@ -186,7 +213,11 @@ class GroupCallRuntime @Inject constructor(
     private var sendJob: Job? = null
 
     /** A packet for [to]: [message] seals it outside the key lock, and a null from it, or no [message], sends a cover. */
-    private class Outgoing(val keys: GroupCallKeys, val to: String, val message: (suspend () -> ByteArray?)?)
+    private class Outgoing(val keys: GroupCallKeys, val to: String, val message: (suspend () -> ByteArray?)?, val onSealed: () -> Unit = {})
+
+    /** The cipher of the last call, which may hold sessions it has not announced. */
+    @Volatile
+    private var pairCipher: GroupCallPairCipher? = null
 
     private val screenShares = GroupScreenShares(
         scope,
@@ -262,8 +293,8 @@ class GroupCallRuntime @Inject constructor(
     override fun stopPeeking(call: GroupCall) = gate.release(call)
 
     override suspend fun needsWarning(groupId: String): Boolean {
-        val ourDid = groups.get().getOurGroupDid(groupId)
-        return routeStore.isTor || (ourDid != null && mailboxes.get().owns(ourDid))
+        val seat = groups.get().getOurGroupDid(groupId)?.let { seats.get().ours(it) ?: it }
+        return routeStore.isTor || (seat != null && mailboxes.get().mustStayOffMain(seat))
     }
 
     override suspend fun canCall(groupId: String): Boolean = groups.get().getOurGroupDid(groupId) != null && groups.get().getOtherMemberDids(groupId).isNotEmpty()
@@ -271,16 +302,18 @@ class GroupCallRuntime @Inject constructor(
     override suspend fun start(groupId: String, video: Boolean, warned: Boolean): GroupCallFailure? = start(groupId, video, warned, replaces = null)
 
     private suspend fun start(groupId: String, video: Boolean, warned: Boolean, replaces: String?): GroupCallFailure? = lock.withLock {
+        if (!worksHere()) return GroupCallFailure.MAIN_DEVICE_ONLY
         refusal(replaces)?.let { return it }
         val ourDid = groups.get().getOurGroupDid(groupId)
         if (ourDid == null || groups.get().getOtherMemberDids(groupId).isEmpty()) return GroupCallFailure.UNAVAILABLE
+        val seat = seats.get().ours(ourDid) ?: return GroupCallFailure.UNAVAILABLE
         if (needsWarning(groupId) && !warned) return GroupCallFailure.NOT_CONFIRMED
         val secret = GroupCallSecrets.newSecret()
         val start = GroupCallStart(groupId, UUID.randomUUID().toString(), secret, if (video) GroupCallMedia.VIDEO else GroupCallMedia.AUDIO)
         val before = calls.observeFor(groupId).firstOrNull().orEmpty().map { it.callId }
         val record = GroupCall(start.callId, groupId, ourDid, start.media, GroupCallStatus.LIVE, secret, now(), now(), null, ownStart = true, joinedAtMs = null)
-        val next = Live(record, secret, ourDid, warned)
-        begin(next, GroupCallEvent.Start(start, ourDid, rosterOf(next), replaces), goesOn = replaces != null).also { if (it == null) watch(next, before) }
+        val next = Live(record, secret, ourDid, seat, warned)
+        begin(next, GroupCallEvent.Start(start, seat, rosterOf(next), replaces), goesOn = replaces != null).also { if (it == null) watch(next, before) }
     }
 
     override suspend fun join(join: GroupCallJoin, warned: Boolean): GroupCallFailure? = join(join, warned, replaces = null)
@@ -290,14 +323,14 @@ class GroupCallRuntime @Inject constructor(
         refusal(replaces)?.let { return it }
         val call = calls.get(join.callId)?.takeIf { it.status == GroupCallStatus.LIVE && it.secret != null } ?: return GroupCallFailure.GONE
         val ourDid = groups.get().getOurGroupDid(call.groupId) ?: return GroupCallFailure.UNAVAILABLE
+        val seat = seats.get().ours(ourDid) ?: return GroupCallFailure.NOT_READY
         if (needsWarning(call.groupId) && !warned) return GroupCallFailure.NOT_CONFIRMED
-        val next = Live(call, call.secret!!, ourDid, warned)
-        begin(next, GroupCallEvent.Join(call, ourDid, rosterOf(next), join.origin, join.video, replaces), goesOn)
+        val next = Live(call, call.secret!!, ourDid, seat, warned)
+        begin(next, GroupCallEvent.Join(call, seat, rosterOf(next), join.origin, join.video, replaces), goesOn)
     }
 
     /** What stands in the way of any group call on this device now, or null; the call [replaces], whose room is left already, does not. */
-    private suspend fun refusal(replaces: String?): GroupCallFailure? = when {
-        !worksHere() -> GroupCallFailure.MAIN_DEVICE_ONLY
+    private fun refusal(replaces: String?): GroupCallFailure? = when {
         manager.state.value.let { it.isEngaged && it.callId != replaces } || engagement.oneToOneEngaged -> GroupCallFailure.BUSY
         else -> null
     }
@@ -305,6 +338,8 @@ class GroupCallRuntime @Inject constructor(
     private suspend fun begin(next: Live, event: GroupCallEvent, goesOn: Boolean): GroupCallFailure? {
         // The last call's Disconnect may still be on its way: its room closes before this one opens
         live?.let { disconnect(it) }
+        // A pair of an earlier call that still waits to be released waits for this one as well
+        pairCipher?.keepHeld()
         // Read here, where every way in passes: a lock can come while the person is asked, and a close it holds back keeps the keys open
         if (!goesOn && !session.get().checkSessionUsable()) return GroupCallFailure.UNAVAILABLE
         live = next
@@ -458,7 +493,10 @@ class GroupCallRuntime @Inject constructor(
                 scope.launch {
                     ending?.join()
                     // Another call may have begun, which holds the session until its own end
-                    if (!manager.state.value.isEngaged) engagement.groupFinished()
+                    if (manager.state.value.isEngaged) return@launch
+                    // Only from now, and after a wait of its own, may what is owed to a pair that met in the room leave
+                    pairCipher?.let { scope.launch { it.releaseHeld() } }
+                    engagement.groupFinished()
                 }
             }
             GroupCallEffect.Rekey -> live?.let { resend(it) }
@@ -485,7 +523,7 @@ class GroupCallRuntime @Inject constructor(
     }
 
     private suspend fun requestJoin(effect: GroupCallEffect.RequestJoin, current: Live) {
-        val pid = GroupCallSecrets.newPid(current.secret, current.ourDid)
+        val pid = GroupCallSecrets.newPid(current.secret, current.seat)
         current.pid?.let(current.leftPids::add)
         current.pid = pid
         val room = GroupCallSecrets.room(current.secret)
@@ -506,13 +544,16 @@ class GroupCallRuntime @Inject constructor(
     private suspend fun connect(current: Live) {
         val grant = current.grant ?: return
         val pid = current.pid ?: return
-        val roster = { current.roster.keys }
-        val keys = GroupCallKeys(current.secret, current.ourDid, current.call.callId, pid, roster, cipher.get(), media.frameKeys)
+        val pairs = cipher.get().also { pairCipher = it }
+        val keys = GroupCallKeys(current.secret, current.seat, current.call.callId, pid, { current.seats }, pairs, media.frameKeys, ourRoot = current.root)
         current.keys = keys
         current.plan = GroupCallKeyPlan()
         current.present.clear()
         current.unmapped.clear()
+        current.own.clear()
         current.keyed.clear()
+        // A new room says it all again
+        current.heard.clear()
         media.frameKeys.setKey(pid, keys.ownKey)
         val sends = Channel<Outgoing>(Channel.UNLIMITED)
         current.sends = sends
@@ -536,9 +577,14 @@ class GroupCallRuntime @Inject constructor(
 
     private suspend fun rosterOf(current: Live): Map<String, RosterEntry> {
         val members = groups.get().getGroupMembers(current.call.groupId).firstOrRefusal()
-        current.roster = members.filter { it.groupDid != current.ourDid }.associate { it.groupDid to it.entry() }
+        current.roster = members.filter { it.groupDid != current.root }.associate { it.groupDid to it.entry() }
+        current.siblings = seats.get().siblings(current.root, current.seat)
+        current.seats = seatsOf(current, current.roster.keys, current.siblings)
         return current.roster
     }
+
+    /** The members' seats, none of our own among them, whoever's list names one. */
+    private suspend fun seatsOf(current: Live, roots: Set<String>, siblings: Set<String>): Map<String, String> = seats.get().of(roots.toList()) - siblings - current.seat
 
     private fun GroupMember.entry() = RosterEntry(shownName, picture, chatId, firstDid)
 
@@ -559,21 +605,33 @@ class GroupCallRuntime @Inject constructor(
                 DiagLog.event(DiagCode.CALL_SETUP, DiagKey.OUTCOME to DiagGroupJoin.MEDIA, DiagKey.ICE to 0)
             }
             is GroupCallMediaEvent.RemotePresent -> appeared(current, keys, event.pid, event.existing)
-            is GroupCallMediaEvent.RemoteLeft -> departed(current, keys, event.pid)
+            is GroupCallMediaEvent.RemoteLeft -> {
+                current.heard.remove(event.pid)
+                departed(current, keys, event.pid)
+            }
             is GroupCallMediaEvent.Data -> when (val result = keys.receive(event.pid, event.payload)) {
                 is GroupCallKeys.Result.Proven -> {
-                    proved(current, event.pid, result.memberDid)
+                    proved(current, event.pid, result.memberDid, result.seatDid)
                     step(current, keys, GroupCallKeyPlan.Event.KeyReceived(event.pid, result.memberDid, monotonic.elapsedRealtimeMs()))
                 }
                 is GroupCallKeys.Result.Needed -> {
-                    proved(current, event.pid, result.memberDid)
+                    proved(current, event.pid, result.memberDid, result.seatDid)
                     step(current, keys, GroupCallKeyPlan.Event.NeedReceived(event.pid, result.memberDid, monotonic.elapsedRealtimeMs()))
                 }
                 GroupCallKeys.Result.Dropped -> Unit
             }
             is GroupCallMediaEvent.Speakers -> manager.handle(GroupCallEvent.Speakers(event.pids))
-            is GroupCallMediaEvent.RemoteState -> manager.handle(GroupCallEvent.RemoteState(event.pid, event.muted, event.camera))
-            is GroupCallMediaEvent.RemoteScreen -> manager.handle(GroupCallEvent.RemoteScreen(event.pid, event.sharing))
+            is GroupCallMediaEvent.RemoteState -> {
+                current.heard.getOrPut(event.pid, ::Heard).let {
+                    it.muted = event.muted ?: it.muted
+                    it.camera = event.camera ?: it.camera
+                }
+                manager.handle(GroupCallEvent.RemoteState(event.pid, event.muted, event.camera))
+            }
+            is GroupCallMediaEvent.RemoteScreen -> {
+                current.heard.getOrPut(event.pid, ::Heard).sharing = event.sharing
+                manager.handle(GroupCallEvent.RemoteScreen(event.pid, event.sharing))
+            }
             GroupCallMediaEvent.ScreenShareEnded -> manager.handle(GroupCallEvent.ScreenShareEnded)
             is GroupCallMediaEvent.FrameFailure -> if (event.failing) step(current, keys, GroupCallKeyPlan.Event.KeyMissing(event.pid, monotonic.elapsedRealtimeMs()))
         }
@@ -581,6 +639,10 @@ class GroupCallRuntime @Inject constructor(
 
     private fun appeared(current: Live, keys: GroupCallKeys, pid: String, existing: Boolean) {
         keys.arrived(pid)
+        if (ownSeat(current, pid) != null) {
+            appearedOwn(current, keys, pid)
+            return
+        }
         val member = keys.memberOf(pid)
         if (member == null) {
             current.unmapped[pid] = existing
@@ -592,21 +654,36 @@ class GroupCallRuntime @Inject constructor(
         step(current, keys, if (existing) GroupCallKeyPlan.Event.PeerPresent(pid, member, now) else GroupCallKeyPlan.Event.PeerJoined(pid, member, now))
     }
 
+    /** The DID of our own account [pid] was made for, ours included; null for anybody else's. */
+    private fun ownSeat(current: Live, pid: String): String? = GroupCallSecrets.memberOf(current.secret, pid, current.siblings + current.seat)
+
+    /** A seat of our own gets cover only. One under our own DID is what is left of us, and nobody: any other is a device of ours in the call. */
+    private fun appearedOwn(current: Live, keys: GroupCallKeys, pid: String) {
+        current.own.add(pid)
+        if (ownSeat(current, pid) != current.seat) manager.handle(GroupCallEvent.OwnJoined(pid))
+        step(current, keys, GroupCallKeyPlan.Event.Own(pid, monotonic.elapsedRealtimeMs()))
+    }
+
     private fun seen(current: Live, pid: String) {
         current.present.add(pid)
         manager.handle(GroupCallEvent.RemoteJoined(pid))
-        current.keyed[pid]?.let { manager.handle(GroupCallEvent.Proven(pid, it)) }
+        current.heard[pid]?.let {
+            manager.handle(GroupCallEvent.RemoteState(pid, it.muted, it.camera))
+            if (it.sharing) manager.handle(GroupCallEvent.RemoteScreen(pid, sharing = true))
+        }
+        current.keyed[pid]?.let { (member, seat) -> manager.handle(GroupCallEvent.Proven(pid, member, seat)) }
     }
 
-    private fun proved(current: Live, pid: String, memberDid: String) {
-        current.keyed[pid] = memberDid
-        manager.handle(GroupCallEvent.Proven(pid, memberDid))
+    private fun proved(current: Live, pid: String, memberDid: String, seatDid: String) {
+        current.keyed[pid] = memberDid to seatDid
+        manager.handle(GroupCallEvent.Proven(pid, memberDid, seatDid))
     }
 
     private fun departed(current: Live, keys: GroupCallKeys, pid: String) {
         keys.departed(pid)
         current.present.remove(pid)
         current.unmapped.remove(pid)
+        current.own.remove(pid)
         current.keyed.remove(pid)
         manager.handle(GroupCallEvent.RemoteLeft(pid))
         step(current, keys, GroupCallKeyPlan.Event.PeerLeft(pid, monotonic.elapsedRealtimeMs()))
@@ -617,8 +694,11 @@ class GroupCallRuntime @Inject constructor(
         val keys = current.keys ?: return
         current.keysLock.withLock {
             val room = media.participants() - current.leftPids
-            (current.present + current.unmapped.keys).filter { it !in room }.forEach { departed(current, keys, it) }
-            room.filter { it !in current.present && it !in current.unmapped }.forEach { appeared(current, keys, it, existing = false) }
+            (current.present + current.unmapped.keys + current.own).filter { it !in room }.forEach {
+                current.heard.remove(it)
+                departed(current, keys, it)
+            }
+            room.filter { it !in current.present && it !in current.unmapped && it !in current.own }.forEach { appeared(current, keys, it, existing = false) }
             step(current, keys, GroupCallKeyPlan.Event.Resend(monotonic.elapsedRealtimeMs()))
         }
     }
@@ -641,7 +721,7 @@ class GroupCallRuntime @Inject constructor(
                     current.pid?.let { media.frameKeys.setKey(it, keys.ownKey) }
                 }
                 is GroupCallKeyPlan.Effect.DropKey -> media.frameKeys.dropKey(effect.pid)
-                is GroupCallKeyPlan.Effect.SendNeed -> current.sends?.trySend(Outgoing(keys, effect.to) { keys.needOf(effect.to) })
+                is GroupCallKeyPlan.Effect.SendNeed -> current.sends?.trySend(Outgoing(keys, effect.to, { keys.needOf(effect.to) }) { asked(current, keys, effect.to) })
                 is GroupCallKeyPlan.Effect.SendCover -> current.sends?.trySend(Outgoing(keys, effect.to, null))
             }
         }
@@ -651,13 +731,20 @@ class GroupCallRuntime @Inject constructor(
     /** One packet to each of [to] and [covers]: [key] where it can be sealed, else a cover of the same size. */
     private fun deliver(current: Live, keys: GroupCallKeys, to: List<String>, covers: List<String>, key: ByteArray) {
         val sends = current.sends ?: return
-        to.forEach { pid -> sends.trySend(Outgoing(keys, pid) { keys.sealed(pid, key) }) }
+        to.forEach { pid -> sends.trySend(Outgoing(keys, pid, { keys.sealed(pid, key) })) }
         covers.forEach { sends.trySend(Outgoing(keys, it, null)) }
     }
 
     private suspend fun send(outgoing: Outgoing) {
         val packet = guarded("Group call key not sealed", failed = null) { outgoing.message?.invoke() }
         media.sendData(outgoing.to, packet ?: outgoing.keys.cover(outgoing.to))
+        if (packet != null) outgoing.onSealed()
+    }
+
+    /** An app from before device seats drops what a linked device sends, so an ask of ours that stays unanswered is what shows it. */
+    private fun asked(current: Live, keys: GroupCallKeys, pid: String) {
+        if (current.seat == current.root) return
+        keys.mainDeviceOf(pid)?.let { manager.handle(GroupCallEvent.Asked(pid, it)) }
     }
 
     /** The plan's timer: it ticks when something is due, and sleeps until then or until an event changes what is due. */
@@ -678,26 +765,44 @@ class GroupCallRuntime @Inject constructor(
     }
 
     /**
-     * Group membership during the call: a member who was removed or left is dropped from the roster, so its pseudonyms map
-     * to nobody and are refused, and the key is rotated for those who stay. A member added meanwhile maps the pseudonyms that
-     * were looked at before it was on the roster. If we are no longer in the group the call ends here.
+     * Group membership and devices during the call. A member who was removed or left, a device that left its member's list and every
+     * seat of a member whose identity key changed are dropped, so their pseudonyms map to nobody and are refused, and the key is
+     * rotated for those who stay. A member or a device added meanwhile maps the pseudonyms that were looked at before it was known.
+     * If we are no longer in the group the call ends here.
      */
     private fun watchRoster(current: Live, keys: GroupCallKeys) {
         rosterJob?.cancel()
         rosterJob = scope.launch {
-            groups.get().getGroupMembers(current.call.groupId).collect { members ->
-                if (members.none { it.groupDid == current.ourDid }) {
+            var pinned = emptyMap<String, String>()
+            combine(groups.get().getGroupMembers(current.call.groupId), seats.get().changes(current.seat), ::Pair).collect { (members, identities) ->
+                if (members.none { it.groupDid == current.root }) {
                     manager.handle(GroupCallEvent.Removed)
                     return@collect
                 }
                 current.keysLock.withLock {
-                    val next = members.filter { it.groupDid != current.ourDid }.associate { it.groupDid to it.entry() }
-                    val gone = current.roster.keys - next.keys
-                    val pids = keys.pidsOf(gone, current.present)
+                    val next = members.filter { it.groupDid != current.root }.associate { it.groupDid to it.entry() }
+                    val siblings = seats.get().siblings(current.root, current.seat)
+                    val nextSeats = seatsOf(current, next.keys, siblings)
+                    val renewed = pinned.filter { (did, key) -> identities[did]?.let { it != key } == true }.keys
+                    // What a pair forgot is not taken as a new key when it comes back
+                    pinned = pinned + identities
+                    val rekeyed = current.seats.filter { (seat, root) -> seat in renewed || root in renewed }.keys
+                    val pids = keys.pidsOf((current.seats.keys - nextSeats.keys) + rekeyed, current.present)
+                    // Looked at again at once: the member's new phone may be the one in the room, and what the old one holds opens nothing
+                    val back = keys.pidsOf(rekeyed intersect nextSeats.keys, current.present)
                     current.roster = next
+                    current.seats = nextSeats
+                    current.siblings = siblings
                     manager.handle(GroupCallEvent.Roster(next))
                     pids.forEach { departed(current, keys, it) }
+                    back.forEach { appeared(current, keys, it, existing = false) }
+                    current.own.filter { ownSeat(current, it) == null }.forEach { departed(current, keys, it) }
                     current.unmapped.keys.toList().forEach { pid ->
+                        if (ownSeat(current, pid) != null) {
+                            current.unmapped.remove(pid)
+                            appearedOwn(current, keys, pid)
+                            return@forEach
+                        }
                         val member = keys.memberOf(pid) ?: return@forEach
                         current.unmapped.remove(pid)
                         seen(current, pid)

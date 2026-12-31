@@ -89,7 +89,7 @@ class GroupCallHandOverTest {
             groupWindow(
                 mock {
                     on { state } doReturn call
-                    onBlocking { worksHere() } doSuspendableAnswer { awaitCancellation() }
+                    onBlocking { callOf(any()) } doSuspendableAnswer { awaitCancellation() }
                 },
             ).use { assertEquals("$phase", before, it.picture()) }
         }

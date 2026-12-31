@@ -2,6 +2,7 @@ package com.nyx.nyxchat.di
 
 import com.nyx.nyxchat.data.call.GroupCallRingNotifier
 import com.nyx.nyxchat.data.gcall.AndroidInterruptions
+import com.nyx.nyxchat.data.gcall.DeviceGroupCallSeats
 import com.nyx.nyxchat.data.gcall.GroupCallAnnouncerImpl
 import com.nyx.nyxchat.data.gcall.GroupCallGate
 import com.nyx.nyxchat.data.gcall.GroupCallRepositoryImpl
@@ -17,6 +18,7 @@ import com.nyx.nyxchat.domain.gcall.GroupCallMediaPort
 import com.nyx.nyxchat.domain.gcall.GroupCallPairCipher
 import com.nyx.nyxchat.domain.gcall.GroupCallRepository
 import com.nyx.nyxchat.domain.gcall.GroupCallRinger
+import com.nyx.nyxchat.domain.gcall.GroupCallSeats
 import com.nyx.nyxchat.domain.gcall.GroupCallVideo
 import dagger.Binds
 import dagger.Module
@@ -45,6 +47,9 @@ abstract class GroupCallModule {
 
     @Binds
     abstract fun bindGroupCallPairCipher(cipher: RatchetPairCipher): GroupCallPairCipher
+
+    @Binds
+    abstract fun bindGroupCallSeats(impl: DeviceGroupCallSeats): GroupCallSeats
 
     @Binds
     abstract fun bindGroupCallAnnouncer(impl: GroupCallAnnouncerImpl): GroupCallAnnouncer

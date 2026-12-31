@@ -9,6 +9,9 @@ interface PrivacyLevelFollower {
     /** The level in force now. */
     val level: PrivacyLevel
 
-    /** Moves to [target], the level another device of the account is at. */
+    /** Raises to [target], the level another device of the account is at; a lower one changes nothing. */
     suspend fun takeOver(target: PrivacyLevel): PrivacyLevelResult
+
+    /** Queues the level in force for the account's other devices, with no change under way. */
+    suspend fun tellInForce()
 }

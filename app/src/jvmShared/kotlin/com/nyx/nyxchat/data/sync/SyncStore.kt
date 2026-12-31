@@ -27,8 +27,11 @@ interface SyncStore {
     /** Takes [item]'s name over without owing it to a peer, and its level only when it is higher than ours. */
     suspend fun applySettings(item: SyncItem.Settings)
 
-    /** The level the main device told in a `settings` item, under its [rev]. */
-    suspend fun rememberMainLevel(level: String, rev: Long)
+    /** The level the main device told in a `settings` item, under its [rev]: kept, and taken over when it is higher than ours, unless a newer one is held. */
+    suspend fun takeMainLevel(level: String, rev: Long)
+
+    /** Queues the level in force for the linked devices, which are otherwise not told of it. */
+    suspend fun tellLevel()
 
     /** Files [inner], a message the other device sent in [conversationId], as ours through the inbound handler of its type: no unread, no notification, no receipt. False when no handler takes its type. */
     suspend fun storeSent(conversationId: String, inner: JSONObject): Boolean

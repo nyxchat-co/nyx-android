@@ -10,6 +10,7 @@ import livekit.org.webrtc.EglBase
 import livekit.org.webrtc.PeerConnectionFactory
 import livekit.org.webrtc.SoftwareVideoDecoderFactory
 import livekit.org.webrtc.SoftwareVideoEncoderFactory
+import livekit.org.webrtc.SurfaceViewRenderer
 import livekit.org.webrtc.audio.JavaAudioDeviceModule
 import uniffi.navia_core.DiagCode
 import uniffi.navia_core.DiagKey
@@ -68,6 +69,9 @@ class WebRtcRuntime @Inject constructor(
         preload()
         EglBase.create()
     }
+
+    /** Readies [view] to draw with the shared EGL context. */
+    fun prepare(view: SurfaceViewRenderer) = view.init(eglBase.eglBaseContext, null)
 
     /** Whether the audio device module's `AudioRecord` runs. */
     @Volatile

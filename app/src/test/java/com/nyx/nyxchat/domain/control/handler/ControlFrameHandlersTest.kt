@@ -423,6 +423,17 @@ class ControlFrameHandlersTest {
     // the one registered handler
 
     @Test
+    fun `the relay is told whether the frame started a call that is new here`() = runTest {
+        val groupCall: IncomingGroupCallHandler = mock()
+        val staleList: com.nyx.nyxchat.domain.sync.StaleListHandler = mock()
+        whenever(groupCall.handleMessage("{}")).thenReturn(true)
+
+        IncomingControlFrameHandler(mock(), mock(), mock(), mock(), mock(), mock(), mock(), mock(), mock(), mock(), groupCall, mock(), mock(), mock(), staleList).handleMessage("{}")
+
+        verify(staleList).handleMessage("{}", true)
+    }
+
+    @Test
     fun `the control handler should route each frame to its own handler`() = runTest {
         val verification: ContactVerificationRepository = mock()
         whenever(verification.applyContactConfirm(any(), any(), any(), any())).thenReturn(true)
@@ -441,7 +452,7 @@ class ControlFrameHandlersTest {
             IncomingDevicesHandler(sender, mock()),
             IncomingSpareHandler(sender, mock()),
             IncomingSyncHandler(mock()),
-            com.nyx.nyxchat.data.sync.StaleListRelay(mock(), mock(), mock(), sender, mock(), com.nyx.nyxchat.domain.storage.StorageClock { 0L }),
+            com.nyx.nyxchat.data.sync.StaleListRelay(mock(), mock(), mock(), sender, mock(), com.nyx.nyxchat.domain.storage.StorageClock { 0L }, com.nyx.nyxchat.data.sync.SyncRoutes.LinkPair) { mock() },
         )
 
         all.handleMessage(frame(ChatTimerCodec.TYPE_CHAT_TIMER, JSONObject().put("secs", 60).put("rev", 1)))

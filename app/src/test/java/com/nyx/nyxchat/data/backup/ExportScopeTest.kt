@@ -393,7 +393,7 @@ class ExportScopeTest {
         val link = scope().link()
 
         assertEquals(
-            setOf("contacts", "conversations", "conversation_avatars", "account_avatar", "message_tombstones", "device_lists", "devices", "own_devices", "group_invites", "incoming_group_invites", "group_members", "ended_group_memberships"),
+            setOf("contacts", "conversations", "conversation_avatars", "contact_pictures", "account_avatar", "message_tombstones", "device_lists", "devices", "own_devices", "group_invites", "incoming_group_invites", "group_members", "ended_group_memberships"),
             link.tables.map { it.name }.toSet(),
         )
         assertEquals(listOf("c-direct", "c-group"), rowsOf(link, "conversations").map { it["id"] }.sortedBy { it.toString() })

@@ -1,9 +1,15 @@
 package com.nyx.nyxchat.data.sync
 
 import androidx.room.Room
+import com.nyx.nyxchat.data.devices.DeviceDirectory
+import com.nyx.nyxchat.data.devices.StoredMainDeviceLevel
 import com.nyx.nyxchat.data.local.database.TestAppDatabase
+import com.nyx.nyxchat.data.local.database.entity.OwnDeviceEntity
+import com.nyx.nyxchat.data.local.database.entity.SyncRevEntity
 import com.nyx.nyxchat.data.local.database.mapper.ConversationMapper
 import com.nyx.nyxchat.data.local.database.mapper.MessageMapper
+import com.nyx.nyxchat.data.local.preferences.UserPreferences
+import com.nyx.nyxchat.data.tor.FakeKeyValueStore
 import com.nyx.nyxchat.domain.attachment.handler.IncomingAttachmentMessageHandler
 import com.nyx.nyxchat.domain.chat.handler.IncomingChatMessageHandler
 import com.nyx.nyxchat.domain.control.ChatDeleteCodec
@@ -13,12 +19,14 @@ import com.nyx.nyxchat.domain.control.MessageEditCodec
 import com.nyx.nyxchat.domain.control.PinCodec
 import com.nyx.nyxchat.domain.control.ReactionCodec
 import com.nyx.nyxchat.domain.control.handler.IncomingControlFrameHandler
+import com.nyx.nyxchat.domain.devices.LinkedDevices
 import com.nyx.nyxchat.domain.devices.MainDeviceLevel
 import com.nyx.nyxchat.domain.group.handler.IncomingGroupMessageHandler
 import com.nyx.nyxchat.domain.model.Conversation
 import com.nyx.nyxchat.domain.model.ConversationStatus
 import com.nyx.nyxchat.domain.model.ConversationType
 import com.nyx.nyxchat.domain.model.DidCommTypes
+import com.nyx.nyxchat.domain.model.InboundReceivedAt
 import com.nyx.nyxchat.domain.model.Message
 import com.nyx.nyxchat.domain.model.MessageStatus
 import com.nyx.nyxchat.domain.model.Participant
@@ -28,10 +36,16 @@ import com.nyx.nyxchat.domain.repository.ContactRepository
 import com.nyx.nyxchat.domain.repository.DeleteForMeResult
 import com.nyx.nyxchat.domain.repository.MessageDeletionRepository
 import com.nyx.nyxchat.domain.repository.MessageRepository
+import com.nyx.nyxchat.domain.sync.SentSync
 import com.nyx.nyxchat.domain.sync.SyncItem
+import com.nyx.nyxchat.domain.tor.FakeMediatorRouteRepository
 import com.nyx.nyxchat.domain.tor.model.PrivacyLevel
+import com.nyx.nyxchat.domain.tor.usecase.PrivacyLevelResult
 import com.nyx.nyxchat.domain.tor.usecase.SetPrivacyLevelUseCase
+import com.nyx.nyxchat.domain.wake.FakeStayConnectedRepository
+import com.nyx.nyxchat.domain.wake.usecase.SetStayConnectedUseCase
 import kotlinx.coroutines.test.runTest
+import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -40,8 +54,10 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.any
+import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.clearInvocations
+import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
@@ -229,8 +245,17 @@ class RoomSyncStoreTest {
     }
 
     @Test
+    fun `a relayed call start goes to its handler with the time the main device received it, which its ring is counted from`() = runTest {
+        store.deliverReceived("c1", PEER, NOW - 30_000, inner(body = """{"call":"c-1"}""", type = DidCommTypes.GCALL_START))
+
+        val handed = handedTo("control")
+        assertEquals("c-1", handed.getJSONObject("body").getString("call"))
+        assertEquals(NOW - 30_000, InboundReceivedAt.timestampOf(handed, NOW))
+    }
+
+    @Test
     fun `a relayed message of a type that is no message between two people is dropped`() = runTest {
-        for (type in listOf(DidCommTypes.GROUP_LEAVE, DidCommTypes.GROUP_REMOVE, DidCommTypes.GCALL_START, ChatDeleteCodec.TYPE_CHAT_DELETE)) {
+        for (type in listOf(DidCommTypes.GROUP_LEAVE, DidCommTypes.GROUP_REMOVE, DidCommTypes.GCALL_END, ChatDeleteCodec.TYPE_CHAT_DELETE)) {
             store.deliverReceived("c1", PEER, NOW, inner(type = type))
         }
         store.deliverReceived("c1", PEER, NOW, inner(type = ChatTimerCodec.TYPE_CHAT_TIMER))
@@ -271,12 +296,41 @@ class RoomSyncStoreTest {
     }
 
     @Test
-    fun `the level of the main device is kept by its name, and one not known here is not`() = runTest {
-        store.rememberMainLevel("nonsense", 1)
-        store.rememberMainLevel("tor", 2)
+    fun `the level of the main device is kept by its name and taken over unless a newer one is held`() = runTest {
+        whenever(mainLevel.remember(PrivacyLevel.MAXIMUM, 2)).thenReturn(true)
 
-        verify(mainLevel).remember(PrivacyLevel.TOR, 2)
+        store.takeMainLevel("nonsense", 1)
+        store.takeMainLevel("maximum", 2)
+        store.takeMainLevel("tor", 1)
+
+        verify(mainLevel).remember(PrivacyLevel.MAXIMUM, 2)
+        verify(mainLevel).remember(PrivacyLevel.TOR, 1)
         verifyNoMoreInteractions(mainLevel)
+        verify(level).takeOver(PrivacyLevel.MAXIMUM)
+        verify(level, never()).takeOver(PrivacyLevel.TOR)
+    }
+
+    @Test
+    fun `a raise of the main device under a lower rev than one made here is still taken over, and is the floor`() = runTest {
+        val told = StoredMainDeviceLevel(UserPreferences(FakeKeyValueStore()))
+        val routes = FakeMediatorRouteRepository().apply { startAt(PrivacyLevel.STANDARD) }
+        val sync: SentSync = mock { onBlocking { settingsChanged(anyOrNull(), anyOrNull()) } doReturn 9L }
+        val linked: LinkedDevices = mock { onBlocking { isMain() } doReturn false }
+        val useCase = SetPrivacyLevelUseCase(routes, mock(), SetStayConnectedUseCase(FakeStayConnectedRepository()), { sync }, { linked }, { told })
+        val store = RoomSyncStore(
+            database.conversationDao(), database.messageDao(), database.groupMemberDao(), database.accountDao(),
+            messages, deletions, contacts, notifications, { useCase }, { chatHandler }, { attachmentHandler },
+            { groupHandler }, { controlHandler }, { NOW }, told,
+        )
+        database.deviceDao().putOwnDevice(OwnDeviceEntity("d1", "Phone", "android", main = true, linkOurDid = OUR, linkPeerDid = PEER))
+        useCase(PrivacyLevel.TOR)
+        database.deviceDao().putRev(SyncRevEntity(SyncOutbox.SETTINGS_SCOPE, 9))
+        val raise = JSONObject().put("t", "settings").put("rev", 8).put("level", "maximum")
+
+        SyncApplier(database.deviceDao(), DeviceDirectory(database.deviceDao()), store) { _, _ -> }.apply(PEER, OUR, JSONObject().put("items", JSONArray(listOf(raise))))
+
+        assertEquals(PrivacyLevel.MAXIMUM, routes.privacyLevel.value)
+        assertEquals(PrivacyLevelResult.BELOW_MAIN, useCase(PrivacyLevel.TOR))
     }
 
     @Test

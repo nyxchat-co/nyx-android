@@ -6,6 +6,7 @@ import com.nyx.nyxchat.data.local.database.dao.AvatarDao
 import com.nyx.nyxchat.data.local.database.dao.CallDao
 import com.nyx.nyxchat.data.local.database.dao.ChatDeleteOutboxDao
 import com.nyx.nyxchat.data.local.database.dao.ContactDao
+import com.nyx.nyxchat.data.local.database.dao.ContactPictureDao
 import com.nyx.nyxchat.data.local.database.dao.ConversationDao
 import com.nyx.nyxchat.data.local.database.dao.DeviceDao
 import com.nyx.nyxchat.data.diag.DiagEventDao
@@ -84,6 +85,8 @@ object DaoModule {
     @Provides fun payDao(database: AppDatabase): PayDao = database.payDao()
 
     @Provides fun avatarDao(database: AppDatabase): AvatarDao = database.avatarDao()
+
+    @Provides fun contactPictureDao(database: AppDatabase): ContactPictureDao = database.contactPictureDao()
 
     @Provides fun callDao(database: AppDatabase): CallDao = database.callDao()
 

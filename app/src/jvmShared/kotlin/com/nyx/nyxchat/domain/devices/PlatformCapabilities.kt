@@ -39,5 +39,8 @@ interface PlatformCapabilities {
     /** What the app keeps on the device can be listed and cleared here. */
     val canManageStorage: Boolean get() = true
 
+    /** An avatar draws a photo here, so a picture can be chosen for a contact. */
+    val canDrawPhotos: Boolean get() = true
+
     companion object : PlatformCapabilities
 }

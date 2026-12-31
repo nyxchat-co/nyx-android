@@ -30,6 +30,11 @@ class Ed25519Verifier @Inject constructor() {
      */
     fun verify(keyId: String, message: ByteArray, signatureB64Url: String): Boolean {
         val publicKey = DirectoryTrustAnchors.publicKeyFor(keyId) ?: return false
+        return verifyWith(publicKey, message, signatureB64Url)
+    }
+
+    /** [verify] under [publicKey], for a signed document whose anchors are not the directory's. */
+    fun verifyWith(publicKey: ByteArray, message: ByteArray, signatureB64Url: String): Boolean {
         val signature = decodeBase64Url(signatureB64Url) ?: return false
         if (signature.size != SIGNATURE_BYTES) return false
 

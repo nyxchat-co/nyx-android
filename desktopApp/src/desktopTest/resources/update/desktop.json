@@ -1,0 +1,24 @@
+{
+  "build": 900000,
+  "expires_at": "2027-06-29T10:15:45Z",
+  "files": {
+    "macos-arm64": {
+      "name": "Nyx-99.0.0-macos-arm64.zip",
+      "sha256": "9ccb1436a14160adc46cddac842126e0159f59a61394b1d0729e7d25e0f135f6",
+      "size": 31
+    },
+    "windows-x64": {
+      "name": "Nyx-99.0.0-windows-x64.msi",
+      "sha256": "1358ee321739a9ada5c4246b9069c99f344a4ef1d3b0b0255ea9ffe6e77f323b",
+      "size": 31
+    }
+  },
+  "generated_at": "2026-12-31T10:15:45Z",
+  "sig": {
+    "alg": "Ed25519",
+    "key_id": "nyx-upd-test",
+    "value": "uUwFzAw-Z5PnT-f4iwZY_HW6GZTf4thFWdBLWt2MiyUk5pSg-xFlr9BYW0IN7FRUoSOLlDn0gJYIbARKZxbgBw"
+  },
+  "type": "nyx-desktop-update/1",
+  "version": "99.0.0"
+}

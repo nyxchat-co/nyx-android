@@ -35,7 +35,7 @@ class CallLogRepositoryImpl @Inject constructor(
             val call = ConversationMapper.callOf(row) ?: return@mapNotNull null
             val contact = contacts.getOrPut(row.conversationId) {
                 conversations.get().let { dao ->
-                    dao.getConversationById(row.conversationId)?.let { ConversationMapper.toDomainModel(it, nickname = dao.nicknameOf(row.conversationId)) }
+                    dao.getConversationById(row.conversationId)?.let { ConversationMapper.toDomainModel(it, local = dao.localOf(row.conversationId)) }
                 }
             }
             CallLogRow(

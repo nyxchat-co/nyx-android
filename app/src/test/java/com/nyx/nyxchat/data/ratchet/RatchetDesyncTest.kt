@@ -2,6 +2,7 @@ package com.nyx.nyxchat.data.ratchet
 
 import com.nyx.nyxchat.constants.AppConstants
 import com.nyx.nyxchat.data.local.database.entity.ContactEntity
+import com.nyx.nyxchat.data.local.database.entity.ContactPictureEntity
 import com.nyx.nyxchat.data.local.database.entity.DeviceEntity
 import com.nyx.nyxchat.data.local.database.entity.DeviceListEntity
 import com.nyx.nyxchat.data.local.database.entity.GroupMemberEntity
@@ -159,6 +160,7 @@ class RatchetDesyncTest {
             val net = network()
             val chat = net.chatting()
             val bobDb = chat.bob.database
+            bobDb.contactPictureDao().put(ContactPictureEntity(chat.chatB, byteArrayOf(-1, -40, -1, 7), rev = 1))
             val archive = net.backupOf(chat.alice)
             chat.bob.handleMoves()
             aliceMoves(net, chat.alice)
@@ -183,6 +185,7 @@ class RatchetDesyncTest {
             assertEquals(emptyList<String>(), alice2.textsFrom(chat.chatA, BOB))
             assertEquals("nothing goes to the DID left behind", emptyList<String>(), net.mediator.posted.drop(sentBefore).filter { it.to == MOVED }.map { it.type })
             assertEquals(chat.bob.participant(ALICE, false), chat.bob.contactOf(chat.chatB))
+            assertEquals("the move and the way back keep the user's picture for the contact", 1L, bobDb.contactPictureDao().revOf(chat.chatB))
             assertEquals(ALICE, bobDb.contactDao().getContactById(chat.chatB)?.did)
             assertEquals("the group member stays tied to the contact", ALICE, bobDb.groupInviteDao().getIncomingInviteById("i-1")?.inviterPairwiseDid)
             assertEquals(0, chat.bob.sessionCount(BOB, MOVED))

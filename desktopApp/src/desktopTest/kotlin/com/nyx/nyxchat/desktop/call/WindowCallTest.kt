@@ -511,7 +511,7 @@ class WindowCallTest {
         override fun devices(kind: DeviceKind) =
             if (kind == DeviceKind.MICROPHONE) listOf(MediaDevice("built-in", "Built-in"), MediaDevice("headset", "Headset")) else emptyList()
 
-        override fun selected(kind: DeviceKind): String? = null
+        override fun selected(kind: DeviceKind): String? = if (kind == DeviceKind.MICROPHONE) "built-in" else null
 
         override fun select(kind: DeviceKind, id: String) {
             chosen = kind to id

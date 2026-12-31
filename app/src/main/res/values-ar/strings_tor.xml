@@ -77,6 +77,8 @@
     <string name="tor_offer_body">لم يتمكن Nyx من الاتصال عبر مسار خاص منذ بضع دقائق. رسائلك في الانتظار وسترسل عند الاتصال.</string>
     <string name="tor_offer_switch_body">يمكنك التبديل إلى المستوى القياسي وإرسالها الآن. عندها يمكن لخادمنا ولشبكتك معرفة المكان الذي تتصل منه. تبقى الرسائل مشفرة من طرف إلى طرف.</string>
     <string name="tor_offer_main_device">يُضبط مستوى الخصوصية على جهازك الرئيسي.</string>
+    <string name="privacy_lower_on_main">اخفض مستوى الخصوصية على جهازك الرئيسي أولاً. بعد ذلك يمكنك اختياره هنا.</string>
+    <string name="desktop_privacy_lower_on_phone">اخفض مستوى الخصوصية على هاتفك أولاً. بعد ذلك يمكنك اختياره هنا.</string>
     <string name="tor_offer_wait">مواصلة الانتظار</string>
     <string name="tor_offer_switch">التبديل إلى قياسي</string>
     <string name="tor_offer_privacy_settings">إعدادات الخصوصية</string>
