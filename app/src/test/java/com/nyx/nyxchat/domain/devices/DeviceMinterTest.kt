@@ -2,8 +2,13 @@ package com.nyx.nyxchat.domain.devices
 
 import com.nyx.nyxchat.TEST_PEER_BUNDLE
 import com.nyx.nyxchat.domain.tor.MaxAnonymityMode
+import com.nyx.nyxchat.domain.tor.model.PrivacyLevel
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.doAnswer
@@ -13,6 +18,7 @@ import org.mockito.kotlin.mock
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class DeviceMinterTest {
 
     @Test
@@ -88,5 +94,32 @@ class DeviceMinterTest {
 
         assertEquals(1, DeviceMinter(roots, transport, devices, mock(), mode).mintAll())
         assertEquals(listOf("c1"), made)
+    }
+
+    @Test
+    fun `a level raised while a join makes the rest of its DIDs ends that pass`() = runTest {
+        val level = MutableStateFlow(PrivacyLevel.STANDARD)
+        val made = mutableListOf<String>()
+        val devices: DeviceBook = mock {
+            onBlocking { thisDeviceRoots() } doSuspendableAnswer { made.map { "did:peer:root-$it" }.toSet() }
+            onBlocking { ownDevices() } doReturn emptyList()
+        }
+        val transport: LinkTransport = mock {
+            onBlocking { mintDeviceDid(any()) } doSuspendableAnswer {
+                made += it.getArgument<String>(0)
+                if (made.size == 2) level.value = PrivacyLevel.MAXIMUM
+                "did:peer:mine-${made.last()}"
+            }
+            onBlocking { mintBundle(any()) } doReturn TEST_PEER_BUNDLE
+        }
+        val env: LinkEnvironment = mock { onBlocking { level() } doSuspendableAnswer { level.value } }
+        val roots = RootChats { listOf("c1", "c2", "c3", "c4").map { RootChat("did:peer:root-$it", it, emptyList()) } }
+        val confirmation = JoinConfirmation(env, devices, roots, DeviceMinter(roots, transport, devices, mock(), maximumMode { level.value == PrivacyLevel.MAXIMUM }), mock())
+
+        confirmation.onNamed()
+        assertTrue(confirmation.await(this))
+        runCurrent()
+
+        assertEquals(listOf("c1", "c2"), made)
     }
 }
