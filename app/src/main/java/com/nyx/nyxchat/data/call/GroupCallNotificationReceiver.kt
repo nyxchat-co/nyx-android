@@ -28,7 +28,7 @@ class GroupCallNotificationReceiver : BroadcastReceiver() {
         val entry = EntryPointAccessors.fromApplication(context.applicationContext, Entry::class.java)
         when (intent.action) {
             ACTION_HANG_UP -> entry.groupCalls().hangUp()
-            ACTION_DECLINE_RING -> intent.getStringExtra(EXTRA_CALL_ID)?.let(entry.announcer()::stopRing)
+            ACTION_DECLINE_RING -> intent.getStringExtra(EXTRA_CALL_ID)?.let(entry.announcer()::declineRing)
         }
     }
 

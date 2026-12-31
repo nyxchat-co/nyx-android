@@ -63,17 +63,6 @@ class MediatorRouteStore internal constructor(private val preferences: KeyValueS
         isLevelGuessed = stored.guessed
     }
 
-    private val _raisePending = MutableStateFlow(false)
-
-    /**
-     * A raise of the level is under way and the level still reads as before, so whatever holds only below the new one asks this
-     * too. Kept in memory: a process that dies reads the level that was stored.
-     */
-    var isRaisePending: Boolean by _raisePending::value
-
-    /** [isRaisePending], for what is under way when a raise begins. */
-    val raisePending: StateFlow<Boolean> = _raisePending.asStateFlow()
-
     /** The level in force; moves on every [setLevel]. */
     val level: StateFlow<PrivacyLevel> = _level.asStateFlow()
 

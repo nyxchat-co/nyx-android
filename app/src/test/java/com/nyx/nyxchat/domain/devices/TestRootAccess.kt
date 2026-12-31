@@ -16,11 +16,8 @@ fun maximumMode(on: () -> Boolean = { false }) = object : MaxAnonymityMode {
     override val isLevelChosen = true
 }
 
-/** The routes at [level], with a raise of it under way or not. */
-fun routesAt(level: StateFlow<PrivacyLevel> = MutableStateFlow(PrivacyLevel.STANDARD), raising: StateFlow<Boolean> = MutableStateFlow(false)): MediatorRouteRepository = mock {
-    on { privacyLevel } doReturn level
-    on { raisePending } doReturn raising
-}
+/** The routes at [level]. */
+fun routesAt(level: StateFlow<PrivacyLevel> = MutableStateFlow(PrivacyLevel.STANDARD)): MediatorRouteRepository = mock { on { privacyLevel } doReturn level }
 
 /** A [RootAccess] for a use case test: [main] says which role this device has, [mints] whether its platform may hold a root key, and [requests] answers what a linked device asks. */
 fun rootAccess(main: Boolean = true, mints: Boolean = true, requests: RootRequests = mock()): RootAccess {

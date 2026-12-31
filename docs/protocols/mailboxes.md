@@ -83,7 +83,7 @@ asks nor opens a connection on the local network by itself, where the transfer w
 starts only when the setup screen that waits for the history comes to the front, or when the person asks for it over the chats. A
 device that 1.0 linked never asks: it gets the history by being unlinked and linked again. Each act is good for one try: it waits 20
 seconds for the answer, dials only within the two minutes a code lives, time asleep counted, and ends when this device moves to
-another network. A raise of the level counts from the moment it is under way.
+another network. A raise of the level ends a try that runs.
 
 ### The price
 

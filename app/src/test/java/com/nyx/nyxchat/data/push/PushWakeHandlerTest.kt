@@ -2,7 +2,6 @@ package com.nyx.nyxchat.data.push
 
 import com.nyx.nyxchat.TestNyxChatApplication
 import com.nyx.nyxchat.data.call.RingWakeHandler
-import com.nyx.nyxchat.domain.call.DismissToken
 import com.nyx.nyxchat.domain.notification.WakeNotifier
 import com.nyx.nyxchat.domain.notification.model.NotificationKind
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -10,7 +9,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.json.JSONObject
-import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -19,10 +17,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.mockito.kotlin.any
-import org.mockito.kotlin.anyOrNull
-import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.eq
-import org.mockito.kotlin.isNull
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
@@ -142,22 +137,9 @@ class PushWakeHandlerTest {
 
         handler.onMessage(wake(KEY, kinds = 0x04, ringId = 7L))
 
-        verify(ring).onRing(any(), any(), eq(7L), anyOrNull())
+        verify(ring).onRing(any(), any(), eq(7L))
         assertEquals(emptyList<Set<NotificationKind>>(), notifier.posted)
         assertFalse("a wake that opened sets nothing", store.read().pendingRegister)
-    }
-
-    @Test
-    fun `should hand the ring hook the dismiss token of the wake, and none for a secret of zeros`() {
-        registeredUnder(DevicePushKeySlot.A)
-
-        handler.onMessage(wake(KEY, kinds = 0x04, ringId = 7L, secret = ByteArray(8) { 9 }))
-        handler.onMessage(wake(KEY, kinds = 0x04, ringId = 8L))
-
-        val tokens = argumentCaptor<DismissToken>()
-        verify(ring).onRing(any(), any(), eq(7L), tokens.capture())
-        assertArrayEquals(ByteBuffer.allocate(8).putLong(7L).array() + ByteArray(8) { 9 }, tokens.firstValue.bytes)
-        verify(ring).onRing(any(), any(), eq(8L), isNull())
     }
 
     @Test
@@ -180,7 +162,7 @@ class PushWakeHandlerTest {
         handler.onMessage(wake(KEY, kinds = 0x10, ringId = 7L))
 
         verify(ring).onCancel(7L)
-        verify(ring, never()).onRing(any(), any(), any(), anyOrNull())
+        verify(ring, never()).onRing(any(), any(), any())
         assertEquals(emptyList<Set<NotificationKind>>(), notifier.posted)
     }
 
@@ -778,8 +760,8 @@ class PushWakeHandlerTest {
     private fun upBody(wake: Map<String, String>): ByteArray = JSONObject(wake).toString().toByteArray()
 
     /** A version 1 wake sealed under [key] as the mediator seals it, with [kinds] and [format]. */
-    private fun wake(key: ByteArray, kinds: Int, format: Int = 0x01, ringId: Long = 0L, secret: ByteArray = ByteArray(8)): Map<String, String> {
-        val plaintext = byteArrayOf(format.toByte(), kinds.toByte()) + ByteBuffer.allocate(8).putLong(ringId).array() + secret
+    private fun wake(key: ByteArray, kinds: Int, format: Int = 0x01, ringId: Long = 0L): Map<String, String> {
+        val plaintext = byteArrayOf(format.toByte(), kinds.toByte()) + ByteBuffer.allocate(8).putLong(ringId).array() + ByteArray(8)
         val sealed = JcaPushKeystore.sealWith(key, ByteArray(12) { (it * 7).toByte() }, plaintext)
         return mapOf("v" to "1", "p" to Base64.getUrlEncoder().withoutPadding().encodeToString(sealed))
     }

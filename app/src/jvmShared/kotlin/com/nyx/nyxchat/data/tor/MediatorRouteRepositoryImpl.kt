@@ -28,12 +28,6 @@ class MediatorRouteRepositoryImpl @Inject constructor(
 
     override fun chooseInitialLevel(level: PrivacyLevel): Boolean = store.chooseInitialLevel(level)
 
-    override val raisePending: StateFlow<Boolean> get() = store.raisePending
-
-    override fun setRaisePending(pending: Boolean) {
-        store.isRaisePending = pending
-    }
-
     override fun returnLevel(): PrivacyLevel? = store.returnLevel()
 
     override suspend fun <T> keepingWayBack(level: PrivacyLevel, change: suspend () -> T): T = store.keepingWayBack(level, change)

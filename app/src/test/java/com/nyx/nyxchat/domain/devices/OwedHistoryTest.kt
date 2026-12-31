@@ -69,7 +69,6 @@ class OwedHistoryTest {
 
     /** How long the device slept, which the clock of the tests does not count. */
     private var sleptMs = 0L
-    private val raising = MutableStateFlow(false)
 
     private fun TestScope.owed(): OwedHistory {
         wheneverBlocking { fetch.invoke(any(), any(), any(), any()) }.doSuspendableAnswer {
@@ -80,7 +79,7 @@ class OwedHistoryTest {
             outcome(it.getArgument(3))
         }
         join = JoinProgress(BackupWorkHold(), { testScheduler.currentTime }, MemoryJoinMarker(), backgroundScope)
-        return OwedHistory(auth, join, { devices }, { users }, { arrival }, { fetch }, { routesAt(level, raising) }, { moved }, { testScheduler.currentTime + sleptMs }, hold, backgroundScope).apply { start() }
+        return OwedHistory(auth, join, { devices }, { users }, { arrival }, { fetch }, { routesAt(level) }, { moved }, { testScheduler.currentTime + sleptMs }, hold, backgroundScope).apply { start() }
     }
 
     @Test
@@ -460,22 +459,6 @@ class OwedHistoryTest {
 
         assertEquals(1, tries.size)
         assertEquals(HistoryState.ON_TAP, owed.state.value)
-    }
-
-    @Test
-    fun `a raise of the level that is only under way ends the try, and nothing follows by itself until it is over`() = runTest {
-        outcome = { awaitCancellation() }
-        val owed = owed()
-        runCurrent()
-
-        raising.value = true
-        advanceTimeBy(24 * 60 * 60_000L)
-        assertEquals(1, tries.size)
-        assertEquals(HistoryState.ON_TAP, owed.state.value)
-
-        raising.value = false
-        runCurrent()
-        assertEquals(2, tries.size)
     }
 
     @Test

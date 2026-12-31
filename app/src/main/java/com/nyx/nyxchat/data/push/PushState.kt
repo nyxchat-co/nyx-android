@@ -111,8 +111,6 @@ class WebPushKeys(
  * @property soleChat the local id of the one visible direct chat that can wake this phone, when there is
  *   exactly one; a tap on its wake opens it. Never a group's id, which its members share, and never a
  *   hidden chat's. Null otherwise.
- * @property dismissHeld the mediator may hold `dismiss: true` for this install's registration: set before such a frame goes out,
- *   cleared by the ACK of a registration without it or of an unregister. A raise of the privacy level withdraws it first.
  */
 data class PushState(
     val on: Boolean = true,
@@ -137,7 +135,6 @@ data class PushState(
     val pendingLogoutCleanUp: Boolean = false,
     val quietUntilMs: Long = 0L,
     val soleChat: String? = null,
-    val dismissHeld: Boolean = false,
 ) {
     /** Whether a message wake at [nowMs] comes only from chats the person muted. */
     fun quietAt(nowMs: Long): Boolean = nowMs < quietUntilMs
@@ -149,7 +146,7 @@ data class PushState(
         "webPush=$webPush, vapid=${if (vapid == null) "none" else "<redacted>"}, distributorLost=$distributorLost, endpointRefused=$endpointRefused, " +
         "firebaseContacted=$firebaseContacted, pendingRegister=$pendingRegister, registerRequests=$registerRequests, " +
         "pendingUnregister=$pendingUnregister, registeredDay=$registeredDay, registeredWakes=$registeredWakes, currentKey=$currentKey, " +
-        "previousTransport=$previousTransport, declinedDistributors=${declinedDistributors.size}, approvedDistributor=${if (approvedDistributor == null) "none" else "set"}, endpointFailures=$endpointFailures, pendingLogoutCleanUp=$pendingLogoutCleanUp, quietUntilMs=$quietUntilMs, soleChat=${if (soleChat == null) "none" else "set"}, dismissHeld=$dismissHeld)"
+        "previousTransport=$previousTransport, declinedDistributors=${declinedDistributors.size}, approvedDistributor=${if (approvedDistributor == null) "none" else "set"}, endpointFailures=$endpointFailures, pendingLogoutCleanUp=$pendingLogoutCleanUp, quietUntilMs=$quietUntilMs, soleChat=${if (soleChat == null) "none" else "set"})"
 
     companion object {
         /**

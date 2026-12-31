@@ -22,7 +22,6 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.onSuccess
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -86,8 +85,8 @@ enum class HistoryState {
  *
  * With all chats over Tor only an act of the person starts a try, [tryNow] or a setup that begins to wait ([awaited]): whoever watches
  * the local network sees in a transfer that the two devices belong together. The act is for the network this device is on and for the
- * life of one code: nothing is dialled after either has ended, the hours a computer slept counted. A change of the level
- * ends the try at hand, a raise as soon as it is under way.
+ * life of one code: nothing is dialled after either has ended, the hours a computer slept counted. A change of the level ends
+ * the try at hand.
  */
 @Singleton
 class OwedHistory @Inject constructor(
@@ -132,9 +131,7 @@ class OwedHistory @Inject constructor(
 
     @Volatile private var tries: Job? = null
 
-    /** The level that holds, a raise under way counted: nothing may begin on the local network that the new level would not. */
-    private val levels: Flow<PrivacyLevel>
-        get() = combine(routes.get().privacyLevel, routes.get().raisePending) { level, raising -> if (raising) maxOf(level, PrivacyLevel.TOR) else level }
+    private val levels: StateFlow<PrivacyLevel> get() = routes.get().privacyLevel
 
     /** Starts following the session; a second call does nothing. */
     fun start() {
@@ -158,7 +155,7 @@ class OwedHistory @Inject constructor(
         var closely = awaited
         while (true) {
             wishes.tryReceive().onSuccess { wish = it }
-            val level = levels.first()
+            val level = levels.value
             var alone = true
             val outcome = try {
                 val owed = isOwed()
