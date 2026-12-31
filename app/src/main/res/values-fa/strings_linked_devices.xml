@@ -55,6 +55,7 @@
     <string name="linked_history_hint">Nyx را روی دستگاه اصلی باز کنید و هر دو دستگاه را به یک شبکهٔ Wi-Fi وصل کنید.</string>
     <string name="linked_history_later">دریافت در زمانی دیگر</string>
     <string name="linked_history_banner">پیام‌های شما وقتی می‌رسند که دستگاه اصلی و این دستگاه در یک شبکهٔ Wi-Fi باشند. برای تلاش همین حالا ضربه بزنید.</string>
+    <string name="linked_history_on_tap">پیام‌های شما هنوز روی دستگاه اصلی هستند. Nyx را آنجا باز کنید، هر دو دستگاه را به یک شبکهٔ Wi-Fi وصل کنید و اینجا ضربه بزنید.</string>
     <string name="main_replaced_title">دستگاه اصلی شما تغییر کرد</string>
     <string name="main_replaced_message">روی این دستگاه تأیید کنید که خودتان بوده‌اید. تا آن زمان، این دستگاه هیچ چیزی از دستگاه اصلی شما نمی‌پذیرد.</string>
     <string name="main_replaced_confirm">خودم بودم</string>

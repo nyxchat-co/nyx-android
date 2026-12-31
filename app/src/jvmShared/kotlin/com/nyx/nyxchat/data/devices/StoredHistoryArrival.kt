@@ -14,6 +14,8 @@ class StoredHistoryArrival @Inject constructor(
 
     override val arrived: Boolean get() = preferences.getLong(ARRIVED, 0) > 0
 
+    override val comesByItself: Boolean get() = preferences.getString(BY_ITSELF) != null
+
     override var ask: HistoryAsk?
         get() = preferences.getString(ASK)?.let { stored ->
             stored.substringBefore(' ').toLongOrNull()?.let { HistoryAsk(stored.substringAfter(' '), it) }
@@ -26,7 +28,9 @@ class StoredHistoryArrival @Inject constructor(
         private const val ARRIVED = "linked_history_arrived"
         private const val ASK = "linked_history_ask"
 
-        /** What a join that completes removes: the history of its account is owed, whatever came before. */
-        internal val KEYS = setOf(ARRIVED, ASK)
+        private const val BY_ITSELF = "linked_history_by_itself"
+
+        /** What a join that completes writes, null for a key that goes: the history of its account is owed, whatever came before. */
+        internal val OF_A_NEW_JOIN = mapOf(ARRIVED to null, ASK to null, BY_ITSELF to "1")
     }
 }

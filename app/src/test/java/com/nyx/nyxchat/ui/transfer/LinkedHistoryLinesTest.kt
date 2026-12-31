@@ -16,6 +16,7 @@ class LinkedHistoryLinesTest {
             null to waiting,
             HistoryState.TRYING to waiting,
             HistoryState.WAITING to waiting,
+            HistoryState.ON_TAP to waiting,
             HistoryState.UNREACHABLE to unreachable,
             HistoryState.BLOCKED to unreachable,
             HistoryState.RECEIVING to receiving,

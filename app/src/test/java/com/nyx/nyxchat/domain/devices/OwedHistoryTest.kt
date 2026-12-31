@@ -6,7 +6,9 @@ import com.nyx.nyxchat.domain.auth.KeyGateClosedException
 import com.nyx.nyxchat.domain.backup.BackupWorkHold
 import com.nyx.nyxchat.domain.devices.FetchHistoryUseCase.Outcome
 import com.nyx.nyxchat.domain.repository.UserRepository
+import com.nyx.nyxchat.domain.tor.model.PrivacyLevel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -16,6 +18,7 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -54,7 +57,8 @@ class OwedHistoryTest {
     private val byPerson = mutableListOf<Boolean>()
     private var outcome: suspend (onReceiving: () -> Unit) -> Outcome = { Outcome.NotOnNetwork }
     private val fetch: FetchHistoryUseCase = mock()
-    private var atMaximum = false
+    private val level = MutableStateFlow(PrivacyLevel.STANDARD)
+    private val hold = BackupWorkHold()
 
     /** How long each try would wait for an answer, in seconds. */
     private val waits = mutableListOf<Long>()
@@ -67,7 +71,7 @@ class OwedHistoryTest {
             outcome(it.getArgument(2))
         }
         join = JoinProgress(BackupWorkHold(), { testScheduler.currentTime }, MemoryJoinMarker(), backgroundScope)
-        return OwedHistory(auth, join, { devices }, { users }, { arrival }, { fetch }, { maximumMode { atMaximum } }, { moved }, BackupWorkHold(), backgroundScope).apply { start() }
+        return OwedHistory(auth, join, { devices }, { users }, { arrival }, { fetch }, { routesAt(level) }, { moved }, hold, backgroundScope).apply { start() }
     }
 
     @Test
@@ -260,15 +264,16 @@ class OwedHistoryTest {
     }
 
     @Test
-    fun `a code at hand is dialled again every three seconds while somebody waits, and at Maximum or for nobody at the old pace`() {
+    fun `a code at hand is dialled again every three seconds while somebody waits, and over Tor or for nobody at the old pace`() {
         for (held in listOf(Outcome.Unreachable, Outcome.Blocked)) {
-            for ((awaited, maximum, expected) in listOf(
-                Triple(true, false, listOf(0L, 3L, 6L, 9L, 12L)),
-                Triple(true, true, listOf(0L, 10L)),
-                Triple(false, false, listOf(0L)),
+            for ((awaited, at, expected) in listOf(
+                Triple(true, PrivacyLevel.STANDARD, listOf(0L, 3L, 6L, 9L, 12L)),
+                Triple(true, PrivacyLevel.TOR, listOf(0L, 10L)),
+                Triple(true, PrivacyLevel.MAXIMUM, listOf(0L, 10L)),
+                Triple(false, PrivacyLevel.STANDARD, listOf(0L)),
             )) {
                 outcome = { held }
-                atMaximum = maximum
+                level.value = at
                 tries.clear()
 
                 runTest {
@@ -276,19 +281,19 @@ class OwedHistoryTest {
                     advanceTimeBy(13_000)
                 }
 
-                assertEquals("$held, awaited $awaited, at Maximum $maximum", expected, tries)
+                assertEquals("$held, awaited $awaited, at $at", expected, tries)
             }
         }
     }
 
     @Test
-    fun `an ask with no answer is looked after every twenty seconds while somebody waits, and at Maximum or for nobody every ten minutes`() {
-        for ((awaited, maximum, wait) in listOf(Triple(true, false, 20L), Triple(true, true, 600L), Triple(false, false, 600L))) {
+    fun `an ask with no answer is looked after every twenty seconds while somebody waits, and over Tor or for nobody every ten minutes`() {
+        for ((awaited, at, wait) in listOf(Triple(true, PrivacyLevel.STANDARD, 20L), Triple(true, PrivacyLevel.TOR, 600L), Triple(false, PrivacyLevel.STANDARD, 600L))) {
             outcome = {
                 delay(waits.last() * 1_000)
                 Outcome.MainAway
             }
-            atMaximum = maximum
+            level.value = at
             waits.clear()
 
             runTest {
@@ -298,6 +303,109 @@ class OwedHistoryTest {
 
             assertEquals(listOf(20L, wait), waits)
         }
+    }
+
+    @Test
+    fun `with all chats over Tor, and on a device 1_0 linked, nothing is tried by itself and a tap makes one try`() {
+        for ((at, byItself) in listOf(PrivacyLevel.TOR to true, PrivacyLevel.MAXIMUM to true, PrivacyLevel.STANDARD to false)) {
+            level.value = at
+            arrival.comesByItself = byItself
+            outcome = { Outcome.Unreachable }
+            tries.clear()
+            byPerson.clear()
+
+            runTest {
+                val owed = owed()
+                advanceTimeBy(24 * 60 * 60_000L)
+                moved.emit(Unit)
+                advanceTimeBy(60_000)
+                assertTrue("$at", tries.isEmpty())
+                assertEquals(HistoryState.ON_TAP, owed.state.value)
+
+                owed.tryNow()
+                advanceTimeBy(24 * 60 * 60_000L)
+                assertEquals("$at", listOf(true), byPerson)
+                assertEquals(HistoryState.ON_TAP, owed.state.value)
+            }
+        }
+    }
+
+    @Test
+    fun `a raise of the level ends the try or the pause at hand, and nothing follows until it comes down`() {
+        for (trying in listOf(true, false)) {
+            level.value = PrivacyLevel.STANDARD
+            tries.clear()
+            var ended = !trying
+            outcome = {
+                if (trying) {
+                    try {
+                        awaitCancellation()
+                    } finally {
+                        ended = true
+                    }
+                }
+                Outcome.Unreachable
+            }
+
+            runTest {
+                val owed = owed()
+                runCurrent()
+                level.value = PrivacyLevel.TOR
+                runCurrent()
+                assertTrue(ended)
+                assertEquals(HistoryState.ON_TAP, owed.state.value)
+                advanceTimeBy(24 * 60 * 60_000L)
+                assertEquals(1, tries.size)
+
+                level.value = PrivacyLevel.STANDARD
+                runCurrent()
+                assertEquals(2, tries.size)
+            }
+        }
+    }
+
+    @Test
+    fun `with all chats over Tor a setup that leaves the front ends its try, but not a transfer`() {
+        for (receiving in listOf(false, true)) {
+            level.value = PrivacyLevel.TOR
+            tries.clear()
+            outcome = { onReceiving ->
+                if (receiving) onReceiving()
+                awaitCancellation()
+            }
+
+            runTest {
+                val owed = owed()
+                owed.awaited = true
+                runCurrent()
+                owed.awaited = false
+                advanceTimeBy(24 * 60 * 60_000L)
+
+                assertEquals(1, tries.size)
+                assertEquals(if (receiving) HistoryState.RECEIVING else HistoryState.ON_TAP, owed.state.value)
+            }
+        }
+    }
+
+    @Test
+    fun `an erase ends the try and waits for what it still has to put away`() = runTest {
+        var ended = false
+        outcome = {
+            try {
+                awaitCancellation()
+            } finally {
+                withContext(NonCancellable) { delay(3_000) }
+                ended = true
+            }
+        }
+        owed()
+        runCurrent()
+
+        hold.stopAll()
+
+        assertTrue(ended)
+        advanceTimeBy(24 * 60 * 60_000L)
+        assertEquals(1, tries.size)
     }
 
     @Test

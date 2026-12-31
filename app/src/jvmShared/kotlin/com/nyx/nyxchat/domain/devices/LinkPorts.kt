@@ -101,12 +101,17 @@ interface LinkFrameHandler {
 }
 
 /**
- * Whether the message history of the main device has reached this linked one. Only its arrival is kept: a device that joined, or was
- * linked by an app that knew nothing of this, owes it across a restart with no record. A join that completes ([JoinMarker.finish]), a
- * sign-out and a wipe forget it.
+ * Whether the message history of the main device has reached this linked one. A device with no record owes it. A join that completes
+ * ([JoinMarker.finish]) starts over, and a sign-out and a wipe forget all of it.
  */
 interface HistoryArrival {
     val arrived: Boolean
+
+    /**
+     * Whether the history may come with nobody asking for it: on a device that joined with an app that keeps this. 1.0 left no trace of
+     * our own messages in a chat that was cleared, so on a device it linked they would come back.
+     */
+    val comesByItself: Boolean
 
     /** The ask for it that has no answer yet, which may come after a restart; null when none is out. */
     var ask: HistoryAsk?

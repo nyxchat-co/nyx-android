@@ -85,6 +85,7 @@ class LinkJoinViewModel @Inject constructor(
     private var cancelling = false
     private var coding: Job? = null
     private var gone = false
+    private val shown = MutableStateFlow(false)
     private var renewal: Job? = null
 
     init {
@@ -107,11 +108,18 @@ class LinkJoinViewModel @Inject constructor(
 
     /** The join goes on to the messages by itself, and the app opens once they are here. */
     private fun followHistory() {
-        combine(progress.step, owed.state) { step, history -> history.takeIf { step == JoinStep.DONE } to step }.onEach { (history, step) ->
-            _uiState.value = _uiState.value.copy(history = history)
-            owed.awaited = step == JoinStep.DONE && !gone
-            if (history == HistoryState.SETTLED) goHome()
+        combine(progress.step, owed.state, shown) { step, history, shown ->
+            _uiState.value = _uiState.value.copy(history = history.takeIf { step == JoinStep.DONE })
+            owed.awaited = shown && step == JoinStep.DONE && !gone
+            step == JoinStep.DONE && history == HistoryState.SETTLED
+        }.onEach { arrived ->
+            if (arrived) goHome()
         }.launchIn(viewModelScope)
+    }
+
+    /** The screen came to the front, or left it. */
+    fun onShown(isShown: Boolean) {
+        shown.value = isShown
     }
 
     /** Into the app without the messages; [OwedHistory] goes on by itself. */

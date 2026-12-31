@@ -268,7 +268,7 @@ fun ChatsScreen(
 
                     if (showsConversations) {
                         TabHeaderExtras(header) {
-                            HistoryBanner(historyBanner, waiting = R.string.linked_history_banner)
+                            HistoryBanner(historyBanner, waiting = R.string.linked_history_banner, onTap = R.string.linked_history_on_tap)
                             moveProgress?.let { progress ->
                                 val banner = when {
                                     progress.back && progress.onlyWaiting -> R.string.max_anonymity_list_banner_back_waiting

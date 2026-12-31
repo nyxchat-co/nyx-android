@@ -30,6 +30,17 @@ class StoredHistoryArrivalTest {
     }
 
     @Test
+    fun `it comes by itself only to a device whose join this app completed, until a sign-out`() {
+        assertFalse(afterRestart().comesByItself)
+
+        PreferenceJoinMarker(preferences).finish()
+        assertTrue(afterRestart().comesByItself)
+
+        preferences.clearUserData()
+        assertFalse(afterRestart().comesByItself)
+    }
+
+    @Test
     fun `a sign-out forgets that it arrived`() {
         afterRestart().markArrived()
 

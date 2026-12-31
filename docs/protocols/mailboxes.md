@@ -68,9 +68,9 @@ is the exception: it leaves only when the link pair's own link comes up by itsel
 link the person had dialled in the last two minutes. A note to self that goes to several devices writes the first pair at once and
 each further one after a gap.
 
-A linked device asks its main device for the message history by itself until it has it. At Maximum that ask only waits in the queue
-for the pair's own turn, and none follows an unlock or a change of the network. It dials only while the person waits for the history
-on the setup screen, or taps the strip above the chats.
+A linked device at Standard asks its main device for the message history by itself until it has it. With all chats over Tor it neither
+asks nor opens a connection on the local network by itself, where the transfer would show that the two devices belong together: a try
+starts only while the setup screen that waits for the history is in front, or when the person taps the strip above the chats.
 
 ### The price
 

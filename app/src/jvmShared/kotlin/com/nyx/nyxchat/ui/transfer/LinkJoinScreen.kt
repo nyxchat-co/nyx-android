@@ -22,6 +22,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nyx.nyxchat.R
 import com.nyx.nyxchat.domain.devices.HistoryState
@@ -59,6 +60,10 @@ fun LinkJoinScreen(
 
     LaunchedEffect(viewModel) {
         viewModel.events.collect { event -> navigationHandler.navigateAndClearStack(event.route) }
+    }
+    LifecycleStartEffect(viewModel) {
+        viewModel.onShown(true)
+        onStopOrDispose { viewModel.onShown(false) }
     }
     // The main device can be away for hours, and the messages come without this screen too
     KeepScreenOn(enabled = !waiting)
@@ -157,7 +162,7 @@ fun LinkJoinScreen(
 internal data class HistoryLines(val stage: Int, val hint: Int?)
 
 internal fun linkedHistoryLines(history: HistoryState?): HistoryLines = when (history) {
-    null, HistoryState.TRYING, HistoryState.WAITING -> HistoryLines(R.string.linked_history_waiting, R.string.linked_history_open)
+    null, HistoryState.TRYING, HistoryState.WAITING, HistoryState.ON_TAP -> HistoryLines(R.string.linked_history_waiting, R.string.linked_history_open)
     HistoryState.UNREACHABLE, HistoryState.BLOCKED -> HistoryLines(R.string.linked_history_unreachable, R.string.linked_history_hint)
     HistoryState.RECEIVING, HistoryState.SETTLED -> HistoryLines(R.string.linked_history_receiving, null)
 }

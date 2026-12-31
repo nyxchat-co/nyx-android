@@ -48,7 +48,7 @@ import com.nyx.nyxchat.domain.devices.SignedList
 import com.nyx.nyxchat.domain.devices.SnapshotChunker
 import com.nyx.nyxchat.domain.devices.SyncQueue
 import com.nyx.nyxchat.domain.devices.UnfinishedJoin
-import com.nyx.nyxchat.domain.devices.maximumMode
+import com.nyx.nyxchat.domain.devices.routesAt
 import com.nyx.nyxchat.domain.model.InviteKeys
 import com.nyx.nyxchat.domain.model.PeerBundle
 import com.nyx.nyxchat.domain.onboarding.model.StartDestination
@@ -290,7 +290,7 @@ class JoinKillTest(private val kill: Kill, private val found: Found) {
                 FetchHistoryUseCase.Outcome.Done
             }
         }
-        private val history = OwedHistory(auth, progress, { book }, { disk.userRepository }, { arrival }, { fetch }, { maximumMode() }, { emptyFlow() }, BackupWorkHold(), scope)
+        private val history = OwedHistory(auth, progress, { book }, { disk.userRepository }, { arrival }, { fetch }, { routesAt() }, { emptyFlow() }, BackupWorkHold(), scope)
 
         /** The stage after the join; what is left of it goes on in every open session. */
         suspend fun bringHistory() {

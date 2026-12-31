@@ -31,6 +31,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nyx.nyxchat.R
 import com.nyx.nyxchat.domain.devices.HistoryState
@@ -59,6 +60,10 @@ fun LinkWindow(navigationHandler: NavigationHandler, viewModel: LinkJoinViewMode
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     LaunchedEffect(viewModel) {
         viewModel.events.collect { event -> navigationHandler.navigateAndClearStack(event.route) }
+    }
+    LifecycleStartEffect(viewModel) {
+        viewModel.onShown(true)
+        onStopOrDispose { viewModel.onShown(false) }
     }
     LinkWindowContent(state, onRetry = viewModel::showCode, onChangeLevel = viewModel::onChangeLevelClicked, onCancel = viewModel::onCancelClicked, onLater = viewModel::onLaterClicked)
 }
@@ -176,7 +181,7 @@ private val Arriving = DesktopHistoryLines(R.string.linked_history_receiving, R.
 
 /** A dial the system refuses at once is its Local Network setting only [onMac]: elsewhere it is a phone that is not on the network. */
 internal fun desktopHistoryLines(history: HistoryState?, onMac: Boolean): DesktopHistoryLines = when (history) {
-    null, HistoryState.TRYING, HistoryState.WAITING -> DesktopHistoryLines(R.string.desktop_history_waiting, R.string.desktop_history_open)
+    null, HistoryState.TRYING, HistoryState.WAITING, HistoryState.ON_TAP -> DesktopHistoryLines(R.string.desktop_history_waiting, R.string.desktop_history_open)
     HistoryState.BLOCKED if onMac -> DesktopHistoryLines(R.string.desktop_history_blocked, R.string.desktop_history_blocked_hint)
     HistoryState.UNREACHABLE, HistoryState.BLOCKED ->
         DesktopHistoryLines(R.string.desktop_history_unreachable, if (onMac) R.string.desktop_history_hint_mac else R.string.desktop_history_hint)
