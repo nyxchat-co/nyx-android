@@ -223,7 +223,7 @@ class CallManager(
             localMedia = media
             desiredMedia = media
             cameraEnabled = media == CallMedia.VIDEO
-            addressAccepted = leavesTor(peer)
+            addressAccepted = warned && leavesTor(peer)
         }
         // The two calls cross as two offers would: where theirs wins it is answered, and ours never goes out
         if (theirs != null && !record.callId.winsGlareAgainst(theirs.offer.callId)) {
@@ -404,13 +404,14 @@ class CallManager(
     }
 
     /**
-     * [warned] is true only from [accept] with the person's confirmation: an answer from a headset or a notification never is, and counts
-     * only where the person confirmed it for this call before.
+     * [warned] is true only with the person's confirmation as they answer, from the call screen's Answer or the second caller's card: an
+     * answer from a headset or a notification never is, and counts only where the person confirmed it for this call before. [covered] is a
+     * second caller who asks nothing because of the call that was on: it answers, and is no word of the person's for a third one.
      * Such an answer on a call that shows the IP warning answers nothing and raises the ring, where the warning is shown. So does any answer
      * while the microphone is not granted, as the ring's own Answer asks for it. Returns whether the call was answered.
      */
-    private fun acceptCall(record: CallRecord, media: CallMedia, warned: Boolean = false): Boolean {
-        if ((needsWarning(record) && !warned) || !environment.microphoneGranted()) {
+    private fun acceptCall(record: CallRecord, media: CallMedia, warned: Boolean = false, covered: Boolean = false): Boolean {
+        if ((needsWarning(record) && !warned && !covered) || !environment.microphoneGranted()) {
             emit(CallEffect.RaiseFullScreenRing)
             return false
         }
@@ -419,8 +420,7 @@ class CallManager(
         record.desiredMedia = local
         record.cameraEnabled = local == CallMedia.VIDEO
         record.consent.intent = AnswerIntent.NONE
-        // Past the guard above, a call that leaves Tor has the person's word
-        record.addressAccepted = leavesTor(record.peer)
+        record.addressAccepted = leavesTor(record.peer) && (warned || record.consent.addressConfirmed)
         requestGrant(record)
         enter(CallPhase.ACCEPTING, acceptingDeadline(record))
         return true
@@ -437,10 +437,10 @@ class CallManager(
         if (!environment.keysOpen() || !environment.microphoneGranted()) return false
         if (presentation(next) != CallPresentation.NAMED || (needsWarning(next) && !warned)) return false
         // Read while the call it waits beside is still on
-        val word = warned || !needsWarning(next)
+        val covered = coveredByCallOn(next)
         // Ending the current call promotes the waiting one to the ringing call
         hangUp()
-        return current === next && acceptCall(next, CallMedia.AUDIO, word)
+        return current === next && acceptCall(next, CallMedia.AUDIO, warned, covered)
     }
 
     private fun setVideo(enabled: Boolean): Boolean {

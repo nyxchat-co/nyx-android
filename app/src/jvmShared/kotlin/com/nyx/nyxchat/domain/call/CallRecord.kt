@@ -52,8 +52,8 @@ internal class CallRecord(
     var consent = Consent()
 
     /**
-     * The call was placed or answered with the person's word on the IP warning. Unlike [consent] a lock does not take it back: the media
-     * already goes out.
+     * The call was placed or answered with the person's own word on the IP warning, not merely covered by another call's. Unlike [consent]
+     * a lock does not take it back: the media already goes out.
      */
     var addressAccepted = false
 

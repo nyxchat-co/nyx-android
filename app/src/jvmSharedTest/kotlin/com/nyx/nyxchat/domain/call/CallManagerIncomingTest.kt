@@ -992,6 +992,24 @@ class CallManagerIncomingTest {
     }
 
     @Test
+    fun `an answer that asked nothing is no word about the address for a third caller`() = runTest {
+        // Given - the first answered with the warning, the second answered without one, covered by it
+        val device = CallHarness(this)
+        device.environment.usesTor = true
+        device.receive(offer(CallIds.MID_ID), from = BOB)
+        device.handle(CallEvent.Accept(CallMedia.AUDIO, warned = true))
+        device.receive(offer(CallIds.OTHER_ID), from = CAROL)
+        assertEquals(true, device.handle(CallEvent.EndAndAnswerWaiting(CallIds.OTHER_ID, warned = false)))
+
+        // When
+        device.receive(offer(CallIds.LOW_ID), from = DAVE)
+
+        // Then
+        assertEquals(true, device.state.waiting?.warns)
+        assertEquals(false, device.handle(CallEvent.EndAndAnswerWaiting(CallIds.LOW_ID, warned = false)))
+    }
+
+    @Test
     fun `a second caller answered at the PIN pad is waited for as long as they ring`() = runTest {
         class Row(val case: String, val pinAfterMs: Long, val answers: Boolean, val asksPin: Boolean = true, val tapped: Boolean = true, val meanwhile: suspend (CallHarness) -> Unit = {})
         val lockNyx: suspend (CallHarness) -> Unit = { it.handle(CallEvent.AppLocked) }
