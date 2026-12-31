@@ -16,6 +16,7 @@ import com.nyx.nyxchat.domain.control.MessageEditCodec
 import com.nyx.nyxchat.domain.control.PinCodec
 import com.nyx.nyxchat.domain.control.ReactionCodec
 import com.nyx.nyxchat.domain.control.handler.IncomingControlFrameHandler
+import com.nyx.nyxchat.domain.devices.LinkCodec
 import com.nyx.nyxchat.domain.devices.MainDeviceLevel
 import com.nyx.nyxchat.domain.group.handler.IncomingGroupMessageHandler
 import com.nyx.nyxchat.domain.model.Conversation
@@ -121,7 +122,8 @@ class RoomSyncStore @Inject constructor(
 
     override suspend fun tellLevel() = privacyLevel.get().tellInForce()
 
-    private fun levelNamed(name: String?) = PrivacyLevel.entries.firstOrNull { it.name.equals(name, ignoreCase = true) }
+    /** An iPhone says "medium" for what this app says "tor", as both do in a link code, so both are read. */
+    private fun levelNamed(name: String?) = PrivacyLevel.entries.firstOrNull { it.name.equals(name, ignoreCase = true) } ?: LinkCodec.levelOf(name)
 
     override suspend fun storeSent(conversationId: String, inner: JSONObject): Boolean {
         val type = inner.optString("type")

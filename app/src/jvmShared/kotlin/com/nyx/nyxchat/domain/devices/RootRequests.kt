@@ -76,6 +76,9 @@ class RootRequests @Inject constructor(
 
     private val waiting = ConcurrentHashMap<String, CompletableDeferred<Answer>>()
 
+    /** The asks served in this run of the app, by device and id, with their answers; null while one is worked on. */
+    private val served = LinkedHashMap<String, Answer?>()
+
     /** The asks of [askOnce] that have no answer yet, by what they ask for. */
     private val unanswered = ConcurrentHashMap<String, Sent>()
 
@@ -149,20 +152,39 @@ class RootRequests @Inject constructor(
         waiting[answer.id]?.complete(answer)
     }
 
-    /** An `ask` came from the linked device [from]: runs it and answers, whatever came of it. Only the main device does. */
+    /**
+     * An `ask` came from the linked device [from]: runs it and answers, whatever came of it. Only the main device does. One that comes
+     * again, as when its frame runs again, is not run again: its answer is sent again, or comes from the run still under way.
+     */
     suspend fun take(from: OwnDevice, ask: Ask, nowMs: Long = System.currentTimeMillis()) {
         if (!devices.isMain() || from.main) return
+        val key = "${from.id} ${ask.id}"
+        val before = synchronized(served) {
+            if (key in served) {
+                served[key] ?: return
+            } else {
+                served[key] = null
+                if (served.size > MAX_SERVED) served.remove(served.keys.first())
+                null
+            }
+        }
+        // Part of what the person asked for on the other device, on the same link pair: that device is waiting
+        outbox.queueForPerson(from.id, listOf(LinkItems.answer(before ?: serve(key, ask, nowMs))))
+    }
+
+    private suspend fun serve(key: String, ask: Ask, nowMs: Long): Answer {
         val answer = try {
             // Before any work: a linked device on an older app still asks
             if (refusedAsMain(ask.op)) failed(ask.id, ERROR_MAIN_ONLY) else run(ask, nowMs)
         } catch (e: CancellationException) {
+            synchronized(served) { served.remove(key) }
             throw e
         } catch (e: Exception) {
             Logger.w(TAG, "A request of a linked device failed: ${e.javaClass.simpleName}")
             failed(ask.id, ERROR_FAILED)
         }
-        // Part of what the person asked for on the other device, on the same link pair: that device is waiting
-        outbox.queueForPerson(from.id, listOf(LinkItems.answer(answer)))
+        synchronized(served) { served[key] = answer }
+        return answer
     }
 
     private suspend fun run(ask: Ask, nowMs: Long): Answer = when (ask.op) {
@@ -230,6 +252,7 @@ class RootRequests @Inject constructor(
         const val ERROR_STALE = "stale"
         private val MAKES_UNDER_A_ROOT = setOf(LinkItems.OP_SHOW_CODE, LinkItems.OP_TAKE_CODE, LinkItems.OP_CREATE_GROUP, LinkItems.OP_ACCEPT_GROUP, LinkItems.OP_INVITE_GROUP)
         private const val MAX_MEMBERS = 100
+        private const val MAX_SERVED = 64
         private const val ASK_MAX_AGE_MS = 10 * 60 * 1_000L
         private const val TAG = "DEVICE_LINK"
     }

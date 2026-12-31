@@ -111,25 +111,52 @@ class SetPrivacyLevelUseCase @Inject constructor(
     }
 
     private suspend fun tell(target: PrivacyLevel, main: Boolean) = withContext(NonCancellable) {
+        // The person's choice on the main device is the later word: a raise still owed to a linked device is let go
+        if (main) mainLevel.get().untaken = null
         val rev = send(target)
         if (!main && rev != null) mainLevel.get().raisedHere(target, rev)
     }
 
     /** A raise another device of the account made, taken over here: it is not told back. */
-    override suspend fun takeOver(target: PrivacyLevel): PrivacyLevelResult = serialized { if (target > level) change(target) else PrivacyLevelResult.APPLIED }
+    override suspend fun takeOver(target: PrivacyLevel): PrivacyLevelResult = serialized { taken(target) }
 
     override suspend fun tellInForce() {
-        serialized { sync.get().levelByItself(nameOf(level)) }
+        serialized { tellByItself() }
     }
 
     override suspend fun settle() {
         serialized {
             if (devices.get().isMain()) {
-                if (sync.get().toldLevel() != nameOf(level)) sync.get().levelByItself(nameOf(level))
+                mainLevel.get().untaken?.let { taken(it) }
+                if (sync.get().toldLevel() != nameOf(level)) tellByItself()
             } else {
                 mainLevel.get().level?.takeIf { it > level }?.let { change(it) }
             }
         }
+    }
+
+    /** [takeOver] under the lock. A main device keeps what it could not take, so that [settle] tries it again. */
+    private suspend fun taken(target: PrivacyLevel): PrivacyLevelResult {
+        val result = when {
+            target > level -> change(target)
+            // In force already, perhaps by a raise that could not be written
+            routes.storeRaise() -> PrivacyLevelResult.APPLIED
+            else -> PrivacyLevelResult.NOT_SAVED
+        }
+        if (devices.get().isMain()) {
+            val owed = mainLevel.get().untaken
+            if (result.leftUndone) {
+                mainLevel.get().untaken = maxOf(target, owed ?: target)
+            } else if (owed != null && owed <= level) {
+                mainLevel.get().untaken = null
+            }
+        }
+        return result
+    }
+
+    /** A guessed level is Maximum, and telling it would take every linked device there for good. */
+    private suspend fun tellByItself() {
+        if (!routes.isLevelGuessed) sync.get().levelByItself(nameOf(level))
     }
 
     private suspend fun send(level: PrivacyLevel): Long? = sync.get().settingsChanged(level = nameOf(level))

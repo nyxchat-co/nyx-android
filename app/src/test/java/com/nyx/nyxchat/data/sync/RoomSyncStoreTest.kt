@@ -38,6 +38,7 @@ import com.nyx.nyxchat.domain.repository.MessageDeletionRepository
 import com.nyx.nyxchat.domain.repository.MessageRepository
 import com.nyx.nyxchat.domain.sync.SentSync
 import com.nyx.nyxchat.domain.sync.SyncItem
+import com.nyx.nyxchat.domain.sync.SyncWire
 import com.nyx.nyxchat.domain.tor.FakeMediatorRouteRepository
 import com.nyx.nyxchat.domain.tor.model.PrivacyLevel
 import com.nyx.nyxchat.domain.tor.usecase.PrivacyLevelResult
@@ -309,6 +310,21 @@ class RoomSyncStoreTest {
         verifyNoMoreInteractions(mainLevel)
         verify(level).takeOver(PrivacyLevel.MAXIMUM)
         verify(level, never()).takeOver(PrivacyLevel.TOR)
+    }
+
+    @Test
+    fun `the middle level is read by an iPhone's name for it as well, and an unknown name is refused`() = runTest {
+        whenever(level.level).thenReturn(PrivacyLevel.STANDARD)
+        whenever(mainLevel.remember(any(), any())).thenReturn(true)
+        // The body an iPhone sends, word for word
+        val item = SyncWire.parse(JSONObject("""{"items":[{"t":"settings","rev":1798700000000,"level":"medium"}]}""")).single() as SyncItem.Settings
+
+        store.applySettings(item)
+        store.takeMainLevel(checkNotNull(item.level), item.rev)
+        store.takeMainLevel("middle", item.rev + 1)
+
+        verify(level, times(2)).takeOver(PrivacyLevel.TOR)
+        verify(mainLevel).remember(PrivacyLevel.TOR, 1798700000000)
     }
 
     @Test

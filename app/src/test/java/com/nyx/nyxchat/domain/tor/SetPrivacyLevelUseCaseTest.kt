@@ -22,6 +22,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.mock
@@ -177,6 +178,62 @@ class SetPrivacyLevelUseCaseTest {
             verify(sync, times(if (tells) 1 else 0)).levelByItself("tor")
             verify(sync, never()).settingsChanged(anyOrNull(), anyOrNull())
         }
+    }
+
+    private fun mainUseCase() = SetPrivacyLevelUseCase(
+        routes,
+        push,
+        SetStayConnectedUseCase(stayConnected),
+        sync = { sync },
+        mainLevel = { mainLevel },
+    )
+
+    @Test
+    fun `a raise that holds but is not stored counts as taken over only once it is stored`() = runTest {
+        routes.raiseUnstored = true
+        val useCase = useCase()
+
+        assertEquals(PrivacyLevelResult.NOT_SAVED, useCase.takeOver(PrivacyLevel.TOR))
+        // The frame runs again
+        assertEquals(PrivacyLevelResult.NOT_SAVED, useCase.takeOver(PrivacyLevel.TOR))
+
+        routes.raiseUnstored = false
+        assertEquals(PrivacyLevelResult.APPLIED, useCase.takeOver(PrivacyLevel.TOR))
+    }
+
+    @Test
+    fun `a main device keeps a level it could not take over and takes it as a session opens, unless the person chose since`() = runTest {
+        whenever(push.selectTransport()).thenThrow(IllegalStateException("broken"))
+        val useCase = mainUseCase()
+
+        assertEquals(PrivacyLevelResult.FAILED, useCase.takeOver(PrivacyLevel.TOR))
+        assertEquals(PrivacyLevel.TOR, StoredMainDeviceLevel(preferences).untaken)
+
+        org.mockito.kotlin.reset(push)
+        whenever(sync.toldLevel()).thenReturn("standard")
+        useCase.settle()
+
+        assertEquals(PrivacyLevel.TOR, routes.privacyLevel.value)
+        assertEquals(null, mainLevel.untaken)
+        verify(sync).levelByItself("tor")
+
+        whenever(push.selectTransport()).thenThrow(IllegalStateException("broken"))
+        assertEquals(PrivacyLevelResult.FAILED, useCase.takeOver(PrivacyLevel.MAXIMUM))
+        org.mockito.kotlin.reset(push)
+        assertEquals(PrivacyLevelResult.APPLIED, useCase(PrivacyLevel.STANDARD))
+        useCase.settle()
+
+        assertEquals(PrivacyLevel.STANDARD, routes.privacyLevel.value)
+    }
+
+    @Test
+    fun `a level that could not be read is told to nobody`() = runTest {
+        routes.isLevelGuessed = true
+
+        useCase().settle()
+        useCase().tellInForce()
+
+        verify(sync, never()).levelByItself(any())
     }
 
     @Test

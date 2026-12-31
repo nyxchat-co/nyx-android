@@ -17,6 +17,11 @@ interface MainDeviceLevel {
      */
     fun remember(level: PrivacyLevel, rev: Long): Boolean
 
+    /** On a main device, the highest level a linked device raised to that is not in force and stored yet; null when there is none. */
+    var untaken: PrivacyLevel?
+        get() = null
+        set(value) = Unit
+
     /**
      * The person raised this linked device to [level] with a `settings` item of [rev]. The main device takes a raise over, so
      * the level goes up with it until that one tells a level under a higher rev.

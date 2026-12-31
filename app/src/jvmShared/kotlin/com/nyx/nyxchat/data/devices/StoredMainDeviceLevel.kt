@@ -29,6 +29,16 @@ class StoredMainDeviceLevel @Inject constructor(
         return true
     }
 
+    override var untaken: PrivacyLevel?
+        @Synchronized get() {
+            val stored = preferences.getString(KEY_UNTAKEN) ?: return null
+            return PrivacyLevel.entries.firstOrNull { it.name == stored }
+        }
+
+        @Synchronized set(value) {
+            if (value == null) preferences.removeValue(KEY_UNTAKEN) else preferences.saveString(KEY_UNTAKEN, value.name)
+        }
+
     @Synchronized
     override fun raisedHere(level: PrivacyLevel, rev: Long) {
         val (told, raised) = held()
@@ -62,5 +72,6 @@ class StoredMainDeviceLevel @Inject constructor(
 
     internal companion object {
         const val KEY = "main_device_privacy_level"
+        const val KEY_UNTAKEN = "main_device_untaken_level"
     }
 }
