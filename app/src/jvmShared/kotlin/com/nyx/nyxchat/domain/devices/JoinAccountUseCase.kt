@@ -233,14 +233,15 @@ class JoinAccountUseCase @Inject constructor(
      */
     suspend fun isPending(): Boolean = turn.withLock {
         val stage = marker.stage() ?: return@withLock false
-        val underWay = progress.step.value.arriving || try {
-            unfinished.isUnderWay(stage)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Logger.w(TAG, "Whether a join is under way could not be read: ${e.javaClass.simpleName}")
-            true
-        }
+        val underWay = progress.step.value.arriving ||
+            try {
+                unfinished.isUnderWay(stage)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Logger.w(TAG, "Whether a join is under way could not be read: ${e.javaClass.simpleName}")
+                true
+            }
         if (underWay) return@withLock true
         if (!marker.finish()) Logger.w(TAG, "The mark of a join that is over is still there")
         progress.settle()
@@ -446,10 +447,11 @@ class JoinAccountUseCase @Inject constructor(
      */
     private suspend fun confirm() = coroutineScope {
         if (!progress.set(JoinStep.MINTING)) return@coroutineScope
-        val complete = confirmation.await(this) && withTimeoutOrNull(LinkCodec.JOIN_CONFIRM_SECONDS * 1000) {
-            while (!marker.finish()) delay(MARK_RETRY_MS)
-            true
-        } == true
+        val complete = confirmation.await(this) &&
+            withTimeoutOrNull(LinkCodec.JOIN_CONFIRM_SECONDS * 1000) {
+                while (!marker.finish()) delay(MARK_RETRY_MS)
+                true
+            } == true
         if (complete) progress.set(JoinStep.DONE) else startOver()
     }
 
