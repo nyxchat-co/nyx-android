@@ -544,6 +544,10 @@ class QrScanViewModel @Inject constructor(
 
     /** A linked device holds no root key, so the main device takes the scanned code and sends the INVITE (protocol 7.7, `ask` with `take-code`). Nobody names the contact: the chat takes the name the code carries. */
     private suspend fun requestQrThroughMainDevice(qr: String) {
+        if (roots.refusedHere(LinkItems.OP_TAKE_CODE)) {
+            _uiState.value = _uiState.value.copy(isProcessingCode = false, error = QrScanError.MAIN_DEVICE_ONLY)
+            return
+        }
         connectionProblem()?.let { problem ->
             keepLink()
             _uiState.value = _uiState.value.copy(isProcessingCode = false, error = problem)
@@ -561,6 +565,7 @@ class QrScanViewModel @Inject constructor(
                 error = when (reply.error) {
                     RootRequests.ERROR_INVALID -> QrScanError.INVALID_FORMAT
                     RootRequests.ERROR_KNOWN -> QrScanError.ALREADY_CONTACT
+                    RootRequests.ERROR_MAIN_ONLY -> QrScanError.MAIN_DEVICE_ONLY
                     else -> QrScanError.INVITATION_SEND_FAILED
                 },
             )
@@ -677,6 +682,7 @@ class QrScanViewModel @Inject constructor(
         _uiState.value = _uiState.value.copy(codeEntry = CodeEntryState(isSending = true))
         codeJob = viewModelScope.launch {
             try {
+                if (!roots.isMain() && roots.refusedHere(LinkItems.OP_TAKE_CODE)) return@launch codeProblem(CodeEntryProblem.MainDeviceOnly)
                 when (awaitInviteConnection { _uiState.value = _uiState.value.copy(codeEntry = _uiState.value.codeEntry.copy(isConnecting = it)) }) {
                     AwaitInviteConnectionUseCase.Outcome.NO_NETWORK -> codeProblem(CodeEntryProblem.NoInternet)
                     AwaitInviteConnectionUseCase.Outcome.UNREACHABLE -> codeProblem(CodeEntryProblem.NoConnection)
@@ -702,7 +708,10 @@ class QrScanViewModel @Inject constructor(
         when (val reply = roots.ask(LinkItems.OP_TAKE_CODE, JSONObject().put("code", words))) {
             is RootRequests.Reply.Done -> _uiState.value = _uiState.value.copy(codeEntry = CodeEntryState(sent = true))
             RootRequests.Reply.TimedOut, RootRequests.Reply.NoMainDevice -> codeProblem(CodeEntryProblem.MainDeviceAway)
-            is RootRequests.Reply.Failed -> codeProblem(CodeEntryProblem.Failed).also { Logger.d(TAG, "[SENDER] The main device refused the code: ${reply.error}") }
+            is RootRequests.Reply.Failed -> {
+                codeProblem(if (reply.error == RootRequests.ERROR_MAIN_ONLY) CodeEntryProblem.MainDeviceOnly else CodeEntryProblem.Failed)
+                Logger.d(TAG, "[SENDER] The code was refused: ${reply.error}")
+            }
         }
     }
 

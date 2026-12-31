@@ -17,6 +17,7 @@ import com.nyx.nyxchat.data.devices.RatchetSpareSessions
 import com.nyx.nyxchat.data.devices.RoomDeviceBook
 import com.nyx.nyxchat.data.devices.RoomDeviceReceiveDids
 import com.nyx.nyxchat.data.devices.RoomLinkedDevices
+import com.nyx.nyxchat.data.devices.StoredMainDeviceLevel
 import com.nyx.nyxchat.data.devices.UserMainReplacedGuard
 import com.nyx.nyxchat.data.sync.MailboxSyncRoutes
 import com.nyx.nyxchat.data.sync.OtherSyncItems
@@ -39,6 +40,7 @@ import com.nyx.nyxchat.domain.devices.LinkTransport
 import com.nyx.nyxchat.domain.devices.LinkedDevices
 import com.nyx.nyxchat.domain.devices.LinkedRootMover
 import com.nyx.nyxchat.domain.devices.ListSigner
+import com.nyx.nyxchat.domain.devices.MainDeviceLevel
 import com.nyx.nyxchat.domain.devices.MainReplacedGuard
 import com.nyx.nyxchat.domain.devices.NewContactRings
 import com.nyx.nyxchat.domain.devices.OwedUnlinks
@@ -101,6 +103,10 @@ abstract class DeviceLinkModule {
     @Binds
     @Singleton
     abstract fun bindRootOps(impl: AccountRootOps): RootOps
+
+    @Binds
+    @Singleton
+    abstract fun bindMainDeviceLevel(impl: StoredMainDeviceLevel): MainDeviceLevel
 
     @Binds
     @Singleton

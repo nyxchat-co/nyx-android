@@ -11,6 +11,7 @@ import com.nyx.nyxchat.domain.devices.ContactRow
 import com.nyx.nyxchat.domain.devices.LinkItems
 import com.nyx.nyxchat.domain.model.ConversationStatus
 import com.nyx.nyxchat.domain.model.ConversationType
+import com.nyx.nyxchat.domain.model.GroupInviteStatus
 import com.nyx.nyxchat.domain.model.GroupMemberLeftReason
 import com.nyx.nyxchat.utils.isStoreFailure
 import com.nyx.nyxchat.utils.logging.Logger
@@ -96,6 +97,7 @@ class ContactRows @Inject constructor(
                 }
                 database.transaction {
                     for (table in ALLOWED) byTable[table]?.rows?.forEach { insert(table, it) }
+                    settleInvites(item.conv, byTable)
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -108,6 +110,15 @@ class ContactRows @Inject constructor(
             if (conversations.getConversationById(item.conv) != null) filed += item.conv
         }
         return filed
+    }
+
+    /** A group the item says we are in was joined on the device that sent it: the invites to it that still wait here are done. */
+    private suspend fun RawSql.settleInvites(conversation: String, byTable: Map<String, RowCodec.Decoded>) {
+        if (byTable[MEMBERS]?.rows.orEmpty().none { it["is_self"] == 1L && it["left_at"] == null }) return
+        execute(
+            "UPDATE incoming_group_invites SET status = ? WHERE group_id = ? AND status IN (?, ?)",
+            listOf(GroupInviteStatus.ACCEPTED.name, conversation, GroupInviteStatus.PENDING.name, GroupInviteStatus.REVIVED.name),
+        )
     }
 
     /**
@@ -133,6 +144,7 @@ class ContactRows @Inject constructor(
                 insert(MEMBERS, row)
             }
             execute("UPDATE conversations SET status = ?, participants = ? WHERE id = ?", listOf(ConversationStatus.ACTIVE.name, participants, known.id))
+            settleInvites(known.id, byTable)
             for (old in before.map { it.userId } - ours) {
                 execute(
                     "INSERT OR IGNORE INTO ended_group_memberships (our_group_did, group_id, reason, ended_at) VALUES (?, ?, ?, ?)",
