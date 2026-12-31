@@ -27,6 +27,15 @@ interface OutgoingAttachmentRepository {
     suspend fun createMessage(message: Message, items: List<OutgoingAttachment>, names: OutgoingNames): Message
 
     /**
+     * [createMessage] for each of [messages], each with its own rows for the same [items], all in one transaction:
+     * every message is stored, or none is. A share sent to several chats goes in this way, so that the first
+     * preparation of a source finds every chat's row.
+     *
+     * @return the messages as stored, in the order given
+     */
+    suspend fun createMessages(messages: List<Message>, items: List<OutgoingAttachment>, names: OutgoingNames): List<Message>
+
+    /**
      * The `padded_size` [item]'s blob will have, from the size its provider names, or null when that
      * is not known before it is prepared: a provider that names no size, or a photo, whose size is
      * its re-encoded output's.

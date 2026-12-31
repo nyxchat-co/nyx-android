@@ -48,13 +48,14 @@ class PendingShareStore internal constructor(
     }
 
     /**
-     * The user picked [conversationId]; its chat claims the share next, with [text] in place of the shared one when
-     * the user edited it on the picker (empty: no text). False when none waits.
+     * The user picked [conversationId] for [content]; its chat claims the share next, with [text] in place of the
+     * shared one when the user edited it on the picker (empty: no text). False, changing nothing, when [content] is
+     * no longer the one waiting.
      */
-    fun chooseTarget(conversationId: String, text: String? = null): Boolean {
-        val current = waiting() ?: return false
-        val content = if (text == null) current.content else current.content.copy(text = text.takeUnless { it.isEmpty() })
-        return state.compareAndSet(current, Pending(content, current.offeredAtNanos, conversationId, nanoTime()))
+    fun chooseTarget(content: SharedContent, conversationId: String, text: String? = null): Boolean {
+        val current = waiting()?.takeIf { it.content == content } ?: return false
+        val chosen = if (text == null) content else content.copy(text = text.takeUnless { it.isEmpty() })
+        return state.compareAndSet(current, Pending(chosen, current.offeredAtNanos, conversationId, nanoTime()))
     }
 
     /** Takes the share the picker shows, to send it to several chats: true once, and only while [content] is still the one waiting. */
@@ -62,6 +63,14 @@ class PendingShareStore internal constructor(
         val current = waiting() ?: return false
         return current.content == content && state.compareAndSet(current, null)
     }
+
+    /** [content], taken by a send that then stored nothing, waits again, unless another share took its place. */
+    fun putBack(content: SharedContent) {
+        state.compareAndSet(null, Pending(content, nanoTime()))
+    }
+
+    /** Whether a share still waits for a pick. */
+    fun isWaiting(): Boolean = waiting() != null
 
     /** The share that still waits for a pick. One that waited too long is forgotten here, like a share that never came. */
     private fun waiting(): Pending? {

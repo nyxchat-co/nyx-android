@@ -158,11 +158,17 @@ an automatic fetch would tell a sender when the recipient had Nyx open and on wh
   PIN; nothing of it is written to disk until it is sent or attached. A tap hands it to one chat, which opens with it in
   its composer. A long press (the screen reader's "Select") picks several instead, under the rules of a forward: at most
   10 chats, no whistle thread, a hidden note to self only after its secret code. Their button sends one message to each,
-  with the items and the text as their caption, or the text alone, without a link preview; each chat prepares and
-  encrypts its items apart, under keys of their own. The sends start at once, as a forward's do, at every privacy level.
-  A share that is refused, or that the lock overtakes before the sends start, still waits. The read grant on a shared
-  item lasts as long as the app's window: an item still to be prepared when that closes fails as "Source no longer
-  available".
+  with the items and the text as their caption, or the text alone, without a link preview. The sends start at once, as a
+  forward's do, at every privacy level, and the app says so, or says that nothing could be shared. The messages of all
+  the chats, texts too, are stored in one transaction before the first is sent, so a closed or locked app loses none and
+  the rest go out later as any stored message does; a share that is refused, that cannot be stored or that the lock
+  overtakes before then still waits.
+  **One source is prepared once**: when the first chat's item is `ENCRYPTED`, the same transaction gives each other
+  `PREPARING` item of that source a copy of its ciphertext to be encrypted again from, so each chat gets its own file
+  and key, and deleting one message or its chat takes nothing from another. A pass that both prepares and uploads (API
+  26 to 33) prepares all its messages before the first upload. The read grant on a shared item lasts as long as the
+  app's window: it is needed until each item has been prepared once, however many chats take it, and an item not read
+  by then fails as "Source no longer available".
 - **Preparing.** Every still image is decoded and re-encoded (JPEG or PNG), and every video transcoded (H.264,
   AAC), so no source metadata survives. An animated GIF, WebP or PNG of at most 10 MiB is not re-encoded but
   sanitized (below) and sent as an `image` under its animated media type; a larger one goes as a file, as picked. `ContainerMetadataGuard` checks every produced

@@ -921,6 +921,23 @@ class TransferManagerTest {
     }
 
     @Test
+    fun `should send again an item that still had this device's copy to be encrypted from`() = runTest {
+        // Given - one item uploaded long ago, and one that was given a copy and not yet encrypted
+        failedUploaded(uploadedAt = NOW - 30 * DAY)
+        File(File(noBackupDir, "attachments"), "b.nyxb").writeBytes(uploadedCopy.bytes)
+        database.attachmentDao().insertAttachments(
+            listOf(testItem("copied", MESSAGE_ID, TransferState.FAILED, index = 1, size = uploadedCopy.size, paddedSize = uploadedCopy.paddedSize, sourceUri = "b.nyxb", blobKey = uploadedCopy.key)),
+        )
+
+        // When
+        val newId = manager().resendAsNew(MESSAGE_ID)
+
+        // Then
+        assertNotNull(newId)
+        assertEquals(listOf("a.nyxb", "b.nyxb"), database.attachmentDao().getAttachmentsForMessage(newId!!).map { it.sourceUri })
+    }
+
+    @Test
     fun `should make one new message for a message past its window however often it is resent`() = runTest {
         // Given
         failedUploaded(uploadedAt = NOW - 30 * DAY)

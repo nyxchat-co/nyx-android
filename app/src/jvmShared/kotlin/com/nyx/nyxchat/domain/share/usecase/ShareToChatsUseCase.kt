@@ -10,9 +10,8 @@ import com.nyx.nyxchat.domain.attachment.usecase.SendAttachmentsParams
 import com.nyx.nyxchat.domain.attachment.usecase.SendAttachmentsUseCase
 import com.nyx.nyxchat.domain.chat.ForwardRules
 import com.nyx.nyxchat.domain.chat.ourDidIn
-import com.nyx.nyxchat.domain.chat.usecase.SendMessageParams
-import com.nyx.nyxchat.domain.chat.usecase.SendMessageUseCase
 import com.nyx.nyxchat.domain.model.AppError
+import com.nyx.nyxchat.domain.model.Message
 import com.nyx.nyxchat.domain.model.MessageText
 import com.nyx.nyxchat.domain.repository.GroupRepository
 import com.nyx.nyxchat.domain.repository.MessageRepository
@@ -21,6 +20,7 @@ import com.nyx.nyxchat.domain.share.model.SharedContent
 import com.nyx.nyxchat.utils.logging.Logger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -39,27 +39,43 @@ data class ShareToChatsParams(
 }
 
 /**
+ * How a share went to several chats, as a forward's result.
+ *
+ * @property targets the chats it is being sent to
+ * @property refusedTargets the picked chats that no longer take it
+ */
+data class ShareToChatsResult(
+    val targets: List<String>,
+    val refusedTargets: List<String>,
+) {
+    override fun toString(): String = "ShareToChatsResult(targets=${targets.size}, refused=${refusedTargets.size})"
+}
+
+/**
  * Sends a share to several chats without opening one (`docs/protocols/attachments.md`, "On the device"). Each chat gets
  * one message of its own, as its composer would have made it: the items with the text as their caption, or the text alone.
- * Every item is prepared and encrypted apart for each chat, under a key of its own. The chats and their number are those a
- * forward takes ([ForwardRules]); no link preview is fetched.
+ * The messages of all the chats are stored in one step before the first is sent ([SendAttachmentsUseCase.toSeveral],
+ * [MessageRepository.storeForSending]), so a closed or locked app loses none of them, and each item is read and
+ * prepared once while every chat gets a file and a key of its own. The chats and their number are those a forward takes
+ * ([ForwardRules]); no link preview is fetched.
  *
  * Everything is checked before anything is sent, and a refusal is an [AppError.ValidationError] whose `field` says what was
- * refused; so is a failure to read, and after either the share still waits in [PendingShareStore]. It is taken from there
- * only when the sends start, so it is sent once. They run in the application scope, one coroutine for each chat, as a
- * forward's do: a message that fails after it was stored stays in its chat to be sent again.
+ * refused; so is a failure to read, or to store the messages, and after any of them the share still waits in
+ * [PendingShareStore]. It is taken from there only when the sends start, so it is sent once. They run in the
+ * application scope, so they finish whatever becomes of the picker: a message that fails after it was stored stays in
+ * its chat to be sent again.
  *
- * @return false when the share no longer waits (it was sent, replaced or dropped): nothing was sent then
+ * @return the chats it goes to, or null when the share no longer waits (it was sent, replaced or dropped): nothing was
+ *   sent then
  */
 class ShareToChatsUseCase @Inject constructor(
     private val messageRepository: MessageRepository,
     private val groupRepository: GroupRepository,
     private val classifyPicked: ClassifyPickedAttachmentsUseCase,
     private val sendAttachments: SendAttachmentsUseCase,
-    private val sendMessage: SendMessageUseCase,
     private val pendingShare: PendingShareStore,
     @ApplicationScope private val scope: CoroutineScope,
-) : UseCase<ShareToChatsParams, Boolean> {
+) : UseCase<ShareToChatsParams, ShareToChatsResult?> {
 
     companion object {
         private const val TAG = "ShareToChats"
@@ -80,7 +96,7 @@ class ShareToChatsUseCase @Inject constructor(
         const val FIELD_TOO_LONG = "tooLong"
     }
 
-    override suspend operator fun invoke(params: ShareToChatsParams): Boolean {
+    override suspend operator fun invoke(params: ShareToChatsParams): ShareToChatsResult? {
         val targetIds = params.targetConversationIds.distinct()
         if (targetIds.size !in 1..ForwardRules.MAX_TARGETS) refuse(FIELD_TARGETS)
         val targets = targetIds.mapNotNull { id ->
@@ -94,10 +110,25 @@ class ShareToChatsUseCase @Inject constructor(
         if (items.isEmpty() && !MessageText.hasText(text)) refuse(FIELD_ITEMS)
         if (MessageText.isOverChatBudget(text) || (items.isNotEmpty() && text.length > AppConstants.Validation.MAX_MESSAGE_LENGTH)) refuse(FIELD_TEXT)
 
+        val sentTo = targets.map { it.first }
         // Nothing suspends between taking the share and starting its sends, so no lock or cancel can lose it
-        if (!pendingShare.take(params.content)) return false
-        targets.forEach { (conversationId, ourDid) -> scope.launch { sendInto(conversationId, ourDid, items, text) } }
-        return true
+        if (!pendingShare.take(params.content)) return null
+        // In the application scope and awaited: the caller hears whether every chat's message was stored, and leaving changes nothing
+        scope.async {
+            try {
+                if (items.isEmpty()) {
+                    sendText(targets, text)
+                } else {
+                    val caption = text.takeIf { MessageText.hasText(it) }
+                    sendAttachments.toSeveral(targets.map { (conversationId, ourDid) -> SendAttachmentsParams(conversationId, ourDid, caption, items) })
+                }
+            } catch (e: Exception) {
+                // Nothing was stored: the share waits again
+                pendingShare.putBack(params.content)
+                throw e
+            }
+        }.await()
+        return ShareToChatsResult(sentTo, targetIds - sentTo.toSet())
     }
 
     /** What the composer of one chat would hold for [content]; all of it, or a refusal. */
@@ -112,17 +143,24 @@ class ShareToChatsUseCase @Inject constructor(
         return items
     }
 
-    private suspend fun sendInto(conversationId: String, ourDid: String, items: List<OutgoingAttachment>, text: String) {
-        try {
-            if (items.isEmpty()) {
-                sendMessage(SendMessageParams(conversationId = conversationId, content = text, senderId = ourDid))
-            } else {
-                sendAttachments(SendAttachmentsParams(conversationId, ourDid, text.takeIf { MessageText.hasText(it) }, items))
+    /** Stores [text] as a message of every chat of [targets], then sends each on its own, so a chat that waits holds up no other. */
+    private suspend fun sendText(targets: List<Pair<String, String>>, text: String) {
+        val stored = messageRepository.storeForSending(targets.map { (conversationId, ourDid) -> Message.createTextMessage(conversationId, ourDid, text) })
+        scope.launch {
+            for (message in stored) {
+                // The wait between one chat and the next at Maximum goes here
+                launch { send(message.id) }
             }
+        }
+    }
+
+    private suspend fun send(messageId: String) {
+        try {
+            messageRepository.sendStored(messageId)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            // The type only: a throwable passed to Logger skips its sanitiser.
+            // The type only: a throwable passed to Logger skips its sanitiser. The row stays, to be sent again.
             Logger.w(TAG, "A share was not sent: ${e.javaClass.simpleName}")
         }
     }

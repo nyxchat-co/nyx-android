@@ -17,12 +17,15 @@ import com.nyx.nyxchat.domain.share.PendingShareStore
 import com.nyx.nyxchat.domain.share.model.SharedContent
 import com.nyx.nyxchat.domain.share.usecase.FilterShareTargetsUseCase
 import com.nyx.nyxchat.domain.share.usecase.ShareToChatsParams
+import com.nyx.nyxchat.domain.share.usecase.ShareToChatsResult
 import com.nyx.nyxchat.domain.share.usecase.ShareToChatsUseCase
 import com.nyx.nyxchat.ui.Destinations
 import com.nyx.nyxchat.ui.NewConversationRoutes
+import com.nyx.nyxchat.ui.inapp.InAppNotifier
 import com.nyx.nyxchat.ui.navigation.NavigationHandler
 import com.nyx.nyxchat.ui.selection.SelectionTestRig
 import com.nyx.nyxchat.util.MainDispatcherRule
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
@@ -37,6 +40,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.any
 import org.mockito.kotlin.argumentCaptor
+import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
@@ -59,6 +63,7 @@ class ShareTargetViewModelTest {
     private val getConversations = mock<GetConversationsUseCase>()
     private val openNote = mock<OpenNoteToSelfUseCase>()
     private val shareToChats = mock<ShareToChatsUseCase>()
+    private val notifier = mock<InAppNotifier>()
     private val rig by lazy { SelectionTestRig(mainDispatcherRule.testDispatcher) }
     private val store = PendingShareStore()
     private val shared = SharedContent(media = listOf("content://media/external/images/1"), text = "look")
@@ -79,7 +84,7 @@ class ShareTargetViewModelTest {
 
     private suspend fun viewModel(vararg conversations: Conversation): ShareTargetViewModel {
         whenever(getConversations.invoke()).thenReturn(flowOf(conversations.toList()))
-        return ShareTargetViewModel(getConversations, FilterShareTargetsUseCase(), store, navigationHandler, NewConversationRoutes(navigationHandler, mock(), openNote, PaywallGate.Open), openNote, shareToChats, rig.factory)
+        return ShareTargetViewModel(getConversations, FilterShareTargetsUseCase(), store, navigationHandler, NewConversationRoutes(navigationHandler, mock(), openNote, PaywallGate.Open), openNote, shareToChats, notifier, rig.factory)
     }
 
     @Test
@@ -113,6 +118,7 @@ class ShareTargetViewModelTest {
         val vm = viewModel(conversation("a", "Family"), conversation("b", "Work"))
         advanceUntilIdle()
         store.offer(shared)
+        advanceUntilIdle()
 
         vm.onTargetClicked("b")
 
@@ -135,6 +141,7 @@ class ShareTargetViewModelTest {
 
         verify(navigationHandler).navigateUp()
         verify(navigationHandler, never()).navigate(eq(Destinations.chatRoute("a")), any())
+        verify(notifier).error(R.string.share_error_cannot_share)
     }
 
     @Test
@@ -146,7 +153,7 @@ class ShareTargetViewModelTest {
         vm.onCancel()
 
         assertNull(store.awaitingTarget.first())
-        assertFalse(store.chooseTarget("a"))
+        assertFalse(store.chooseTarget(shared, "a"))
         verify(navigationHandler).navigateUp()
     }
 
@@ -155,6 +162,7 @@ class ShareTargetViewModelTest {
         val vm = viewModel(conversation("a", "Family"), conversation("b", "Work"))
         advanceUntilIdle()
         store.offer(shared)
+        advanceUntilIdle()
 
         vm.onTargetClicked("a")
         vm.onTargetClicked("b")
@@ -274,7 +282,7 @@ class ShareTargetViewModelTest {
     @Test
     fun `should send to every selected chat once, however often the button is tapped, and open none`() = runTest {
         whenever(openNote.invoke()).thenReturn(Conversation.noteToSelf("note-1"))
-        whenever(shareToChats.invoke(any())).thenReturn(true)
+        whenever(shareToChats.invoke(any())).thenReturn(ShareToChatsResult(listOf("a", "note-1"), emptyList()))
         val vm = viewModel(conversation("a", "Family"))
         advanceUntilIdle()
         store.offer(shared)
@@ -289,6 +297,8 @@ class ShareTargetViewModelTest {
         advanceUntilIdle()
 
         verify(shareToChats).invoke(ShareToChatsParams(shared, "look", listOf("a", "note-1")))
+        verify(notifier).info(R.string.forward_started)
+        verify(notifier, never()).error(R.string.share_error_cannot_share)
         verify(navigationHandler).navigateUp()
         navigatedToAChat()
     }
@@ -318,6 +328,51 @@ class ShareTargetViewModelTest {
             assertEquals(setOf("a", "b"), vm.uiState.value.selectedIds)
         }
         verify(navigationHandler, never()).navigateUp()
+    }
+
+    @Test
+    fun `should say a send went nowhere when the share expired, and leave once`() = runTest {
+        whenever(shareToChats.invoke(any())).thenAnswer {
+            store.cancel()
+            null
+        }
+        val vm = viewModel(conversation("a", "Family"), conversation("b", "Work"))
+        advanceUntilIdle()
+        store.offer(shared)
+        advanceUntilIdle()
+        vm.onTargetSelected("a")
+        vm.onTargetSelected("b")
+
+        vm.onSend()
+        advanceUntilIdle()
+
+        verify(notifier).error(R.string.share_error_cannot_share)
+        verify(navigationHandler).navigateUp()
+    }
+
+    @Test
+    fun `should go up once when Back comes while the items are looked at`() = runTest {
+        val looked = CompletableDeferred<Unit>()
+        whenever(shareToChats.invoke(any())).doSuspendableAnswer {
+            looked.await()
+            null
+        }
+        val vm = viewModel(conversation("a", "Family"), conversation("b", "Work"))
+        advanceUntilIdle()
+        store.offer(shared)
+        advanceUntilIdle()
+        vm.onTargetSelected("a")
+        vm.onTargetSelected("b")
+        vm.onSend()
+        advanceUntilIdle()
+
+        vm.onCancel()
+        vm.onCancel()
+        looked.complete(Unit)
+        advanceUntilIdle()
+
+        verify(navigationHandler).navigateUp()
+        verify(notifier, never()).error(R.string.share_error_cannot_share)
     }
 
     @Test

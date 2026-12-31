@@ -754,6 +754,32 @@ class TransferRunnerTest {
     }
 
     @Test
+    fun `should prepare every message of the queue before the first upload when one pass does both`() = runTest {
+        // Given - a share to two chats, on a single worker
+        sources.add(SOURCE, ByteArray(5_000) { 3 })
+        database.messageDao().insertMessage(testMessage(SECOND_MESSAGE_ID, timestamp = 2_000))
+        database.attachmentDao().insertAttachments(
+            listOf(
+                testItem(ITEM_ID, MESSAGE_ID, TransferState.PREPARING, size = 5_000, sourceUri = SOURCE),
+                testItem("item-2", SECOND_MESSAGE_ID, TransferState.PREPARING, size = 5_000, sourceUri = SOURCE),
+            ),
+        )
+        grants.grant()
+        grants.grant(blobId = "iy7Z1u_E9jHEhjwiMU7tpg")
+        repeat(2) { uploads.putAnswers += BlobPutResult.Complete }
+        var secondAtFirstUpload: String? = null
+        uploads.onPut = { if (secondAtFirstUpload == null) secondAtFirstUpload = database.attachmentDao().getAttachment("item-2")!!.transferState }
+
+        // When
+        val result = runner().run(setOf(TransferPhase.PREPARE, TransferPhase.UPLOAD))
+
+        // Then
+        assertEquals(TransferPassResult.Done, result)
+        assertEquals(TransferState.ENCRYPTED.name, secondAtFirstUpload)
+        assertEquals(listOf(MESSAGE_ID, SECOND_MESSAGE_ID), dispatched)
+    }
+
+    @Test
     fun `should leave an item to prepare alone in a pass that only uploads`() = runTest {
         // Given
         sources.add(SOURCE, ByteArray(10))

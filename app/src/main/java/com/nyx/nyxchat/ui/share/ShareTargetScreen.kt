@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nyx.nyxchat.R
+import com.nyx.nyxchat.domain.chat.ForwardRules
 import com.nyx.nyxchat.domain.model.Conversation
 import com.nyx.nyxchat.domain.model.ConversationType
 import com.nyx.nyxchat.ui.chat.ComposerKeyboard
@@ -169,8 +170,10 @@ private fun TargetRow(
             picks && !selected -> Modifier.semantics {
                 customActions = listOf(
                     CustomAccessibilityAction(selectLabel) {
-                        onSelect(conversation.id)
-                        true
+                        // False past the limit: the screen reader says nothing was picked
+                        val takes = state.selectedIds.size < ForwardRules.MAX_TARGETS
+                        if (takes) onSelect(conversation.id)
+                        takes
                     },
                 )
             }

@@ -17,6 +17,7 @@ import com.nyx.nyxchat.domain.share.usecase.ShareToChatsUseCase
 import com.nyx.nyxchat.ui.Destinations
 import com.nyx.nyxchat.ui.NewConversationRoutes
 import com.nyx.nyxchat.ui.base.BaseViewModel
+import com.nyx.nyxchat.ui.inapp.InAppNotifier
 import com.nyx.nyxchat.ui.navigation.NavigationHandler
 import com.nyx.nyxchat.ui.selection.ConversationSelection
 import com.nyx.nyxchat.ui.selection.ConversationSelectionFactory
@@ -29,7 +30,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -63,7 +63,8 @@ data class ShareTargetUiState(
 /**
  * The "Share to" screen (`docs/protocols/attachments.md`, "On the device"). A tap hands the share to one chat, which opens
  * with the items in its composer; nothing is sent. A long press starts a selection instead, and its button sends to all the
- * chats picked without opening one, or opens the chat when only one is picked.
+ * chats picked without opening one, or opens the chat when only one is picked. A send says that it started, and one that
+ * went nowhere says so.
  */
 @HiltViewModel
 class ShareTargetViewModel @Inject constructor(
@@ -74,6 +75,7 @@ class ShareTargetViewModel @Inject constructor(
     private val newConversationRoutes: NewConversationRoutes,
     private val openNoteToSelf: OpenNoteToSelfUseCase,
     private val shareToChats: ShareToChatsUseCase,
+    private val notifier: InAppNotifier,
     selectionFactory: ConversationSelectionFactory,
 ) : BaseViewModel() {
 
@@ -83,7 +85,7 @@ class ShareTargetViewModel @Inject constructor(
     private val query = MutableStateFlow("")
     private val noteTitle = MutableStateFlow("")
 
-    /** The share was handed on: main thread only. */
+    /** The share was handed on or dropped, and the picker is leaving: main thread only. */
     private var hasChosen = false
 
     /** The share the picker is for. */
@@ -115,6 +117,8 @@ class ShareTargetViewModel @Inject constructor(
         viewModelScope.launch {
             // A share that takes this one's place starts over: chats picked for one thing never get another
             pendingShare.awaitingTarget.filterNotNull().collect { content ->
+                // The same one again, after a send that stored nothing: the chats picked for it stay
+                if (content == share) return@collect
                 share = content
                 _uiState.update { it.copy(selectedIds = emptySet(), text = content.text.orEmpty(), errorRes = null) }
             }
@@ -192,21 +196,34 @@ class ShareTargetViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 val sent = shareToChats(ShareToChatsParams(content, state.text, state.selectedIds.map { idOf(it) }))
-                // A share that took this one's place keeps the picker; one that is gone leaves it
-                if (!sent && pendingShare.awaitingTarget.first() != null) {
-                    _uiState.update { it.copy(isSending = false) }
-                    return@launch
-                }
-                hasChosen = true
-                navigationHandler.navigateUp()
+                if (sent != null) notifier.info(R.string.forward_started)
+                // Back during the send has left the picker already
+                if (hasChosen) return@launch
+                if (sent != null) leave() else leaveWithNothingSent()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 Logger.w(TAG, "Share not sent: ${e.javaClass.simpleName}")
+                if (hasChosen) return@launch
                 // The lock is not the user's to fix: the share waits for the PIN
                 _uiState.update { it.copy(isSending = false, errorRes = if (e.isLockRefusal()) null else refusalRes(e)) }
             }
         }
+    }
+
+    private fun leave() {
+        hasChosen = true
+        navigationHandler.navigateUp()
+    }
+
+    /** The share did not go: one that took its place keeps the picker; one that is gone is said, and left. */
+    private fun leaveWithNothingSent() {
+        if (pendingShare.isWaiting()) {
+            _uiState.update { it.copy(isSending = false) }
+            return
+        }
+        notifier.error(R.string.share_error_cannot_share)
+        leave()
     }
 
     /** The conversation a picked key stands for: the note to self is created if this is the first time. */
@@ -233,12 +250,9 @@ class ShareTargetViewModel @Inject constructor(
     private fun open(conversationId: String, text: String? = null) {
         // A second tap, on another row say, would pop the chat the first one just opened
         if (hasChosen) return
+        val content = share
+        if (content == null || !pendingShare.chooseTarget(content, conversationId, text)) return leaveWithNothingSent()
         hasChosen = true
-        if (!pendingShare.chooseTarget(conversationId, text)) {
-            // Nothing waits (a second tap, a share that was replaced): leave
-            navigationHandler.navigateUp()
-            return
-        }
         navigationHandler.navigate(Destinations.chatRoute(conversationId)) {
             popUpTo(Destinations.SHARE_TARGET) { inclusive = true }
         }
@@ -246,13 +260,15 @@ class ShareTargetViewModel @Inject constructor(
 
     /** Back: leaves the selection first; with none, the share is dropped and nothing is sent. */
     fun onCancel() {
+        // Leaving already: a second Back, or one while a chat or the list takes over
+        if (hasChosen) return
         val state = _uiState.value
         if (state.isSelecting && !state.isSending) {
             _uiState.update { it.copy(selectedIds = emptySet(), text = share?.text.orEmpty(), errorRes = null) }
             return
         }
         pendingShare.cancel()
-        navigationHandler.navigateUp()
+        leave()
     }
 
     private companion object {

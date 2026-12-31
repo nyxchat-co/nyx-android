@@ -3,6 +3,7 @@ package com.nyx.nyxchat.ui.share
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import com.nyx.nyxchat.TestNyxChatApplication
+import com.nyx.nyxchat.domain.chat.ForwardRules
 import com.nyx.nyxchat.domain.model.Conversation
 import com.nyx.nyxchat.domain.model.ConversationStatus
 import com.nyx.nyxchat.domain.model.ConversationType
@@ -130,6 +131,26 @@ class ShareTargetContentUiTest {
             assertEquals(listOf("b", "b"), picked)
             assertEquals(emptyList<String>(), tapped)
             assertTrue("dimmed for a screen reader too", SemanticsProperties.Disabled in whistle.config)
+        }
+    }
+
+    @Test
+    fun `should not tell a screen reader that an eleventh chat was picked`() {
+        val picked = mutableListOf<String>()
+        ComposeSemanticsHost {
+            MyApplicationTheme {
+                ShareTargetContent(
+                    state = ShareTargetUiState(isLoading = false, targets = ShareTargets(listOf(conversation("a", "Family")), emptyList()), selectedIds = (1..ForwardRules.MAX_TARGETS).map { "c$it" }.toSet()),
+                    onQueryChange = {},
+                    onTargetClick = {},
+                    onCancel = {},
+                    onTargetSelect = { picked += it },
+                )
+            }
+        }.use { host ->
+            assertFalse(host.nodeWithText("Family").config[SemanticsActions.CustomActions].single { it.label == "Select" }.action())
+
+            assertEquals(emptyList<String>(), picked)
         }
     }
 }
