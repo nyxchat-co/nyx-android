@@ -22,4 +22,7 @@ interface MainDeviceLevel {
      * the level goes up with it until that one tells a level under a higher rev.
      */
     fun raisedHere(level: PrivacyLevel, rev: Long)
+
+    /** This device has no main device any more: what one told says nothing of the next. */
+    fun forget()
 }

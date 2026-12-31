@@ -2,13 +2,18 @@ package com.nyx.nyxchat.data.backup
 
 import android.content.Context
 import com.nyx.nyxchat.data.attachments.transfer.transactionRunner
+import com.nyx.nyxchat.data.devices.DeviceDirectory
 import com.nyx.nyxchat.data.devices.OwnRootChats
 import com.nyx.nyxchat.data.devices.OwnRoots
 import com.nyx.nyxchat.data.devices.PreferenceJoinMarker
 import com.nyx.nyxchat.data.devices.RoomDeviceBook
 import com.nyx.nyxchat.data.devices.StoredHistoryArrival
+import com.nyx.nyxchat.data.devices.StoredMainDeviceLevel
 import com.nyx.nyxchat.data.local.preferences.UserPreferences
 import com.nyx.nyxchat.data.local.preferences.asKeyValueStore
+import com.nyx.nyxchat.data.sync.SyncApplier
+import com.nyx.nyxchat.data.sync.SyncOutbox
+import com.nyx.nyxchat.data.sync.SyncStore
 import com.nyx.nyxchat.domain.auth.AuthenticationStateManager
 import com.nyx.nyxchat.domain.auth.PinProtector
 import com.nyx.nyxchat.domain.backup.BackupProgress
@@ -47,6 +52,7 @@ import com.nyx.nyxchat.domain.model.PeerBundle
 import com.nyx.nyxchat.domain.onboarding.model.StartDestination
 import com.nyx.nyxchat.domain.onboarding.usecase.GetStartDestinationUseCase
 import com.nyx.nyxchat.domain.sync.SyncItem
+import com.nyx.nyxchat.domain.sync.SyncWire
 import com.nyx.nyxchat.domain.tor.MaxAnonymityMode
 import com.nyx.nyxchat.domain.tor.model.PrivacyLevel
 import com.nyx.nyxchat.domain.transfer.OldInstallProbe
@@ -69,6 +75,7 @@ import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -150,7 +157,15 @@ class JoinKillTest(private val kill: Kill, private val found: Found) {
         val ended = CompletableDeferred<Unit>()
         val marker = PreferenceJoinMarker(preferences)
         val book = RoomDeviceBook(disk.database.deviceDao(), disk.database.transactionRunner())
+        val mainLevel = StoredMainDeviceLevel(preferences)
         private val clock = LinkClock { 0L }
+        private val settings: SyncStore = mock {
+            onBlocking { takeMainLevel(any(), any()) } doSuspendableAnswer {
+                mainLevel.remember(PrivacyLevel.valueOf(it.getArgument<String>(0).uppercase()), it.getArgument(1))
+                Unit
+            }
+        }
+        private val applier = SyncApplier(disk.database.deviceDao(), DeviceDirectory(disk.database.deviceDao()), settings, others = { _, _ -> })
         val progress = JoinProgress(BackupWorkHold(), clock, marker, scope)
         private val roots = OwnRootChats(OwnRoots(disk.database.conversationDao(), disk.database.groupMemberDao()))
 
@@ -233,7 +248,7 @@ class JoinKillTest(private val kill: Kill, private val found: Found) {
         val join = JoinAccountUseCase(
             env, transport, book, snapshots, minter, signer, mock(), progress, mock(), marker,
             JoinConfirmation(env, book, roots, minter, queue),
-            UnfinishedJoin(book, transport, queue, OwedUnlinks(book, transport), disk.userRepository, recovery, { leaver }, marker),
+            UnfinishedJoin(book, transport, queue, OwedUnlinks(book, transport), disk.userRepository, recovery, { leaver }, marker, mainLevel),
             clock, BackupWorkHold(), scope,
         )
 
@@ -280,6 +295,9 @@ class JoinKillTest(private val kill: Kill, private val found: Found) {
             val code = checkNotNull(LinkCodec.parse(checkNotNull(join.showCode())))
             reach(Kill.CODE)
             join.onLink(code.did, MAIN_LINK, LinkFrames.Link(code.nonce, "Phone"))
+            // The main device tells its level ahead of the snapshot
+            applier.apply(MAIN_LINK, code.did, SyncWire.body(listOf(SyncItem.Settings(System.currentTimeMillis(), null, "standard"))))
+            assertEquals(PrivacyLevel.STANDARD, mainLevel.level)
             reach(Kill.PAIRED)
             val snapshot = ByteArrayOutputStream()
             BackupArchiveImpl(main.exporter(), main.importer()).createLink(snapshot, LinkKeys.snapshotKey(code.nonce)) {}
@@ -331,12 +349,17 @@ class JoinKillTest(private val kill: Kill, private val found: Found) {
                 assertTrue(left.isEmpty())
                 assertEquals(MAIN_LINK, restarted.book.ownDevices().single().linkPeerDid)
                 assertEquals(2L, disk.count("conversations"))
+                assertEquals("what came ahead of the account stands", PrivacyLevel.STANDARD, restarted.mainLevel.level)
                 assertFalse("the history is still owed", StoredHistoryArrival(preferences).arrived)
                 restarted.bringHistory()
                 assertTrue(StoredHistoryArrival(preferences).arrived)
                 return@withTimeout
             }
             assertEquals("no chat of the account is left", 0L, disk.count("conversations"))
+            if (found == Found.NEW_CODE) {
+                assertNull("the next main device may tell another level", restarted.mainLevel.level)
+                assertNull(disk.database.deviceDao().revOf(SyncOutbox.SETTINGS_SCOPE))
+            }
             assertTrue("no old pair is left", restarted.book.ownDevices().none { it.linkPeerDid.isNotEmpty() })
             if (kill == Kill.CODE) {
                 assertTrue(left.isEmpty())

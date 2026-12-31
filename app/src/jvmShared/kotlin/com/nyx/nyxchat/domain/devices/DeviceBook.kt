@@ -49,6 +49,9 @@ interface DeviceBook {
     /** [device] was told: the debt is paid. */
     suspend fun settleUnlink(device: OwnDevice)
 
+    /** Settings are taken under any rev again: the revs of one main device say nothing of the next. */
+    suspend fun forgetSettings()
+
     /** Whether this device is the account's main device: no other device of the account holds that role. */
     suspend fun isMain(): Boolean
 

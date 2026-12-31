@@ -65,6 +65,8 @@ class RoomDeviceBook @Inject constructor(
         dao.deletePendingUnlink(owedId(device))
     }
 
+    override suspend fun forgetSettings() = dao.dropRev(SyncOutbox.SETTINGS_SCOPE)
+
     private fun owedId(device: OwnDevice) = if (device.main) LEFT_MAIN + device.id else device.id
 
     override suspend fun isMain(): Boolean = dao.isMain()

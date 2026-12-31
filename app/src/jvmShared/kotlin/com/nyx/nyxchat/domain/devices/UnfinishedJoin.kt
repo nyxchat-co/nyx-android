@@ -19,15 +19,21 @@ class UnfinishedJoin @Inject constructor(
     private val recovery: RestoreRecovery,
     private val leaver: dagger.Lazy<DeviceLeaver>,
     private val marker: JoinMarker,
+    private val mainLevel: MainDeviceLevel,
 ) {
 
-    /** Drops the pair with the main device before anything was filed. One that was made owes it a `left`; one that only waited is retired. */
+    /**
+     * Drops the pair with the main device before anything was filed. One that was made owes it a `left`; one that only waited is retired.
+     * Its level goes too: the main device tells it ahead of the snapshot.
+     */
     suspend fun dropPair() {
         for (pair in devices.ownDevices().filter { it.main }) {
             if (pair.linkPeerDid.isNotEmpty()) devices.oweUnlink(pair)
             devices.deleteOwnDevice(pair.id)
             if (pair.linkPeerDid.isEmpty()) transport.retire(pair.linkOurDid, pair.linkPeerDid)
         }
+        devices.forgetSettings()
+        mainLevel.forget()
     }
 
     /** Sends the `left` that [dropPair] owes; what does not go now goes at the next connect. A pair that is a mailbox is told on its own link. */

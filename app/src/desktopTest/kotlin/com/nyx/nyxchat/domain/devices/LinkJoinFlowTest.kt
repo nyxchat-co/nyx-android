@@ -86,6 +86,8 @@ class LinkJoinFlowTest {
             owed.remove(device)
         }
 
+        override suspend fun forgetSettings() = Unit
+
         override suspend fun isMain() = rows.values.none { it.main }
 
         override suspend fun thisDeviceRoots() = mine
@@ -165,7 +167,7 @@ class LinkJoinFlowTest {
             erased += it
             marker.clear()
         }
-        val unfinished = UnfinishedJoin(book, transport, queue, OwedUnlinks(book, transport), users, recovery, { leaver }, marker)
+        val unfinished = UnfinishedJoin(book, transport, queue, OwedUnlinks(book, transport), users, recovery, { leaver }, marker, mock())
         join = JoinAccountUseCase(env, transport, book, archive, minter, signer, mock(), progress, mock(), marker, confirmation, unfinished, clock, BackupWorkHold(), time.backgroundScope)
     }
 
