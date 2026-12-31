@@ -74,7 +74,7 @@ fun dayMonthPattern(locale: Locale, withYear: Boolean): String {
 }
 
 /** The pattern of a month with its year, the month named as it stands alone, in the order of [locale]. */
-fun monthYearPattern(locale: Locale): String = longDatePattern(locale).replace(dayField, "").replace("MMMM", "LLLL").trim()
+fun monthYearPattern(locale: Locale): String = longDatePattern(locale).replaceFirst(dayField, "").replace("MMMM", "LLLL").trim()
 
 private fun longDatePattern(locale: Locale): String = DateTimeFormatterBuilder.getLocalizedDateTimePattern(FormatStyle.LONG, null, IsoChronology.INSTANCE, locale)
 

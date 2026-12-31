@@ -25,7 +25,7 @@ class DayMonthTest {
 
     @Test
     fun `a month with its year follows the order of the app's language`() {
-        val cases = listOf("en" to "LLLL y", "de" to "LLLL y", "ja" to "y年M月", "ru" to "LLLL y 'г'.")
+        val cases = listOf("en" to "LLLL y", "de" to "LLLL y", "ja" to "y年M月", "ru" to "LLLL y 'г'.", "es" to "LLLL 'de' y", "pt" to "LLLL 'de' y")
 
         cases.forEach { (tag, pattern) -> assertEquals(tag, pattern, monthYearPattern(Locale.forLanguageTag(tag))) }
     }
