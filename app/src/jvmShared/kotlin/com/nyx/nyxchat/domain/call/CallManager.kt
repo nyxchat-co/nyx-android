@@ -200,7 +200,13 @@ class CallManager(
     /** The call needs the IP warning: our DID in the chat is a mailbox, or the device uses Tor. Read fresh at each decision. */
     private fun leavesTor(peer: CallPeer): Boolean = peer.mailbox || environment.usesTor()
 
-    private fun needsWarning(record: CallRecord): Boolean = leavesTor(record.peer) && !record.consent.addressConfirmed
+    private fun needsWarning(record: CallRecord): Boolean = leavesTor(record.peer) && !record.consent.addressConfirmed && !coveredByCallOn(record)
+
+    /** A second caller does not ask again what was accepted for the call that is on, where both chats are on the main account. */
+    private fun coveredByCallOn(record: CallRecord): Boolean {
+        val on = current?.takeIf { record === waiting && it.addressAccepted } ?: return false
+        return !on.peer.mailbox && !record.peer.mailbox
+    }
 
     /** The consent for the call or the push ring the screen is about. */
     private fun consentInPlay(): Consent? = current?.consent ?: rings.up?.consent
@@ -217,6 +223,7 @@ class CallManager(
             localMedia = media
             desiredMedia = media
             cameraEnabled = media == CallMedia.VIDEO
+            addressAccepted = leavesTor(peer)
         }
         // The two calls cross as two offers would: where theirs wins it is answered, and ours never goes out
         if (theirs != null && !record.callId.winsGlareAgainst(theirs.offer.callId)) {
@@ -412,6 +419,8 @@ class CallManager(
         record.desiredMedia = local
         record.cameraEnabled = local == CallMedia.VIDEO
         record.consent.intent = AnswerIntent.NONE
+        // Past the guard above, a call that leaves Tor has the person's word
+        record.addressAccepted = leavesTor(record.peer)
         requestGrant(record)
         enter(CallPhase.ACCEPTING, acceptingDeadline(record))
         return true
@@ -427,9 +436,11 @@ class CallManager(
         val next = waiting?.takeIf { it.callId == callId } ?: return false
         if (!environment.keysOpen() || !environment.microphoneGranted()) return false
         if (presentation(next) != CallPresentation.NAMED || (needsWarning(next) && !warned)) return false
+        // Read while the call it waits beside is still on
+        val word = warned || !needsWarning(next)
         // Ending the current call promotes the waiting one to the ringing call
         hangUp()
-        return current === next && acceptCall(next, CallMedia.AUDIO, warned)
+        return current === next && acceptCall(next, CallMedia.AUDIO, word)
     }
 
     private fun setVideo(enabled: Boolean): Boolean {
@@ -916,6 +927,7 @@ class CallManager(
             desiredMedia = local
             cameraEnabled = local == CallMedia.VIDEO && ours.cameraEnabled
             consent = ours.consent
+            addressAccepted = ours.addressAccepted
             grant = ours.grant
             grantToken = ours.grantToken
             mintedUsernames += ours.mintedUsernames

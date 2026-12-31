@@ -946,6 +946,52 @@ class CallManagerIncomingTest {
     }
 
     @Test
+    fun `a second caller is not asked about the address again where it was accepted for the call that is on, both chats on the main account`() = runTest {
+        class Row(
+            val case: String,
+            val asks: Boolean,
+            val first: CallPeer = BOB,
+            val second: CallPeer = CAROL,
+            val torFromStart: Boolean = true,
+            val begin: suspend CallHarness.(CallPeer) -> Unit = {
+                receive(offer(CallIds.MID_ID), from = it)
+                handle(CallEvent.Accept(CallMedia.AUDIO, warned = true))
+            },
+            val meanwhile: suspend CallHarness.() -> Unit = {},
+        )
+        val lockPhone: suspend CallHarness.() -> Unit = {
+            environment.keyguardLocked = true
+            handle(CallEvent.LockStateChanged)
+        }
+        val rows = listOf(
+            Row("answered with the warning", asks = false),
+            Row("placed with the warning", asks = false, begin = { handle(CallEvent.StartCall(it, CallMedia.AUDIO, warned = true)) }),
+            Row("the phone locked since, and the PIN was entered", asks = false, meanwhile = lockPhone),
+            Row("the second chat is a mailbox", asks = true, second = CAROL.copy(mailbox = true)),
+            Row("the first chat is a mailbox", asks = true, first = BOB.copy(mailbox = true)),
+            Row("the first call needed no warning", asks = true, torFromStart = false),
+            Row("the first call only rings", asks = true, begin = { receive(offer(CallIds.MID_ID), from = it) }),
+        )
+        for (row in rows) {
+            // Given
+            val device = CallHarness(this)
+            device.environment.usesTor = row.torFromStart
+            row.begin(device, row.first)
+            device.environment.usesTor = true
+            row.meanwhile(device)
+            device.receive(offer(CallIds.OTHER_ID), from = row.second)
+            if (device.environment.keyguardLocked) {
+                device.handle(CallEvent.AnswerWaitingTapped(CallIds.OTHER_ID))
+                device.handle(CallEvent.PinVerified)
+            }
+
+            // Then
+            assertEquals(row.case, row.asks, device.state.waiting?.warns)
+            assertEquals(row.case, !row.asks, device.handle(CallEvent.EndAndAnswerWaiting(CallIds.OTHER_ID, warned = false)))
+        }
+    }
+
+    @Test
     fun `a second caller answered at the PIN pad is waited for as long as they ring`() = runTest {
         class Row(val case: String, val pinAfterMs: Long, val answers: Boolean, val asksPin: Boolean = true, val tapped: Boolean = true, val meanwhile: suspend (CallHarness) -> Unit = {})
         val lockNyx: suspend (CallHarness) -> Unit = { it.handle(CallEvent.AppLocked) }

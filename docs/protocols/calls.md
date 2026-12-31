@@ -331,7 +331,9 @@ call's media goes out from the phone's own address to the Nyx call relay, which 
 to the account or mailbox and the contact. The other peer never sees it (relay-only). The level never changes for a call,
 so nothing is restored or withdrawn afterwards. The app warns, once per call and on both sides, when our DID in the chat
 is a mailbox or the device uses Tor (read fresh at each decision); the confirmation is held in memory, consumed by that call,
-and no TURN request or call signal leaves before it. A call link is held only for a mailbox DID, never for a main DID.
+and no TURN request or call signal leaves before it. The one exception is a second caller answered during a call: where the
+call that is on was placed or answered with that confirmation and neither chat is a mailbox, it is not asked again, also
+after a lock since. The relay then links the main account to a second contact without a new warning. A call link is held only for a mailbox DID, never for a main DID.
 
 When a push-woken ring is answered on Android at a Tor level, the warning comes at once after the PIN, before the offer or the group
 call is read, and the call is answered or joined as soon as it is. That confirmation is for this ring: a lock after it takes it

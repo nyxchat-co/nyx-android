@@ -51,6 +51,12 @@ internal class CallRecord(
 
     var consent = Consent()
 
+    /**
+     * The call was placed or answered with the person's word on the IP warning. Unlike [consent] a lock does not take it back: the media
+     * already goes out.
+     */
+    var addressAccepted = false
+
     /** Answer was tapped on its card as a second caller, so it may ring here for as long as its caller does. */
     var waitedFor = false
 
