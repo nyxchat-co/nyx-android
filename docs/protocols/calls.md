@@ -234,7 +234,7 @@ The desktop app shares a screen or one window; the phones only view it.
   generic. A Telecom answer from a car or a headset on a locked device is refused and the full-screen ring is
   raised again so the person reaches the PIN.
   That PIN step offers Nyx's own fingerprint where it is on, by the rules of the login screen: the same prompt and first-PIN rule,
-  the PIN lockout and the invalidated key. It never enrols one; the login screen does at its next PIN.
+  the PIN lockout and the invalidated key. It never enrols one; the login screen does at its next PIN. A PIN step that has gone opens nothing.
 - A window swiped away ends no ring and no call; both go on in the service's notification, and the caller is told
   nothing. Where the system kills the app for that swipe, it makes a new service under the old notification, and that
   service takes it down (`CallService.onTaskRemoved`).

@@ -690,6 +690,45 @@ class LogInViewModelTest {
     }
 
     @Test
+    fun `a PIN that passes after its pad has gone opens no session and leaves no keys`() = runTest {
+        val check = CompletableDeferred<Unit>()
+        whenever(validatePinUseCase.invoke(any())).doSuspendableAnswer {
+            check.await()
+            keyGate.load(testKeys())
+            ValidatePinUseCase.Result.Success
+        }
+        val viewModel = viewModel()
+        viewModel.onPinChange(PIN)
+        runCurrent()
+
+        viewModel.forgetTypedPin()
+        check.complete(Unit)
+        advanceUntilIdle()
+
+        assertFalse(viewModel.uiState.value.loginSuccess)
+        assertFalse(manager.isAuthenticated.value)
+        assertTrue(keyGate.isCleared)
+        // The check itself ran, so the attempt it counted stands
+        verify(validatePinUseCase).invoke(ValidatePinUseCase.Params(PIN))
+    }
+
+    @Test
+    fun `a fingerprint still being opened as its pad goes opens no session`() = runTest {
+        val viewModel = viewModel()
+        vault.held = CompletableDeferred()
+        viewModel.onBiometricSuccess(vault.cipher)
+        runCurrent()
+
+        viewModel.forgetTypedPin()
+        vault.held?.complete(Unit)
+        advanceUntilIdle()
+
+        assertFalse(viewModel.uiState.value.loginSuccess)
+        assertFalse(manager.isAuthenticated.value)
+        assertTrue(keyGate.isCleared)
+    }
+
+    @Test
     fun `should show the authentication failure and clear the pad when the check fails as authentication`() = runTest {
         val viewModel = viewModel(profileWithBiometrics(enabled = false))
         viewModel.loadUserData()
@@ -1244,6 +1283,9 @@ class LogInViewModelTest {
         var enrolFailure: Exception? = null
         var prepareEnrolFailure: Exception? = null
         var prepareUnlockCalls = 0
+
+        /** Set, a cipher is prepared or a block opened only once this completes. */
+        var held: CompletableDeferred<Unit>? = null
         var rekeyScheduled = false
         var enrolled = 0
         var removed = 0
@@ -1267,6 +1309,7 @@ class LogInViewModelTest {
         }
 
         override suspend fun unlock(cipher: Cipher): BiometricVault.UnlockResult {
+            held?.await()
             if (unlockResult == BiometricVault.UnlockResult.SUCCESS) keyGate.load(testKeys())
             return unlockResult
         }

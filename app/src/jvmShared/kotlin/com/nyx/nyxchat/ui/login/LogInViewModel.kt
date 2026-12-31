@@ -395,7 +395,7 @@ constructor(
         val pad = padsGone
         launchWithErrorHandling(onError = { resetPinPad() }) {
             try {
-                checkPin(enteredPin, mayAskPhone, pad)
+                checkPin(enteredPin, mayAskPhone) { pad == padsGone }
             } catch (e: ChatsRefusedException) {
                 showChatsRefused(e)
             } finally {
@@ -424,15 +424,19 @@ constructor(
         super.onCleared()
     }
 
-    private suspend fun checkPin(enteredPin: String, mayAskPhone: Boolean, pad: Int) {
+    private suspend fun checkPin(enteredPin: String, mayAskPhone: Boolean, isPadThere: () -> Boolean) {
         // The unlock and the start of the session are one step, so the close of a lock cannot
         // zero the keys between them. Navia initialises for returning users inside it.
         // It runs before loginSuccess, which navigates to HOME: the session is open
         // before HOME shows, even when the close of a lock still holds the start up.
+        var dropped = false
         val unlocked = authStateManager.unlockAndStartSession(
             unlock = { validatePinUseCase(ValidatePinUseCase.Params(enteredPin)) },
             opened = { it is ValidatePinUseCase.Result.Success },
+            wanted = { isPadThere().also { dropped = !it } },
         )
+        // The pad went while the check ran: the attempt counted, and nothing opens
+        if (dropped) return
         when (val result = unlocked) {
             is ValidatePinUseCase.Result.Success -> {
                 // The gate is open: an interrupted restore's leftovers go before HOME shows.
@@ -490,7 +494,7 @@ constructor(
                     ValidatePinUseCase.Result.ErrorType.VALIDATION_ERROR -> R.string.login_pin_check_failed
                     ValidatePinUseCase.Result.ErrorType.DEVICE_UNLOCK_NEEDED -> R.string.login_unlock_phone_first
                 }
-                val asksPhone = mayAskPhone && pad == padsGone && result.errorType == ValidatePinUseCase.Result.ErrorType.DEVICE_UNLOCK_NEEDED
+                val asksPhone = mayAskPhone && isPadThere() && result.errorType == ValidatePinUseCase.Result.ErrorType.DEVICE_UNLOCK_NEEDED
                 if (asksPhone) pinOnHold = enteredPin
                 _uiState.value =
                     _uiState.value.copy(
@@ -569,6 +573,7 @@ constructor(
      * it opens the vault's biometric block, which loads the data keys into the key gate.
      */
     fun onBiometricSuccess(cipher: Cipher?) {
+        val pad = padsGone
         launchWithErrorHandling {
             _uiState.value = _uiState.value.copy(showBiometricPrompt = false, biometricCipher = null)
             if (cipher == null) {
@@ -577,7 +582,7 @@ constructor(
             }
             isBiometricUnlocking = true
             try {
-                unlockWithFingerprint(cipher)
+                unlockWithFingerprint(cipher) { pad == padsGone }
             } catch (e: ChatsRefusedException) {
                 showChatsRefused(e)
             } finally {
@@ -586,12 +591,15 @@ constructor(
         }
     }
 
-    private suspend fun unlockWithFingerprint(cipher: Cipher) {
+    private suspend fun unlockWithFingerprint(cipher: Cipher, isWanted: () -> Boolean) {
         // One step with the session start; see validatePin
+        var dropped = false
         val unlocked = authStateManager.unlockAndStartSession(
             unlock = { unlockWithBiometric(UnlockWithBiometricUseCase.Params(cipher)) },
             opened = { it == UnlockWithBiometricUseCase.Result.Success },
+            wanted = { isWanted().also { dropped = !it } },
         )
+        if (dropped) return
         when (unlocked) {
             UnlockWithBiometricUseCase.Result.Success -> {
                 recoverInterruptedRestore()
