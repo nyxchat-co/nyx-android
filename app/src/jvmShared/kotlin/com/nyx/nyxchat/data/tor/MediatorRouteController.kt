@@ -12,7 +12,8 @@ import javax.inject.Singleton
 /**
  * Moves the main account between the clearnet and Tor ("Use Tor for all chats",
  * `docs/protocols/whistles.md`, "Transport: one socket over Tor per whistle"): the only code that moves [MediatorRouteStore.setLevel] between the clearnet and Tor, and so
- * the only way the route goes back to the clearnet, which the person asks for behind a confirmation.
+ * the only way the route goes back to the clearnet, which only the person asks for: behind a confirmation in
+ * Settings, or by the button of the offer of Standard.
  *
  * A move is the whole migration: the choice is stored, the socket is retired and the new route is
  * dialled ([WebSocketManager.onRouteChanged]); the messages that waited stay in the outbox and go out

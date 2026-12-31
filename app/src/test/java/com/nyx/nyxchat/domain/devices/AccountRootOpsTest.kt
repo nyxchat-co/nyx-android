@@ -1,6 +1,7 @@
 package com.nyx.nyxchat.domain.devices
 
 import com.nyx.nyxchat.domain.group.GroupFailure
+import com.nyx.nyxchat.domain.group.usecase.AcceptGroupInviteUseCase
 import com.nyx.nyxchat.domain.group.usecase.SendGroupInviteUseCase
 import com.nyx.nyxchat.domain.invite.InviteLinkCodec
 import com.nyx.nyxchat.domain.invite.usecase.RequestWithCodeUseCase
@@ -10,8 +11,11 @@ import com.nyx.nyxchat.domain.model.ConversationStatus
 import com.nyx.nyxchat.domain.model.ConversationType
 import com.nyx.nyxchat.domain.model.GroupInvite
 import com.nyx.nyxchat.domain.model.User
+import com.nyx.nyxchat.domain.repository.GroupRepository
 import com.nyx.nyxchat.domain.repository.MessageRepository
 import com.nyx.nyxchat.domain.repository.UserRepository
+import com.nyx.nyxchat.domain.repository.WebSocketRepository
+import com.nyx.nyxchat.domain.websocket.usecase.RequireConnectionUseCase
 import com.nyx.nyxchat.domain.whistle.ChatSpacing
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -19,7 +23,9 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.kotlin.any
 import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
@@ -39,7 +45,7 @@ class AccountRootOpsTest {
     private val requestWithQr: RequestWithQrUseCase = mock()
     private val sendInvite: SendGroupInviteUseCase = mock()
     private val messages: MessageRepository = mock()
-    private val ops = AccountRootOps(mock(), users, mock(), sendInvite, mock(), messages, requestWithCode, requestWithQr, mock(), ChatSpacing({ false }, Random(1)))
+    private val ops = AccountRootOps(mock(), users, mock(), sendInvite, mock(), messages, requestWithCode, requestWithQr, mock(), mock(), ChatSpacing({ false }, Random(1)))
     private val qr = """{"did":"did:peer:2.EzOwner","nonce":"n","name":"Sara","rk":${com.nyx.nyxchat.TEST_PEER_BUNDLE.inviteKeys().encoded()}}"""
 
     private suspend fun signedIn() = whenever(users.getCurrentUser()).thenReturn(User("Me", null, false))
@@ -68,6 +74,24 @@ class AccountRootOpsTest {
 
         assertEquals("c2", (ops.takeCode("one two three") as RequestWithQrUseCase.Outcome.Sent).conversation)
         verify(requestWithQr, never()).invoke(org.mockito.kotlin.any(), org.mockito.kotlin.any())
+    }
+
+    @Test
+    fun `a linked device's accept is of the invite this device holds, whatever its row is called there`() = runTest {
+        signedIn()
+        val groups: GroupRepository = mock()
+        val socket: WebSocketRepository = mock { onBlocking { awaitConnected(any()) } doReturn true }
+        val accept = AcceptGroupInviteUseCase(groups, users, RequireConnectionUseCase(socket, mock()), rootAccess())
+        val ops = AccountRootOps(mock(), users, mock(), sendInvite, accept, messages, requestWithCode, requestWithQr, mock(), groups, ChatSpacing({ false }, Random(1)))
+        whenever(groups.acceptIncomingInvite(any(), any())).thenReturn(Result.failure(GroupFailure.InviteNotFound()))
+        whenever(groups.acceptIncomingInvite(eq("main-row"), any())).thenReturn(Result.success("g1"))
+        whenever(groups.findIncomingInviteId("g1", "did:peer:ana")).thenReturn("main-row")
+        whenever(groups.getOurGroupDid("joined")).thenReturn("did:peer:ours")
+
+        assertTrue("an invite that came after linking", ops.acceptGroup("linked-row", "g1", "did:peer:ana"))
+        assertTrue("joined here already", ops.acceptGroup("linked-row", "joined", "did:peer:ana"))
+        assertFalse("neither", ops.acceptGroup("linked-row", "g2", "did:peer:ana"))
+        assertTrue("a 1.0 device names its row, which the snapshot gave both", ops.acceptGroup("main-row", null, null))
     }
 
     @Test

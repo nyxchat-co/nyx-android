@@ -135,9 +135,21 @@ with the id and time it came with; a linked device passes nothing on.
   more than 10 minutes from its own clock, either way, and one on an older app answers `unsupported`; the person is
   told to set the clocks or to update. It invites only whom its own picker lists: a chat that is hidden there, or not
   active yet, is answered like a contact it does not have.
-- At Maximum only the main device invites. The request would go on the link pair and the invite right after it on the
-  contact's mailbox, and the mediator could tie the account's devices to that contact. A linked device refuses before
-  it sends anything, and a main device at Maximum answers `main-only`.
+- While the main device is at Maximum a linked device asks it for nothing under a root: `invite-group`, `create-group`,
+  `accept-group`, `take-code` or `show-code`. The request would go on the link pair and what the main device does with it
+  on a mailbox right after, and the mediator could tie the account's devices to that chat. A linked device goes by the
+  level of the main one, not by its own, which does not come down by itself: it keeps what the main device's `settings`
+  item says, a lowering too, ordered by the item's `rev`, never in a backup, and forgets it when a replaced main device
+  is confirmed. It then refuses before it sends anything and says to do it on the main device. Until it has heard a level
+  it sends the ask, and the main device decides: at Maximum it answers `main-only` before it does any work. A main device
+  whose level cannot be read counts as at Maximum. `history` stays: the transfer is on the local network and registers
+  nothing with the mediator.
+- A linked device's `accept-group` carries `{group_id, group, inviter}`: `group_id` is the invite's row id on the asking
+  device, which is all 1.0 sends and reads, and `group` with `inviter` (the inviter's group DID) name the invite on the
+  main device, since one that came after linking has a row id of its own there. The main device accepts its own invite of
+  that group and member, a waiting one before the newest; with none, and already a member, it answers done.
+- An invite the person took on the main device is done on the linked one too: when the `contact` item files the group,
+  the invites to it that still wait there become accepted.
 - The main device sends the others its member list once a member got it, and they add the members it names under the
   rules above. A list from a linked device is dropped: it decides who may write in the group.
 - A new name or picture of a group we created goes to the others behind the first member's copy; the higher revision wins.
@@ -221,8 +233,5 @@ leave.
   stays on its device until somebody does. One given on a linked device reaches the main device and no other linked one.
 - An invite a linked device on the first release sent itself cannot be repaired by inviting again: an invitee who took it
   answers a second invite from the session they have. They have to leave and be invited anew, or be listed by another member.
-- At Maximum a linked device still asks the main one to take a contact's code, to create a group and to accept a group
-  invite. The request goes on the link pair and what the main device does with it follows on another mailbox, so the
-  mediator can tie the two together in time.
 - Nothing repairs an item that was lost on the way to another device. Linked devices cannot take part in group calls.
 - A member the leaver never met gets no `group-leave` and keeps sending; the leaver's device drops those frames.

@@ -153,4 +153,5 @@ private fun problemText(problem: CodeEntryProblem): String = when (problem) {
     CodeEntryProblem.NoConnection -> stringResource(R.string.error_needs_connection)
     CodeEntryProblem.Failed -> stringResource(R.string.qr_scan_error_invite_send_failed)
     CodeEntryProblem.MainDeviceAway -> stringResource(R.string.word_code_error_main_device)
+    CodeEntryProblem.MainDeviceOnly -> stringResource(R.string.maximum_from_main_device)
 }

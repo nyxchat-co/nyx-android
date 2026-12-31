@@ -96,7 +96,7 @@ class CreateGroupWindowTest {
         show(invitesOffered = false)
 
         row("Lena").assertDoesNotExist()
-        onNodeWithText("At Maximum, invite people to a group from your main device.").assertExists()
+        onNodeWithText("At Maximum, do this on your main device.").assertExists()
         onNodeWithText("Create").performClick()
 
         assertEquals(listOf(emptyList<String>()), created)

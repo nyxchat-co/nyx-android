@@ -24,6 +24,10 @@ class MediatorRouteRepositoryImpl @Inject constructor(
 
     override fun chooseInitialLevel(level: PrivacyLevel): Boolean = store.chooseInitialLevel(level)
 
+    override fun returnLevel(): PrivacyLevel? = store.returnLevel()
+
+    override suspend fun <T> keepingWayBack(level: PrivacyLevel, change: suspend () -> T): T = store.keepingWayBack(level, change)
+
     override suspend fun setPrivacyLevel(level: PrivacyLevel): Boolean {
         val from = store.level.value
         return when {

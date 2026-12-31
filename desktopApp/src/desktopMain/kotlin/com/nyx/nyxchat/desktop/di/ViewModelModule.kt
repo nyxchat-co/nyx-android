@@ -18,6 +18,7 @@ import com.nyx.nyxchat.ui.chat.selection.ForwardPickerViewModel
 import com.nyx.nyxchat.ui.chat.selection.MessageSelectionViewModel
 import com.nyx.nyxchat.ui.chats.ChatMoveBannerViewModel
 import com.nyx.nyxchat.ui.chats.ChatsViewModel
+import com.nyx.nyxchat.ui.chats.StandardReturnViewModel
 import com.nyx.nyxchat.ui.call.CallViewModel
 import com.nyx.nyxchat.ui.calls.CallInfoViewModel
 import com.nyx.nyxchat.ui.calls.CallsViewModel
@@ -39,6 +40,7 @@ import com.nyx.nyxchat.ui.privacylevel.PrivacyLevelSetupViewModel
 import com.nyx.nyxchat.ui.settings.SettingsViewModel
 import com.nyx.nyxchat.ui.settings.LinkedHistoryViewModel
 import com.nyx.nyxchat.ui.settings.tor.TorSettingsViewModel
+import com.nyx.nyxchat.ui.toroffer.StandardOfferViewModel
 import com.nyx.nyxchat.ui.transfer.LinkJoinViewModel
 import com.nyx.nyxchat.ui.welcome.WelcomeRestoreViewModel
 import com.nyx.nyxchat.ui.welcome.WelcomeViewModel
@@ -289,4 +291,14 @@ interface ViewModelModule {
     @IntoMap
     @ClassKey(ChatMoveBannerViewModel::class)
     fun chatMoveBanner(viewModel: ChatMoveBannerViewModel): ViewModel
+
+    @Binds
+    @IntoMap
+    @ClassKey(StandardReturnViewModel::class)
+    fun standardReturn(viewModel: StandardReturnViewModel): ViewModel
+
+    @Binds
+    @IntoMap
+    @ClassKey(StandardOfferViewModel::class)
+    fun standardOffer(viewModel: StandardOfferViewModel): ViewModel
 }

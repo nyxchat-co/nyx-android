@@ -34,6 +34,9 @@ sealed class GroupFailure(message: String) : IllegalStateException(message) {
     /** This is a linked device at Maximum, where only the main device invites into a group: asking it would tie the account's devices to the contact. */
     class InviteOnMainDevice : GroupFailure("Only the main device invites at this level")
 
+    /** This is a linked device at Maximum: a group is made and an invite to one accepted on the main device only, for the reason an invite is sent there only. */
+    class MainDeviceOnly : GroupFailure("Only the main device does this at this level")
+
     /** This is a linked device and its clock and the main device's are too far apart to tell a new request from an old one. */
     class DeviceClocksDiffer : GroupFailure("The clocks of the two devices differ")
 

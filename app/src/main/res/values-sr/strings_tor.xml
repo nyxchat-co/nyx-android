@@ -72,4 +72,14 @@
     <string name="privacy_setup_subtitle">Možete ga promeniti u bilo kom trenutku u Podešavanjima, u odeljku Nivo privatnosti.</string>
     <string name="privacy_setup_continue">Nastavi</string>
 
+    <!-- The offer of Standard after a long wait for Tor, and the way back from it in the chat list -->
+    <string name="tor_offer_title">Privatna veza ne uspeva</string>
+    <string name="tor_offer_body">Nyx već nekoliko minuta ne može da se poveže privatnim putem. Poruke čekaju i poslaće se čim se poveže.</string>
+    <string name="tor_offer_switch_body">Možeš da pređeš na Standard i pošalješ ih odmah. Tada naš server i tvoja mreža mogu da vide odakle se povezuješ. Poruke ostaju šifrovane s kraja na kraj.</string>
+    <string name="tor_offer_main_device">Nivo privatnosti se podešava na glavnom uređaju.</string>
+    <string name="tor_offer_wait">Sačekaj</string>
+    <string name="tor_offer_switch">Pređi na Standard</string>
+    <string name="tor_offer_privacy_settings">Podešavanja privatnosti</string>
+    <string name="tor_offer_return_row">Na Standardu si. Vrati se na Medium</string>
+
 </resources>

@@ -13,6 +13,7 @@ import com.nyx.nyxchat.data.sync.RecordingWire
 import com.nyx.nyxchat.data.sync.SyncOutbox
 import com.nyx.nyxchat.domain.invite.usecase.RequestWithQrUseCase
 import com.nyx.nyxchat.domain.sync.SyncItem
+import com.nyx.nyxchat.domain.tor.model.PrivacyLevel
 import kotlinx.coroutines.async
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -41,11 +42,24 @@ class RootRequestsTest {
     private val taken = mutableListOf<String>()
     private val invited = mutableListOf<Pair<String, List<String>>>()
     private val created = mutableListOf<List<String>>()
+    private var shown = 0
+    private val accepted = mutableListOf<Triple<String, String?, String?>>()
     private var maximum = false
+    private var told: PrivacyLevel? = null
+    private val mainLevel = object : MainDeviceLevel {
+        override val level get() = told
+
+        override fun remember(level: PrivacyLevel, rev: Long) {
+            told = level
+        }
+    }
     private var takeResult: RequestWithQrUseCase.Outcome = RequestWithQrUseCase.Outcome.Sent("conv-1")
 
     private val ops = object : RootOps {
-        override suspend fun showCode(): String? = "code"
+        override suspend fun showCode(): String? {
+            shown++
+            return "code"
+        }
 
         override suspend fun takeCode(code: String): RequestWithQrUseCase.Outcome {
             taken += code
@@ -62,7 +76,10 @@ class RootRequestsTest {
             return true
         }
 
-        override suspend fun acceptGroup(groupId: String): Boolean = true
+        override suspend fun acceptGroup(inviteId: String, groupId: String?, inviterDid: String?): Boolean {
+            accepted += Triple(inviteId, groupId, inviterDid)
+            return true
+        }
 
         override suspend fun history(): String? = null
     }
@@ -79,7 +96,7 @@ class RootRequestsTest {
             .setTransactionExecutor(direct)
             .build()
         val directory = DeviceDirectory(database.deviceDao())
-        requests = RootRequests(RoomDeviceBook(database.deviceDao(), InlineTransactionRunner), OutboxSyncQueue(SyncOutbox(database.deviceDao(), directory, RecordingStore(), wire) { 1L }), ops, maximumMode { maximum })
+        requests = RootRequests(RoomDeviceBook(database.deviceDao(), InlineTransactionRunner), OutboxSyncQueue(SyncOutbox(database.deviceDao(), directory, RecordingStore(), wire) { 1L }), ops, maximumMode { maximum }, mainLevel)
     }
 
     @After
@@ -177,27 +194,71 @@ class RootRequestsTest {
         assertTrue(invited.isEmpty())
     }
 
+    /** Every ask that has the main device make something under a root, each as one that would be served below Maximum. */
+    private fun rootAsks() = listOf(
+        LinkItems.OP_SHOW_CODE to JSONObject(),
+        LinkItems.OP_TAKE_CODE to JSONObject().put("code", "one two three"),
+        LinkItems.OP_CREATE_GROUP to JSONObject().put("name", "Friends"),
+        LinkItems.OP_ACCEPT_GROUP to JSONObject().put("group_id", "g1"),
+        LinkItems.OP_INVITE_GROUP to JSONObject().put("group_id", "g1").put("members", JSONArray().put("did:peer:ana")).put("at", 0),
+    )
+
     @Test
-    fun `a main device at Maximum sends no invite for a linked one`() = runTest {
+    fun `a main device at Maximum does nothing a linked one asks of its roots, and says so at once`() = runTest {
         asMain()
         maximum = true
 
-        requests.take(linkedDevice.toDomain(), Ask("a1", LinkItems.OP_INVITE_GROUP, JSONObject().put("group_id", "g1").put("members", JSONArray().put("did:peer:ana")).put("at", 0)), 0)
+        for ((op, args) in rootAsks()) {
+            requests.take(linkedDevice.toDomain(), Ask("a1", op, args), 0)
+            assertEquals(op, RootRequests.ERROR_MAIN_ONLY, sentAnswer().result.getString("error"))
+        }
 
-        assertEquals(RootRequests.ERROR_MAIN_ONLY, sentAnswer().result.getString("error"))
-        assertTrue(invited.isEmpty())
+        assertEquals(0, shown)
+        assertTrue(taken.isEmpty() && created.isEmpty() && accepted.isEmpty() && invited.isEmpty())
     }
 
     @Test
-    fun `a main device makes the group with the contacts a linked one names, and at Maximum makes it empty`() = runTest {
-        asMain()
-        val ask = Ask("a1", LinkItems.OP_CREATE_GROUP, JSONObject().put("name", "Friends").put("members", JSONArray().put("did:peer:ana")))
+    fun `a linked device asks by the level of its main device, not by its own`() = runTest {
+        asLinked()
+        // Its own level at Maximum, what the main device told of its own, and whether the asks go. The last two are the main device's coming down
+        val cases = listOf(
+            Triple(true, null, true),
+            Triple(true, PrivacyLevel.STANDARD, true),
+            Triple(false, PrivacyLevel.MAXIMUM, false),
+            Triple(true, PrivacyLevel.TOR, true),
+        )
+        for ((own, level, goes) in cases) {
+            maximum = own
+            told = level
+            val before = wire.sent.size
+            for ((op, args) in rootAsks()) {
+                for (reply in listOf(requests.ask(op, args, timeoutMs = 100), requests.askOnce(op, args, timeoutMs = 100))) {
+                    val expected = if (goes) "sent" else RootRequests.ERROR_MAIN_ONLY
+                    assertEquals("$op at $own/$level", expected, (reply as? RootRequests.Reply.Failed)?.error ?: "sent")
+                }
+            }
+            assertEquals("$own/$level", goes, wire.sent.size > before)
+        }
+    }
 
-        requests.take(linkedDevice.toDomain(), ask)
+    @Test
+    fun `the history is still asked for at Maximum`() = runTest {
+        asLinked()
         maximum = true
-        requests.take(linkedDevice.toDomain(), ask)
+        told = PrivacyLevel.MAXIMUM
 
-        assertEquals(listOf(listOf("did:peer:ana"), emptyList()), created)
+        assertEquals(RootRequests.Reply.TimedOut, requests.ask(LinkItems.OP_HISTORY, timeoutMs = 100))
+
+        assertEquals(LinkItems.OP_HISTORY, LinkItems.parseAsk(wire.sent.single().items.single() as SyncItem.Other)!!.op)
+    }
+
+    @Test
+    fun `a main device makes the group with the contacts a linked one names`() = runTest {
+        asMain()
+
+        requests.take(linkedDevice.toDomain(), Ask("a1", LinkItems.OP_CREATE_GROUP, JSONObject().put("name", "Friends").put("members", JSONArray().put("did:peer:ana"))))
+
+        assertEquals(listOf(listOf("did:peer:ana")), created)
         assertTrue(sentAnswer().ok)
     }
 
@@ -214,6 +275,16 @@ class RootRequestsTest {
         requests.take(linkedDevice.toDomain(), Ask("a2", LinkItems.OP_CREATE_GROUP, ask().put("at", now)), now)
         requests.take(linkedDevice.toDomain(), Ask("a3", LinkItems.OP_CREATE_GROUP, ask()), now)
         assertEquals(2, created.size)
+    }
+
+    @Test
+    fun `an accept reaches the main device with what names the invite there, and one from a 1_0 device with its row id alone`() = runTest {
+        asMain()
+
+        requests.take(linkedDevice.toDomain(), Ask("a1", LinkItems.OP_ACCEPT_GROUP, JSONObject().put("group_id", "row").put("group", "g1").put("inviter", "did:peer:ana")))
+        requests.take(linkedDevice.toDomain(), Ask("a2", LinkItems.OP_ACCEPT_GROUP, JSONObject().put("group_id", "row")))
+
+        assertEquals(listOf(Triple("row", "g1", "did:peer:ana"), Triple("row", null, null)), accepted)
     }
 
     @Test

@@ -129,6 +129,22 @@ class SyncApplierTest {
     }
 
     @Test
+    fun `the main device's level is told on with its rev, past a later change made here, and a linked device's is not`() = runTest {
+        fun settings(rev: Long, level: String) = body(JSONObject().put("t", "settings").put("rev", rev).put("level", level))
+        pairWith(otherIsMain = true)
+
+        applier.apply(PEER_LINK, OUR_LINK, settings(5, "maximum"))
+        // A change made here since is under a higher rev, which must not hide what the main device says of its level
+        database.deviceDao().putRev(SyncRevEntity(SyncOutbox.SETTINGS_SCOPE, 1_000))
+        applier.apply(PEER_LINK, OUR_LINK, settings(6, "standard"))
+        database.deviceDao().deleteOwnDevice("d1")
+        pairWith(otherIsMain = false)
+        applier.apply(PEER_LINK, OUR_LINK, settings(2_000, "maximum"))
+
+        assertEquals(listOf("maximum" to 5L, "standard" to 6L), store.mainLevels)
+    }
+
+    @Test
     fun `a member list is taken from the main device only`() = runTest {
         val roster = JSONObject().put("t", "sent").put("conv", "g1").put("inner", JSONObject(INNER).put("type", DidCommTypes.GROUP_MEMBERS))
 

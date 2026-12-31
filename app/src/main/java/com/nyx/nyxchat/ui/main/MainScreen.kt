@@ -28,6 +28,7 @@ import com.nyx.nyxchat.ui.backup.BackupReminderRow
 import com.nyx.nyxchat.ui.calls.CallsScreen
 import com.nyx.nyxchat.ui.chats.ChatsScreen
 import com.nyx.nyxchat.ui.chats.ChatsViewModel
+import com.nyx.nyxchat.ui.chats.StandardReturnRow
 import com.nyx.nyxchat.ui.components.BottomNavItem
 import com.nyx.nyxchat.ui.components.BottomNavigation
 import com.nyx.nyxchat.ui.components.GlassBackdrop
@@ -183,6 +184,7 @@ fun MainScreen(
                             onModalStateChanged = { isActive ->
                                 isModalActive = isActive
                             },
+                            returnRow = { StandardReturnRow() },
                         )
                         BottomNavItem.WHISTLES -> WhistlesScreen(
                             navigationHandler = navigationHandler,
