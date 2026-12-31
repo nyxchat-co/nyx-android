@@ -59,6 +59,7 @@ import com.nyx.nyxchat.ui.chat.components.icon
 import com.nyx.nyxchat.ui.chat.components.labelRes
 import com.nyx.nyxchat.ui.chat.components.searchStatusText
 import com.nyx.nyxchat.ui.components.MutedMark
+import com.nyx.nyxchat.ui.components.rememberGlassHaze
 import com.nyx.nyxchat.ui.icons.NyxIcon
 import com.nyx.nyxchat.ui.icons.NyxIcons
 import com.nyx.nyxchat.ui.media.LocalMediaWindow
@@ -94,7 +95,8 @@ fun WindowChatLook(alone: Boolean, windowButtons: Dp = 0.dp, content: @Composabl
     val more = remember { mutableStateOf<LayoutCoordinates?>(null) }
     val attach = remember { mutableStateOf<LayoutCoordinates?>(null) }
     val stop = remember { MessageStop() }
-    val look = remember(alone, windowButtons) {
+    val ground = rememberGlassHaze()
+    val look = remember(alone, windowButtons, ground) {
         ChatLook(
             gutter = if (alone) 16.dp else 24.dp,
             textBubbleMax = { row -> min(BubbleMax, row * BUBBLE_SHARE) },
@@ -114,7 +116,8 @@ fun WindowChatLook(alone: Boolean, windowButtons: Dp = 0.dp, content: @Composabl
             chatMenu = { WindowChatMenu(it, alone, more.value) },
             attachMenu = { WindowAttachMenu(it, attach.value) },
             attachButton = Modifier.onGloballyPositioned { attach.value = it },
-            messageFrame = { menu, own, content -> WindowMessage(menu, own, stop, content) },
+            messageFrame = { menu, own, content -> WindowMessage(menu, own, stop, ground, content) },
+            ground = ground,
             messageList = stop.list,
             belowList = stop.below,
             marksOnOwnSide = true,
