@@ -42,6 +42,7 @@ import com.nyx.nyxchat.data.repository.AutoDownloadSettingsRepositoryImpl
 import com.nyx.nyxchat.data.security.MonotonicClock
 import com.nyx.nyxchat.data.tor.MediatorRouteStore
 import com.nyx.nyxchat.data.tor.TorController
+import com.nyx.nyxchat.data.whistle.MailboxLinks
 import com.nyx.nyxchat.desktop.network.DesktopNetwork
 import com.nyx.nyxchat.desktop.security.DesktopAppDirs
 import com.nyx.nyxchat.desktop.shell.InProcessBackgroundWork
@@ -55,11 +56,13 @@ import com.nyx.nyxchat.domain.model.Message
 import com.nyx.nyxchat.domain.model.MessageStatus
 import com.nyx.nyxchat.domain.model.MessageType
 import com.nyx.nyxchat.domain.repository.WebSocketRepository
+import com.nyx.nyxchat.domain.whistle.MailboxHold
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.runBlocking
@@ -151,7 +154,7 @@ class DesktopTransfersTest {
             override val stops = emptyFlow<Unit>()
         }
         val settings = AutoDownloadSettingsRepositoryImpl(MemoryPreferences(), Dispatchers.IO)
-        autoDownloads = AutoDownloads(usable, dagger.Lazy { downloadStore }, dagger.Lazy { downloader }, AutoDownloadPolicy(settings, AutoDownloadCounts(MemoryPreferences(), Dispatchers.IO)), tapped, conditions, sockets, scope)
+        autoDownloads = AutoDownloads(usable, dagger.Lazy { downloadStore }, dagger.Lazy { downloader }, AutoDownloadPolicy(settings, AutoDownloadCounts(MemoryPreferences(), Dispatchers.IO)), tapped, conditions, sockets, scope, { null }, MailboxHold.None, dagger.Lazy { mock<MailboxLinks> { on { authentications } doReturn MutableSharedFlow() } })
         lateinit var transfers: TransferManager
         val scheduler = DesktopTransferScheduler(
             InProcessBackgroundWork(scope),
