@@ -60,7 +60,13 @@ internal constructor(
     private val keyStore: KeyStore by lazy { KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) } }
 
     override fun decryptCipher(iv: ByteArray): BiometricCipher {
-        val key = existingKey() ?: return BiometricCipher.Invalidated
+        val key = try {
+            heldKey()
+        } catch (e: UnrecoverableKeyException) {
+            // With a cause the Keystore only failed to hand the key over, which can pass; an invalidated key comes with none
+            if (e.cause != null) throw e
+            null
+        } ?: return BiometricCipher.Invalidated
         return try {
             BiometricCipher.Ready(checked(key) { Cipher.getInstance(TRANSFORMATION).apply { init(Cipher.DECRYPT_MODE, key.second, GCMParameterSpec(GCM_TAG_BITS, iv)) } })
         } catch (e: KeyPermanentlyInvalidatedException) {
@@ -110,10 +116,12 @@ internal constructor(
 
     /** The key with its alias, or null when absent or no longer recoverable. */
     private fun existingKey(): Pair<String, SecretKey>? = try {
-        listOf(keyAlias, unboundAlias).firstNotNullOfOrNull { alias -> (keyStore.getKey(alias, null) as? SecretKey)?.let { alias to it } }
+        heldKey()
     } catch (e: UnrecoverableKeyException) {
         null
     }
+
+    private fun heldKey(): Pair<String, SecretKey>? = listOf(keyAlias, unboundAlias).firstNotNullOfOrNull { alias -> (keyStore.getKey(alias, null) as? SecretKey)?.let { alias to it } }
 
     private fun encryptCipher(key: SecretKey): Cipher = Cipher.getInstance(TRANSFORMATION).apply { init(Cipher.ENCRYPT_MODE, key) }
 

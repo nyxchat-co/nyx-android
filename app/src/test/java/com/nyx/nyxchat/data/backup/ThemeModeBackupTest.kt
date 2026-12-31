@@ -18,7 +18,7 @@ import org.mockito.kotlin.whenever
 /** The palette choice travels in a backup, and only as a mode of ours. */
 class ThemeModeBackupTest {
     private val preferences = mock<UserPreferences>()
-    private val store = UserBackupPrefsStore(preferences, mock(), com.nyx.nyxchat.data.tor.MediatorRouteStore(com.nyx.nyxchat.data.tor.FakeKeyValueStore()))
+    private val store = UserBackupPrefsStore(preferences, mock(), com.nyx.nyxchat.data.tor.MediatorRouteStore(com.nyx.nyxchat.data.tor.FakeKeyValueStore()), { mock() })
 
     @Test
     fun `the key is one an archive carries, and survives the allow-list`() {

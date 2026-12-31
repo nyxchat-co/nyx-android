@@ -32,6 +32,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.zIndex
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.nyx.nyxchat.R
 import com.nyx.nyxchat.domain.call.CallControls
 import com.nyx.nyxchat.domain.call.CallEvent
@@ -210,6 +211,11 @@ internal fun PinStep(onVerified: () -> Unit, loginFor: @Composable (pad: String)
     val pad = rememberSaveable { UUID.randomUUID().toString() }
     val login = loginFor(pad)
     val ui by login.uiState.collectAsState()
+    // The login screen's pad can be alive underneath, in a window of its own
+    LifecycleResumeEffect(login) {
+        login.onPadInFront()
+        onPauseOrDispose {}
+    }
     // A ring is no time to set the fingerprint up, so the pad never does
     LaunchedEffect(Unit) { login.loadUserData(onCallPad = true) }
     LaunchedEffect(ui.loginSuccess) { if (ui.loginSuccess) onVerified() }

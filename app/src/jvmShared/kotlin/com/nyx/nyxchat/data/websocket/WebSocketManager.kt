@@ -512,6 +512,7 @@ class WebSocketManager internal constructor(
         mediatorClockOffset = mediatorClockOffset,
         wallClockMs = wallClockMs,
         hasRatchet = ratchet != null,
+        ringDismissed = { connectionId, requestId -> callFrames?.get()?.onRingDismissed(connectionId, requestId) },
     )
 
     private val inbound = InboundPipeline(coroutineScope, queues, decoder, connection, sender, drain, inboxJournalDao, keyGate, ratchet, wallClockMs, callFrames, blocked, lockDeadlineCheck, devices)

@@ -143,6 +143,7 @@ class NextCallMicrophoneTest {
         videoPictures = { mock() },
         deviceSignals = mock(),
         announcer = { mock() },
+        dismisser = com.nyx.nyxchat.domain.call.RingDismisser.None,
         scope = test.backgroundScope,
     )
 }

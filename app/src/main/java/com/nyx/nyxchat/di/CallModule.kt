@@ -44,6 +44,9 @@ abstract class CallModule {
     abstract fun bindCallFrameSink(handler: CallFrameHandler): CallFrameSink
 
     @Binds
+    abstract fun bindRingDismisser(client: com.nyx.nyxchat.data.call.RingDismissClient): com.nyx.nyxchat.domain.call.RingDismisser
+
+    @Binds
     abstract fun bindCallLog(impl: com.nyx.nyxchat.data.call.CallLogRepositoryImpl): com.nyx.nyxchat.domain.call.CallLogRepository
 
     @Binds

@@ -66,6 +66,7 @@ class PushStateStore internal constructor(
         const val FIELD_PENDING_LOGOUT_CLEAN_UP = "pending_logout_clean_up"
         const val FIELD_QUIET_UNTIL = "quiet_until"
         const val FIELD_SOLE_CHAT = "sole_chat"
+        const val FIELD_DISMISS_HELD = "dismiss_held"
     }
 
     private val directory: File by lazy { File(noBackupDir(), PUSH_DIRECTORY) }
@@ -139,6 +140,7 @@ class PushStateStore internal constructor(
             pendingLogoutCleanUp = json.getBoolean(FIELD_PENDING_LOGOUT_CLEAN_UP),
             quietUntilMs = json.optLong(FIELD_QUIET_UNTIL),
             soleChat = json.optString(FIELD_SOLE_CHAT).takeIf { json.has(FIELD_SOLE_CHAT) },
+            dismissHeld = json.optBoolean(FIELD_DISMISS_HELD),
         )
     } catch (e: Exception) {
         // The type only: neither the file nor the Keystore failure is worth more, and the state
@@ -162,6 +164,7 @@ class PushStateStore internal constructor(
             .put(FIELD_DECLINED, JSONArray(state.declinedDistributors.toList()))
             .put(FIELD_PENDING_LOGOUT_CLEAN_UP, state.pendingLogoutCleanUp)
             .put(FIELD_QUIET_UNTIL, state.quietUntilMs)
+            .put(FIELD_DISMISS_HELD, state.dismissHeld)
         state.token?.let { json.put(FIELD_TOKEN, it) }
         state.webPush?.let { json.put(FIELD_P256DH, it.p256dh).put(FIELD_AUTH, it.auth) }
         state.vapid?.let { json.put(FIELD_VAPID, it) }
