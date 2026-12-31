@@ -4,6 +4,8 @@ import java.io.File
 import java.nio.file.Files
 import kotlin.test.AfterTest
 import kotlin.test.Test
+import kotlin.test.assertContentEquals
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -41,5 +43,29 @@ class DesktopSettingsTest {
 
         assertTrue(settings().autostart)
         assertFalse(settings().closeToTray)
+    }
+
+    @Test
+    fun `a file that does not open counts as nothing dismissed and is left as it is`() {
+        val unreadable = ByteArray(64)
+        file.writeBytes(unreadable)
+        val settings = settings()
+
+        assertEquals(0, settings.dismissedVersionCode())
+        settings.dismiss(101)
+        settled()
+
+        assertContentEquals(unreadable, file.readBytes())
+    }
+
+    @Test
+    fun `a dismissed update is kept for the next start and never lowered`() {
+        settings().dismiss(101)
+        settled()
+
+        settings().dismiss(100)
+        settled()
+
+        assertEquals(101, settings().dismissedVersionCode())
     }
 }

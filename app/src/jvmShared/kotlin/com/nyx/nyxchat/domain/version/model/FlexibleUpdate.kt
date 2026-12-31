@@ -27,3 +27,13 @@ val FlexibleUpdate.listedVersionCode: Int?
         is FlexibleUpdate.Downloading -> versionCode
         is FlexibleUpdate.Downloaded -> versionCode
     }
+
+/**
+ * What the banner shows of this update: nothing while the mediator refuses the build, since the required update wins, and
+ * nothing for a version the user dismissed, unless the update is [urgent].
+ */
+fun FlexibleUpdate.onBanner(required: Boolean, dismissedVersionCode: Int, urgent: Boolean): FlexibleUpdate {
+    val code = listedVersionCode
+    val dismissed = !urgent && code != null && code <= dismissedVersionCode
+    return if (required || code == null || dismissed) FlexibleUpdate.None else this
+}
