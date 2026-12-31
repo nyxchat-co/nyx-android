@@ -106,7 +106,7 @@ class AttachmentExporterTest {
         directory = directory,
         uriFor = { file -> Uri.parse("content://$AUTHORITY/export/${file.parentFile!!.name}/${file.name}") },
         shareName = { row, _, extension -> ShareFileName.of(row.filename, extension, "Nyx file", Instant.EPOCH, ZoneOffset.UTC, Locale.ROOT, "yyyy-MM-dd HH:mm") },
-        kindWord = { "Nyx file" },
+        kindWord = { kind -> "Nyx ${kind.name.lowercase(Locale.ROOT)}" },
         openDocument = { uri -> documents[uri] },
         discardDocument = { uri -> discarded += uri },
         ioDispatcher = Dispatchers.Unconfined,
@@ -556,8 +556,8 @@ class AttachmentExporterTest {
         val exporter = exporter(directory())
 
         val shareAndSave = setOf(ExportAction.SAVE, ExportAction.SHARE)
-        assertEquals(ExportOptions(shareAndSave, ExportWarning.NONE, SaveDocument("photo.jpg", "image/jpeg")), exporter.options("photo"))
-        assertEquals(ExportOptions(shareAndSave, ExportWarning.NONE, SaveDocument("voice-message.m4a", "audio/mp4")), exporter.options("voice"))
+        assertEquals(ExportOptions(shareAndSave, ExportWarning.NONE, SaveDocument("Nyx image.jpg", "image/jpeg")), exporter.options("photo"))
+        assertEquals(ExportOptions(shareAndSave, ExportWarning.NONE, SaveDocument("Nyx voice.m4a", "audio/mp4")), exporter.options("voice"))
     }
 
     @Test
