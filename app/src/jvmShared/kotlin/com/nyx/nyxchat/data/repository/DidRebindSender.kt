@@ -414,7 +414,7 @@ class DidRebindSender @Inject constructor(
         when {
             row.rebindSentAt == 0L -> when {
                 !wanted -> undo(move)
-                row.oldCloseAt == 0L -> registry.setCloseAt(move.link, now + LEFTOVER_AGE_MS)
+                leftoverUnstamped(row, now) -> registry.setCloseAt(move.link, now + LEFTOVER_AGE_MS)
                 now >= row.oldCloseAt -> if (mayWrite() && (sendGroup(move, members) > 0 || members.isEmpty())) markSent(move, now, group = true)
             }
             row.confirmedAt == 0L -> confirmGroup(group, move, now)
@@ -450,7 +450,7 @@ class DidRebindSender @Inject constructor(
                 continue
             }
             val retry = retries[key]
-            if (now < (retry?.nextAt ?: (row.rebindSentAt + HOUR_MS)) || !turn.value) continue
+            if ((retry?.nextAt ?: (row.rebindSentAt + HOUR_MS)) - now in 1..DAY_MS || !turn.value) continue
             val failures = (retry?.failures ?: 0) + 1
             retries[key] = Retry(failures, now + (HOUR_MS shl failures.coerceAtMost(5)).coerceAtMost(DAY_MS))
             send(move, member, devicesToo = true)
@@ -480,7 +480,7 @@ class DidRebindSender @Inject constructor(
         if (now - row.confirmedAt >= HOLD_OLD_MS || peerDid !in groupMemberDao.getOtherMemberDids(groupId)) return
         if (!naviaManager.awaitsRatchetSession(move.new, peerDid)) return
         val last = reissued[ourDid + peerDid]
-        if (last != null && now - last < DAY_MS) return
+        if (last != null && now - last in 0 until DAY_MS) return
         reissued[ourDid + peerDid] = now
         // Minutes after the frame, so a frame that reaches the old DID does not show on the new one at once
         scope.launch {
@@ -575,11 +575,11 @@ class DidRebindSender @Inject constructor(
                 // being sent right now is not sent twice
                 row.rebindSentAt == 0L -> when {
                     !wanted -> undo(move)
-                    row.oldCloseAt == 0L -> registry.setCloseAt(move.link, now + LEFTOVER_AGE_MS)
+                    leftoverUnstamped(row, now) -> registry.setCloseAt(move.link, now + LEFTOVER_AGE_MS)
                     now >= row.oldCloseAt -> if (mayWrite() && sendToContact(conversation.id, move, peer)) markSent(move, now, group = false)
                 }
                 row.confirmedAt == 0L && !naviaManager.awaitsRatchetSession(move.new, peer) -> confirm(conversation, move, now, mayWrite)
-                row.confirmedAt == 0L && wanted && now - row.rebindSentAt >= RESEND_AFTER_MS -> if (mayWrite() && sendToContact(conversation.id, move, peer, resend = true)) markSent(move, now, group = false, resend = true)
+                row.confirmedAt == 0L && wanted && now - row.rebindSentAt !in 0 until RESEND_AFTER_MS -> if (mayWrite() && sendToContact(conversation.id, move, peer, resend = true)) markSent(move, now, group = false, resend = true)
                 row.confirmedAt == 0L && !wanted && now - row.rebindSentAt >= ABANDON_AFTER_MS -> undo(move)
                 // A chat that moved to a mailbox while the level fell is moved back in its turn, so its old DID is not kept open for days
                 // The old DID keeps its sessions until the contact's linked devices heard of the move, for so long
@@ -592,6 +592,12 @@ class DidRebindSender @Inject constructor(
         if (registry.hasAny()) settleMainSocket.get()()
     }
 
+    /**
+     * Whether a mailbox whose rebind was never sent is still to be given its wait: it has none, or one further ahead than the
+     * wait is long, which a clock set back leaves. Every due time here is judged so, so that such a clock stops nothing.
+     */
+    private fun leftoverUnstamped(row: MailboxEntity, now: Long): Boolean = row.oldCloseAt == 0L || row.oldCloseAt - now > LEFTOVER_AGE_MS
+
     /** At Maximum, when the next rebind may be written. */
     private var nextSendAt = 0L
 
@@ -601,7 +607,7 @@ class DidRebindSender @Inject constructor(
      */
     private fun takesTurn(now: Long, maximum: Boolean, onArrival: Boolean): Boolean {
         if (!maximum) return true
-        if (onArrival || now < nextSendAt) return false
+        if (onArrival || nextSendAt - now in 1..CLOSE_GAP_MAX_MS) return false
         nextSendAt = now + spreadMs(CLOSE_GAP_MIN_MS, CLOSE_GAP_MAX_MS)
         return true
     }
@@ -645,7 +651,7 @@ class DidRebindSender @Inject constructor(
             }
         }
         val next = due ?: return
-        if (now < nextCloseAt) return
+        if (nextCloseAt - now in 1..CLOSE_GAP_MAX_MS) return
         nextCloseAt = now + spreadMs(CLOSE_GAP_MIN_MS, CLOSE_GAP_MAX_MS)
         // One that cannot be closed (its link never authenticates) must not stand in front of the others
         if (!receiveDids.close(next.did)) registry.setCloseAt(next.did, now + spreadMs(RETRY_MIN_MS, RETRY_MAX_MS))
@@ -723,7 +729,7 @@ class DidRebindSender @Inject constructor(
         }
         val old = move.old
         val retry = closeRetries[old]
-        if (retry != null && clock() < retry.nextAt) return
+        if (retry != null && retry.nextAt - clock() in 1..CLOSE_RETRY_MAX_MS) return
         if (advertiser.advertiseClosing(old) is Result.Error) {
             val failures = (retry?.failures ?: 0) + 1
             val pause = (CLOSE_RETRY_MIN_MS shl (failures - 1).coerceAtMost(20)).coerceAtMost(CLOSE_RETRY_MAX_MS)

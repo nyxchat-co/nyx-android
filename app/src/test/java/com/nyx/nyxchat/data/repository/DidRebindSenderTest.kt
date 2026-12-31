@@ -1380,4 +1380,21 @@ class DidRebindSenderTest {
         const val DAY = 24L * 60 * 60 * 1000
         const val HOUR = 60L * 60 * 1000
     }
+
+    @Test
+    fun `a clock set back holds back neither a resend nor a rebind that was never sent`() = runTest {
+        givenTwoUnanswered()
+        now = START - 30 * DAY
+        sender.settle()
+        verify(links, times(1)).sendVia(any(), any(), any())
+
+        // The turn taken before the clock moved ends with it
+        now = START - 60 * DAY
+        sender.settle()
+        verify(links, times(2)).sendVia(any(), any(), any())
+
+        whenever(registry.rebinding()).thenReturn(listOf(leftover(START + 10 * 60_000L)))
+        sender.settle()
+        verify(registry).setCloseAt(NEW, now + 10 * 60_000L)
+    }
 }
