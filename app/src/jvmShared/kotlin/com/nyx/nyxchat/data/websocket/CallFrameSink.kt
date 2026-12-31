@@ -7,7 +7,4 @@ package com.nyx.nyxchat.data.websocket
  */
 fun interface CallFrameSink {
     suspend fun onCallFrame(frame: String, origin: InboundOrigin?, ack: (String) -> Unit)
-
-    /** The mediator's own `call-ring-dismissed` on the main socket's connection [connectionId], for the relay [requestId]. */
-    suspend fun onRingDismissed(connectionId: Int, requestId: String) = Unit
 }

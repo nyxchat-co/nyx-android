@@ -159,17 +159,15 @@ class CallManager(
             CallEvent.SystemEnded -> systemEnded()
             CallEvent.AnswerTakenBack -> answerTakenBack()
             is CallEvent.Accept -> accept(event.media, event.warned, event.callId)
-            CallEvent.Decline -> decline(byThePerson = true)
+            CallEvent.Decline -> decline()
             CallEvent.DeclineWaiting -> declineWaiting()
             is CallEvent.EndAndAnswerWaiting -> endAndAnswerWaiting(event.callId, event.warned)
             is CallEvent.SetVideo -> setVideo(event.enabled)
             is CallEvent.SetScreenShare -> setScreenShare(event.sourceId)
             is CallEvent.ScreenShareChanged -> screenShareChanged(event.callId, event.sharing)
             CallEvent.SystemAnswer -> systemAnswer()
-            // A wake that starts no ring is dismissed by nobody
-            is CallEvent.RingWake -> ringWake(event).also { started -> if (!started) event.dismiss?.wipe() }
+            is CallEvent.RingWake -> ringWake(event.sentTimeMs, event.networkNowMs, event.ringId)
             is CallEvent.RingCancelled -> ringCancelled(event.ringId)
-            is CallEvent.RingDismissed -> ringDismissed(event.callId)
             is CallEvent.RingRead -> ringRead(event.ringId, event.missed)
             is CallEvent.GroupRingSettled -> groupRingSettled(event.ring as PushRing, event)
             CallEvent.SessionOpened -> sessionOpened()
@@ -250,7 +248,7 @@ class CallManager(
                 true
             }
             CallPhase.ENDED -> false
-            CallPhase.PENDING_UNLOCK, CallPhase.UNLOCKING, CallPhase.FETCHING, CallPhase.RINGING -> decline(byThePerson = false)
+            CallPhase.PENDING_UNLOCK, CallPhase.UNLOCKING, CallPhase.FETCHING, CallPhase.RINGING -> decline()
             CallPhase.PREPARING -> endCall(record ?: return false, CallOutcome.CANCELLED, CallEndReason.CANCELLED, send = null)
             CallPhase.OFFERED -> endCall(record ?: return false, CallOutcome.CANCELLED, CallEndReason.CANCELLED, send = CallEndReason.CANCELLED)
             CallPhase.ACCEPTING -> {
@@ -271,12 +269,10 @@ class CallManager(
         }
     }
 
-    /** [byThePerson] is a Decline the person tapped; a hang-up, which the system and the app make too, is none. */
-    private suspend fun decline(byThePerson: Boolean): Boolean {
+    private suspend fun decline(): Boolean {
         val record = current
         when (phase) {
             CallPhase.PENDING_UNLOCK, CallPhase.UNLOCKING, CallPhase.FETCHING -> if (record == null) {
-                if (byThePerson) dismissRing()
                 // A hang-up on an answered ring is of the callers that were answered: who rang since was never heard, and rings on
                 val ringsOn = rings.up?.consent?.answered == true && ringOnForOthers(CallOutcome.DECLINED)
                 if (!ringsOn) finishPushRing(CallOutcome.DECLINED, notify = false, remember = true)
@@ -286,38 +282,8 @@ class CallManager(
             else -> return false
         }
         if (record == null) return false
-        // A signed decline needs the offer: a decline from the generic ring sends no call signal.
+        // Sent only while the keys are open: a decline from the generic ring without keys sends nothing.
         return endCall(record, CallOutcome.DECLINED, CallEndReason.DECLINED, send = CallEndReason.DECLINED)
-    }
-
-    /**
-     * Tells the caller whose wake rang that it was declined, which no signed decline can before the offer is read
-     * (`docs/protocols/calls.md`, "Ring dismiss"), whether the keys are still open or not. Only for a ring that was not
-     * answered, and once.
-     */
-    private fun dismissRing() {
-        val ring = rings.up ?: return
-        if (ring.claimed || ring.consent.answered) return
-        ring.takeDismiss()?.let {
-            dismissing = it
-            emit(CallEffect.DismissRing(it))
-        }
-    }
-
-    /** The token of the last dismiss asked for, which whoever posts it wipes. */
-    @Volatile
-    private var dismissing: DismissToken? = null
-
-    /** Suspends until the dismiss asked for has been posted or given up; returns at once when none was asked for. */
-    suspend fun awaitRingDismiss() {
-        dismissing?.awaitWiped()
-    }
-
-    /** Someone who could open our ring's wake dismissed it. The peer did not sign that, so it is a ring timeout and never a decline. */
-    private suspend fun ringDismissed(callId: CallId): Boolean {
-        val record = current?.takeIf { it.callId == callId && phase == CallPhase.OFFERED } ?: return false
-        ringTimedOut(record)
-        return true
     }
 
     private fun answerTapped(): Boolean = when (phase) {
@@ -546,13 +512,12 @@ class CallManager(
 
     // the session and the device
 
-    private suspend fun ringWake(event: CallEvent.RingWake): Boolean {
-        val ringId = event.ringId
+    private suspend fun ringWake(sentTimeMs: Long, networkNowMs: Long?, ringId: Long): Boolean {
         releaseHeldOffer()
         val now = now()
         // A frame or a cancel that came first, or a replay: this wake rings nothing
         if (!rings.open(ringId)) return false
-        val wake = Wake(ringId, CallFreshness.ringWakeDeadline(now, event.sentTimeMs, event.networkNowMs))
+        val wake = Wake(ringId, CallFreshness.ringWakeDeadline(now, sentTimeMs, networkNowMs))
         if (!phase.isIdle) {
             // A second wake for a generic ring that still waits: the ring is that caller's too
             rings.up?.let {
@@ -563,7 +528,7 @@ class CallManager(
         }
         // A group call holds the phone: its offer is filed when the lane brings it
         if (environment.otherCallEngaged()) return false
-        rings.start(wake, event.dismiss)
+        rings.start(wake)
         ended = null
         enter(CallPhase.PENDING_UNLOCK, wake.deadlineMs)
         if (environment.inForeground() && environment.sessionUsable()) {
@@ -1546,7 +1511,7 @@ class CallManager(
         val record = current
         when (phase) {
             CallPhase.PREPARING -> if (record != null) failCall(record, if (record.grant == null) CallFailure.NO_REPLY else CallFailure.MEDIA)
-            CallPhase.OFFERED -> if (record != null) ringTimedOut(record)
+            CallPhase.OFFERED -> if (record != null) endCall(record, CallOutcome.MISSED, CallEndReason.TIMEOUT, send = CallEndReason.TIMEOUT)
             CallPhase.PENDING_UNLOCK, CallPhase.UNLOCKING, CallPhase.RINGING -> missRing()
             CallPhase.FETCHING -> fetchRanOut()
             CallPhase.ACCEPTING -> if (record != null) failCall(record, CallFailure.NO_REPLY)
@@ -1682,11 +1647,6 @@ class CallManager(
         endedBeforeOffer.entries.removeAll { (_, at) -> now - at > CallConstants.OFFER_TTL_MS }
         endedBeforeOffer[callId] = now
         if (endedBeforeOffer.size > MAX_ENDED_BEFORE_OFFER) endedBeforeOffer.remove(endedBeforeOffer.keys.first())
-    }
-
-    /** Our ring was not answered: no answer, and the callee's devices keep a missed call. */
-    private suspend fun ringTimedOut(record: CallRecord) {
-        endCall(record, CallOutcome.MISSED, CallEndReason.TIMEOUT, send = CallEndReason.TIMEOUT)
     }
 
     private fun emit(effect: CallEffect) {

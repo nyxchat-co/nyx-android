@@ -141,47 +141,6 @@ class SetPrivacyLevelUseCaseTest {
     }
 
     @Test
-    fun `a raise is under way from before the ring dismiss is withdrawn until the level has moved, and a lowering never is`() = runTest {
-        val seen = mutableListOf<String>()
-        fun note(step: String) {
-            seen += "$step at ${routes.privacyLevel.value}, under way ${routes.raiseUnderWay}"
-        }
-        whenever(push.withdrawRingDismiss()).doSuspendableAnswer { note("withdraw") }
-        whenever(push.selectTransport()).doSuspendableAnswer { note("move") }
-        routes.startAt(PrivacyLevel.STANDARD)
-
-        useCase()(PrivacyLevel.TOR)
-
-        assertEquals(listOf("withdraw at STANDARD, under way true", "move at TOR, under way true"), seen)
-        assertFalse(routes.raiseUnderWay)
-        seen.clear()
-        useCase()(PrivacyLevel.STANDARD)
-        assertEquals(listOf("move at STANDARD, under way false"), seen)
-    }
-
-    @Test
-    fun `a raise that fails or is left is under way no longer`() = runTest {
-        // Given - the push cannot be moved
-        whenever(push.selectTransport()).thenThrow(IllegalStateException("no file"))
-        routes.startAt(PrivacyLevel.STANDARD)
-
-        assertEquals(PrivacyLevelResult.FAILED, useCase()(PrivacyLevel.TOR))
-        assertFalse(routes.raiseUnderWay)
-
-        // and - the screen is left while the withdrawal waits
-        org.mockito.kotlin.reset(push)
-        whenever(push.withdrawRingDismiss()).doSuspendableAnswer { CompletableDeferred<Unit>().await() }
-        val change = launch { useCase()(PrivacyLevel.TOR) }
-        runCurrent()
-        assertTrue(routes.raiseUnderWay)
-        change.cancel()
-        runCurrent()
-
-        assertFalse(routes.raiseUnderWay)
-        assertEquals(PrivacyLevel.STANDARD, routes.privacyLevel.value)
-    }
-
-    @Test
     fun `a push that cannot be moved puts the level back`() = runTest {
         whenever(push.selectTransport()).thenThrow(IllegalStateException("no file"))
         routes.startAt(PrivacyLevel.TOR)

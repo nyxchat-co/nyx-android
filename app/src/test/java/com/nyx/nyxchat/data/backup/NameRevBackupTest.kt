@@ -17,7 +17,7 @@ import org.mockito.kotlin.whenever
 /** The revision of our display name travels in a backup, so a restored phone's next rename still wins at every peer. */
 class NameRevBackupTest {
     private val accountDao = mock<AccountDao>()
-    private val store = UserBackupPrefsStore(mock(), accountDao, com.nyx.nyxchat.data.tor.MediatorRouteStore(com.nyx.nyxchat.data.tor.FakeKeyValueStore()), { mock() })
+    private val store = UserBackupPrefsStore(mock(), accountDao, com.nyx.nyxchat.data.tor.MediatorRouteStore(com.nyx.nyxchat.data.tor.FakeKeyValueStore()))
 
     @Test
     fun `an export carries the revision once the name was changed, and the key survives the allow-list`() = runTest {

@@ -223,8 +223,6 @@ class CallSignalSender @Inject constructor(
             signal is CallSignal.End && routes.isPlaced(signal.callId) && target != routes.settledWith(signal.callId) -> "cancel"
             else -> null
         }
-        // A locked phone holds no key to decline with, so an offer on the main socket asks to be told of a dismiss instead
-        val dismissible = signal is CallSignal.Offer && mailbox == null
         val members = {
             JSONObject()
                 .put("next", target)
@@ -232,7 +230,6 @@ class CallSignalSender @Inject constructor(
                 .put("ttl_s", CallConstants.relayTtlSeconds(signal))
                 .put("json", JSONObject(jwe.toString()))
                 .also { wake?.let { kind -> it.put("wake", JSONObject().put("kind", kind)) } }
-                .also { if (dismissible) it.put("dismiss", true) }
         }
         var id = UUID.randomUUID().toString()
         var resent = false
@@ -246,8 +243,6 @@ class CallSignalSender @Inject constructor(
                     mailbox.dial(peer.ourDid)
                     mailbox.request(peer.ourDid, CallControlTypes.CALL_RELAY, setOf(MediatorFeature.CALL), members(), AppConstants.Mediator.CONTROL_REPLY_TIMEOUT_MS).result
                 } else {
-                    // Known before the write, as the dismiss can come before the ACK
-                    if (dismissible) control.connectionId?.let { routes.offerRelayed(id, signal.callId, it) }
                     control.request(CallControlTypes.CALL_RELAY, setOf(MediatorFeature.CALL), members(), id = id)
                 }
                 when (result) {

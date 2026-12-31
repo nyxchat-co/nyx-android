@@ -33,9 +33,6 @@ object DidCommTypes {
     /** The ring of a group call on the call lane: `{group_id, call_id}`, after the start went to the same member. */
     const val GCALL_RING = "https://didcomm.org/navia/1.0/gcall-ring"
 
-    /** The mediator's own frame to a caller: someone who could open the wake of its ring dismissed it (`{request_id}`). */
-    const val CALL_RING_DISMISSED = "https://didcomm.org/navia/1.0/call-ring-dismissed"
-
     /** A member's ring key for its DID in a group: `{group_id, key, n}`. Only an iPhone sends one; quiet, it never leaves alone. */
     const val GCALL_RING_KEY = "https://didcomm.org/navia/1.0/gcall-ring-key"
 

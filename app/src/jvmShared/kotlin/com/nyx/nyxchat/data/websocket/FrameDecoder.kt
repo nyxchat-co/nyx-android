@@ -72,8 +72,6 @@ internal class FrameDecoder(
     private val mediatorClockOffset: MediatorClockOffset,
     private val wallClockMs: () -> Long,
     private val hasRatchet: Boolean,
-    /** Takes the mediator's `call-ring-dismissed`: the connection it arrived on and the relay it names. */
-    private val ringDismissed: suspend (connectionId: Int, requestId: String) -> Unit,
 ) {
     /**
      * Frames Navia's unpack refused as expired or not yet valid, which this device's clock decides:
@@ -379,10 +377,7 @@ internal class FrameDecoder(
             }
         } else if (notFromMediator == null) {
             val requestId = MediatorDirectFrame.requestIdOf(unpacked.body)
-            // It names a relay that was ACKed long since, so it answers no waiter: the call layer knows the relay
-            if (requestId != null && unpacked.msgType == DidCommTypes.CALL_RING_DISMISSED) {
-                ringDismissed(frame.generation, requestId)
-            } else if (requestId != null) {
+            if (requestId != null) {
                 val requests = controlCorrelator.onReply(
                     connectionId = frame.generation,
                     requestId = requestId,

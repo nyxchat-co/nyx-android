@@ -31,7 +31,6 @@ import kotlinx.coroutines.test.runTest
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.any
@@ -327,48 +326,5 @@ class CallSignalSenderTest {
 
             assertEquals("$result", taken, sender.ringGroup(GroupRingSender.Ring("g", "c", peer.ourDid, "did:peer:2.EzMemberGroupDid", ByteArray(32)), ttlS = 31))
         }
-    }
-
-    @Test
-    fun `an offer on the main socket asks for a dismiss and is remembered by its relay id, and no other relay asks`() = runTest {
-        val control: MediatorControlClient = mock()
-        whenever(control.connectionId).thenReturn(7)
-        whenever(control.request(any(), any(), any(), any(), anyOrNull(), any())).thenReturn(ControlResult.Acked)
-        whenever(links.owns(any())).thenReturn(false)
-        val navia: NaviaManager = mock()
-        whenever(navia.packDirectIfOpen(any(), any(), any())).thenReturn("""{"protected":"x"}""")
-        whenever(navia.callTokenIfOpen(any(), any())).thenReturn(CallTokenKat.aliceRingsBob.token)
-        val routes = CallRoutes()
-        val sender = CallSignalSender(control, navia, CallSignalCodec(), PayFunding.None, dagger.Lazy { links }, FakeUiState(), routes = routes)
-        val member = GroupRingSender.Ring("8C5D2F7A-3B1E-4C9D-A6F0-1E2D3C4B5A69", "6f1c2b3a-0d4e-4f5a-8b6c-7d8e9f0a1b2c", peer.ourDid, "did:peer:2.EzMemberGroupDid", ByteArray(32))
-
-        sender.send(peer, offer)
-        sender.send(peer, signal)
-        sender.ringGroup(member, ttlS = 31)
-
-        val members = argumentCaptor<JSONObject>()
-        val ids = argumentCaptor<String>()
-        verify(control, times(3)).request(any(), any(), members.capture(), ids.capture(), anyOrNull(), any())
-        assertEquals(true, members.firstValue.get("dismiss"))
-        assertFalse("an end", members.secondValue.has("dismiss"))
-        assertFalse("a group ring", members.thirdValue.has("dismiss"))
-        assertEquals(offer.callId, routes.dismissedOffer(ids.firstValue, 7))
-        assertNull(routes.dismissedOffer(ids.secondValue, 7))
-    }
-
-    @Test
-    fun `an offer on a mailbox link asks for no dismiss`() = runTest {
-        val navia: NaviaManager = mock()
-        whenever(navia.packPeerDirectIfOpen(any(), eq(peer.ourDid), any())).thenReturn(PeerDirectPacked(peer.ourDid, """{"protected":"x"}"""))
-        whenever(navia.callTokenIfOpen(any(), any())).thenReturn(CallTokenKat.aliceRingsBob.token)
-        whenever(links.owns(peer.ourDid)).thenReturn(true)
-        whenever(links.dial(peer.ourDid)).thenReturn(true)
-        whenever(links.request(eq(peer.ourDid), any(), any(), any(), any())).thenReturn(ControlReply(ControlResult.Acked, 1))
-
-        CallSignalSender(mock(), navia, CallSignalCodec(), PayFunding.None, dagger.Lazy { links }, FakeUiState()).send(peer, offer)
-
-        val members = argumentCaptor<JSONObject>()
-        verify(links).request(eq(peer.ourDid), any(), any(), members.capture(), any())
-        assertFalse(members.firstValue.has("dismiss"))
     }
 }

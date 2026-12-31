@@ -23,9 +23,6 @@ import com.nyx.nyxchat.domain.call.model.RenegotiationReason
  */
 sealed interface CallEffect {
 
-    /** Post [token], of the ring that was just declined without keys. It needs no key, no database and no socket. */
-    data class DismissRing(val token: DismissToken) : CallEffect
-
     /**
      * Relay [signal] to [peer]: packed with `packNoForward` from `peer.ourDid` to
      * `peer.peerDid`, with the `ttl_s` of `CallConstants.relayTtlSeconds` and, on an offer only,

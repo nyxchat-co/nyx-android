@@ -12,8 +12,6 @@ import com.nyx.nyxchat.domain.call.model.CallPhase
 import com.nyx.nyxchat.domain.call.model.CallPresentation
 import com.nyx.nyxchat.domain.call.model.CallSignal
 import com.nyx.nyxchat.domain.call.model.GroupHandOver
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -33,13 +31,7 @@ class CallManagerPushRingTest {
     private val callId = CallIds.MID_ID
 
     /** A ring wake whose transit the network clock measures as [transitMs]. */
-    private fun wake(transitMs: Long = 2_000, ringId: Long = 1L, dismiss: DismissToken? = null): CallEvent.RingWake = CallEvent.RingWake(sentTimeMs = 1_700_000_000_000, networkNowMs = 1_700_000_000_000 + transitMs, ringId = ringId, dismiss = dismiss)
-
-    private fun token(fill: Int) = DismissToken(ByteArray(16) { fill.toByte() })
-
-    private val DismissToken.wiped: Boolean get() = bytes.all { it == 0.toByte() }
-
-    private fun CallHarness.dismissed(): List<DismissToken> = effects.filterIsInstance<CallEffect.DismissRing>().map { it.token }
+    private fun wake(transitMs: Long = 2_000, ringId: Long = 1L): CallEvent.RingWake = CallEvent.RingWake(sentTimeMs = 1_700_000_000_000, networkNowMs = 1_700_000_000_000 + transitMs, ringId = ringId)
 
     private fun lockedWithoutKeys(device: CallHarness) {
         device.environment.closeKeys()
@@ -1825,141 +1817,5 @@ class CallManagerPushRingTest {
             val expected = if (settledFirst) listOf(CallEffect.NotifyMissedCall, CallEffect.ClearMissedCall, CallEffect.NotifyMissedCall) else listOf(CallEffect.NotifyMissedCall)
             assertEquals("settled first: $settledFirst", expected, notices)
         }
-    }
-
-    // ring dismiss
-
-    @Test
-    fun `an explicit decline of the generic ring without keys posts the token of the wake that started the ring, once`() = runTest {
-        // Given - a second caller's wake joins the ring
-        val device = CallHarness(this)
-        lockedWithoutKeys(device)
-        val first = token(1)
-        val later = token(2)
-        device.handle(wake(ringId = 1, dismiss = first))
-        device.handle(wake(ringId = 2, dismiss = later))
-
-        // When
-        device.handle(CallEvent.Decline)
-        device.handle(CallEvent.Decline)
-
-        // Then - whoever posts it wipes it, and the later caller's is gone at once: that caller rings out
-        assertEquals(listOf(first), device.dismissed())
-        assertFalse(first.wiped)
-        assertTrue(later.wiped)
-    }
-
-    @Test
-    fun `a decline of the generic ring posts the token while the keys are still open and no offer was read`() = runTest {
-        // Given - between leaving the app and the lock deadline, with no socket to read the offer over
-        val device = CallHarness(this)
-        lockedWithoutKeys(device)
-        device.environment.openKeys()
-        val token = token(1)
-        device.handle(wake(dismiss = token))
-
-        // When
-        device.handle(CallEvent.Decline)
-
-        // Then
-        assertEquals(listOf(token), device.dismissed())
-    }
-
-    @Test
-    fun `the wait for a dismiss ends only once whoever posts it has wiped the token`() = runTest {
-        // Given
-        val device = CallHarness(this)
-        lockedWithoutKeys(device)
-        val token = token(1)
-        device.handle(wake(dismiss = token))
-
-        // When
-        device.handle(CallEvent.Decline)
-        val wait = backgroundScope.launch { device.manager.awaitRingDismiss() }
-        runCurrent()
-
-        // Then
-        assertFalse(wait.isCompleted)
-        token.wipe()
-        runCurrent()
-        assertTrue(wait.isCompleted)
-    }
-
-    @Test
-    fun `no other end of the ring posts a dismiss, and the token is wiped`() = runTest {
-        data class Case(val name: String, val act: suspend CallHarness.() -> Unit)
-        val cases = listOf(
-            Case("a hang-up, as the system and the app make one") { handle(CallEvent.HangUp) },
-            Case("the system ended it") { handle(CallEvent.SystemEnded) },
-            Case("it ran out") { advance(60_000) },
-            Case("the caller cancelled") { handle(CallEvent.RingCancelled(1)) },
-            Case("its frame was dropped") {
-                handle(CallEvent.RingRead(1, missed = true))
-                handle(CallEvent.Decline)
-            },
-            Case("answered, then declined") {
-                handle(CallEvent.AnswerTapped)
-                handle(CallEvent.Decline)
-            },
-            Case("answered, then hung up") {
-                handle(CallEvent.AnswerTapped)
-                handle(CallEvent.HangUp)
-            },
-            Case("the starting caller gave up and another rings on") {
-                handle(wake(ringId = 2, dismiss = token(2)))
-                handle(CallEvent.RingCancelled(1))
-                handle(CallEvent.Decline)
-            },
-            Case("the offer came and the call was declined with a signed decline") {
-                environment.openKeys()
-                receive(offer(callId), ringId = 1)
-                handle(CallEvent.Decline)
-            },
-        )
-        for (case in cases) {
-            // Given
-            val device = CallHarness(this)
-            lockedWithoutKeys(device)
-            val token = token(7)
-            device.handle(wake(ringId = 1, dismiss = token))
-
-            // When
-            case.act(device)
-
-            // Then
-            assertEquals(case.name, emptyList<DismissToken>(), device.dismissed())
-            assertTrue(case.name, token.wiped)
-        }
-    }
-
-    @Test
-    fun `a wake that starts no ring has its token wiped at once`() = runTest {
-        // Given
-        val engaged = CallHarness(this)
-        engaged.callUntilOffered()
-        val whileEngaged = token(3)
-        val cancelled = CallHarness(this)
-        cancelled.handle(CallEvent.RingCancelled(1))
-        val afterCancel = token(4)
-
-        // When
-        engaged.handle(wake(dismiss = whileEngaged))
-        cancelled.handle(wake(dismiss = afterCancel))
-
-        // Then
-        assertTrue(whileEngaged.wiped)
-        assertTrue(afterCancel.wiped)
-    }
-
-    @Test
-    fun `a decline of a ring whose wake held no secret posts nothing`() = runTest {
-        val device = CallHarness(this)
-        lockedWithoutKeys(device)
-        device.handle(wake())
-
-        device.handle(CallEvent.Decline)
-
-        assertEquals(emptyList<DismissToken>(), device.dismissed())
-        assertEquals(CallOutcome.DECLINED, device.state.ended?.outcome)
     }
 }

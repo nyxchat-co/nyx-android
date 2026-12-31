@@ -140,8 +140,6 @@ class PushRegistrar internal constructor(
     private val googlePush: () -> GooglePush,
     /** The privacy level in force; the Maximum level lets no push wake the phone, whatever the push state says. */
     private val level: () -> PrivacyLevel = { PrivacyLevel.STANDARD },
-    /** Whether a raise of the level is under way: while it is, no registration says it takes a ring dismiss. */
-    private val raisePending: () -> Boolean = { false },
     /** Whether the Standard in force came through the offer of Standard: the way back is still stored. */
     private val wayBackStored: () -> Boolean = { false },
 ) : PushRegistrationRepository,
@@ -176,7 +174,6 @@ class PushRegistrar internal constructor(
         today = { TimeUnit.MILLISECONDS.toDays(System.currentTimeMillis()) },
         googlePush = availability::googlePush,
         level = { routes.level.value },
-        raisePending = { routes.isRaisePending },
         wayBackStored = { routes.returnLevel() != null },
     )
 
@@ -196,9 +193,6 @@ class PushRegistrar internal constructor(
          * registration, and the registration of the token that replaced a refused one.
          */
         const val MAX_FRAMES_PER_SYNC = 4
-
-        /** How long a raise of the privacy level waits for the withdrawal of the ring dismiss; what is left stays owed. */
-        const val RAISE_WITHDRAW_WAIT_MS = 3_000L
 
         /** Registrations in a row through one distributor that may give no usable endpoint before it is declined. */
         const val MAX_ENDPOINT_FAILURES = 3
@@ -387,45 +381,6 @@ class PushRegistrar internal constructor(
         ).requestingRegister().copy(pendingUnregister = unregisterOwed)
     }
 
-    override suspend fun withdrawRingDismiss() {
-        withContext(ioDispatcher) {
-            try {
-                if (!control.listsPush()) return@withContext
-                withTimeoutOrNull(RAISE_WITHDRAW_WAIT_MS) { sendMutex.withLock { withdrawHeldDismiss() } }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Logger.w(TAG, "Ring dismiss not withdrawn: ${e.javaClass.simpleName}")
-            }
-        }
-    }
-
-    /**
-     * Registers again without the dismiss, with the token or endpoint on record, so that neither Google nor the push app is
-     * asked for one. The registration is taken off only where nothing could be woken for, or where the mediator refuses the
-     * frame or the credential itself; every other failure leaves the withdrawal owed.
-     */
-    private suspend fun withdrawHeldDismiss() {
-        val state = store.read()
-        if (!state.dismissHeld || !control.listsPush()) return
-        val wakes = computedWakes()
-        if (!state.on || wakes.isEmpty()) {
-            unregister(PLATFORM_ALL)
-            return
-        }
-        val answer = register(wakes, epoch, fromRecord = true)
-        if (answer is ControlResult.Nacked && answer.code in TOKEN_REFUSALS) unregister(PLATFORM_ALL)
-    }
-
-    /** The credential [state] holds for its transport, or null. */
-    private fun credentialOnRecord(state: PushState): PushCredential? {
-        val token = state.token ?: return null
-        return when (state.transport) {
-            PushTransportKind.FCM -> PushCredential.Fcm(token)
-            PushTransportKind.UNIFIED_PUSH -> state.webPush?.let { PushCredential.WebPush(token, it) }
-        }
-    }
-
     override suspend fun unregisterOnMediator() {
         withContext(ioDispatcher) {
             try {
@@ -546,8 +501,7 @@ class PushRegistrar internal constructor(
         val registeredDay = state.registeredDay
         val stale = registeredDay == null || today() !in registeredDay until registeredDay + REFRESH_DAYS
         val vapidChanged = kind == PushTransportKind.UNIFIED_PUSH && state.vapid != vapid
-        val dismissChanged = state.dismissHeld != asksDismiss(wakes)
-        val due = state.pendingRegister || state.currentKey == null || state.registeredWakes != wakes || stale || vapidChanged || dismissChanged
+        val due = state.pendingRegister || state.currentKey == null || state.registeredWakes != wakes || stale || vapidChanged
         return if (due) Frame.Register(wakes) else null
     }
 
@@ -557,28 +511,23 @@ class PushRegistrar internal constructor(
         if (control.listsCall() && wakeNotifier.canShowRing()) add(PushWakeType.RING)
     }
 
-    /** Whether a registration of [wakes] made now says this phone takes a ring dismiss: a ring at the Standard level, and no raise under way. */
-    private fun asksDismiss(wakes: Set<PushWakeType>): Boolean = PushWakeType.RING in wakes && level() == PrivacyLevel.STANDARD && !raisePending()
-
     /**
      * Sends one `push-register` for [wakes] and applies its answer, which it returns; null when
      * push was turned off, or moved to the other transport, before the frame was
      * built, which then sends nothing. The registration is recorded as owed first; an ACK makes its
-     * key current, unless the intent changed while the frame was out or a logout came after [started]. With [fromRecord] the
-     * credential is the one on record and no transport is asked; null when there is none.
+     * key current, unless the intent changed while the frame was out or a logout came after [started].
      */
-    private suspend fun register(wakes: Set<PushWakeType>, started: Int, fromRecord: Boolean = false): ControlResult? {
+    private suspend fun register(wakes: Set<PushWakeType>, started: Int): ControlResult? {
         if (!level().pushAllowed) return null
         val kind = store.read().transport
-        val fetched = try {
-            if (fromRecord) null else transportOf(kind).credential(control.vapidKey())
+        val credential = try {
+            transportOf(kind).credential(control.vapidKey())
         } catch (e: IOException) {
             if (kind == PushTransportKind.UNIFIED_PUSH && noteEndpointFailure()) return null
             throw e
         }
         val owed = store.update { state -> if (state.on && state.transport == kind) state.copy(pendingRegister = true) else state }
         if (!owed.on || owed.transport != kind || !level().pushAllowed) return null
-        val credential = fetched ?: credentialOnRecord(owed) ?: return null
         val slot = owed.currentKey?.other ?: DevicePushKeySlot.A
         val key = keys.create(slot)
         val members = try {
@@ -590,12 +539,6 @@ class PushRegistrar internal constructor(
         } finally {
             key.fill(0)
         }
-
-        val dismiss = asksDismiss(wakes)
-        // Absent says no. `false` is said only to withdraw, which the mediator counts apart from other registrations
-        if (dismiss || owed.dismissHeld) members.put("dismiss", dismiss)
-        // Before the write: a frame whose answer is lost may still have been taken
-        if (dismiss) store.update { it.copy(dismissHeld = true) }
 
         val result = control.send(TYPE_REGISTER, members, newId(), unifiedPush = kind == PushTransportKind.UNIFIED_PUSH)
         DiagLog.event(DiagCode.PUSH_TOKEN, DiagKey.PROVIDER to kind.ordinal, DiagKey.OK to if (result == ControlResult.Acked) 1 else 0)
@@ -616,7 +559,6 @@ class PushRegistrar internal constructor(
                     currentKey = slot,
                     registeredDay = today(),
                     registeredWakes = wakes,
-                    dismissHeld = dismiss,
                     endpointRefused = false,
                     endpointFailures = 0,
                     pendingRegister = state.pendingRegister && state.registerRequests != owed.registerRequests,
@@ -656,8 +598,6 @@ class PushRegistrar internal constructor(
                 registeredWakes = emptySet(),
                 currentKey = null,
                 previousTransport = if (platform == PLATFORM_ALL) null else state.previousTransport,
-                // The row of a transport that is being left may still hold it
-                dismissHeld = state.dismissHeld && platform != PLATFORM_ALL && state.previousTransport != null,
             )
         }
         keys.deleteAll()

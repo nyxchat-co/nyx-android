@@ -66,6 +66,8 @@ class PushStateStore internal constructor(
         const val FIELD_PENDING_LOGOUT_CLEAN_UP = "pending_logout_clean_up"
         const val FIELD_QUIET_UNTIL = "quiet_until"
         const val FIELD_SOLE_CHAT = "sole_chat"
+
+        /** Read and never written. */
         const val FIELD_DISMISS_HELD = "dismiss_held"
     }
 
@@ -140,14 +142,19 @@ class PushStateStore internal constructor(
             pendingLogoutCleanUp = json.getBoolean(FIELD_PENDING_LOGOUT_CLEAN_UP),
             quietUntilMs = json.optLong(FIELD_QUIET_UNTIL),
             soleChat = json.optString(FIELD_SOLE_CHAT).takeIf { json.has(FIELD_SOLE_CHAT) },
-            dismissHeld = json.optBoolean(FIELD_DISMISS_HELD),
-        )
+        ).let { if (json.optBoolean(FIELD_DISMISS_HELD)) it.registeringAgain() else it }
     } catch (e: Exception) {
         // The type only: neither the file nor the Keystore failure is worth more, and the state
         // holds the token or the endpoint.
         Logger.w(TAG, "Push state unreadable (${e.javaClass.simpleName}); it reads as off until the next write")
         PushState.UNREADABLE
     }
+
+    /**
+     * A registration that carried more than one of today's does: it is asked for once more, so the mediator holds only what this build
+     * sends. The next write drops the mark. Unlike [PushState.requestingRegister] it keeps an unregister that is still owed.
+     */
+    private fun PushState.registeringAgain(): PushState = copy(pendingRegister = true, registerRequests = registerRequests + 1)
 
     private fun save(state: PushState) {
         val json = JSONObject()
@@ -164,7 +171,6 @@ class PushStateStore internal constructor(
             .put(FIELD_DECLINED, JSONArray(state.declinedDistributors.toList()))
             .put(FIELD_PENDING_LOGOUT_CLEAN_UP, state.pendingLogoutCleanUp)
             .put(FIELD_QUIET_UNTIL, state.quietUntilMs)
-            .put(FIELD_DISMISS_HELD, state.dismissHeld)
         state.token?.let { json.put(FIELD_TOKEN, it) }
         state.webPush?.let { json.put(FIELD_P256DH, it.p256dh).put(FIELD_AUTH, it.auth) }
         state.vapid?.let { json.put(FIELD_VAPID, it) }
