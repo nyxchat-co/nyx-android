@@ -329,7 +329,7 @@ internal fun MessagesContent(
                                     )
                                 } else {
                                     SystemMessageItem(
-                                        message = listOfNotNull(callMediaText(row.media), callOutcomeText(row.direction, row.outcome), callDurationText(row.durationMs)).joinToString(", "),
+                                        message = listOfNotNull(callMediaText(row.media), row.outcome?.let { callOutcomeText(row.direction, it) }, callDurationText(row.durationMs)).joinToString(", "),
                                         strong = row.outcome == CallOutcome.MISSED,
                                     )
                                 }

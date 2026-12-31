@@ -13,6 +13,7 @@ import com.nyx.nyxchat.domain.gcall.GroupCallMedia
 import com.nyx.nyxchat.domain.gcall.GroupCallOrigin
 import com.nyx.nyxchat.domain.gcall.GroupCallPeek
 import com.nyx.nyxchat.domain.gcall.GroupCallPhase
+import com.nyx.nyxchat.domain.gcall.GroupCallRules
 import com.nyx.nyxchat.domain.gcall.GroupCallSightings
 import com.nyx.nyxchat.domain.gcall.GroupCallState
 import com.nyx.nyxchat.domain.gcall.GroupCallStatus
@@ -23,10 +24,14 @@ import com.nyx.nyxchat.domain.gcall.joinsInstead
 import com.nyx.nyxchat.domain.gcall.openCalls
 import com.nyx.nyxchat.domain.tor.FakeMediatorRouteRepository
 import com.nyx.nyxchat.domain.tor.usecase.ObserveTorForAllUseCase
+import com.nyx.nyxchat.ui.chat.ChatRow
+import com.nyx.nyxchat.ui.chat.buildChatRows
 import com.nyx.nyxchat.util.MainDispatcherRule
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -209,6 +214,30 @@ class GroupCallJoinTest {
             Triple(GroupCallState(GroupCallPhase.ENDED, callId = "before"), asked, false),
             Triple(GroupCallState(GroupCallPhase.ENDED, callId = "asked"), asked, true),
         ).forEach { (state, join, takes) -> assertEquals("$state, $join", takes, ringTakesWindow(state, join)) }
+    }
+
+    private fun stored(id: String, joinedAtMs: Long? = null, endedAtMs: Long? = null) = GroupCall(
+        id, "g", "did:peer:2.s", GroupCallMedia.AUDIO, if (endedAtMs == null) GroupCallStatus.LIVE else GroupCallStatus.ENDED, null, 1_000, 1_000, endedAtMs,
+        ownStart = false, joinedAtMs = joinedAtMs,
+    )
+
+    private suspend fun rowsOf(vararg calls: GroupCall): List<CallLogRow> = viewModel(mock { on { callsOf("g") } doReturn flowOf(calls.toList()) }).rows("g").first()
+
+    @Test
+    fun `a running call this device is not in says no outcome until the strip does`() = runTest {
+        fun said(rows: List<CallLogRow>) = buildChatRows(emptyList(), null, calls = rows).filterIsInstance<ChatRow.CallRow>().map { it.id to it.outcome }.toMap()
+        val rows = rowsOf(stored("running"), stored("over", endedAtMs = 2_000), stored("mine", joinedAtMs = 1_500))
+
+        assertEquals(mapOf("running" to null, "over" to CallOutcome.MISSED, "mine" to CallOutcome.ANSWERED), said(rows))
+        assertEquals(CallOutcome.IN_PROGRESS, said(withLiveCall(rows, call("running")))["running"])
+    }
+
+    @Test
+    fun `no length when the end lies further from the start than a room lives`() = runTest {
+        val room = GroupCallRules.ROOM_LIFETIME_MS
+        val rows = rowsOf(stored("talked", joinedAtMs = 2_000, endedAtMs = 1_000 + room), stored("swept", joinedAtMs = 2_000, endedAtMs = 1_001 + room))
+
+        assertEquals(listOf(room - 1_000, null), rows.map { it.durationMs })
     }
 
     @Test
