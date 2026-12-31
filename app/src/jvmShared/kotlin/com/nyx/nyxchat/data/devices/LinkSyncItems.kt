@@ -55,7 +55,10 @@ class LinkSyncItems @Inject constructor(
             LinkItems.RING -> LinkItems.parseRing(item)?.let { ring.get().take(it) }
             LinkItems.UNLINK -> if (!join.get().resetBeforeDone()) leaver.get().leave(notice = null)
             LinkItems.ACCOUNT_DELETE -> leaver.get().leave(notice = null)
-            LinkItems.LEFT -> unlink.get().left(from.id)
+            LinkItems.LEFT -> {
+                link.get().left(from.id)
+                unlink.get().left(from.id)
+            }
             LinkItems.CONTACT -> LinkItems.parseContact(item)?.let { rows ->
                 if (contacts.get().file(rows).isNotEmpty()) join.get().mintNew()
             }

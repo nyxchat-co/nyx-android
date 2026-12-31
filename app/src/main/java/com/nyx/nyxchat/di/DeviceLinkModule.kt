@@ -15,6 +15,7 @@ import com.nyx.nyxchat.data.devices.OutboxSyncQueue
 import com.nyx.nyxchat.data.devices.OwnDeviceLists
 import com.nyx.nyxchat.data.devices.OwnRootChats
 import com.nyx.nyxchat.data.devices.PreferenceJoinMarker
+import com.nyx.nyxchat.data.devices.PreferencePendingLink
 import com.nyx.nyxchat.data.devices.RatchetSpareSessions
 import com.nyx.nyxchat.data.devices.RoomDeviceBook
 import com.nyx.nyxchat.data.devices.RoomDeviceReceiveDids
@@ -40,6 +41,7 @@ import com.nyx.nyxchat.domain.devices.LinkClock
 import com.nyx.nyxchat.domain.devices.LinkDevice
 import com.nyx.nyxchat.domain.devices.LinkEnvironment
 import com.nyx.nyxchat.domain.devices.LinkFrameHandler
+import com.nyx.nyxchat.domain.devices.LinkPairUpkeep
 import com.nyx.nyxchat.domain.devices.LinkTransport
 import com.nyx.nyxchat.domain.devices.LinkedDevices
 import com.nyx.nyxchat.domain.devices.LinkedRootMover
@@ -47,7 +49,7 @@ import com.nyx.nyxchat.domain.devices.ListSigner
 import com.nyx.nyxchat.domain.devices.MainDeviceLevel
 import com.nyx.nyxchat.domain.devices.MainReplacedGuard
 import com.nyx.nyxchat.domain.devices.NewContactRings
-import com.nyx.nyxchat.domain.devices.OwedUnlinks
+import com.nyx.nyxchat.domain.devices.PendingLinkStore
 import com.nyx.nyxchat.domain.devices.RootChats
 import com.nyx.nyxchat.domain.devices.RootOps
 import com.nyx.nyxchat.domain.devices.SpareSessions
@@ -82,6 +84,9 @@ abstract class DeviceLinkModule {
 
     @Binds
     abstract fun bindJoinMarker(impl: PreferenceJoinMarker): JoinMarker
+
+    @Binds
+    abstract fun bindPendingLinkStore(impl: PreferencePendingLink): PendingLinkStore
 
     @Binds
     abstract fun bindLinkClock(impl: MonotonicLinkClock): LinkClock
@@ -124,7 +129,7 @@ abstract class DeviceLinkModule {
 
     @Binds
     @Singleton
-    abstract fun bindUnlinkRetry(impl: OwedUnlinks): UnlinkRetry
+    abstract fun bindUnlinkRetry(impl: LinkPairUpkeep): UnlinkRetry
 
     @Binds
     @Singleton

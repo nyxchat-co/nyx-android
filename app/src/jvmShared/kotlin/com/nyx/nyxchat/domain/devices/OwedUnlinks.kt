@@ -7,12 +7,23 @@ import kotlinx.coroutines.sync.withLock
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/** What runs when the connection comes up to tell the other end of a pair that is over and has not heard it yet. */
+/** What runs for the link pairs when the connection comes up: the other end of a pair that is over is told, and a link a dead process left is ended. */
 fun interface UnlinkRetry {
     suspend fun run()
 
     companion object {
         val None = UnlinkRetry { }
+    }
+}
+
+@Singleton
+class LinkPairUpkeep @Inject constructor(
+    private val owed: OwedUnlinks,
+    private val link: LinkDeviceUseCase,
+) : UnlinkRetry {
+    override suspend fun run() {
+        owed.run()
+        link.resume()
     }
 }
 
@@ -26,11 +37,11 @@ fun interface UnlinkRetry {
 class OwedUnlinks @Inject constructor(
     private val devices: DeviceBook,
     private val transport: LinkTransport,
-) : UnlinkRetry {
+) {
 
     private val lock = Mutex()
 
-    override suspend fun run() = lock.withLock {
+    suspend fun run() = lock.withLock {
         for (device in devices.owedUnlinks()) {
             when (transport.send(SyncWire.TYPE, if (device.main) LinkItems.leftBody() else LinkItems.unlinkBody(), device.linkOurDid, device.linkPeerDid)) {
                 WireResult.ACKED, WireResult.REFUSED -> {

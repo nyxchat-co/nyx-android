@@ -15,6 +15,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.ByteArrayOutputStream
@@ -56,7 +58,9 @@ enum class LinkStage {
  *
  * The link goes on in this class's own scope after [link] returns, so leaving the screen does not end it. A watchdog ends it as
  * failed when the new device does not answer, the snapshot stops leaving or the new device does not report its first DID, and
- * [cancel] ends it by hand; both undo the pair, so nothing half-linked stays in the device list.
+ * [cancel] ends it by hand; both undo the pair, so nothing half-linked stays in the device list. The link is marked on the disk for as
+ * long as it runs ([PendingLinkStore]), and [resume] takes it up where the process ended. A device that is on a list is linked: neither
+ * a limit nor a cancel undoes it.
  */
 @Singleton
 class LinkDeviceUseCase @Inject constructor(
@@ -67,6 +71,7 @@ class LinkDeviceUseCase @Inject constructor(
     private val outbox: SyncQueue,
     private val roots: RootChats,
     private val lists: DeviceWithdrawal,
+    private val pending: PendingLinkStore,
     @ApplicationScope private val scope: CoroutineScope,
 ) {
 
@@ -76,6 +81,9 @@ class LinkDeviceUseCase @Inject constructor(
     private val current = AtomicReference<OwnDevice?>(null)
 
     @Volatile private var watch: Job? = null
+
+    /** Held while a link begins or is taken up again, so the two never act on one device. */
+    private val beginning = Mutex()
 
     private val toldNonce = AtomicReference<String?>(null)
 
@@ -114,12 +122,20 @@ class LinkDeviceUseCase @Inject constructor(
             tellRefused(code, it)
             return Outcome.Refused(it)
         }
+        return beginning.withLock { begin(code) }
+    }
+
+    private suspend fun begin(code: LinkCode): Outcome {
         val ourDid = transport.mintLinkDid() ?: return Outcome.Failed
         // The row comes first, so the device's frames find their pair; the nonce is its id, and what the accept is checked against
         val device = OwnDevice(id = code.nonce, name = "", platform = code.platform, main = false, linkOurDid = ourDid, linkPeerDid = code.did)
+        joinerAtMaximum = code.level == PrivacyLevel.MAXIMUM
+        if (!pending.put(PendingLink(device.id, joinerAtMaximum, sent = false))) {
+            transport.retire(ourDid, code.did)
+            return Outcome.Failed
+        }
         current.set(device)
         reported = null
-        joinerAtMaximum = code.level == PrivacyLevel.MAXIMUM
         _stage.value = LinkStage.WAITING
         val sent = try {
             devices.putOwnDevice(device)
@@ -146,7 +162,40 @@ class LinkDeviceUseCase @Inject constructor(
     suspend fun cancel() {
         val device = current.get() ?: return
         watch?.cancel()
-        undo(device, LinkStage.IDLE)
+        if (isOnTheAccount(device)) finish(device) else undo(device, LinkStage.IDLE)
+    }
+
+    /**
+     * Takes up a link that no watchdog follows any more, since the process ended or its session closed: a device that is on a list is
+     * linked, a snapshot that was not queued whole can never be filed, and any other is watched to its end.
+     */
+    suspend fun resume() = beginning.withLock {
+        if (watch?.isActive == true) return@withLock
+        val mark = pending.get() ?: return@withLock
+        val device = devices.ownDeviceById(mark.ownDeviceId)
+        if (device == null) {
+            pending.clear()
+            return@withLock
+        }
+        current.set(device)
+        joinerAtMaximum = mark.atMaximum
+        when {
+            isOnTheAccount(device) -> finish(device)
+            !mark.sent -> fail(device)
+            else -> {
+                _stage.value = LinkStage.SENDING
+                watch = scope.launch { supervise(device) }
+            }
+        }
+    }
+
+    /** The linked device [ownDeviceId] left. The link it was made by is over, where that is still the one under way. */
+    fun left(ownDeviceId: String) {
+        val device = current.get()?.takeIf { it.id == ownDeviceId } ?: return
+        if (!current.compareAndSet(device, null)) return
+        watch?.cancel()
+        pending.clear()
+        _stage.value = LinkStage.FAILED
     }
 
     /** The screen showed the failure. */
@@ -182,7 +231,17 @@ class LinkDeviceUseCase @Inject constructor(
             current.get()?.let { fail(it) }
             return
         }
+        // A mark that stays as it was only costs the link when the process ends before the device is on a list
+        pending.put(PendingLink(device.id, joinerAtMaximum, sent = true))
         _stage.compareAndSet(LinkStage.PREPARING, LinkStage.SENDING)
+    }
+
+    private suspend fun isOnTheAccount(device: OwnDevice) = reported == device.id || devices.isListed(device.id)
+
+    private fun finish(device: OwnDevice) {
+        if (!current.compareAndSet(device, null)) return
+        pending.clear()
+        _stage.value = LinkStage.IDLE
     }
 
     private suspend fun supervise(device: OwnDevice) {
@@ -198,6 +257,7 @@ class LinkDeviceUseCase @Inject constructor(
                 at = stage
                 quiet = 0
             }
+            if (stage != LinkStage.WAITING && isOnTheAccount(device)) return finish(device)
             when (stage) {
                 LinkStage.WAITING -> if (quiet >= LinkCodec.ACCEPT_SECONDS * 1000) return fail(device)
                 LinkStage.SENDING -> {
@@ -212,11 +272,7 @@ class LinkDeviceUseCase @Inject constructor(
                     }
                 }
                 LinkStage.SETTLING -> when {
-                    reported == device.id || joinerAtMaximum || roots.all().isEmpty() -> {
-                        current.compareAndSet(device, null)
-                        _stage.value = LinkStage.IDLE
-                        return
-                    }
+                    joinerAtMaximum || roots.all().isEmpty() -> return finish(device)
                     quiet >= LinkCodec.READY_SECONDS * 1000 -> return fail(device)
                 }
                 else -> Unit
@@ -248,6 +304,7 @@ class LinkDeviceUseCase @Inject constructor(
         }
         devices.deleteOwnDevice(device.id)
         if (told) transport.retire(device.linkOurDid, device.linkPeerDid)
+        if (pending.get()?.ownDeviceId == device.id) pending.clear()
         // A link started meanwhile has its own stage
         if (current.get() == null) _stage.value = then
     }

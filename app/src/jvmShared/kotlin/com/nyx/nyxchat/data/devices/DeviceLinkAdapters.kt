@@ -53,6 +53,8 @@ class RoomDeviceBook @Inject constructor(
 
     override suspend fun nameOwnDevice(id: String, name: String, platform: String) = dao.nameOwnDevice(id, name, platform) > 0
 
+    override suspend fun isListed(ownDeviceId: String) = dao.devicesOfOwn(ownDeviceId).isNotEmpty()
+
     override suspend fun owedUnlinks() = dao.pendingUnlinks().map {
         OwnDevice(it.ownDeviceId.removePrefix(LEFT_MAIN), "", "", main = it.ownDeviceId.startsWith(LEFT_MAIN), it.linkOurDid, it.linkPeerDid)
     }

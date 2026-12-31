@@ -166,7 +166,9 @@ import com.nyx.nyxchat.domain.devices.AccountLinkEnvironment
 import com.nyx.nyxchat.domain.devices.AccountRootOps
 import com.nyx.nyxchat.domain.devices.DeviceBook
 import com.nyx.nyxchat.domain.devices.DeviceLeaver
-import com.nyx.nyxchat.domain.devices.OwedUnlinks
+import com.nyx.nyxchat.domain.devices.LinkPairUpkeep
+import com.nyx.nyxchat.data.devices.PreferencePendingLink
+import com.nyx.nyxchat.domain.devices.PendingLinkStore
 import com.nyx.nyxchat.domain.devices.UnlinkRetry
 import com.nyx.nyxchat.domain.devices.DeviceReceiveDids
 import com.nyx.nyxchat.data.devices.MonotonicLinkClock
@@ -489,6 +491,8 @@ interface SharedBindingsModule {
 
     @Binds fun joinMarker(impl: PreferenceJoinMarker): JoinMarker
 
+    @Binds fun pendingLinkStore(impl: PreferencePendingLink): PendingLinkStore
+
     @Binds fun linkClock(impl: MonotonicLinkClock): LinkClock
 
     @Binds fun linkedRootMover(impl: LinkedRootMove): LinkedRootMover
@@ -503,7 +507,7 @@ interface SharedBindingsModule {
 
     @Binds fun deviceLeaver(impl: LeaveAccount): DeviceLeaver
 
-    @Binds fun unlinkRetry(impl: OwedUnlinks): UnlinkRetry
+    @Binds fun unlinkRetry(impl: LinkPairUpkeep): UnlinkRetry
 
     @Binds fun accountCloseChannel(impl: AccountCloseChannelImpl): AccountCloseChannel
 

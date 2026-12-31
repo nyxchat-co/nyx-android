@@ -5,6 +5,8 @@ import com.nyx.nyxchat.data.security.MonotonicClock
 import com.nyx.nyxchat.domain.devices.JoinMarker
 import com.nyx.nyxchat.domain.devices.JoinStage
 import com.nyx.nyxchat.domain.devices.LinkClock
+import com.nyx.nyxchat.domain.devices.PendingLink
+import com.nyx.nyxchat.domain.devices.PendingLinkStore
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -23,6 +25,29 @@ class PreferenceJoinMarker @Inject constructor(private val preferences: UserPref
 
     private companion object {
         const val KEY = "join_pending"
+    }
+}
+
+/** [PendingLinkStore] in the preferences: the id is the nonce of a link code, which names nobody. */
+@Singleton
+class PreferencePendingLink @Inject constructor(private val preferences: UserPreferences) : PendingLinkStore {
+
+    override fun get(): PendingLink? {
+        val parts = preferences.getString(KEY)?.split(SEPARATOR) ?: return null
+        return PendingLink(parts.first(), atMaximum = MAXIMUM in parts, sent = SENT in parts)
+    }
+
+    override fun put(link: PendingLink): Boolean = preferences.commitString(KEY, listOfNotNull(link.ownDeviceId, MAXIMUM.takeIf { link.atMaximum }, SENT.takeIf { link.sent }).joinToString(SEPARATOR))
+
+    override fun clear() {
+        if (preferences.getString(KEY) != null) preferences.commitString(KEY, null)
+    }
+
+    private companion object {
+        const val KEY = "link_pending"
+        const val SEPARATOR = " "
+        const val MAXIMUM = "maximum"
+        const val SENT = "sent"
     }
 }
 
