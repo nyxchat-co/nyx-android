@@ -113,7 +113,7 @@ class SetPrivacyLevelUseCaseTest {
     }
 
     @Test
-    fun `after its own raise a linked device stays up until its main device tells a lower level`() = runTest {
+    fun `after its own raise, and no answer of an older main device, a linked device stays up until a newer level is told`() = runTest {
         whenever(sync.settingsChanged(level = "maximum")).thenReturn(20L)
         routes.startAt(PrivacyLevel.TOR)
         mainLevel.remember(PrivacyLevel.TOR, 5)
@@ -126,6 +126,18 @@ class SetPrivacyLevelUseCaseTest {
         assertEquals(PrivacyLevelResult.BELOW_MAIN, useCase(PrivacyLevel.TOR))
         mainLevel.remember(PrivacyLevel.TOR, 21)
         assertEquals(PrivacyLevelResult.APPLIED, useCase(PrivacyLevel.TOR))
+    }
+
+    @Test
+    fun `a takeover only raises, and telling sends the level in force`() = runTest {
+        routes.startAt(PrivacyLevel.TOR)
+        val useCase = linkedUseCase()
+
+        assertEquals(PrivacyLevelResult.APPLIED, useCase.takeOver(PrivacyLevel.STANDARD))
+        assertEquals(PrivacyLevel.TOR, routes.privacyLevel.value)
+        useCase.tellInForce()
+
+        verify(sync).settingsChanged(level = "tor")
     }
 
     @Test

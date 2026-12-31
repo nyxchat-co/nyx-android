@@ -49,8 +49,9 @@ class RootRequestsTest {
     private val mainLevel = object : MainDeviceLevel {
         override val level get() = told
 
-        override fun remember(level: PrivacyLevel, rev: Long) {
+        override fun remember(level: PrivacyLevel, rev: Long): Boolean {
             told = level
+            return true
         }
 
         override fun raisedHere(level: PrivacyLevel, rev: Long) = Unit

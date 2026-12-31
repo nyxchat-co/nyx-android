@@ -52,8 +52,14 @@ class RecordingStore : SyncStore {
         settings += item
     }
 
-    override suspend fun rememberMainLevel(level: String, rev: Long) {
+    var levelsTold = 0
+
+    override suspend fun takeMainLevel(level: String, rev: Long) {
         mainLevels += level to rev
+    }
+
+    override suspend fun tellLevel() {
+        levelsTold++
     }
 
     override suspend fun storeSent(conversationId: String, inner: JSONObject): Boolean {

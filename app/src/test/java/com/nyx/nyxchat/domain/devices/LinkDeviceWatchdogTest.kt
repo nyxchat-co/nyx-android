@@ -2,6 +2,7 @@ package com.nyx.nyxchat.domain.devices
 
 import com.nyx.nyxchat.domain.control.WireResult
 import com.nyx.nyxchat.domain.model.InviteKeys
+import com.nyx.nyxchat.domain.sync.SentSync
 import com.nyx.nyxchat.domain.sync.SyncWire
 import com.nyx.nyxchat.domain.tor.model.PrivacyLevel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -21,6 +22,7 @@ import org.mockito.kotlin.argThat
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.eq
+import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.stub
@@ -69,6 +71,7 @@ class LinkDeviceWatchdogTest {
         onBlocking { startSession(any(), any(), any()) } doReturn true
         onBlocking { send(any(), any(), any(), any()) } doReturn WireResult.ACKED
     }
+    private val sync: SentSync = mock()
     private val snapshots: SnapshotSender = mock { onBlocking { send(any()) } doReturn true }
     private val env: LinkEnvironment = mock {
         onBlocking { level() } doReturn PrivacyLevel.STANDARD
@@ -86,7 +89,7 @@ class LinkDeviceWatchdogTest {
         val queue: SyncQueue = object : SyncQueue by outbox {
             override suspend fun owedTo(ownDeviceId: String) = owed
         }
-        return LinkDeviceUseCase(env, transport, book, snapshots, queue, roots, withdrawal, backgroundScope)
+        return LinkDeviceUseCase(env, transport, book, snapshots, queue, roots, withdrawal, sync, backgroundScope)
     }
 
     private suspend fun LinkDeviceUseCase.linkAndAccept() {
@@ -96,6 +99,16 @@ class LinkDeviceWatchdogTest {
 
     private suspend fun TestScope.passSeconds(seconds: Long) {
         advanceTimeBy(seconds * 1000)
+    }
+
+    @Test
+    fun `a linked device is told the account's level, queued ahead of the snapshot that sends it`() = runTest {
+        useCase().linkAndAccept()
+
+        inOrder(sync, snapshots) {
+            verify(sync).settingsChanged(level = "standard")
+            verify(snapshots).send(code.nonce)
+        }
     }
 
     @Test

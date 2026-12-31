@@ -13,26 +13,48 @@ class StoredMainDeviceLevel @Inject constructor(
 ) : MainDeviceLevel {
 
     override val level: PrivacyLevel?
-        get() = held()?.second
+        @Synchronized get() {
+            val (told, raised) = held()
+            return listOfNotNull(told?.level, raised?.standingOver(told)?.level).maxOrNull()
+        }
 
-    override fun remember(level: PrivacyLevel, rev: Long) {
-        if (rev > (held()?.first ?: Long.MIN_VALUE)) store(level, rev)
+    @Synchronized
+    override fun remember(level: PrivacyLevel, rev: Long): Boolean {
+        val (told, raised) = held()
+        if (told != null && rev < told.rev) return false
+        store(Entry(rev, level), raised)
+        return true
     }
 
+    @Synchronized
     override fun raisedHere(level: PrivacyLevel, rev: Long) {
-        val held = held()
-        if (rev > (held?.first ?: Long.MIN_VALUE)) store(maxOf(level, held?.second ?: level), rev)
+        val (told, raised) = held()
+        if (raised != null && rev <= raised.rev) return
+        store(told, Entry(rev, maxOf(level, raised?.standingOver(told)?.level ?: level)))
     }
 
-    private fun store(level: PrivacyLevel, rev: Long) = preferences.saveString(KEY, "$rev ${level.name}")
+    private data class Entry(val rev: Long, val level: PrivacyLevel) {
+        /** Null once the main device told a level under a higher rev than this raise. */
+        fun standingOver(told: Entry?): Entry? = takeIf { told == null || rev >= told.rev }
+    }
 
-    /** The rev and the level, stored as one value so that they are written and forgotten together. */
-    private fun held(): Pair<Long, PrivacyLevel>? {
-        val stored = preferences.getString(KEY) ?: return null
+    /** What was told and what was raised here, stored as one value so that they are written and forgotten together. */
+    private fun held(): Pair<Entry?, Entry?> {
+        val parts = preferences.getString(KEY)?.split(';') ?: return null to null
+        return entry(parts.first()) to parts.getOrNull(1)?.let(::entry)
+    }
+
+    private fun entry(stored: String): Entry? {
         val rev = stored.substringBefore(' ').toLongOrNull() ?: return null
         val level = PrivacyLevel.entries.firstOrNull { it.name == stored.substringAfter(' ') } ?: return null
-        return rev to level
+        return Entry(rev, level)
     }
+
+    private fun store(told: Entry?, raised: Entry?) {
+        preferences.saveString(KEY, told.text() + raised?.let { ";${it.text()}" }.orEmpty())
+    }
+
+    private fun Entry?.text(): String = this?.let { "${it.rev} ${it.level.name}" }.orEmpty()
 
     internal companion object {
         const val KEY = "main_device_privacy_level"

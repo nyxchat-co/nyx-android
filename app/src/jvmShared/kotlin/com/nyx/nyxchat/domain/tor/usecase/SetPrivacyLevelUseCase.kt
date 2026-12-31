@@ -107,12 +107,18 @@ class SetPrivacyLevelUseCase @Inject constructor(
     }
 
     private suspend fun tell(target: PrivacyLevel, main: Boolean) = withContext(NonCancellable) {
-        val rev = sync.get().settingsChanged(level = target.name.lowercase(Locale.ROOT))
+        val rev = send(target)
         if (!main && rev != null) mainLevel.get().raisedHere(target, rev)
     }
 
     /** A raise another device of the account made, taken over here: it is not told back. */
-    override suspend fun takeOver(target: PrivacyLevel): PrivacyLevelResult = serialized { change(target) }
+    override suspend fun takeOver(target: PrivacyLevel): PrivacyLevelResult = serialized { if (target > level) change(target) else PrivacyLevelResult.APPLIED }
+
+    override suspend fun tellInForce() {
+        serialized { send(level) }
+    }
+
+    private suspend fun send(level: PrivacyLevel): Long? = sync.get().settingsChanged(level = level.name.lowercase(Locale.ROOT))
 
     private suspend fun <T> serialized(block: suspend () -> T): T {
         waiting.update { it + 1 }
@@ -155,7 +161,7 @@ class SetPrivacyLevelUseCase @Inject constructor(
     private object NothingTold : MainDeviceLevel {
         override val level: PrivacyLevel? = null
 
-        override fun remember(level: PrivacyLevel, rev: Long) = Unit
+        override fun remember(level: PrivacyLevel, rev: Long) = false
 
         override fun raisedHere(level: PrivacyLevel, rev: Long) = Unit
     }

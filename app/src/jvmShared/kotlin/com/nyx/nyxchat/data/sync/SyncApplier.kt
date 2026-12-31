@@ -116,13 +116,18 @@ class SyncApplier internal constructor(
             is SyncItem.Read -> store.markRead(item.conv, item.until)
             is SyncItem.Conv -> applyNewer("${SyncOutbox.CONV_SCOPE}${item.conv}", item.rev) { store.applyConv(item) }
             is SyncItem.LocalDelete -> store.deleteLocal(item.conv, item.ids)
-            is SyncItem.Settings -> {
-                // The main device's level is taken as it comes, lowered too, and ordered apart from the rest: a change made here must not hide it
-                if (device?.main == true) item.level?.let { store.rememberMainLevel(it, item.rev) }
-                applyNewer(SyncOutbox.SETTINGS_SCOPE, item.rev) { store.applySettings(item) }
-            }
+            is SyncItem.Settings -> takeSettings(device, item)
             is SyncItem.Other -> device?.let { others(it, item) }
         }
+    }
+
+    private suspend fun takeSettings(device: OwnDeviceEntity?, item: SyncItem.Settings) {
+        val fromMain = device?.main == true
+        // The main device's level is taken as it comes, lowered too, and ordered apart from the rest: a change made here must not hide it
+        if (fromMain) item.level?.let { store.takeMainLevel(it, item.rev) }
+        applyNewer(SyncOutbox.SETTINGS_SCOPE, item.rev) { store.applySettings(if (fromMain) SyncItem.Settings(item.rev, item.name, null) else item) }
+        // A linked device does not know what became of its raise, and the other linked ones did not hear of it. Only a main device answers
+        if (device?.main == false && item.level != null && directory.isMain()) store.tellLevel()
     }
 
     /** A member list names who may write in a group, so only the main device's is taken. */
