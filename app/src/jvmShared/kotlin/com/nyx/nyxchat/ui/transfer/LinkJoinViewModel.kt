@@ -43,7 +43,10 @@ data class LinkJoinUiState(
 
     /** Where the messages of the account are, once the join is [JoinStep.DONE]. */
     val history: HistoryState? = null,
-)
+) {
+    /** Whether the person may go on without the messages: they come by themselves, and a transfer at hand is not cut short. */
+    val canGoOn: Boolean get() = history == HistoryState.WAITING || history == HistoryState.RECEIVING
+}
 
 /** Where the join leads on to; the stack is cleared, so nothing of the setup is left below. */
 enum class LinkJoinEvent(val route: String) {

@@ -70,10 +70,8 @@ fun LinkWindowContent(state: LinkJoinUiState, onRetry: () -> Unit, onChangeLevel
         JoinStep.RECEIVING -> ArrivingStep(current = 0)
         JoinStep.IMPORTING -> ArrivingStep(current = 1)
         JoinStep.MINTING -> ArrivingStep(current = 2)
-        JoinStep.DONE -> if (state.history == HistoryState.WAITING) {
-            ArrivingStep(current = 3, hint = R.string.desktop_history_hint) { SetupTextButton(stringResource(R.string.linked_history_later), onLater) }
-        } else {
-            ArrivingStep(current = 3)
+        JoinStep.DONE -> ArrivingStep(current = 3, hint = if (state.history == HistoryState.WAITING) R.string.desktop_history_hint else R.string.desktop_setup_arriving_hint) {
+            if (state.canGoOn) SetupTextButton(stringResource(R.string.linked_history_later), onLater)
         }
         JoinStep.FAILED -> if (state.codeFailed) {
             CodeStep(state, onRetry, onCancel)
