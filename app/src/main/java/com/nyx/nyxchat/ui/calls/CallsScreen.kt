@@ -6,7 +6,6 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,7 +16,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -61,6 +59,11 @@ import com.nyx.nyxchat.ui.components.DeleteConfirmationType
 import com.nyx.nyxchat.ui.components.GlowCheckmark
 import com.nyx.nyxchat.ui.components.SELECTED_ROW_ALPHA
 import com.nyx.nyxchat.ui.components.ScrollbarOverlay
+import com.nyx.nyxchat.ui.components.TabHeader
+import com.nyx.nyxchat.ui.components.TabScaffold
+import com.nyx.nyxchat.ui.components.offsetFromTop
+import com.nyx.nyxchat.ui.components.rememberTabHeaderState
+import com.nyx.nyxchat.ui.components.stayAtTop
 import com.nyx.nyxchat.ui.icons.NyxIcon
 import com.nyx.nyxchat.ui.icons.NyxIcons
 import com.nyx.nyxchat.ui.navigation.NavigationHandler
@@ -106,25 +109,37 @@ fun CallsScreen(
             .background(NyxTheme.colors.background)
             .then(if (modalShowing && modalHazeState != null) Modifier.hazeSource(modalHazeState) else Modifier),
     ) {
-        Column(modifier = Modifier.fillMaxSize()) {
-            if (isSelecting) {
-                SelectionBar(
-                    count = uiState.selection.ids.size,
-                    onExit = viewModel::onExitSelection,
-                    onDelete = viewModel::onDeleteSelectedClicked,
+        val listState = if (uiState.rows.isNotEmpty()) rememberLazyListState() else null
+        val header = rememberTabHeaderState { listState?.offsetFromTop() ?: 0 }
+        TabScaffold(
+            state = header,
+            header = {
+                TabHeader(
+                    title = stringResource(R.string.calls_title),
+                    state = header,
+                    selection = if (isSelecting) {
+                        {
+                            SelectionBar(
+                                count = uiState.selection.ids.size,
+                                onExit = viewModel::onExitSelection,
+                                onDelete = viewModel::onDeleteSelectedClicked,
+                            )
+                        }
+                    } else {
+                        null
+                    },
+                    actions = { if (uiState.rows.isNotEmpty()) MoreButton { menuOpen = true } },
                 )
+            },
+        ) {
+            if (listState == null) {
+                if (uiState.isLoaded) EmptyContent(modifier = Modifier.padding(header.contentPadding()))
             } else {
-                HeaderSection(showMore = uiState.rows.isNotEmpty(), onMore = { menuOpen = true })
-            }
-
-            if (uiState.rows.isEmpty()) {
-                if (uiState.isLoaded) EmptyContent(modifier = Modifier.weight(1f))
-            } else {
-                val listState = rememberLazyListState()
-                ScrollbarOverlay(listState, Modifier.weight(1f)) {
+                listState.stayAtTop(header)
+                ScrollbarOverlay(listState, Modifier.fillMaxSize()) {
                     LazyColumn(
                         state = listState,
-                        contentPadding = PaddingValues(bottom = bottomContentPadding),
+                        contentPadding = header.contentPadding(bottom = bottomContentPadding),
                     ) {
                         items(uiState.rows, key = { it.callId }) { row ->
                             val picked = row.callId in uiState.selection.ids
@@ -281,29 +296,6 @@ private const val DISABLED_ALPHA = 0.4f
 private fun summary(row: CallLogRow): String {
     val whenText = formatRelativeMinutes(row.startedAtMs, System.currentTimeMillis())
     return listOfNotNull(callOutcomeText(row.direction, row.outcome), callDurationText(row.durationMs), whenText).joinToString(", ")
-}
-
-@Composable
-internal fun HeaderSection(showMore: Boolean, onMore: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 20.dp)
-            // As tall as the Whistles header, whose search button is a minimum-size touch target
-            .minimumInteractiveComponentSize(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = stringResource(R.string.calls_title),
-            fontSize = 36.sp,
-            color = NyxTheme.colors.content,
-            fontWeight = FontWeight.Normal,
-            letterSpacing = tracked((-1.8).sp),
-            fontFamily = BricolageGrotesque,
-        )
-        if (showMore) MoreButton(onMore)
-    }
 }
 
 @Composable
