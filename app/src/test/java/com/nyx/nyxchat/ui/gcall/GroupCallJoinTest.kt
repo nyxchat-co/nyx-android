@@ -27,6 +27,7 @@ import com.nyx.nyxchat.domain.tor.usecase.ObserveTorForAllUseCase
 import com.nyx.nyxchat.ui.chat.ChatRow
 import com.nyx.nyxchat.ui.chat.buildChatRows
 import com.nyx.nyxchat.util.MainDispatcherRule
+import com.nyx.nyxchat.util.withDatePattern
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -218,7 +219,7 @@ class GroupCallJoinTest {
 
     @Test
     fun `a running call this device is not in says no outcome until the strip does`() = runTest {
-        fun said(rows: List<CallLogRow>) = buildChatRows(emptyList(), null, calls = rows).filterIsInstance<ChatRow.CallRow>().map { it.id to it.outcome }.toMap()
+        fun said(rows: List<CallLogRow>) = withDatePattern { buildChatRows(emptyList(), null, calls = rows) }.filterIsInstance<ChatRow.CallRow>().map { it.id to it.outcome }.toMap()
         val rows = rowsOf(stored("running"), stored("over", endedAtMs = 2_000), stored("mine", joinedAtMs = 1_500))
 
         assertEquals(mapOf("running" to null, "over" to CallOutcome.MISSED, "mine" to CallOutcome.ANSWERED), said(rows))

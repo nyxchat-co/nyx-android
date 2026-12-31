@@ -12,6 +12,7 @@
     <string name="linked_devices_link">Lier un appareil</string>
     <string name="linked_devices_pending_name">Nouvel appareil</string>
     <string name="linked_devices_pending">En attente de la réponse de l\'appareil</string>
+    <string name="linked_devices_platform_computer">Ordinateur</string>
     <string name="linked_devices_remove">Retirer</string>
     <string name="linked_devices_remove_title">Retirer cet appareil ?</string>
     <string name="linked_devices_remove_message">%1$s sera retiré de ton compte et effacé. Les messages qu\'il détient déjà ne peuvent pas être repris.</string>

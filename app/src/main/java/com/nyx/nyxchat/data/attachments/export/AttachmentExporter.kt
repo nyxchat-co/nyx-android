@@ -3,9 +3,7 @@ package com.nyx.nyxchat.data.attachments.export
 import android.content.Context
 import android.net.Uri
 import android.provider.DocumentsContract
-import android.text.format.DateFormat
 import androidx.core.content.FileProvider
-import com.nyx.nyxchat.R
 import com.nyx.nyxchat.data.attachments.crypto.BlobCipher
 import com.nyx.nyxchat.data.attachments.crypto.FilenameSanitizer
 import com.nyx.nyxchat.data.attachments.crypto.MediaSniffer
@@ -24,6 +22,7 @@ import com.nyx.nyxchat.domain.attachment.model.ExportAction
 import com.nyx.nyxchat.domain.attachment.model.ExportOptions
 import com.nyx.nyxchat.domain.attachment.model.TransferState
 import com.nyx.nyxchat.domain.model.ConversationType
+import com.nyx.nyxchat.ui.notification.AppLanguageStrings
 import com.nyx.nyxchat.utils.logging.Logger
 import dagger.Lazy
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -38,7 +37,6 @@ import java.io.IOException
 import java.io.OutputStream
 import java.time.Instant
 import java.time.ZoneId
-import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -78,6 +76,7 @@ class AttachmentExporter internal constructor(
     private val directory: ExportDirectory,
     private val uriFor: (File) -> Uri,
     private val shareName: (AttachmentEntity, AttachmentKind, extension: String?) -> String,
+    private val kindWord: (AttachmentKind) -> String,
     private val openDocument: (Uri) -> OutputStream?,
     private val discardDocument: (Uri) -> Unit,
     private val ioDispatcher: CoroutineDispatcher,
@@ -91,6 +90,7 @@ class AttachmentExporter internal constructor(
         conversationDao: Lazy<ConversationDao>,
         cipher: BlobCipher,
         directory: ExportDirectory,
+        strings: AppLanguageStrings,
         @IoDispatcher ioDispatcher: CoroutineDispatcher,
     ) : this(
         store = store,
@@ -104,18 +104,8 @@ class AttachmentExporter internal constructor(
         cipher = cipher,
         directory = directory,
         uriFor = { file -> FileProvider.getUriForFile(context, ExportFileProvider.authority(context), file) },
-        shareName = { row, kind, extension ->
-            val locale = Locale.getDefault()
-            ShareFileName.of(
-                filename = row.filename,
-                extension = extension,
-                kindWord = context.getString(kindWordOf(kind)),
-                now = Instant.now(),
-                zone = ZoneId.systemDefault(),
-                locale = locale,
-                datePattern = DateFormat.getBestDateTimePattern(locale, "yyyyMMdd HHmm"),
-            )
-        },
+        shareName = { row, kind, extension -> ShareFileName.inAppLanguage(strings, row.filename, kind, extension, Instant.now(), ZoneId.systemDefault()) },
+        kindWord = { kind -> strings.getString(SavedDocuments.wordOf(kind)) },
         // "wt": a provider that does not truncate on "w" would keep the tail of what was there
         openDocument = { uri -> context.contentResolver.openOutputStream(uri, "wt") },
         discardDocument = { uri -> DocumentsContract.deleteDocument(context.contentResolver, uri) },
@@ -136,7 +126,7 @@ class AttachmentExporter internal constructor(
         val options = decide(item, sniffed)
         if (ExportAction.SAVE !in options.actions) return@withContext options
         val saved = sniffed ?: item.storedSniffedType ?: sniffNow(item)
-        options.copy(save = SavedDocuments.of(item.kind, item.row.mediaType, saved, item.row.filename))
+        options.copy(save = SavedDocuments.of(item.row.mediaType, saved, item.row.filename, kindWord(item.kind)))
     }
 
     /**
@@ -288,13 +278,6 @@ class AttachmentExporter internal constructor(
 
     private companion object {
         const val TAG = "AttachmentExporter"
-
-        fun kindWordOf(kind: AttachmentKind): Int = when (kind) {
-            AttachmentKind.IMAGE -> R.string.attachment_share_name_photo
-            AttachmentKind.VIDEO -> R.string.attachment_share_name_video
-            AttachmentKind.VOICE -> R.string.attachment_share_name_voice
-            AttachmentKind.FILE -> R.string.attachment_share_name_file
-        }
 
         /** What [item] offers with its first bytes sniffed as [sniffed], or not read for null. */
         fun decide(item: Item, sniffed: SniffedType?): ExportOptions {

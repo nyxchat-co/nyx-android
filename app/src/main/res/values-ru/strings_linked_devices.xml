@@ -12,6 +12,7 @@
     <string name="linked_devices_link">Связать устройство</string>
     <string name="linked_devices_pending_name">Новое устройство</string>
     <string name="linked_devices_pending">Ждём ответа устройства</string>
+    <string name="linked_devices_platform_computer">Компьютер</string>
     <string name="linked_devices_remove">Удалить</string>
     <string name="linked_devices_remove_title">Удалить это устройство?</string>
     <string name="linked_devices_remove_message">%1$s будет удалено из аккаунта и очищено. Сообщения, которые на нём уже есть, вернуть нельзя.</string>

@@ -12,6 +12,7 @@
     <string name="linked_devices_link">پیوند دادن دستگاه</string>
     <string name="linked_devices_pending_name">دستگاه جدید</string>
     <string name="linked_devices_pending">در انتظار پاسخ دستگاه</string>
+    <string name="linked_devices_platform_computer">رایانه</string>
     <string name="linked_devices_remove">حذف</string>
     <string name="linked_devices_remove_title">این دستگاه حذف شود؟</string>
     <string name="linked_devices_remove_message">%1$s از حسابت حذف و پاک می‌شود. پیام‌هایی که از قبل دارد قابل بازپس‌گیری نیست.</string>

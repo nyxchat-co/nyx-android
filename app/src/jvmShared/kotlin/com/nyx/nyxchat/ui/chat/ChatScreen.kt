@@ -103,6 +103,7 @@ import com.nyx.nyxchat.ui.navigation.NavigationHandler
 import com.nyx.nyxchat.ui.platform.BackHandler
 import com.nyx.nyxchat.ui.platform.EscapeHandler
 import com.nyx.nyxchat.ui.platform.LocalChatSearches
+import com.nyx.nyxchat.ui.platform.currentLocale
 import com.nyx.nyxchat.ui.platform.openExactAlarmSettings
 import com.nyx.nyxchat.ui.platform.showGroupCall
 import com.nyx.nyxchat.ui.security.ProtectedSurface
@@ -256,8 +257,9 @@ fun ChatScreen(
     val unfunded by payViewModel.needsSubscription.collectAsStateWithLifecycle()
     val peerDid = uiState.conversation?.participants?.firstOrNull { !it.isCurrentUser }?.userId
     val needsSubscriptionFrom = uiState.otherParticipant.takeIf { uiState.conversation?.type == ConversationType.DIRECT && peerDid in unfunded }
-    val rows = remember(sortedMessages, expiryTick, currentUserDid, attachmentSendFailures, canExportAttachments, isWhistle, olderQuoted, showsEncryptionNotice, calls, pinnedIds, uiState.unreadAnchor, knownMemberDids, needsSubscriptionFrom) {
-        buildChatRows(sortedMessages, currentUserDid, attachmentSendFailures, canExportAttachments, isWhistle, olderQuoted, showsEncryptionNotice, now = System.currentTimeMillis(), calls = calls, pinnedIds = pinnedIds, unreadAnchor = uiState.unreadAnchor, knownMemberDids = knownMemberDids, needsSubscriptionFrom = needsSubscriptionFrom, hasOlderMessages = uiState.hasOlderMessages)
+    val locale = currentLocale()
+    val rows = remember(locale, sortedMessages, expiryTick, currentUserDid, attachmentSendFailures, canExportAttachments, isWhistle, olderQuoted, showsEncryptionNotice, calls, pinnedIds, uiState.unreadAnchor, knownMemberDids, needsSubscriptionFrom) {
+        buildChatRows(sortedMessages, currentUserDid, attachmentSendFailures, canExportAttachments, isWhistle, olderQuoted, showsEncryptionNotice, now = System.currentTimeMillis(), calls = calls, pinnedIds = pinnedIds, unreadAnchor = uiState.unreadAnchor, knownMemberDids = knownMemberDids, needsSubscriptionFrom = needsSubscriptionFrom, hasOlderMessages = uiState.hasOlderMessages, locale = locale)
     }
 
     val scroll = rememberChatListScroll(uiState, viewModel, rows, listState)

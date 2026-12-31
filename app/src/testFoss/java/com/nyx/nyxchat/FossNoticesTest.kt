@@ -23,6 +23,7 @@ class FossNoticesTest {
         assertEquals(emptyList<String>(), rows.filter { row -> GOOGLE_ROWS.any { row.startsWith("| $it") } })
         assertTrue(rows.any { it.startsWith("| androidx.activity:activity ") })
         assertTrue("sections after the Android libraries are kept", notices.contains("## SQLCipher for Android"))
+        assertTrue("the Go modules' licence texts are kept", notices.contains("## Licence texts of the Go modules"))
     }
 
     private companion object {
