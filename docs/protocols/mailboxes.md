@@ -134,5 +134,6 @@ A mailbox that comes up settles its own messages only: those of other chats keep
 ## Copies queued for other devices
 
 A queued copy of a message goes with the message: deleted, expired, cleared, or a view once that was used up. An edit
-rewrites the text of the queued copies of its message. A copy, and the state of a chat that no longer exists, is dropped
+rewrites the text of the queued copies of its message. Both take the copies of the message's own author only: an id is its
+sender's choice, so another member may have sent one with the same. A copy, and the state of a chat that no longer exists, is dropped
 after 30 days.
