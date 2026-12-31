@@ -99,6 +99,8 @@ fun LogInScreen(
                     viewModel.rearmBiometricPrompt()
                     leftForBackground = true
                 }
+                // Another window's pad, as a call's, may have been in front meanwhile
+                Lifecycle.Event.ON_RESUME -> viewModel.onPadInFront()
                 Lifecycle.Event.ON_START -> if (leftForBackground) {
                     leftForBackground = false
                     viewModel.loadUserData()
@@ -171,7 +173,7 @@ fun LogInScreen(
             onPinChange = { viewModel.onPinChange(it) },
             onPinResetHandled = { viewModel.onPinResetHandled() },
             subtitle = stringResource(if (uiState.pinFirst) R.string.login_pin_first else R.string.login_enter_passcode_instruction),
-            onFingerprintClick = if (uiState.pinFirst) viewModel::requestBiometricAuthentication else null,
+            onFingerprintClick = if (uiState.offersFingerprint) viewModel::requestBiometricAuthentication else null,
             modifier = if (uiState.showWrongPinModal) Modifier.blur(20.dp) else Modifier,
         )
     } else {

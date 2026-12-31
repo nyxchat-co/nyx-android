@@ -22,6 +22,7 @@ import java.security.KeyStoreSpi
 import java.security.Provider
 import java.security.SecureRandom
 import java.security.Security
+import java.security.UnrecoverableKeyException
 import java.security.spec.AlgorithmParameterSpec
 import javax.crypto.KeyGeneratorSpi
 import javax.crypto.SecretKey
@@ -32,8 +33,12 @@ import javax.crypto.SecretKey
 class BiometricKeyWrapRefusalTest {
     private val stored = mutableMapOf<String, Key>()
     private var refusal: Exception? = null
+    private var lookupFailure: Exception? = null
     private val store = mock<KeyStoreSpi> {
-        on { engineGetKey(any(), anyOrNull()) } doAnswer { stored[it.getArgument<String>(0)] }
+        on { engineGetKey(any(), anyOrNull()) } doAnswer {
+            lookupFailure?.let { failure -> throw failure }
+            stored[it.getArgument<String>(0)]
+        }
         on { engineContainsAlias(any()) } doAnswer { it.getArgument<String>(0) in stored }
         on { engineDeleteEntry(any()) } doAnswer {
             stored.remove(it.getArgument<String>(0))
@@ -71,6 +76,23 @@ class BiometricKeyWrapRefusalTest {
             wrap.encryptCipher()
             assertEquals(setOf(BOUND + AndroidBiometricKeyWrap.UNBOUND_SUFFIX), stored.keys)
         }
+    }
+
+    @Test
+    fun `a Keystore that fails to hand the key over can pass, and a key that is gone does not`() {
+        wrap.encryptCipher()
+        val busy = KeyStoreException::class.java.getConstructor(Int::class.java, String::class.java).newInstance(KM_ERROR_SYSTEM, "system error")
+
+        // The Keystore's own failure comes as the cause, and an invalidated key comes with none
+        lookupFailure = UnrecoverableKeyException("Failed to obtain information about key.").apply { initCause(busy) }
+        assertThrows(UnrecoverableKeyException::class.java) { wrap.decryptCipher(ByteArray(IV_BYTES)) }
+
+        lookupFailure = UnrecoverableKeyException("Key permanently invalidated")
+        assertEquals(BiometricCipher.Invalidated, wrap.decryptCipher(ByteArray(IV_BYTES)))
+
+        lookupFailure = null
+        stored.clear()
+        assertEquals(BiometricCipher.Invalidated, wrap.decryptCipher(ByteArray(IV_BYTES)))
     }
 
     /** A key that fails its use with [refusal] while it is the bound one. */
@@ -115,5 +137,7 @@ class BiometricKeyWrapRefusalTest {
     private companion object {
         const val BOUND = "nyx_test_bio"
         const val KM_ERROR_DEVICE_LOCKED = -72
+        const val KM_ERROR_SYSTEM = -1000
+        const val IV_BYTES = 12
     }
 }

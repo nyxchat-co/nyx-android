@@ -252,9 +252,12 @@ object Logger {
      */
     @VisibleForTesting
     fun neutralText(throwable: Throwable?): String {
-        val type = throwable?.javaClass ?: return "warning"
-        return if (NEUTRAL_PACKAGES.any { type.name.startsWith(it) }) type.simpleName else "failure"
+        if (throwable == null) return "warning"
+        return if (isPlatformType(throwable)) throwable.javaClass.simpleName else "failure"
     }
+
+    /** Whether the type is Java's, Kotlin's or Android's, whose name says nothing about Nyx. */
+    fun isPlatformType(throwable: Throwable): Boolean = NEUTRAL_PACKAGES.any { throwable.javaClass.name.startsWith(it) }
 
     /**
      * Renders a throwable as a single sanitized line.
