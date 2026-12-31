@@ -32,9 +32,8 @@ class DeviceMinter @Inject constructor(
     /** How many roots got a DID in this pass. One pass at a time: two would each make a DID for the same root. */
     suspend fun mintAll(limit: Int = MAX_PER_PASS): Int = pass.withLock {
         val done = devices.thisDeviceRoots()
-        val maximum = mode.isLevelChosen && mode.isOn()
         var count = 0
-        for (chat in inOrder(roots.all().filter { it.root !in done }, smallestFirst = done.isEmpty() && !maximum)) {
+        for (chat in inOrder(roots.all().filter { it.root !in done }, smallestFirst = done.isEmpty() && !(mode.isLevelChosen && mode.isOn()))) {
             if (count >= limit) break
             val did = transport.mintDeviceDid(chat.conversationId) ?: continue
             val bundles = chat.peers.mapNotNull { peer -> transport.mintBundle(did)?.let { peer to it } }
@@ -48,7 +47,7 @@ class DeviceMinter @Inject constructor(
                 }
             }
             // At Maximum the report waits for the link pair's own link: sent behind the mint, it would tie the new mailbox to the account
-            if (!maximum) outbox.flush()
+            if (!(mode.isLevelChosen && mode.isOn())) outbox.flush()
             count++
         }
         count
