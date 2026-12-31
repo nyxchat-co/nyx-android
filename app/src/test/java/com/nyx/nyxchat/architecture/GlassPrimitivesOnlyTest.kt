@@ -60,10 +60,10 @@ class GlassPrimitivesOnlyTest {
     private companion object {
         const val LAYER = "ui"
 
-        val FORBIDDEN = Regex("""\b(?:accentBrush|glassRim|hazeEffect|glassBlur|rememberHazeState|LocalGlassHaze)\b""")
+        val FORBIDDEN = Regex("""\b(?:accentBrush|glassRim|hazeEffect|backdropBlur|glassBlur|rememberHazeState|LocalGlassHaze)\b""")
 
         /** Where the palette defines the brushes and where the primitives use them. */
-        val PRIMITIVE_FILES = setOf("ui/components/Glass.kt", "ui/theme/NyxColors.kt")
+        val PRIMITIVE_FILES = setOf("ui/components/Glass.kt", "ui/components/BackdropBlur.kt", "ui/theme/NyxColors.kt")
 
         /** The sent bubble and the theme card preview are accent-filled by design, not glass. */
         val ACCENT_FILES = setOf("ui/chat/components/MessageItem.kt", "ui/appearance/ThemeChoiceCards.kt")
