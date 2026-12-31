@@ -45,6 +45,8 @@ import com.nyx.nyxchat.domain.model.Message
 import com.nyx.nyxchat.domain.model.MessageStatus
 import com.nyx.nyxchat.domain.repository.WebSocketRepository
 import com.nyx.nyxchat.domain.websocket.model.NackCode
+import com.nyx.nyxchat.domain.whistle.MailboxReach
+import com.nyx.nyxchat.domain.whistle.SentByItself
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
@@ -61,6 +63,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -213,6 +216,8 @@ class TransferManagerTest {
             dispatch = dagger.Lazy {
                 object : AttachmentDispatch {
                     override suspend fun dispatchUploaded(messageId: String): Message? = null
+
+                    override suspend fun awaitsPeer(messageId: String): Boolean = false
                 }
             },
             webSocketRepository = dagger.Lazy { webSocketRepository },
@@ -238,13 +243,21 @@ class TransferManagerTest {
 
     /** What the manager asked of the whistle lane's transfers. */
     private class RecordingWhistleDriver : WhistleTransferDriver {
-        var kicks = 0
+        /** The chats kicked, each with whether the person asked. */
+        val kicked = mutableListOf<Pair<String, Boolean>>()
         var stopped = 0
         var resumed = 0
         val cancelled = mutableListOf<String?>()
 
-        override fun kick() {
-            kicks++
+        /** The chats whose turn of an act on several came. */
+        val inTurn = mutableListOf<String>()
+
+        override fun kickInTurn(conversationId: String) {
+            inTurn += conversationId
+        }
+
+        override fun kick(conversationId: String, asked: Boolean) {
+            kicked += conversationId to asked
         }
 
         override fun cancelRunning(messageId: String?) {
@@ -1832,11 +1845,11 @@ class TransferManagerTest {
         // When
         val handed = manager().download(RECEIVED_ITEM)
 
-        // Then - the item is the whistle lane's: it is kicked, and the platform and the main grants are not asked
+        // Then - the item is the whistle lane's: its chat is kicked, and the platform and the main grants are not asked
         assertTrue(handed)
         assertEquals(TransferState.DOWNLOADING.name, state(RECEIVED_ITEM))
         assertTrue(RECEIVED_ITEM in tapped)
-        assertTrue(whistleDriver.kicks > 0)
+        assertEquals(listOf("whistle-1" to true), whistleDriver.kicked)
         assertEquals(emptyList<Long>(), scheduler.downloadsScheduled)
         assertEquals(0, grants.downloadRequests.size)
     }
@@ -1854,7 +1867,34 @@ class TransferManagerTest {
         // Then - no job, no local job, no notification: the foreground-only lane has it
         assertEquals(emptyList<Scheduled>(), scheduler.scheduled)
         assertEquals(0, scheduler.localScheduled)
-        assertTrue(whistleDriver.kicks > 0)
+        assertEquals(listOf("whistle-1" to true), whistleDriver.kicked)
+    }
+
+    @Test
+    fun `should hand a message released from a turn of an act on several chats to the whistle lane's turns`() = runTest {
+        database.conversationDao().insertConversation(testConversation(id = "whistle-1", type = ConversationType.WHISTLE))
+        database.messageDao().insertMessage(testMessage(MESSAGE_ID, conversationId = "whistle-1"))
+        database.attachmentDao().insertAttachments(listOf(testItem("item-1", MESSAGE_ID, TransferState.PREPARING, size = 10_000, sourceUri = "content://x/1").copy(conversationId = "whistle-1")))
+        val manager = manager()
+        manager.holdSend(MESSAGE_ID)
+
+        manager.enqueueSend(MESSAGE_ID)
+
+        assertEquals(listOf("whistle-1"), whistleDriver.inTurn)
+        assertEquals(emptyList<Pair<String, Boolean>>(), whistleDriver.kicked)
+    }
+
+    @Test
+    fun `should not count a send nobody made by hand as one`() = runTest {
+        database.conversationDao().insertConversation(testConversation(id = "whistle-1", type = ConversationType.WHISTLE))
+        database.messageDao().insertMessage(testMessage(MESSAGE_ID, conversationId = "whistle-1"))
+        database.attachmentDao().insertAttachments(listOf(testItem("item-1", MESSAGE_ID, TransferState.PREPARING, size = 10_000, sourceUri = "content://x/1").copy(conversationId = "whistle-1")))
+        val manager = manager()
+
+        // A scheduled message that came due, or what a reconnect sends again
+        withContext(SentByItself()) { manager.enqueueSend(MESSAGE_ID) }
+
+        assertEquals(listOf("whistle-1" to false), whistleDriver.kicked)
     }
 
     @Test
@@ -1868,6 +1908,38 @@ class TransferManagerTest {
 
         // Then
         assertEquals(1, scheduler.scheduled.size)
+    }
+
+    @Test
+    fun `should wake nothing of the whistle lane for a connection of the main account`() = runTest {
+        // Given - a whistle thread's message waiting
+        database.conversationDao().insertConversation(testConversation(id = "whistle-1", type = ConversationType.WHISTLE))
+        database.messageDao().insertMessage(testMessage(MESSAGE_ID, conversationId = "whistle-1"))
+        database.attachmentDao().insertAttachments(listOf(testItem("item-1", MESSAGE_ID, TransferState.PREPARING, size = 10_000, sourceUri = "content://x/1").copy(conversationId = "whistle-1")))
+        val manager = manager()
+        runCurrent()
+        manager.rescheduleLater()
+
+        // When
+        triggers.emit(Unit)
+        settle()
+
+        // Then
+        assertEquals(emptyList<Pair<String, Boolean>>(), whistleDriver.kicked)
+    }
+
+    @Test
+    fun `should not count a replay that runs for a link that came up as the person's resend`() = runTest {
+        // Given - a mailbox chat's message still to upload
+        database.conversationDao().insertConversation(testConversation(id = "whistle-1", type = ConversationType.WHISTLE))
+        database.messageDao().insertMessage(testMessage(MESSAGE_ID, conversationId = "whistle-1"))
+        database.attachmentDao().insertAttachments(listOf(testItem("item-1", MESSAGE_ID, TransferState.ENCRYPTED, size = 10_000).copy(conversationId = "whistle-1")))
+
+        // When
+        withContext(MailboxReach("did:peer:2.mailbox")) { manager().resend(MESSAGE_ID) }
+
+        // Then
+        assertEquals(listOf("whistle-1" to false), whistleDriver.kicked)
     }
 
     /** Whistle lanes that count how often the lock or a logout made them forget their accounts. */

@@ -7,6 +7,7 @@ import com.nyx.nyxchat.data.tor.TorController
 import com.nyx.nyxchat.data.tor.TorStatus
 import com.nyx.nyxchat.domain.attachment.model.TransferState
 import com.nyx.nyxchat.domain.auth.SessionUsableCheck
+import com.nyx.nyxchat.domain.model.MessageStatus
 import com.nyx.nyxchat.domain.repository.WebSocketRepository
 import com.nyx.nyxchat.utils.logging.Logger
 import dagger.Lazy
@@ -58,8 +59,8 @@ import javax.inject.Singleton
  * up no other; the pass then ends with [TransferPassResult.Retry] and the job asks the platform for
  * its own back-off. What stays stored (the grant, the persisted offset) resumes it. A message whose
  * tries were spent in [MAX_STALLED_PASSES] passes in a row, with nothing of it stored further along
- * meanwhile, fails for good ([SendFailure.RETRIES_SPENT]). A pass that only prepares ([PrepareService],
- * API 34+) has no platform back-off: the service runs it again itself, after a short wait,
+ * meanwhile, fails for good ([SendFailure.RETRIES_SPENT]). A pass that only prepares ([PrepareService])
+ * has no platform back-off: the service runs it again itself, after a short wait,
  * [MAX_STALLED_PASSES] passes in all and under the same stall limit, so an unreadable pick ends in
  * Retry rather than `PREPARING` for good; a pass still wanting a try after those is left to the
  * next connection, foregrounding or PIN.
@@ -94,7 +95,7 @@ import javax.inject.Singleton
  * the runs of two whistle accounts go side by side and one account's long upload holds nothing of
  * another's; [conversationsWithWork] names the conversations a caller starts a run for
  * ([WhistleTransfers]). A run with none, the main lane's, reads the whole lane under the lane's
- * locks.
+ * locks. A turn of such an account ([runInTurn]) waits for no preparation: it sends what is ready.
  *
  * **Stalled passes and the network.** A pass whose tries were spent while [networkReady] says no
  * (the whistle lane's is Tor being ready, and the main lane's is Tor being ready while all chats go
@@ -116,6 +117,8 @@ class TransferRunner internal constructor(
     private val sleep: suspend (Long) -> Unit,
     private val lane: TransferLane = TransferLane.MAIN,
     private val networkReady: () -> Boolean = { true },
+    /** Told each time an upload or a descriptor of this lane has used the network. */
+    private val usedNetwork: () -> Unit = {},
 ) {
     @Inject
     constructor(
@@ -131,10 +134,13 @@ class TransferRunner internal constructor(
         failures: TransferFailures,
         route: MediatorRouteStore,
         tor: TorController,
+        turns: Lazy<DialTurns>,
     ) : this(
         session, store, preparer, uploader, dispatch, webSocketRepository, downloads, downloader, tapped, failures, { delay(it) },
         // While all chats go through Tor, a pass that spent its tries with Tor not ready does not count among the stalled ones
         networkReady = { !route.isTor || tor.status.value == TorStatus.Ready },
+        // A turn that dials another account right behind this one would tie the two together
+        usedNetwork = { turns.get().owe() },
     )
 
     /** The three phase locks of one conversation's runs, or of the whole lane's when no conversation is named. */
@@ -156,10 +162,11 @@ class TransferRunner internal constructor(
     private val offered = TransferPhase.entries.associateWithTo(mutableMapOf()) { false }
 
     /**
-     * Preparations announced or running in this process, and a count of the items they finished:
-     * an upload pass waits on them rather than ending with an item still to prepare.
+     * Preparations announced or running in this process, by the conversation they were announced for (the main lane's for
+     * the whole lane), and a count of the items they finished: an upload pass waits on those of its own rather than ending
+     * with an item still to prepare.
      */
-    private val preparations = MutableStateFlow(0)
+    private val preparations = MutableStateFlow(emptyMap<String, Int>())
     private val prepared = MutableStateFlow(0L)
 
     /** The body of each pass in flight, with the message it is on, for [cancelRunning]. */
@@ -170,13 +177,21 @@ class TransferRunner internal constructor(
      * given. [onPhase] is called as each phase starts work on a message, so the job's notification can
      * say what it is doing.
      */
-    suspend fun run(phases: Set<TransferPhase>, conversationId: String? = null, onPhase: suspend (TransferPhase) -> Unit = {}): TransferPassResult {
+    suspend fun run(phases: Set<TransferPhase>, conversationId: String? = null, onPhase: suspend (TransferPhase) -> Unit = {}): TransferPassResult = runPass(phases, conversationId, waitForPreparation = true, onPhase)
+
+    /**
+     * [run] for a conversation whose turn has come: an item still being prepared is left for a later turn, so the turn lasts
+     * no longer than its network work.
+     */
+    suspend fun runInTurn(phases: Set<TransferPhase>, conversationId: String): TransferPassResult = runPass(phases, conversationId, waitForPreparation = false) {}
+
+    private suspend fun runPass(phases: Set<TransferPhase>, conversationId: String?, waitForPreparation: Boolean, onPhase: suspend (TransferPhase) -> Unit): TransferPassResult {
         val preparing = TransferPhase.PREPARE in phases
         try {
             if (!session.checkSessionUsable()) return TransferPassResult.NoSession
             return coroutineScope {
                 // Lazy, so it is recorded for [cancelRunning] before it starts
-                val body = async(start = CoroutineStart.LAZY) { passes(phases, onPhase, conversationId) }
+                val body = async(start = CoroutineStart.LAZY) { passes(phases, onPhase, Run(conversationId, waitForPreparation)) }
                 running[body] = ""
                 try {
                     body.await()
@@ -189,7 +204,7 @@ class TransferRunner internal constructor(
                 }
             }
         } finally {
-            if (preparing) preparationEnded()
+            if (preparing) preparationEnded(conversationId)
         }
     }
 
@@ -204,6 +219,50 @@ class TransferRunner internal constructor(
         return queued + downloading
     }
 
+    /** Whether a pass of [phases] over [conversationId] would use the network now ([workAtHand]). */
+    suspend fun hasNetworkWork(conversationId: String, phases: Set<TransferPhase>): Boolean = workAtHand(conversationId, phases).isNotEmpty()
+
+    /**
+     * What a pass of [phases] over [conversationId] would move over the network now, by id: each message with an item ready to
+     * upload, or with all of them up and its descriptor still to go, and each download the user tapped. A message that waits
+     * only for its peer is not here: nothing this device does would send it.
+     */
+    suspend fun workAtHand(conversationId: String, phases: Set<TransferPhase>): Set<String> {
+        val fetches = if (TransferPhase.DOWNLOAD in phases) tappedDownloads(conversationId) else emptyList()
+        val sends = if (TransferPhase.UPLOAD in phases) store.get().queue(lane, conversationId).filter { isReady(it) } else emptyList()
+        return (fetches + sends).toSet()
+    }
+
+    /** Whether any of [work], taken from [workAtHand] before a turn, did not go: it failed, or it is still at hand. */
+    suspend fun leftBehind(conversationId: String, phases: Set<TransferPhase>, work: Set<String>): Boolean {
+        val still = workAtHand(conversationId, phases)
+        return work.any { id ->
+            id in still ||
+                store.get().message(id)?.status == MessageStatus.FAILED.name ||
+                downloads.get().item(id).let { it != null && it.transferState != TransferState.AVAILABLE.name }
+        }
+    }
+
+    private suspend fun isReady(messageId: String): Boolean {
+        val states = store.get().items(messageId).map { it.transferState }
+        if (states.isEmpty() || states.any { it !in TransferStore.OUTGOING_STATES }) return false
+        if (states.any { it == TransferState.ENCRYPTED.name || it == TransferState.UPLOADING.name }) return true
+        return states.all { it == TransferState.UPLOADED.name } && !dispatch.get().awaitsPeer(messageId)
+    }
+
+    /** Whether the lane has something left to send that this device can still move on: what waits for its peer alone does not count. */
+    suspend fun hasSends(): Boolean = store.get().queue(lane).any { !store.get().staysLocal(it) && !waitsForPeer(it) }
+
+    private suspend fun waitsForPeer(messageId: String): Boolean = store.get().items(messageId).all { it.transferState == TransferState.UPLOADED.name } && dispatch.get().awaitsPeer(messageId)
+
+    /** Whether [conversationId] still has something for a pass of [phases] to send or fetch, ready or not. */
+    suspend fun hasQueued(conversationId: String, phases: Set<TransferPhase>): Boolean = (TransferPhase.UPLOAD in phases && store.get().queue(lane, conversationId).isNotEmpty()) ||
+        (TransferPhase.DOWNLOAD in phases && hasTappedDownload(conversationId))
+
+    private suspend fun hasTappedDownload(conversationId: String): Boolean = tappedDownloads(conversationId).isNotEmpty()
+
+    private suspend fun tappedDownloads(conversationId: String): List<String> = downloads.get().downloading(lane).filter { it.conversationId == conversationId && it.id in tapped }.map { it.id }
+
     /**
      * Hands work of [phase] to a pass of that phase running in this process.
      *
@@ -216,14 +275,17 @@ class TransferRunner internal constructor(
         true
     }
 
-    /** A preparation is about to start in this process (PrepareService): an upload pass waits for it. */
-    fun expectPreparation() {
-        preparations.update { it + 1 }
+    /**
+     * A preparation is about to start in this process (PrepareService, or the whistle lane's for [conversationId]): an upload
+     * pass of the same waits for it.
+     */
+    fun expectPreparation(conversationId: String? = null) {
+        preparations.update { it + (conversationId.orEmpty() to (it[conversationId.orEmpty()] ?: 0) + 1) }
     }
 
     /** The preparation [expectPreparation] announced did not start. */
-    fun preparationNotStarted() {
-        preparationEnded()
+    fun preparationNotStarted(conversationId: String? = null) {
+        preparationEnded(conversationId)
     }
 
     /**
@@ -231,7 +293,7 @@ class TransferRunner internal constructor(
      * preparation, and the next PIN announces again what it starts.
      */
     fun forgetPreparations() {
-        preparations.value = 0
+        preparations.value = emptyMap()
         prepared.update { it + 1 }
     }
 
@@ -242,13 +304,16 @@ class TransferRunner internal constructor(
         }
     }
 
-    private fun preparationEnded() {
-        preparations.update { (it - 1).coerceAtLeast(0) }
+    private fun preparationEnded(conversationId: String?) {
+        preparations.update {
+            val left = (it[conversationId.orEmpty()] ?: 0) - 1
+            if (left > 0) it + (conversationId.orEmpty() to left) else it - conversationId.orEmpty()
+        }
         prepared.update { it + 1 }
     }
 
     /** What one run of [passes] carries from one read of the queue to the next. */
-    private class Run(val conversationId: String?) {
+    private class Run(val conversationId: String?, val waitForPreparation: Boolean) {
         /** Messages whose tries this run spent: later reads of the queue in this run pass over them. */
         val deferred = mutableSetOf<String>()
 
@@ -260,11 +325,10 @@ class TransferRunner internal constructor(
     }
 
     /** Goes over the queue, again for each offer that came meanwhile. */
-    private suspend fun passes(phases: Set<TransferPhase>, onPhase: suspend (TransferPhase) -> Unit, conversationId: String?): TransferPassResult {
+    private suspend fun passes(phases: Set<TransferPhase>, onPhase: suspend (TransferPhase) -> Unit, run: Run): TransferPassResult {
         val counted = phases.toList()
         synchronized(state) { counted.forEach { active[it] = active.getValue(it) + 1 } }
         var ended = false
-        val run = Run(conversationId)
         try {
             while (true) {
                 synchronized(state) { counted.forEach { offered[it] = false } }
@@ -304,10 +368,12 @@ class TransferRunner internal constructor(
             if (outcome !is QueueOutcome.PreparationPending) return (outcome as QueueOutcome.Ended).end
             // An item is still being prepared in this process: wait for it, unlocked, then go again.
             // Bounded, so a preparation that never ran cannot hold the job past its own limits.
-            if (preparations.value == 0 && prepared.value == preparedBefore) return PassEnd.Done
+            if (!preparing(run) && prepared.value == preparedBefore) return PassEnd.Done
             withTimeoutOrNull(PREPARATION_WAIT_MS) { prepared.first { it != preparedBefore } } ?: return PassEnd.Done
         }
     }
+
+    private fun preparing(run: Run): Boolean = run.conversationId.orEmpty() in preparations.value
 
     private suspend fun <T> withPhaseLocks(phases: Set<TransferPhase>, locks: PhaseLocks, block: suspend () -> T): T {
         val prepareHeld = TransferPhase.PREPARE in phases
@@ -347,13 +413,13 @@ class TransferRunner internal constructor(
         // are prepared ahead of their time and kept, and their upload waits for the send that moves
         // them to `SENDING`
         val queue = if (sending) loggedRead { queueOf(phases, run.conversationId) } else emptyList()
-        for ((messageId, messagePhases) in ordered(queue, phases, run.conversationId)) {
+        for (messageId in queue) {
             if (messageId in run.deferred) continue
             currentCoroutineContext().ensureActive()
             if (!session.checkSessionUsable()) return QueueOutcome.Ended(PassEnd.End(TransferPassResult.NoSession))
             markRunning(messageId)
             val before = loggedRead { store.get().items(messageId) }
-            when (val outcome = message(messageId, before, messagePhases, onPhase, run)) {
+            when (val outcome = message(messageId, before, phases, onPhase, run)) {
                 MessageOutcome.Done -> Unit
                 MessageOutcome.PreparationPending -> pendingPreparation = true
                 is MessageOutcome.End -> {
@@ -366,7 +432,7 @@ class TransferRunner internal constructor(
                     }
                     if (result !is TransferPassResult.Retry) return QueueOutcome.Ended(PassEnd.End(result))
                     // Its tries are spent for this run: the rest of the queue goes on without it
-                    if (waitsForBackOff(messageId, before)) {
+                    if (waitsForBackOff(messageId, before, outcome.local)) {
                         run.deferred += messageId
                         run.retryAfterMs = maxOf(run.retryAfterMs ?: 0, result.afterMs)
                     }
@@ -376,27 +442,18 @@ class TransferRunner internal constructor(
         if (TransferPhase.DOWNLOAD in phases) {
             downloadQueue(onPhase, run)?.let { return QueueOutcome.Ended(PassEnd.End(it)) }
         }
-        val waitsForPreparation = pendingPreparation && TransferPhase.PREPARE !in phases && preparations.value > 0
+        val waitsForPreparation = pendingPreparation && run.waitForPreparation && TransferPhase.PREPARE !in phases && preparing(run)
         return if (waitsForPreparation) QueueOutcome.PreparationPending else QueueOutcome.Ended(PassEnd.Done)
     }
 
     /**
-     * The order one pass works through [queue] in. A pass over the whole lane that both prepares and uploads sends what
-     * waits for no preparation first, then prepares all the rest before the first of those uploads. No source is read
-     * until what was ready has been sent. A pass of one conversation never holds two chats of a share, and keeps the order
-     * of the queue.
+     * The messages one read of the queue gives [phases]: the ones being sent, and for the preparation alone the scheduled
+     * ones, whose upload waits for the send that moves them.
      */
-    private suspend fun ordered(queue: List<Pair<String, Set<TransferPhase>>>, phases: Set<TransferPhase>, conversationId: String?): List<Pair<String, Set<TransferPhase>>> {
-        if (conversationId != null || TransferPhase.PREPARE !in phases || TransferPhase.UPLOAD !in phases) return queue
-        val (unprepared, ready) = queue.partition { (messageId) -> loggedRead { store.get().items(messageId) }.any { it.transferState == TransferState.PREPARING.name } }
-        return ready + unprepared.map { (messageId, messagePhases) -> messageId to messagePhases - TransferPhase.UPLOAD } + unprepared
-    }
-
-    /** The messages one read of the queue gives [phases], each with the phases that work on it. */
-    private suspend fun queueOf(phases: Set<TransferPhase>, conversationId: String?): List<Pair<String, Set<TransferPhase>>> {
-        val sending = store.get().queue(lane, conversationId).map { it to phases }
-        if (TransferPhase.PREPARE !in phases) return sending
-        return sending + store.get().scheduledQueue(lane, conversationId).map { it to PREPARE_ONLY }
+    private suspend fun queueOf(phases: Set<TransferPhase>, conversationId: String?): List<String> {
+        val sending = store.get().queue(lane, conversationId)
+        if (phases != setOf(TransferPhase.PREPARE)) return sending
+        return sending + store.get().scheduledQueue(lane, conversationId)
     }
 
     /** A storage read of the queue; a failure is logged with its type only, so it shows in the log, and goes on to the job. */
@@ -505,7 +562,9 @@ class TransferRunner internal constructor(
     private sealed interface MessageOutcome {
         data object Done : MessageOutcome
         data object PreparationPending : MessageOutcome
-        data class End(val result: TransferPassResult) : MessageOutcome
+
+        /** [local] when the step that failed used no network, so the state of the network says nothing about it. */
+        data class End(val result: TransferPassResult, val local: Boolean = false) : MessageOutcome
     }
 
     /** The work on one message, whose items were [before] as the pass reached it: its items in order, then its descriptor. */
@@ -524,7 +583,7 @@ class TransferRunner internal constructor(
                         items[index] = step.item
                         prepared.update { it + 1 }
                     }
-                    is Step.Stop -> return step.outcome
+                    is Step.Stop -> return (step.outcome as? MessageOutcome.End)?.copy(local = true) ?: step.outcome
                 }
             }
         }
@@ -562,6 +621,7 @@ class TransferRunner internal constructor(
             }
             onPhase(TransferPhase.UPLOAD)
             dispatch.get().dispatchUploaded(messageId)
+            usedNetwork()
         }
         return MessageOutcome.Done
     }
@@ -572,7 +632,7 @@ class TransferRunner internal constructor(
         is PrepareOutcome.Retry -> Attempt.Transient(outcome.afterMs)
     }
 
-    private suspend fun uploadAttempt(messageId: String, item: AttachmentEntity, run: Run): Attempt = when (val outcome = uploader.get().upload(item)) {
+    private suspend fun uploadAttempt(messageId: String, item: AttachmentEntity, run: Run): Attempt = when (val outcome = uploader.get().upload(item).also { usedNetwork() }) {
         is UploadOutcome.Uploaded -> Attempt.Success(outcome.item)
         is UploadOutcome.Failed -> Attempt.Permanent(TransferFailure(outcome.reason, outcome.retryAfterSeconds))
         is UploadOutcome.Retry -> Attempt.Transient(outcome.afterMs)
@@ -612,17 +672,18 @@ class TransferRunner internal constructor(
     /**
      * [messageId] spent its tries in this pass. It waits for the job's back-off, unless this was
      * the [MAX_STALLED_PASSES]th pass in a row that stored nothing of it further along than
-     * [before]: then it fails for good.
+     * [before]: then it fails for good. A pass that found [networkReady] false is not counted, unless the step that failed
+     * was [local].
      *
      * @return true when it waits; false when it failed
      */
-    private suspend fun waitsForBackOff(messageId: String, before: List<AttachmentEntity>): Boolean {
+    private suspend fun waitsForBackOff(messageId: String, before: List<AttachmentEntity>, local: Boolean): Boolean {
         if (progressOf(store.get().items(messageId)) != progressOf(before)) {
             failures.progressed(messageId)
             return true
         }
         // The network ran out, not the message: this pass is not one of the stalled
-        if (!networkReady()) return true
+        if (!local && !networkReady()) return true
         if (failures.stalled(messageId) < MAX_STALLED_PASSES) return true
         fail(messageId, TransferFailure(SendFailure.RETRIES_SPENT, null))
         return false
@@ -700,9 +761,6 @@ class TransferRunner internal constructor(
 
         /** How long an upload pass waits for an item a preparation of this process is still on. */
         const val PREPARATION_WAIT_MS = 10L * 60 * 1000
-
-        /** What works on a scheduled message: its preparation, never its upload. */
-        private val PREPARE_ONLY = setOf(TransferPhase.PREPARE)
     }
 }
 

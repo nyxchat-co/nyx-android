@@ -86,10 +86,61 @@ internal object MessageControlOps {
         removeSyncCopies(dao, rows)
     }
 
-    /** Drops the copies queued for our other devices of [rows], one read of the queue a chat. */
+    /**
+     * Drops the copies queued for our other devices of [rows] and of what was done to them, one read of the queue a chat. Only
+     * the copies of each row's own author: another may have sent a message with the same id.
+     */
     suspend fun removeSyncCopies(dao: MessageDao, rows: List<MessageEntity>) {
         for ((conversationId, these) in rows.groupBy { it.conversationId }) {
-            for (wireIds in these.map { it.wireId }.chunked(COPY_CHUNK)) dao.deleteSyncCopiesOf(conversationId, wireIds)
+            for (chunk in these.chunked(COPY_CHUNK)) {
+                val copies = dao.syncCopiesNaming(conversationId, chunk.map { it.wireId })
+                if (copies.isEmpty()) continue
+                val targets = chunk.map { it to isOurs(dao, it) }.groupBy { it.first.wireId }
+                val theirs = copies.filter { copy ->
+                    val item = JSONObject(copy.item)
+                    targetsNamedBy(item, targets).any { (row, ours) -> isOfAuthor(item, row, ours) }
+                }
+                // A row can have several copies queued, so the ids are cut again
+                theirs.map { it.id }.chunked(COPY_CHUNK).forEach { dao.deleteSyncCopies(it) }
+            }
+        }
+    }
+
+    /** Drops the queued copy of [row] itself, and leaves what was done to it: its view once is used up. */
+    suspend fun removeSyncCopyOfMessage(dao: MessageDao, row: MessageEntity) {
+        val copies = dao.syncCopiesNaming(row.conversationId, listOf(row.wireId))
+        if (copies.isEmpty()) return
+        val ours = isOurs(dao, row)
+        val own = copies.filter { copy ->
+            val item = JSONObject(copy.item)
+            item.getJSONObject("inner").optString("id") == row.wireId && isOfAuthor(item, row, ours)
+        }
+        own.map { it.id }.chunked(COPY_CHUNK).forEach { dao.deleteSyncCopies(it) }
+    }
+
+    /** Those of [targets] that a queued [item] is, or acts on. */
+    private fun <T> targetsNamedBy(item: JSONObject, targets: Map<String, List<T>>): List<T> {
+        val inner = item.getJSONObject("inner")
+        return targets[inner.optString("id")] ?: targets[bodyOf(inner)?.optString("id")].orEmpty()
+    }
+
+    private fun bodyOf(inner: JSONObject): JSONObject? = try {
+        JSONObject(inner.optString("body"))
+    } catch (e: JSONException) {
+        null
+    }
+
+    /**
+     * Whether a queued [item] is of [target]'s author. A frame that acts on a message of another author names that author
+     * (`from`); a copy and an edit are their author's own: a relayed one names it, and a sent one is ours.
+     */
+    private fun isOfAuthor(item: JSONObject, target: MessageEntity, ours: Boolean): Boolean {
+        val inner = item.getJSONObject("inner")
+        val named = if (inner.optString("id") == target.wireId) null else bodyOf(inner)?.optString("from")?.takeIf { it.isNotEmpty() }
+        return when {
+            named != null -> named == target.wireSenderId
+            item.optString("t") == SyncItem.RECV -> item.optString("from") == target.wireSenderId
+            else -> ours
         }
     }
 
@@ -202,7 +253,7 @@ internal object MessageControlOps {
      * its sender's choice, so another may have sent one with the same.
      */
     private suspend fun rewriteSyncCopies(dao: MessageDao, target: MessageEntity, text: String) {
-        val copies = dao.syncCopiesNaming(target.conversationId, target.wireId)
+        val copies = dao.syncCopiesNaming(target.conversationId, listOf(target.wireId))
         if (copies.isEmpty()) return
         val ours = isOurs(dao, target)
         for (row in copies) {

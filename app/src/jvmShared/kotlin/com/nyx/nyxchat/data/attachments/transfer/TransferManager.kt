@@ -18,11 +18,14 @@ import com.nyx.nyxchat.domain.message.AppVisibility
 import com.nyx.nyxchat.domain.model.MessageStatus
 import com.nyx.nyxchat.domain.repository.WebSocketRepository
 import com.nyx.nyxchat.domain.websocket.model.NackCode
+import com.nyx.nyxchat.domain.whistle.MailboxReach
+import com.nyx.nyxchat.domain.whistle.SentByItself
 import com.nyx.nyxchat.utils.logging.Logger
 import dagger.Lazy
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -208,12 +211,16 @@ class TransferManager internal constructor(
     }
 
     override suspend fun enqueueSend(messageId: String) {
+        val inTurn = store.get().isHeld(messageId)
         releaseSend(messageId)
         failures.clear(messageId)
         restartWatchdog()
         // A voice note of the note to self is encrypted already: it is kept at once, with no job
         if (store.get().keepLocal(messageId)) return
+        // Read before the queue is handed over: what follows may arm a timer
+        val conversationId = store.get().message(messageId)?.conversationId
         reschedule()
+        if (inTurn && conversationId != null) whistleTransfers.get().kickInTurn(conversationId) else kickWhistle(conversationId, asked = byHand())
     }
 
     /**
@@ -269,7 +276,9 @@ class TransferManager internal constructor(
             arm()
             return ResendStep.TRANSFER
         }
+        val conversationId = store.get().message(messageId)?.conversationId
         reschedule()
+        kickWhistle(conversationId, asked = byHand())
         return ResendStep.TRANSFER
     }
 
@@ -292,7 +301,7 @@ class TransferManager internal constructor(
      */
     override suspend fun resendAsNew(messageId: String): String? {
         val store = store.get()
-        if (store.message(messageId)?.status != MessageStatus.FAILED.name) return null
+        val failed = store.message(messageId)?.takeIf { it.status == MessageStatus.FAILED.name } ?: return null
         val items = store.items(messageId)
         if (items.isEmpty() || !isPastWindow(items)) return null
 
@@ -310,6 +319,7 @@ class TransferManager internal constructor(
         failures.clear(messageId)
         if (visible()) {
             reschedule()
+            kickWhistle(failed.conversationId, asked = byHand())
         } else {
             Logger.i(TAG, "New message's transfer waits for the foreground")
             arm()
@@ -367,6 +377,7 @@ class TransferManager internal constructor(
         restartWatchdog()
         // Another message may have waited behind the pass that stopped
         reschedule()
+        kickWhistle(message.conversationId, asked = false)
         return true
     }
 
@@ -402,7 +413,9 @@ class TransferManager internal constructor(
     override suspend fun download(attachmentId: String): Boolean {
         if (!downloads.get().transition(attachmentId, DOWNLOADABLE_STATES, TransferState.DOWNLOADING)) return false
         tapped.add(attachmentId)
+        val conversationId = downloads.get().item(attachmentId)?.conversationId
         rescheduleDownloads()
+        conversationId?.let { whistleTransfers.get().kickDownload(it) }
         return true
     }
 
@@ -426,7 +439,10 @@ class TransferManager internal constructor(
         tapped.remove(attachmentId)
         // The state only: never the item
         Logger.d(TAG, "Attachment download stopped by the user")
-        if (wasTapped) rescheduleDownloads()
+        if (wasTapped) {
+            rescheduleDownloads()
+            whistleTransfers.get().kickDownload(item.conversationId)
+        }
         return true
     }
 
@@ -524,7 +540,7 @@ class TransferManager internal constructor(
     }
 
     /**
-     * A pass that only prepared ended ([PrepareService], API 34+): what it prepared goes on to the
+     * A pass that only prepared ended ([PrepareService]): what it prepared goes on to the
      * upload. The upload pass still running takes it; when none runs, as when
      * it stopped waiting for a long preparation, a new upload job is scheduled, or, outside
      * visibility, the next connection or foregrounding schedules it.
@@ -625,8 +641,6 @@ class TransferManager internal constructor(
      * and asks for no upload job.
      */
     private suspend fun reschedule() {
-        // A whistle thread's items run in the foreground only, on their own lane: no job, no scheduler call
-        whistleTransfers.get().kick()
         val work = store.get().unfinished() ?: return
         val runner = runner.get()
         // The note to self and a scheduled message are prepared on this device and need no network
@@ -643,7 +657,6 @@ class TransferManager internal constructor(
      * pass running in this process, or to a new download job.
      */
     private suspend fun rescheduleDownloads() {
-        whistleTransfers.get().kick()
         val items = downloads.get().downloading().filter { it.id in tapped }
         if (items.isEmpty() || runner.get().offerWork(TransferPhase.DOWNLOAD)) return
         val bytes = items.sumOf { item -> (NyxBlob.ciphertextSize(item.paddedSize) - item.transferredBytes).coerceAtLeast(0) }
@@ -654,6 +667,20 @@ class TransferManager internal constructor(
                 arm()
             }
         }
+    }
+
+    /**
+     * Whether what runs is the person's own act in one chat: not a replay, which a link that came up or the app itself
+     * started ([SentByItself]).
+     */
+    private suspend fun byHand(): Boolean = MailboxReach.current() == null && currentCoroutineContext()[SentByItself] == null
+
+    /**
+     * A whistle thread's and a mailbox chat's items run in the foreground only, on their own lane: no job, no scheduler
+     * call. Named by the chat, so that nothing done in one chat wakes another's link. [asked] when the person did it.
+     */
+    private fun kickWhistle(conversationId: String?, asked: Boolean = true) {
+        if (conversationId != null) whistleTransfers.get().kick(conversationId, asked)
     }
 
     /** Asks the scheduler for [preparation] and [upload]; refused, the next connection or foregrounding asks again. */

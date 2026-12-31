@@ -18,9 +18,11 @@ import com.nyx.nyxchat.domain.model.ConversationStatus
 import com.nyx.nyxchat.domain.model.ConversationType
 import com.nyx.nyxchat.domain.model.Message
 import com.nyx.nyxchat.domain.model.MessageStatus
+import com.nyx.nyxchat.domain.whistle.SentByItself
 import com.nyx.nyxchat.utils.logging.Logger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.EmptyCoroutineContext
@@ -271,6 +273,8 @@ internal suspend fun MessageRepositoryImpl.syncSent(conversationId: String, enve
     sync.get().sent(conversationId, envelope, message.timestamp)
 }
 
+internal suspend fun MessageRepositoryImpl.isWhistleThread(conversationId: String): Boolean = conversationDao.getConversationById(conversationId)?.type == ConversationType.WHISTLE.name
+
 /** Whether [conversationId] is a whistle that is not closed: its messages wait for its link, not for the sweep. */
 internal suspend fun MessageRepositoryImpl.isLiveWhistle(conversationId: String): Boolean {
     val conversation = conversationDao.getConversationById(conversationId) ?: return false
@@ -291,6 +295,8 @@ internal suspend fun MessageRepositoryImpl.isPendingWhistle(conversationId: Stri
  * Every send but the user's Retry ([byUser]) carries the time the message was written ([WrittenEarlier]).
  */
 internal suspend fun MessageRepositoryImpl.resend(messageId: String, claimFrom: List<String>, skipIfHeld: Boolean = false, byUser: Boolean = false): Message? {
+    // What the app sends again by itself waits its turn on a mailbox or a whistle account
+    if (!byUser && currentCoroutineContext()[SentByItself] == null) return withContext(SentByItself()) { resend(messageId, claimFrom, skipIfHeld, byUser) }
     val existing = messageDao.getMessageById(messageId) ?: return null
     val conversation = conversationDao.getConversationById(existing.conversationId)
     if (conversation?.status == ConversationStatus.CLOSED.name) {

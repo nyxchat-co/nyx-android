@@ -192,6 +192,17 @@ with the id and time it came with; a linked device passes nothing on.
 - A group that was left and joined again goes to the others as a new `contact` item. They take it when we joined later
   than in the membership they hold, whether or not the leave has reached them, so a late item of the old membership
   brings nothing back.
+- A direct chat that still waits for the other person's answer goes to a computer too, and again once it is active; the second item
+  turns the waiting chat active and keeps the pin and the mute it has there. A linked phone hears of it only once it is active, since
+  1.0 leaves a chat it holds as it is. The same second item heals a chat that a snapshot brought while it waited.
+- A chat made while the snapshot of a new device is read follows the snapshot, never goes ahead of it: a snapshot is filed only on
+  a device that has no chat. A device that still waits for its snapshot files no `contact` item, which 1.0 can send too early.
+  The items of the chats wait for the snapshot and those `contact` items, and leave behind them in their order.
+- A `contact` item changes a chat the receiver has (a waiting one turned active, a group joined again) only when the main device
+  sent it. The main device makes every pairing and joins every group, for a linked device too.
+- A chat that ends on the main device while it waits, or is folded into another chat of the contact, takes its queued `contact`
+  item with it, and a computer that was told of it gets a `chat-delete`. A folded chat with messages stays on the computer.
+- The main device relays a `profile` and a `group-info` frame as it relays a message: to a device the sender does not know.
 - A linked device starts and joins no group call: the members send the call's keys to the root alone.
 
 - A removal counts from a linked device only while that device is in the signed list of our DID in the group, as the
