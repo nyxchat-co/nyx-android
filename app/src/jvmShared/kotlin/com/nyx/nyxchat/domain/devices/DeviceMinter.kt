@@ -1,13 +1,17 @@
 package com.nyx.nyxchat.domain.devices
 
 import com.nyx.nyxchat.domain.tor.MaxAnonymityMode
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import javax.inject.Inject
+import javax.inject.Singleton
 
 /**
  * Makes a DID of its own under each of our roots on a linked device, most recent chat first, and tells the main device
  * the DID, its identity key and the bundles the peers of the root start a session from (`sync device-keys`, protocol 7.7).
  * The mediator allows 500 new bindings a day, so one pass makes at most [MAX_PER_PASS]; a later pass goes on with the rest.
  */
+@Singleton
 class DeviceMinter @Inject constructor(
     private val roots: RootChats,
     private val transport: LinkTransport,
@@ -23,12 +27,14 @@ class DeviceMinter @Inject constructor(
         return roots.all().count { it.root !in done }
     }
 
-    /** How many roots got a DID in this pass. */
-    suspend fun mintAll(limit: Int = MAX_PER_PASS): Int {
+    private val pass = Mutex()
+
+    /** How many roots got a DID in this pass. One pass at a time: two would each make a DID for the same root. */
+    suspend fun mintAll(limit: Int = MAX_PER_PASS): Int = pass.withLock {
         val done = devices.thisDeviceRoots()
         var count = 0
-        for (chat in roots.all()) {
-            if (chat.root in done) continue
+        // A group the account has left comes last: no list ever answers for it
+        for (chat in roots.all().filter { it.root !in done }.partition { roots.isListed(it.root) }.let { (listed, left) -> listed + left }) {
             if (count >= limit) break
             val did = transport.mintDeviceDid(chat.conversationId) ?: continue
             val bundles = chat.peers.mapNotNull { peer -> transport.mintBundle(did)?.let { peer to it } }
@@ -45,7 +51,7 @@ class DeviceMinter @Inject constructor(
             if (!(mode.isLevelChosen && mode.isOn())) outbox.flush()
             count++
         }
-        return count
+        count
     }
 
     companion object {

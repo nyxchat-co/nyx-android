@@ -18,9 +18,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nyx.nyxchat.R
+import com.nyx.nyxchat.domain.devices.HistoryState
+import com.nyx.nyxchat.domain.devices.JoinProblem
 import com.nyx.nyxchat.domain.devices.JoinStep
 import com.nyx.nyxchat.domain.devices.LinkRefusal
 import com.nyx.nyxchat.ui.backup.BackupScaffold
@@ -37,6 +42,9 @@ import com.nyx.nyxchat.ui.theme.ButtonSize
 import com.nyx.nyxchat.ui.theme.Dimensions
 import com.nyx.nyxchat.ui.theme.NyxTheme
 
+/** The steps with no way back: the account is on its way in, is here and waits for its messages, or is being taken back. */
+private val BUSY = setOf(JoinStep.RECEIVING, JoinStep.IMPORTING, JoinStep.MINTING, JoinStep.DONE, JoinStep.STARTING_OVER)
+
 /** Onboarding, after the PIN: "This is a linked device". Shows the code the main device scans, then the waiting states. */
 @Composable
 fun LinkJoinScreen(
@@ -45,12 +53,15 @@ fun LinkJoinScreen(
     viewModel: LinkJoinViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val busy = state.step == JoinStep.RECEIVING || state.step == JoinStep.IMPORTING || state.step == JoinStep.MINTING
+    val busy = state.step in BUSY
+    val waiting = state.history == HistoryState.WAITING
+    val problem = state.problem
 
     LaunchedEffect(viewModel) {
         viewModel.events.collect { event -> navigationHandler.navigateAndClearStack(event.route) }
     }
-    KeepScreenOn(enabled = true)
+    // The main device can be away for hours, and the messages come without this screen too
+    KeepScreenOn(enabled = !waiting)
     // Once the account is arriving, Back does nothing: leaving would abandon a half-filed account
     BackHandler(enabled = !busy, onBack = viewModel::onCancelClicked)
     BackHandler(enabled = busy) { }
@@ -61,19 +72,20 @@ fun LinkJoinScreen(
         subtitle = if (state.step == JoinStep.SHOWING_CODE) stringResource(R.string.link_join_scan_hint) else null,
         onBack = if (busy) null else viewModel::onCancelClicked,
     ) {
+        if (state.startedOver && !busy && !state.codeFailed && problem == null) ErrorLine(stringResource(R.string.link_join_unfinished_scan))
         when {
             state.codeFailed -> {
                 ErrorLine(stringResource(R.string.link_join_code_failed))
                 GlassButton(text = stringResource(R.string.link_join_try_again), onClick = viewModel::showCode, fillMaxWidth = true, size = ButtonSize.Medium)
             }
 
-            state.step == JoinStep.REFUSED -> {
-                ErrorLine(stringResource(state.refusal.joinMessageRes()))
+            problem != null -> {
+                ErrorLine(stringResource(problem.messageRes()))
                 GlassButton(text = stringResource(R.string.link_join_try_again), onClick = viewModel::showCode, fillMaxWidth = true, size = ButtonSize.Medium)
             }
 
-            state.step == JoinStep.FAILED -> {
-                ErrorLine(stringResource(R.string.link_join_failed))
+            state.step == JoinStep.REFUSED -> {
+                ErrorLine(stringResource(state.refusal.joinMessageRes()))
                 GlassButton(text = stringResource(R.string.link_join_try_again), onClick = viewModel::showCode, fillMaxWidth = true, size = ButtonSize.Medium)
             }
 
@@ -83,7 +95,24 @@ fun LinkJoinScreen(
 
             state.step == JoinStep.IMPORTING -> ProgressPanel(stringResource(R.string.link_join_importing))
 
-            state.step == JoinStep.MINTING || state.step == JoinStep.DONE -> ProgressPanel(stringResource(R.string.link_join_minting))
+            state.step == JoinStep.MINTING -> ProgressPanel(stringResource(R.string.link_join_minting))
+
+            state.step == JoinStep.DONE -> {
+                ProgressPanel(stringResource(R.string.linked_history_receiving))
+                if (waiting) {
+                    Text(
+                        text = stringResource(R.string.linked_history_hint),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onBackground.copy(alpha = SettingsDefaults.SECONDARY_ALPHA),
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    )
+                }
+                if (state.canGoOn) {
+                    FlatButton(text = stringResource(R.string.linked_history_later), onClick = viewModel::onLaterClicked, fillMaxWidth = true, size = ButtonSize.Medium)
+                }
+            }
+
+            state.step == JoinStep.STARTING_OVER -> ProgressPanel(stringResource(R.string.link_join_starting_over))
 
             else -> {
                 state.qr?.let { bitmap ->
@@ -109,10 +138,23 @@ fun LinkJoinScreen(
                 )
             }
         }
+        if (state.step.arriving) {
+            Text(
+                text = stringResource(R.string.link_join_keep_open),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onBackground.copy(alpha = SettingsDefaults.SECONDARY_ALPHA),
+                modifier = Modifier.align(Alignment.CenterHorizontally),
+            )
+        }
         if (!busy) {
             FlatButton(text = stringResource(R.string.backup_action_cancel), onClick = viewModel::onCancelClicked, fillMaxWidth = true, size = ButtonSize.Medium)
         }
     }
+}
+
+private fun JoinProblem.messageRes(): Int = when (this) {
+    JoinProblem.OUTDATED -> R.string.link_join_outdated
+    JoinProblem.NO_SPACE -> R.string.backup_error_no_space
 }
 
 /** What the main device's refusal means for the device that showed the code. */

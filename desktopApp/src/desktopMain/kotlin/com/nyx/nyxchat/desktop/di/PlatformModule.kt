@@ -5,7 +5,7 @@ import com.nyx.nyxchat.data.repository.OnboardingRepositoryImpl
 import com.nyx.nyxchat.data.repository.UserRepositoryImpl
 import com.nyx.nyxchat.data.security.MonotonicClock
 import com.nyx.nyxchat.desktop.ports.DesktopLanguageRepository
-import com.nyx.nyxchat.desktop.ports.NoErasedNotice
+import com.nyx.nyxchat.desktop.ports.DesktopErasedNotice
 import com.nyx.nyxchat.desktop.ports.NoOldInstall
 import com.nyx.nyxchat.desktop.ports.NoWipeMarker
 import com.nyx.nyxchat.desktop.ports.PresenceOff
@@ -64,7 +64,7 @@ interface PlatformModule {
 
     @Binds fun wipeMarker(impl: NoWipeMarker): WipeMarker
 
-    @Binds fun erasedNoticeStore(impl: NoErasedNotice): ErasedNoticeStore
+    @Binds fun erasedNoticeStore(impl: DesktopErasedNotice): ErasedNoticeStore
 
     @Binds fun appRestarter(impl: DesktopRelauncher): AppRestarter
 

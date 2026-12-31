@@ -2,6 +2,8 @@ package com.nyx.nyxchat.domain.onboarding.usecase
 
 import com.nyx.nyxchat.domain.NoParamsUseCase
 import com.nyx.nyxchat.domain.auth.PinProtector
+import com.nyx.nyxchat.domain.devices.JoinMarker
+import com.nyx.nyxchat.domain.devices.JoinStage
 import com.nyx.nyxchat.domain.onboarding.model.StartDestination
 import com.nyx.nyxchat.domain.repository.UserRepository
 import com.nyx.nyxchat.domain.security.PresenceCheck
@@ -28,6 +30,12 @@ import javax.inject.Inject
  * A committed key vault on the device means a finished setup whatever the preferences say: an
  * unreadable or lost setup flag opens LOGIN with [Result.checkFailed] set, never WELCOME, since
  * onboarding there would set up a new PIN over the keys of every message on the device.
+ *
+ * A join to an account that did not finish ([JoinMarker]) is no finished setup, whatever the flag and the vault say: once a main
+ * device made the pair the app opens on LOGIN, since the PIN is chosen and the main device is owed word, and the login goes on to a
+ * new code ([Result.joinPending]), unless the database, which opens with the PIN, shows an install whose join is over. A code nobody scanned
+ * leaves nothing, and the mark goes.
+ *
  * Any other failure falls back to WELCOME with [Result.checkFailed] set and the exception's message, if
  * it had one, in [Result.error]; only cancellation is rethrown. The caller maps the answer to a
  * route.
@@ -42,6 +50,7 @@ constructor(
     private val appRestarter: AppRestarter,
     private val wipeMarker: WipeMarker,
     private val presenceCheck: PresenceCheck,
+    private val joinMarker: JoinMarker,
 ) : NoParamsUseCase<GetStartDestinationUseCase.Result> {
     /**
      * @property destination where to open; [StartDestination.WELCOME] when [checkFailed], except
@@ -51,11 +60,13 @@ constructor(
      *   whose exception carried no message, so [checkFailed] is the failure signal to branch on.
      * @property checkFailed true when initialisation or the setup read threw. [destination] is then
      *   a fallback rather than an answer about this device's setup.
+     * @property joinPending true when a login, or a session still open, leads to the join and not to the chats.
      */
     data class Result(
         val destination: StartDestination,
         val error: String? = null,
         val checkFailed: Boolean = false,
+        val joinPending: Boolean = false,
     )
 
     override suspend fun invoke(): Result = try {
@@ -74,6 +85,11 @@ constructor(
     }
 
     private suspend fun decide(): Result {
+        when (joinMarker.stage()) {
+            JoinStage.PAIRED, JoinStage.FILED -> if (pinProtector.hasVault()) return Result(destination = StartDestination.LOGIN, joinPending = true)
+            JoinStage.CODE, null -> Unit
+        }
+        joinMarker.clear()
         val isSetupComplete = userRepository.isSetupComplete()
 
         return if (isSetupComplete) {

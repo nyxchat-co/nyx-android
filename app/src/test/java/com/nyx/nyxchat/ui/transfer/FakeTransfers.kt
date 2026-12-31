@@ -98,7 +98,11 @@ class FakeReceiver : TransferReceiver {
     override val state: StateFlow<TransferState> = mutableState
 
     var scanned: String? = null
+
+    /** Whether a code reads as one that may still be dialled; the real one takes a code for ten minutes longer than the main device listens. */
+    var reads: (String) -> Boolean = { true }
     var connectError: TransferException? = null
+    var importedError: TransferException? = null
     val channel = CompletableDeferred<TransferLink<InputStream>>()
     var acknowledged = false
     var cancelled = false
@@ -109,6 +113,7 @@ class FakeReceiver : TransferReceiver {
 
     override suspend fun connect(qr: String) {
         scanned = qr
+        if (!reads(qr)) throw TransferException(TransferFailure.InvalidQr)
         connectError?.let { throw it }
         mutableState.value = TransferState.Paired("654321")
     }
@@ -123,6 +128,7 @@ class FakeReceiver : TransferReceiver {
 
     override suspend fun sendImported() {
         events += "acknowledged"
+        importedError?.let { throw it }
         acknowledged = true
     }
 
@@ -135,4 +141,8 @@ class FakeSessions(val sender: FakeSender = FakeSender(), val receiver: FakeRece
     override fun newSender(skipSas: Boolean): TransferSender = sender
 
     override fun newReceiver(skipSas: Boolean): TransferReceiver = receiver
+
+    var localNetwork = true
+
+    override fun hasLocalNetwork() = localNetwork
 }

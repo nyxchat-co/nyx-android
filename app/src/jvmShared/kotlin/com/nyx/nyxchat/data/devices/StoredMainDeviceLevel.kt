@@ -46,6 +46,9 @@ class StoredMainDeviceLevel @Inject constructor(
         store(told, Entry(rev, maxOf(level, raised?.standingOver(told)?.level ?: level)))
     }
 
+    @Synchronized
+    override fun forget() = preferences.removeValue(KEY)
+
     private data class Entry(val rev: Long, val level: PrivacyLevel) {
         /** Null once the main device told a level under a higher rev than this raise. */
         fun standingOver(told: Entry?): Entry? = takeIf { told == null || rev >= told.rev }

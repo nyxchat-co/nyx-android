@@ -18,6 +18,7 @@ import com.nyx.nyxchat.domain.chats.usecase.FilterConversationsUseCase
 import com.nyx.nyxchat.domain.chats.usecase.GetConversationsUseCase
 import com.nyx.nyxchat.domain.chats.usecase.SearchConversationsUseCase
 import com.nyx.nyxchat.domain.conversation.usecase.SetConversationBlockedUseCase
+import com.nyx.nyxchat.domain.devices.HistoryState
 import com.nyx.nyxchat.domain.devices.PlatformCapabilities
 import com.nyx.nyxchat.domain.language.usecase.GetAvailableLanguagesUseCase
 import com.nyx.nyxchat.domain.model.ChatFilter
@@ -46,6 +47,7 @@ import com.nyx.nyxchat.ui.chat.ChatCallViewModel
 import com.nyx.nyxchat.ui.chats.ChatMoveBannerViewModel
 import com.nyx.nyxchat.ui.chats.ChatsScreen
 import com.nyx.nyxchat.ui.chats.ChatsViewModel
+import com.nyx.nyxchat.ui.chats.HistoryBannerViewModel
 import com.nyx.nyxchat.ui.navigation.NavigationHandler
 import com.nyx.nyxchat.ui.security.FakeScreenSecurityRepository
 import com.nyx.nyxchat.ui.security.PinStepUpTestKit
@@ -95,7 +97,8 @@ internal object TabScreens {
         }
         viewModel.onFilterSelected(filter)
         val banner = ChatMoveBannerViewModel(mock(), mock())
-        return { ChatsScreen(viewModel = viewModel, moveBanner = banner) }
+        val history = HistoryBannerViewModel(mock { on { state } doReturn MutableStateFlow<HistoryState?>(null) })
+        return { ChatsScreen(viewModel = viewModel, moveBanner = banner, historyBanner = history) }
     }
 
     fun whistles(rows: Int): @Composable () -> Unit {

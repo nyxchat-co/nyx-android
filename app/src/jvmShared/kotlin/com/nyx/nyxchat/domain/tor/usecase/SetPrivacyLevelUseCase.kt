@@ -222,6 +222,8 @@ class SetPrivacyLevelUseCase @Inject constructor(
         override fun remember(level: PrivacyLevel, rev: Long) = false
 
         override fun raisedHere(level: PrivacyLevel, rev: Long) = Unit
+
+        override fun forget() = Unit
     }
 
     private companion object {

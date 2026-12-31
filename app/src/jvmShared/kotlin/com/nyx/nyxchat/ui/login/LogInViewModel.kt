@@ -20,6 +20,8 @@ import com.nyx.nyxchat.domain.auth.usecase.ScheduleBiometricRekeyUseCase
 import com.nyx.nyxchat.domain.auth.usecase.UnlockWithBiometricUseCase
 import com.nyx.nyxchat.domain.auth.usecase.ValidatePinUseCase
 import com.nyx.nyxchat.domain.backup.RecoverInterruptedRestoreUseCase
+import com.nyx.nyxchat.domain.devices.JoinAccountUseCase
+import com.nyx.nyxchat.domain.devices.JoinMarker
 import com.nyx.nyxchat.domain.onboarding.usecase.RepairSetupFlagUseCase
 import com.nyx.nyxchat.domain.security.DeviceLockState
 import com.nyx.nyxchat.domain.security.usecase.SetBiometricsEnabledUseCase
@@ -50,6 +52,8 @@ data class LogInUiState(
     val showError: Boolean = false,
     val errorMessage: String = "",
     val loginSuccess: Boolean = false,
+    /** The PIN opened an install whose join to an account did not finish: it goes on to the code, not to the chats. */
+    val joinPending: Boolean = false,
     val showBiometricPrompt: Boolean = false,
     val isLockedOut: Boolean = false,
     val lockoutMessage: String = "",
@@ -98,6 +102,8 @@ constructor(
     private val scheduleBiometricRekey: ScheduleBiometricRekeyUseCase,
     private val setBiometricsEnabled: SetBiometricsEnabledUseCase,
     private val repairSetupFlag: RepairSetupFlagUseCase,
+    private val joinMarker: JoinMarker,
+    private val join: dagger.Lazy<JoinAccountUseCase>,
     private val deviceLockState: DeviceLockState,
     private val pinPads: PinPads,
 ) : BaseViewModel() {
@@ -586,10 +592,9 @@ constructor(
         if (dropped) return
         when (val result = unlocked) {
             is ValidatePinUseCase.Result.Success -> {
-                // The gate is open: an interrupted restore's leftovers go before HOME shows.
-                recoverInterruptedRestore()
-                // And a setup flag that was lost is written again, so the profile reads next time
-                if (setupFlagLost) {
+                recoverUnlessJoining()
+                // A setup flag that was lost is written again, so the profile reads next time
+                if (setupFlagLost && joinMarker.stage() == null) {
                     repairSetupFlag()
                     setupFlagLost = false
                 }
@@ -655,9 +660,14 @@ constructor(
         }
     }
 
-    /** On to HOME, unless the session it opened is already locked over its damaged database. */
+    /** The gate is open: an interrupted restore's leftovers go before HOME shows. What a join filed is the join's to undo, and it may still be running. */
+    private suspend fun recoverUnlessJoining() {
+        if (joinMarker.stage() == null || !join.get().isPending()) recoverInterruptedRestore()
+    }
+
+    /** On to HOME, or back to a join that is not complete, unless the session it opened is already locked over its damaged database. */
     private fun finishLogin() {
-        if (!authStateManager.chatsDamaged.value) _uiState.value = _uiState.value.copy(loginSuccess = true)
+        if (!authStateManager.chatsDamaged.value) _uiState.value = _uiState.value.copy(loginSuccess = true, joinPending = joinMarker.stage() != null)
     }
 
     private fun showChatsRefused(refusal: ChatsRefusedException) = when (refusal) {
@@ -759,7 +769,7 @@ constructor(
         if (dropped) return
         when (unlocked) {
             UnlockWithBiometricUseCase.Result.Success -> {
-                recoverInterruptedRestore()
+                recoverUnlessJoining()
                 finishLogin()
             }
             UnlockWithBiometricUseCase.Result.Invalidated -> onBiometricInvalidated()

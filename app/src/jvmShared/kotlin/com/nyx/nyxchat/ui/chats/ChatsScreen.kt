@@ -111,6 +111,7 @@ fun ChatsScreen(
     navigationHandler: NavigationHandler? = null,
     viewModel: ChatsViewModel = hiltViewModel(),
     moveBanner: ChatMoveBannerViewModel = hiltViewModel(),
+    historyBanner: HistoryBannerViewModel = hiltViewModel(),
     modalHazeState: HazeState? = null,
     // Height of the translucent bottom bar this content draws behind, supplied by MainScreen
     bottomContentPadding: Dp = Dimensions.bottomNavHeight,
@@ -267,6 +268,7 @@ fun ChatsScreen(
 
                     if (showsConversations) {
                         TabHeaderExtras(header) {
+                            HistoryBanner(historyBanner, waiting = R.string.linked_history_banner)
                             moveProgress?.let { progress ->
                                 val banner = when {
                                     progress.back && progress.onlyWaiting -> R.string.max_anonymity_list_banner_back_waiting

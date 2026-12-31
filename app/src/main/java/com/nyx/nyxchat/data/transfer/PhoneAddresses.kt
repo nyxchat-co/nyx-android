@@ -17,6 +17,12 @@ object PhoneAddresses {
         return { LocalAddresses.ipv4(excludedInterfaces = { transportInterfaces(cm) }) }
     }
 
+    /** The networks a device has neighbours on, for a [TransferClient] of the link mode. */
+    fun networks(context: Context): () -> List<LocalNetwork> {
+        val cm = context.applicationContext.getSystemService(ConnectivityManager::class.java)
+        return { LocalAddresses.networks(excludedInterfaces = { transportInterfaces(cm) }) }
+    }
+
     @Suppress("DEPRECATION")
     private fun transportInterfaces(cm: ConnectivityManager?): Set<String> {
         if (cm == null) return emptySet()

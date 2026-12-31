@@ -51,6 +51,8 @@ import com.nyx.nyxchat.data.devices.RatchetSpareSessions
 import com.nyx.nyxchat.data.devices.RoomDeviceBook
 import com.nyx.nyxchat.data.devices.RoomDeviceReceiveDids
 import com.nyx.nyxchat.data.devices.RoomLinkedDevices
+import com.nyx.nyxchat.data.devices.DefaultNetworkChanges
+import com.nyx.nyxchat.data.devices.StoredHistoryArrival
 import com.nyx.nyxchat.data.devices.StoredMainDeviceLevel
 import com.nyx.nyxchat.data.devices.UserMainReplacedGuard
 import com.nyx.nyxchat.data.directory.DirectoryTransport
@@ -170,14 +172,22 @@ import com.nyx.nyxchat.domain.devices.AccountLinkEnvironment
 import com.nyx.nyxchat.domain.devices.AccountRootOps
 import com.nyx.nyxchat.domain.devices.DeviceBook
 import com.nyx.nyxchat.domain.devices.DeviceLeaver
-import com.nyx.nyxchat.domain.devices.OwedUnlinks
+import com.nyx.nyxchat.domain.devices.LinkPairUpkeep
+import com.nyx.nyxchat.data.devices.PreferencePendingLink
+import com.nyx.nyxchat.domain.devices.PendingLinkStore
 import com.nyx.nyxchat.domain.devices.UnlinkRetry
 import com.nyx.nyxchat.domain.devices.DeviceReceiveDids
+import com.nyx.nyxchat.data.devices.MonotonicLinkClock
+import com.nyx.nyxchat.data.devices.PreferenceJoinMarker
+import com.nyx.nyxchat.domain.devices.JoinMarker
+import com.nyx.nyxchat.domain.devices.LinkClock
 import com.nyx.nyxchat.domain.devices.LinkEnvironment
 import com.nyx.nyxchat.domain.devices.LinkFrameHandler
 import com.nyx.nyxchat.domain.devices.LinkTransport
 import com.nyx.nyxchat.domain.devices.LinkedDevices
+import com.nyx.nyxchat.domain.devices.HistoryArrival
 import com.nyx.nyxchat.domain.devices.MainDeviceLevel
+import com.nyx.nyxchat.domain.devices.NetworkChanges
 import com.nyx.nyxchat.domain.devices.LinkedRootMover
 import com.nyx.nyxchat.domain.devices.ListSigner
 import com.nyx.nyxchat.domain.devices.MainReplacedGuard
@@ -369,6 +379,10 @@ interface SharedBindingsModule {
 
     @Binds fun linkedDevices(impl: RoomLinkedDevices): LinkedDevices
 
+    @Binds fun historyArrival(impl: StoredHistoryArrival): HistoryArrival
+
+    @Binds fun networkChanges(impl: DefaultNetworkChanges): NetworkChanges
+
     @Binds fun mainDeviceLevel(impl: StoredMainDeviceLevel): MainDeviceLevel
 
     @Binds fun rootOps(impl: AccountRootOps): RootOps
@@ -491,6 +505,12 @@ interface SharedBindingsModule {
 
     @Binds fun linkTransport(impl: NaviaLinkTransport): LinkTransport
 
+    @Binds fun joinMarker(impl: PreferenceJoinMarker): JoinMarker
+
+    @Binds fun pendingLinkStore(impl: PreferencePendingLink): PendingLinkStore
+
+    @Binds fun linkClock(impl: MonotonicLinkClock): LinkClock
+
     @Binds fun linkedRootMover(impl: LinkedRootMove): LinkedRootMover
 
     @Binds fun listSigner(impl: NaviaListSigner): ListSigner
@@ -503,7 +523,7 @@ interface SharedBindingsModule {
 
     @Binds fun deviceLeaver(impl: LeaveAccount): DeviceLeaver
 
-    @Binds fun unlinkRetry(impl: OwedUnlinks): UnlinkRetry
+    @Binds fun unlinkRetry(impl: LinkPairUpkeep): UnlinkRetry
 
     @Binds fun accountCloseChannel(impl: AccountCloseChannelImpl): AccountCloseChannel
 

@@ -33,6 +33,8 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nyx.nyxchat.R
+import com.nyx.nyxchat.domain.devices.HistoryState
+import com.nyx.nyxchat.domain.devices.JoinProblem
 import com.nyx.nyxchat.domain.devices.JoinStep
 import com.nyx.nyxchat.domain.devices.LinkRefusal
 import com.nyx.nyxchat.ui.common.toImageBitmap
@@ -57,24 +59,27 @@ fun LinkWindow(navigationHandler: NavigationHandler, viewModel: LinkJoinViewMode
     LaunchedEffect(viewModel) {
         viewModel.events.collect { event -> navigationHandler.navigateAndClearStack(event.route) }
     }
-    LinkWindowContent(state, onRetry = viewModel::showCode, onChangeLevel = viewModel::onChangeLevelClicked, onCancel = viewModel::onCancelClicked)
+    LinkWindowContent(state, onRetry = viewModel::showCode, onChangeLevel = viewModel::onChangeLevelClicked, onCancel = viewModel::onCancelClicked, onLater = viewModel::onLaterClicked)
 }
 
 @Composable
-fun LinkWindowContent(state: LinkJoinUiState, onRetry: () -> Unit, onChangeLevel: () -> Unit, onCancel: () -> Unit) {
+fun LinkWindowContent(state: LinkJoinUiState, onRetry: () -> Unit, onChangeLevel: () -> Unit, onCancel: () -> Unit, onLater: () -> Unit) {
     when (state.step) {
-        JoinStep.IDLE, JoinStep.SHOWING_CODE -> CodeStep(state, onRetry, onCancel)
+        JoinStep.IDLE, JoinStep.SHOWING_CODE, JoinStep.FAILED -> when (state.problem) {
+            JoinProblem.OUTDATED -> UnlinkedStep(R.string.desktop_setup_outdated, onRetry, onCancel)
+            JoinProblem.NO_SPACE -> UnlinkedStep(R.string.desktop_setup_no_space, onRetry, onCancel)
+            null -> CodeStep(state, onRetry, onCancel)
+        }
         // Until the account starts to arrive the phone may still give up, so the way out stays
-        JoinStep.PAIRED -> ArrivingStep(current = 0, onCancel = onCancel)
+        JoinStep.PAIRED -> ArrivingStep(current = 0) { CancelButton(onCancel) }
         JoinStep.RECEIVING -> ArrivingStep(current = 0)
         JoinStep.IMPORTING -> ArrivingStep(current = 1)
-        JoinStep.MINTING, JoinStep.DONE -> ArrivingStep(current = 2)
-        JoinStep.FAILED -> if (state.codeFailed) {
-            CodeStep(state, onRetry, onCancel)
-        } else {
-            ProblemStep(R.string.desktop_setup_failed_title, R.string.desktop_setup_failed, R.string.link_join_try_again, onRetry, onCancel)
+        JoinStep.MINTING -> ArrivingStep(current = 2)
+        JoinStep.DONE -> ArrivingStep(current = 3, hint = if (state.history == HistoryState.WAITING) R.string.desktop_history_hint else R.string.desktop_setup_arriving_hint) {
+            if (state.canGoOn) SetupTextButton(stringResource(R.string.linked_history_later), onLater)
         }
         JoinStep.REFUSED -> RefusedStep(state.refusal, onRetry, onChangeLevel, onCancel)
+        JoinStep.STARTING_OVER -> StartingOverStep()
     }
 }
 
@@ -84,6 +89,14 @@ private fun CodeStep(state: LinkJoinUiState, onRetry: () -> Unit, onCancel: () -
         Row(horizontalArrangement = Arrangement.spacedBy(36.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(24.dp)) {
                 SetupTitle(stringResource(R.string.desktop_setup_link_title))
+                if (state.startedOver && !state.codeFailed) {
+                    Text(
+                        text = stringResource(R.string.link_join_unfinished_scan),
+                        style = SetupBody,
+                        color = NyxTheme.colors.errorTextSoft,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    )
+                }
                 Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     Instruction("1", stringResource(R.string.desktop_setup_step_open))
                     Instruction("2", stringResource(R.string.desktop_setup_step_settings))
@@ -155,13 +168,13 @@ private fun CodeCard(state: LinkJoinUiState, onRetry: () -> Unit) {
     }
 }
 
-/** The three stages of the account on its way; those before [current] are done. */
+/** The stages of the account on its way; those before [current] are done. [hint] says what the person can do meanwhile, [footer] is the way out. */
 @Composable
-private fun ArrivingStep(current: Int, onCancel: (() -> Unit)? = null) {
-    val stages = listOf(R.string.desktop_setup_receiving, R.string.link_join_importing, R.string.desktop_setup_preparing)
-    SetupFrame(footer = { onCancel?.let { CancelButton(it) } }) {
+private fun ArrivingStep(current: Int, hint: Int = R.string.desktop_setup_arriving_hint, footer: @Composable () -> Unit = {}) {
+    val stages = listOf(R.string.desktop_setup_receiving, R.string.link_join_importing, R.string.desktop_setup_preparing, R.string.linked_history_receiving)
+    SetupFrame(footer = { footer() }) {
         MiddleColumn {
-            SetupHeading(stringResource(R.string.desktop_setup_arriving_title), stringResource(R.string.desktop_setup_arriving_hint))
+            SetupHeading(stringResource(R.string.desktop_setup_arriving_title), stringResource(hint), Modifier.semantics { liveRegion = LiveRegionMode.Polite })
             Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 stages.forEachIndexed { index, stage -> Stage(stringResource(stage), done = index < current, running = index == current) }
             }
@@ -198,10 +211,13 @@ private fun RefusedStep(refusal: LinkRefusal?, onRetry: () -> Unit, onChangeLeve
         LinkRefusal.NO_SUBSCRIPTION -> ProblemStep(R.string.desktop_setup_no_subscription_title, R.string.desktop_setup_no_subscription, again, onRetry, onCancel)
         LinkRefusal.LEVEL_BELOW -> ProblemStep(R.string.desktop_setup_level_below_title, R.string.desktop_setup_level_below, R.string.desktop_setup_change_level, onChangeLevel, onCancel)
         LinkRefusal.LIMIT -> ProblemStep(R.string.desktop_setup_limit_title, R.string.desktop_setup_limit, again, onRetry, onCancel)
-        LinkRefusal.ALREADY_LINKED -> ProblemStep(R.string.desktop_setup_refused_title, R.string.linked_devices_refusal_already, again, onRetry, onCancel)
-        LinkRefusal.NOT_MAIN, null -> ProblemStep(R.string.desktop_setup_refused_title, R.string.linked_devices_refusal_not_main, again, onRetry, onCancel)
+        LinkRefusal.ALREADY_LINKED -> UnlinkedStep(R.string.linked_devices_refusal_already, onRetry, onCancel)
+        LinkRefusal.NOT_MAIN, null -> UnlinkedStep(R.string.linked_devices_refusal_not_main, onRetry, onCancel)
     }
 }
+
+@Composable
+private fun UnlinkedStep(text: Int, onRetry: () -> Unit, onCancel: () -> Unit) = ProblemStep(R.string.desktop_setup_refused_title, text, R.string.link_join_try_again, onRetry, onCancel)
 
 @Composable
 private fun ProblemStep(title: Int, text: Int, action: Int, onAction: () -> Unit, onCancel: () -> Unit) {
@@ -209,6 +225,22 @@ private fun ProblemStep(title: Int, text: Int, action: Int, onAction: () -> Unit
         MiddleColumn {
             SetupHeading(stringResource(title), stringResource(text), Modifier.semantics { liveRegion = LiveRegionMode.Polite })
             GlassButton(text = stringResource(action), onClick = onAction, size = ButtonSize.Window, icon = null)
+        }
+    }
+}
+
+@Composable
+private fun StartingOverStep() {
+    SetupFrame(footer = { }) {
+        MiddleColumn {
+            Text(
+                text = stringResource(R.string.link_join_starting_over),
+                style = SetupBody,
+                color = NyxTheme.colors.content,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
+            SetupSpinner(32.dp)
         }
     }
 }

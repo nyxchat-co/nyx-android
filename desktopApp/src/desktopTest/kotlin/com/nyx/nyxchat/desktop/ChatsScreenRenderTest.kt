@@ -52,6 +52,8 @@ import com.nyx.nyxchat.domain.user.usecase.GetUserProfileUseCase
 import com.nyx.nyxchat.ui.NewConversationRoutes
 import com.nyx.nyxchat.ui.chats.ChatMoveBannerViewModel
 import com.nyx.nyxchat.ui.chats.ChatsViewModel
+import com.nyx.nyxchat.ui.chats.HistoryBannerViewModel
+import com.nyx.nyxchat.domain.devices.HistoryState
 import com.nyx.nyxchat.ui.components.GlassScene
 import com.nyx.nyxchat.ui.modal.GlobalModalManager
 import com.nyx.nyxchat.ui.navigation.NavigationHandler
@@ -66,9 +68,11 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import org.mockito.kotlin.any
+import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyBlocking
@@ -83,7 +87,7 @@ class ChatsScreenRenderTest {
         setContent {
             MyApplicationTheme {
                 GlassScene {
-                    TwoPaneShell(list = { ChatListPane(null, viewModel, moveBanner(), onArchive = {}) }, pane = {}, showList = flowOf())
+                    TwoPaneShell(list = { ChatListPane(null, viewModel, moveBanner(), historyBanner(), onArchive = {}) }, pane = {}, showList = flowOf())
                 }
             }
         }
@@ -175,13 +179,15 @@ class ChatsScreenRenderTest {
             MyApplicationTheme {
                 GlassScene {
                     Box(Modifier.onEscape { BackHandlers.dispatch() || true.also { escapesLeft++ } }) {
-                        WindowMenuHost(remember { WindowMenuState() }) { ChatListPane(null, viewModel, moveBanner(), onArchive = {}) }
+                        WindowMenuHost(remember { WindowMenuState() }) { ChatListPane(null, viewModel, moveBanner(), historyBanner(), onArchive = {}) }
                     }
                 }
             }
         }
         waitUntil(timeoutMillis = 10_000) { onAllNodesWithText(until).fetchSemanticsNodes().isNotEmpty() }
     }
+
+    private fun historyBanner() = HistoryBannerViewModel(mock { on { state } doReturn MutableStateFlow<HistoryState?>(null) })
 
     private fun moveBanner() = ChatMoveBannerViewModel(mock<GetRebindProgressUseCase>(), mock<MaxAnonymityMode>())
 

@@ -23,6 +23,7 @@ import com.nyx.nyxchat.data.network.security.CertificatePinningValidator
 import com.nyx.nyxchat.data.security.SecurityManager
 import com.nyx.nyxchat.data.storage.AppWorkerFactory
 import com.nyx.nyxchat.data.websocket.WebSocketLivenessMonitor
+import com.nyx.nyxchat.domain.devices.OwedHistory
 import com.nyx.nyxchat.domain.message.schedule.ScheduledSendCoordinator
 import com.nyx.nyxchat.domain.reminder.ReminderCoordinator
 import com.nyx.nyxchat.domain.security.PresenceCheck
@@ -78,6 +79,9 @@ abstract class NyxApplicationBase :
 
     @Inject
     lateinit var scheduledSendCoordinator: dagger.Lazy<ScheduledSendCoordinator>
+
+    @Inject
+    lateinit var owedHistory: dagger.Lazy<OwedHistory>
 
     @Inject
     lateinit var reminderCoordinator: dagger.Lazy<ReminderCoordinator>
@@ -196,6 +200,9 @@ abstract class NyxApplicationBase :
 
         // Note reminders: follows the session the same way
         reminderCoordinator.get().start()
+
+        // The history a linked device is still without: follows the session the same way
+        owedHistory.get().start()
 
         // The plaintext a crash, a kill or a dead battery left in tmp/ (a voice note being
         // recorded) goes at every start, before any PIN (docs/protocols/attachments.md, "On the device"). No row, no key.

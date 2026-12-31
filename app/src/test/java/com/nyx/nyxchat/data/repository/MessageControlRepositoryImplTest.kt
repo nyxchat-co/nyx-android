@@ -331,6 +331,18 @@ class MessageControlRepositoryImplTest {
     }
 
     @Test
+    fun `should apply what is parked for messages that were filed and not received`() = runTest {
+        react(reaction("👍", 5))
+        store()
+        assertTrue(reactions().isEmpty())
+
+        repository().applyParked()
+
+        assertEquals(listOf("👍"), reactions().map { it.emoji })
+        assertTrue(database.messageDao().getMessagesWithPendingOps().isEmpty())
+    }
+
+    @Test
     fun `should not apply a parked op to a message in another conversation`() = runTest {
         react(reaction("👍", 5), conversation = DIRECT)
 

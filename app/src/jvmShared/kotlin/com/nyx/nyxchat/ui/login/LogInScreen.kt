@@ -114,6 +114,7 @@ fun LogInScreen(
 
     LaunchedEffect(uiState.loginSuccess) {
         if (uiState.loginSuccess) {
+            if (uiState.joinPending) return@LaunchedEffect navigationHandler.navigateAndClearStack(Destinations.LINK_JOIN)
             navigationHandler.navigateAndClearStack(Destinations.HOME)
             // A transfer or backup that ran through the lock: back onto its screen, over Home
             routeToResume()?.let { route -> navigationHandler.navigate(route) { launchSingleTop = true } }
