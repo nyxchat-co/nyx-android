@@ -14,6 +14,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.IOException
 import java.io.InputStream
+import java.net.ConnectException
 import java.net.InetSocketAddress
 import java.net.NoRouteToHostException
 import java.net.Socket
@@ -145,6 +146,7 @@ class TransferClient(
         val near = networks?.invoke()
         var dialled = 0
         var blocked = 0
+        var refused = 0
         for (endpoint in payload.addrs) {
             if (near != null && near.none { it.holds(endpoint.address) }) continue
             val s = sockets()
@@ -162,10 +164,20 @@ class TransferClient(
                 runCatching { s.close() }
                 if (_state.value.isTerminal) throw TransferException(TransferFailure.Cancelled)
                 if (e is NoRouteToHostException) blocked++
+                if (e.isRefusal()) refused++
             }
         }
-        throw TransferException(if (dialled > 0 && blocked == dialled) TransferFailure.Blocked else TransferFailure.Unreachable)
+        val failure = when (dialled) {
+            0 -> TransferFailure.Unreachable
+            blocked -> TransferFailure.Blocked
+            refused -> TransferFailure.Refused
+            else -> TransferFailure.Unreachable
+        }
+        throw TransferException(failure)
     }
+
+    /** A [ConnectException] on a desktop is a refused connection; Android throws it for a network that cannot be reached too, and names the error. */
+    private fun IOException.isRefusal(): Boolean = this is ConnectException && (ERRNO.find(message.orEmpty())?.value ?: REFUSED) == REFUSED
 
     private fun awaitConfirmation(s: Socket, expectedTag: ByteArray, archiveKey: ByteArray) {
         try {
@@ -256,5 +268,8 @@ class TransferClient(
 
         /** The wait for the first archive byte, while the old phone is still exporting. */
         const val FIRST_BYTE_MILLIS = 120_000
+
+        private const val REFUSED = "ECONNREFUSED"
+        private val ERRNO = Regex("\\bE[A-Z]{3,}\\b")
     }
 }

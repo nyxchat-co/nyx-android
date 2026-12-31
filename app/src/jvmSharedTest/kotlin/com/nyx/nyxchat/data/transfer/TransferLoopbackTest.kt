@@ -19,6 +19,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
 import java.io.DataOutputStream
+import java.net.ConnectException
 import java.net.Inet4Address
 import java.net.InetAddress
 import java.net.InetSocketAddress
@@ -581,12 +582,12 @@ class TransferLoopbackTest {
     }
 
     @Test
-    fun allDeadAddressesAreUnreachable() = runBlocking {
+    fun allDeadAddressesAreRefused() = runBlocking {
         val dead = ServerSocket(0, 1, loopback).use { it.localPort }
         val qr = TransferQrPayload(listOf(TransferEndpoint(loopback, dead)), ByteArray(32) { 1 }, ByteArray(16), ByteArray(16), System.currentTimeMillis() + 60_000).encode()
         val client = client(connectTimeout = 500)
-        assertEquals(TransferFailure.Unreachable, failureOf { runBlocking { client.connect(qr) } })
-        assertEquals(TransferState.Failed(TransferFailure.Unreachable), client.state.value)
+        assertEquals(TransferFailure.Refused, failureOf { runBlocking { client.connect(qr) } })
+        assertEquals(TransferState.Failed(TransferFailure.Refused), client.state.value)
     }
 
     @Test
@@ -716,13 +717,20 @@ class TransferLoopbackTest {
     }
 
     @Test
-    fun aDialTheSystemRefusesOnEveryAddressIsBlockedAndOneThatEndsOtherwiseIsUnreachable() = runBlocking {
-        val refused = { NoRouteToHostException("No route to host") }
+    fun aDialThatEndsTheSameWayOnEveryAddressSaysWhatIsWrongAndAnyOtherIsUnreachable() = runBlocking {
+        val blocked = { NoRouteToHostException("No route to host") }
         val silent = { SocketTimeoutException("Connect timed out") }
+        val refused = { ConnectException("Connection refused") }
+        val refusedOnAndroid = { ConnectException("failed to connect to /192.168.1.2 (port 9) after 3000ms: isConnected failed: ECONNREFUSED (Connection refused)") }
+        val noNetworkOnAndroid = { ConnectException("failed to connect to /192.168.1.2 (port 9) after 3000ms: connect failed: ENETUNREACH (Network is unreachable)") }
         for ((ends, failure) in listOf(
-            listOf(refused, refused) to TransferFailure.Blocked,
+            listOf(blocked, blocked) to TransferFailure.Blocked,
+            listOf(refused, refusedOnAndroid) to TransferFailure.Refused,
+            listOf(blocked, silent) to TransferFailure.Unreachable,
             listOf(refused, silent) to TransferFailure.Unreachable,
+            listOf(refused, blocked) to TransferFailure.Unreachable,
             listOf(silent, silent) to TransferFailure.Unreachable,
+            listOf(noNetworkOnAndroid, noNetworkOnAndroid) to TransferFailure.Unreachable,
         )) {
             val qr = TransferQrPayload(ends.map { TransferEndpoint(loopback, 9) }, ByteArray(32) { 1 }, ByteArray(16), ByteArray(16), System.currentTimeMillis() + 60_000).encode()
             val left = ArrayDeque(ends)
