@@ -50,7 +50,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performScrollToIndex
@@ -284,10 +284,10 @@ internal fun moreShots(component: DesktopComponent) {
 
     if (PHONE) return
     capture(Shot("home", "two-pane", "chat-open", "com.nyx.nyxchat.desktop.DesktopRoot", "The signed-in window as it is used: the chat list on the left, scrolled to the top, and a chat open on the right."), act = {
-        onAllNodes(hasScrollAction())[0].performScrollToIndex(0)
+        onAllNodes(hasScrollToIndexAction())[0].performScrollToIndex(0)
     }) { mode -> ShellStage(component, mode, Destinations.chatRoute(Fake.alexChat)) }
     capture(Shot("home", "two-pane", "settings-open", "com.nyx.nyxchat.desktop.DesktopRoot", "The signed-in window with Settings open on the right."), act = {
-        onAllNodes(hasScrollAction())[0].performScrollToIndex(0)
+        onAllNodes(hasScrollToIndexAction())[0].performScrollToIndex(0)
     }) { mode -> ShellStage(component, mode, com.nyx.nyxchat.desktop.SETTINGS_PANE) }
 }
 

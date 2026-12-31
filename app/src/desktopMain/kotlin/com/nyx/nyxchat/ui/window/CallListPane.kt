@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.items
@@ -169,13 +170,12 @@ private fun Header(showMore: Boolean, onClearLog: () -> Unit) {
     val menu = LocalWindowMenu.current
     var bounds by remember { mutableStateOf(Rect.Zero) }
     val more = stringResource(R.string.chat_more_options)
-    Row(Modifier.fillMaxWidth().padding(start = 18.dp, top = 10.dp, end = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(start = 18.dp, top = 10.dp, end = 10.dp).heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(
             text = stringResource(R.string.calls_title),
             fontFamily = BricolageGrotesque,
             fontWeight = FontWeight.Normal,
             fontSize = 26.sp,
-            lineHeight = 44.sp,
             letterSpacing = tracked((-1.3).sp),
             color = NyxTheme.colors.content,
             modifier = Modifier.weight(1f).semantics { heading() },
