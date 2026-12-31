@@ -1,5 +1,7 @@
 package com.nyx.nyxchat.data.whistle
 
+import com.nyx.nyxchat.data.local.database.entity.GroupInviteEntity
+import com.nyx.nyxchat.data.local.database.entity.GroupLeaveOutboxEntity
 import androidx.room.Room
 import com.nyx.nyxchat.data.local.database.TestAppDatabase
 import com.nyx.nyxchat.data.local.database.entity.ConversationEntity
@@ -86,5 +88,36 @@ class MailboxOwingTest {
         assertEquals(true, database.mailboxDao().owesTell("quiet"))
         database.mailboxDao().clearOwedTell("quiet")
         assertEquals(false, database.mailboxDao().owesTell("quiet"))
+    }
+
+    @Test
+    fun `a row still queued after a few minutes owes a dial even when the link authenticated since`() = runTest {
+        val now = 10_000_000L
+        val authed = now - 1_000
+        val minute = 60_000L
+        for (name in listOf("old", "young", "delayed", "waiting")) {
+            database.conversationDao().insertConversation(ConversationEntity(id = name, displayName = null, participants = "[]", timestamp = 0, type = ConversationType.DIRECT.name, status = ConversationStatus.ACTIVE.name))
+            database.mailboxDao().insert(MailboxEntity(did = "did:mb:$name", conversation = name, wakeKey = name, state = "ACTIVE", lastAuthAt = authed))
+        }
+        sql("INSERT INTO chat_delete_outbox (our_did, peer_did, queued_at) VALUES ('did:mb:old', 'did:peer:p', ${now - 6 * minute})")
+        sql("INSERT INTO chat_delete_outbox (our_did, peer_did, queued_at) VALUES ('did:mb:young', 'did:peer:p', ${now - 2 * minute})")
+        // A leave that is put off counts from the time it is due
+        database.groupLeaveOutboxDao().enqueue(listOf(GroupLeaveOutboxEntity(groupId = "g", recipientDid = "did:peer:p", ourGroupDid = "did:mb:delayed", queuedAt = now - 30 * minute, notBefore = now - 500)))
+        database.groupLeaveOutboxDao().enqueue(listOf(GroupLeaveOutboxEntity(groupId = "h", recipientDid = "did:peer:p", ourGroupDid = "did:mb:waiting", queuedAt = now - 30 * minute, notBefore = now + minute)))
+
+        assertEquals(setOf("did:mb:old", "did:mb:delayed"), database.mailboxDao().owing(now).toSet())
+    }
+
+    @Test
+    fun `an invite waiting for its turn owes a dial of its contact's mailbox`() = runTest {
+        for (name in listOf("invited", "other")) {
+            database.conversationDao().insertConversation(
+                ConversationEntity(id = name, displayName = null, participants = """[{"userId":"did:mb:$name"},{"userId":"did:peer:2.$name\u003d"}]""", timestamp = 0, type = ConversationType.DIRECT.name, status = ConversationStatus.ACTIVE.name),
+            )
+            database.mailboxDao().insert(MailboxEntity(did = "did:mb:$name", conversation = name, wakeKey = name, state = "ACTIVE", lastAuthAt = AUTH))
+        }
+        database.groupInviteDao().insertGroupInvite(GroupInviteEntity("i1", "g", "did:peer:2.invited=", "did:peer:2.group", "n1", "Bob", 2_000L, "QUEUED"))
+
+        assertEquals(listOf("did:mb:invited"), database.mailboxDao().owing(NOW))
     }
 }

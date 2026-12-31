@@ -104,6 +104,16 @@ class MailboxLinksTest {
         override suspend fun all(): List<MailboxEntity> = rows.values.toList()
         override fun observeWake(): Flow<List<MailboxWakeRow>> = flowOf(emptyList())
         override suspend fun rebinding(): List<MailboxEntity> = rows.values.filter { it.replaces != null || it.movesTo != null }
+        override suspend fun confirmedAtOf(did: String): Long? = null
+
+        override suspend fun setMovingBack(did: String, movesTo: String): Int = 0
+
+        override suspend fun setRebindConfirmed(did: String, at: Long, closeAt: Long) = Unit
+
+        override suspend fun forgetUnfinishedUploads(did: String) = Unit
+
+        override suspend fun leaveBlobsToExpire(did: String, before: Long) = Unit
+
         override suspend fun startMoveBack(did: String, movesTo: String): Int {
             val row = rows[did]?.takeIf { it.replaces == null && it.movesTo == null && it.state == "ACTIVE" } ?: return 0
             rows[did] = row.copy(movesTo = movesTo, rebindSentAt = 0L, confirmedAt = 0L, oldCloseAt = 0L)

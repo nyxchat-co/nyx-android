@@ -1,5 +1,7 @@
 package com.nyx.nyxchat.data.repository
 
+import com.nyx.nyxchat.data.local.database.entity.MailboxEntity
+import com.nyx.nyxchat.domain.repository.ConversationLeftovers
 import androidx.room.Room
 import com.nyx.nyxchat.data.attachments.transfer.InlineTransactionRunner
 import com.nyx.nyxchat.data.attachments.transfer.OutgoingAttachments
@@ -142,6 +144,8 @@ class MessageDeletionRepositoryImplTest {
         ),
     )
 
+    private val deletedMailboxBlobs = mutableListOf<Pair<String, List<String>>>()
+
     private fun repository(devices: PeerDevices = PeerDevices.None, mailboxChats: Set<String> = emptySet()) = MessageDeletionRepositoryImpl(
         database.messageDao(),
         database.attachmentDao(),
@@ -156,8 +160,9 @@ class MessageDeletionRepositoryImplTest {
         removePacked = { removedPacked += it },
         deleteBlobs = { blobDelete(it) },
         deleteWhistleBlobs = { conversationId, blobIds -> deletedWhistleBlobs += conversationId to blobIds },
+        deleteMailboxBlobs = { did, blobIds -> deletedMailboxBlobs += did to blobIds },
         clearNotifications = { clearedKinds += it },
-        isMailboxChat = { it in mailboxChats },
+        mailboxDidOf = { if (it in mailboxChats) "did:mb:$it" else null },
         devices = devices,
     )
 
@@ -940,5 +945,50 @@ class MessageDeletionRepositoryImplTest {
         whistleItem("m1")
 
         assertEquals(DeleteForMeResult(removed = 1, kept = 0), repo.deleteForMe(DIRECT, listOf("m1")))
+    }
+
+    @Test
+    fun `the blobs of a mailbox chat that is gone go by its mailbox, and a chat nobody can name deletes none`() = runTest {
+        store("m1")
+        whistleItem("m1")
+        val repo = repository(mailboxChats = setOf(DIRECT))
+
+        val leftovers = repo.leftoversOf(DIRECT)
+        database.openHelper.writableDatabase.execSQL("DELETE FROM conversations WHERE id = '$DIRECT'")
+        repository().clearLeftovers(DIRECT, leftovers)
+        repository().clearLeftovers(DIRECT, ConversationLeftovers(listOf("blob-unknown"), hadUnread = false))
+
+        assertEquals(emptyList<Any>(), deletedBlobs.toList())
+        assertEquals(listOf("did:mb:$DIRECT" to listOf("blob-m1")), deletedMailboxBlobs)
+    }
+
+    @Test
+    fun `a blob uploaded before the chat moved is left to expire`() = runTest {
+        store("m1", timestamp = NOW - 1_000)
+        whistleItem("m1")
+        store("m2", timestamp = NOW + 1_000)
+        whistleItem("m2")
+        database.mailboxDao().insert(MailboxEntity(did = "did:mb:one", conversation = DIRECT, wakeKey = "k", state = "ACTIVE"))
+
+        database.mailboxDao().markRebindConfirmed("did:mb:one", NOW, 0L)
+
+        assertEquals(listOf("blob-m2"), repo.leftoversOf(DIRECT).blobIds)
+    }
+
+    @Test
+    fun `an upload the former account began is begun again, and a move back leaves what was there before the mailbox`() = runTest {
+        store("m1", timestamp = NOW - 1_000)
+        whistleItem("m1")
+        store("m2", timestamp = NOW + 1_000)
+        whistleItem("m2")
+        database.openHelper.writableDatabase.execSQL("UPDATE attachments SET uploaded_at = NULL, upload_url = 'http://old/1', transfer_state = 'UPLOADING', transferred_bytes = 5 WHERE message_id = 'm2'")
+        database.mailboxDao().insert(MailboxEntity(did = "did:mb:one", conversation = DIRECT, wakeKey = "k", state = "ACTIVE", confirmedAt = NOW))
+
+        database.mailboxDao().startMoveBack("did:mb:one", "did:peer:main")
+
+        assertEquals(listOf("blob-m2"), repo.leftoversOf(DIRECT).blobIds)
+        database.mailboxDao().markRebindConfirmed("did:mb:one", NOW + 2_000, 0L)
+        val item = database.attachmentDao().getAttachmentsForMessage("m2").single()
+        assertEquals(listOf(null, null, "ENCRYPTED", "0"), listOf(item.blobId, item.uploadUrl, item.transferState, item.transferredBytes.toString()))
     }
 }

@@ -1,5 +1,6 @@
 package com.nyx.nyxchat.data.repository
 
+import com.nyx.nyxchat.domain.repository.BlobsOf
 import com.nyx.nyxchat.data.attachments.AttachmentFileStore
 import com.nyx.nyxchat.data.attachments.DecryptedMedia
 import com.nyx.nyxchat.data.attachments.control.BlobGrants
@@ -84,8 +85,9 @@ class MessageDeletionRepositoryImpl internal constructor(
     private val deleteBlobs: suspend (List<String>) -> Unit,
     private val deleteWhistleBlobs: suspend (conversationId: String, blobIds: List<String>) -> Unit = { _, _ -> },
     private val clearNotifications: (Set<NotificationKind>) -> Unit = {},
-    private val isMailboxChat: suspend (conversationId: String) -> Boolean = { false },
+    private val mailboxDidOf: suspend (conversationId: String) -> String? = { null },
     private val devices: PeerDevices = PeerDevices.None,
+    private val deleteMailboxBlobs: suspend (did: String, blobIds: List<String>) -> Unit = { _, _ -> },
 ) : MessageDeletionRepository {
 
     @Inject
@@ -124,8 +126,11 @@ class MessageDeletionRepositoryImpl internal constructor(
             whistleLanes.get().laneOf(conversationId)?.let { lane -> blobIds.forEach { lane.grants.delete(it) } }
         },
         clearNotifications = { notificationsClearer.get().clearIncoming(it) },
-        isMailboxChat = { mailboxChats.get().isMailboxChat(it) },
+        mailboxDidOf = { mailboxChats.get().mailboxDidOf(it) },
         devices = devices,
+        deleteMailboxBlobs = { did, blobIds ->
+            whistleLanes.get().laneOfMailbox(did)?.let { lane -> blobIds.forEach { lane.grants.delete(it) } }
+        },
     )
 
     override suspend fun applyDelete(conversationId: String, authorDid: String, wireIds: List<String>): RemoteDeleteResult = withContext(NonCancellable) {
@@ -252,14 +257,28 @@ class MessageDeletionRepositoryImpl internal constructor(
         return applyDelete(conversationId, authorDid, wireIds)
     }
 
+    override suspend fun hasQueuedControls(conversationId: String): Boolean = outboxDao.countFor(conversationId) > 0
+
     override suspend fun leftoversOf(conversationId: String): ConversationLeftovers {
-        val unread = conversationDao.getConversationById(conversationId)?.unreadCount ?: 0
-        return ConversationLeftovers(blobIds = messageDao.getOwnBlobIds(conversationId).distinct(), hadUnread = unread > 0)
+        val row = conversationDao.getConversationById(conversationId)
+        // Read while the row stands: once it is gone, nothing says which account uploaded the blobs
+        val lane = when {
+            row == null -> BlobsOf.Unknown
+            row.type == ConversationType.WHISTLE.name -> BlobsOf.WhistleThread
+            else -> mailboxDidOf(conversationId)?.let { BlobsOf.Mailbox(it) } ?: BlobsOf.MainAccount
+        }
+        return ConversationLeftovers(blobIds = messageDao.getOwnBlobIds(conversationId).distinct(), hadUnread = (row?.unreadCount ?: 0) > 0, lane = lane)
     }
 
     override suspend fun clearLeftovers(conversationId: String, leftovers: ConversationLeftovers, withdrawNotifications: Boolean) = withContext(NonCancellable) {
         val gone = Gone()
-        if (hasOwnBlobLane(conversationId)) gone.whistleBlobIds[conversationId] = leftovers.blobIds.toMutableList() else gone.blobIds += leftovers.blobIds
+        when (val lane = leftovers.lane) {
+            BlobsOf.MainAccount -> gone.blobIds += leftovers.blobIds
+            BlobsOf.WhistleThread -> gone.whistleBlobIds[conversationId] = leftovers.blobIds.toMutableList()
+            is BlobsOf.Mailbox -> if (leftovers.blobIds.isNotEmpty()) gone.mailboxBlobIds[lane.did] = leftovers.blobIds
+            // A blob nobody can say the account of is left to expire: asked of the wrong one, it would tie the two
+            BlobsOf.Unknown -> Unit
+        }
         if (withdrawNotifications && leftovers.hadUnread) gone.unreadIn += conversationId
         // Nothing of the conversation's rows is left to delete: the notifications and the blobs only
         withdrawNotifications(gone)
@@ -276,6 +295,7 @@ class MessageDeletionRepositoryImpl internal constructor(
 
         /** The blobs of whistle threads, by thread: they are deleted by the whistle's own lane. */
         val whistleBlobIds = LinkedHashMap<String, MutableList<String>>()
+        val mailboxBlobIds = HashMap<String, List<String>>()
         val packed = ArrayList<String>()
 
         /** The removed rows whose queued copies go before the commit, read once for them all. */
@@ -296,10 +316,11 @@ class MessageDeletionRepositoryImpl internal constructor(
      */
     private suspend fun erase(row: MessageEntity, now: Long, gone: Gone): Boolean {
         val items = attachmentDao.getAttachmentsForMessage(row.id)
+        // Read while the rows stand: the items go with their message
+        val blobIds = if (isOurs(row) && items.isNotEmpty()) attachmentDao.getDeletableBlobIds(row.id) else emptyList()
         if (messageDao.deleteMessageById(row.id) == 0) return false
         if (items.isNotEmpty()) gone.hadItems = true
         gone.files += items.flatMap(TransferStore::filesOf)
-        val blobIds = items.mapNotNull { it.blobId }.takeIf { isOurs(row) }.orEmpty()
         if (blobIds.isNotEmpty()) {
             if (hasOwnBlobLane(row.conversationId)) gone.whistleBlobIds.getOrPut(row.conversationId) { ArrayList() } += blobIds else gone.blobIds += blobIds
         }
@@ -337,12 +358,13 @@ class MessageDeletionRepositoryImpl internal constructor(
     }
 
     private suspend fun deleteBlobsOf(gone: Gone) {
-        if (gone.blobIds.isEmpty() && gone.whistleBlobIds.isEmpty()) return
+        if (gone.blobIds.isEmpty() && gone.whistleBlobIds.isEmpty() && gone.mailboxBlobIds.isEmpty()) return
         try {
             // A blob left behind expires with the mediator's retention
             withTimeoutOrNull(BLOB_DELETE_TIMEOUT_MS) {
                 if (gone.blobIds.isNotEmpty()) deleteBlobs(gone.blobIds)
                 gone.whistleBlobIds.forEach { (conversationId, blobIds) -> deleteWhistleBlobs(conversationId, blobIds) }
+                gone.mailboxBlobIds.forEach { (did, blobIds) -> deleteMailboxBlobs(did, blobIds) }
             }
         } catch (e: Exception) {
             Logger.w(TAG, "Blobs of a deleted message were not deleted: ${e.javaClass.simpleName}")
@@ -370,7 +392,7 @@ class MessageDeletionRepositoryImpl internal constructor(
     }
 
     /** Whether the blobs of [conversationId] go by their own lane: a whistle thread's and a mailbox chat's, never the main account's. */
-    private suspend fun hasOwnBlobLane(conversationId: String): Boolean = isWhistleThread(conversationId) || isMailboxChat(conversationId)
+    private suspend fun hasOwnBlobLane(conversationId: String): Boolean = isWhistleThread(conversationId) || mailboxDidOf.invoke(conversationId) != null
 
     private suspend fun isWhistleThread(conversationId: String): Boolean = conversationDao.getConversationById(conversationId)?.type == ConversationType.WHISTLE.name
 

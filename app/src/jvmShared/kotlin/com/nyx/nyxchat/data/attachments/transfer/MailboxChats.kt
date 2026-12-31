@@ -14,13 +14,16 @@ import javax.inject.Singleton
  * ([TransferLane.WHISTLE], [WhistleBlobLanes]): on the mailbox's own link and isolation key, never on the main account's.
  */
 fun interface MailboxChats {
-    /** Whether the own DID of [conversationId], a direct chat or a group, is a mailbox DID. */
-    suspend fun isMailboxChat(conversationId: String): Boolean
+    /** The mailbox DID that is our own in [conversationId], a direct chat or a group, or null for a chat that is not on a mailbox. */
+    suspend fun mailboxDidOf(conversationId: String): String?
+
+    /** Whether the own DID of [conversationId] is a mailbox DID. */
+    suspend fun isMailboxChat(conversationId: String): Boolean = mailboxDidOf(conversationId) != null
 }
 
 /** No mailboxes: the transfer layer of a test that has none. */
 internal object NoMailboxChats : MailboxChats {
-    override suspend fun isMailboxChat(conversationId: String): Boolean = false
+    override suspend fun mailboxDidOf(conversationId: String): String? = null
 }
 
 @Singleton
@@ -28,10 +31,7 @@ class RoomMailboxChats @Inject constructor(
     private val conversations: ConversationDao,
     private val mailboxDids: MailboxDids,
 ) : MailboxChats {
-    override suspend fun isMailboxChat(conversationId: String): Boolean = mailboxDidOf(conversationId) != null
-
-    /** The mailbox DID that is our own in [conversationId], or null for a chat that is not on a mailbox. */
-    suspend fun mailboxDidOf(conversationId: String): String? {
+    override suspend fun mailboxDidOf(conversationId: String): String? {
         val entity = conversations.getConversationById(conversationId) ?: return null
         if (entity.type != ConversationType.DIRECT.name && entity.type != ConversationType.GROUP.name) return null
         return ConversationMapper.currentUserIds(entity.participants).firstOrNull { it.isNotBlank() && mailboxDids.isMailbox(it) }

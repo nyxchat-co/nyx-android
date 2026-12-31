@@ -1580,6 +1580,19 @@ class TransferManagerTest {
         assertFalse(pending.exists())
     }
 
+    @Test
+    fun `should not ask for a blob the chat's former account uploaded when a message is cancelled`() = runTest {
+        message()
+        ciphertextFile(File(noBackupDir, "attachments"), "a.nyxb", 100)
+        database.attachmentDao().insertAttachments(
+            listOf(testItem("uploaded", MESSAGE_ID, TransferState.UPLOADED, localFile = "a.nyxb", blobId = TEST_BLOB_ID, uploadedAt = NOW).copy(peerDeleteState = "DONE")),
+        )
+
+        assertTrue(manager().cancel(MESSAGE_ID))
+
+        assertEquals(emptyList<String>(), grants.deleted)
+    }
+
     private suspend fun whistleMessageWithUploadedBlob() {
         database.conversationDao().insertConversation(testConversation(id = "whistle-1", type = ConversationType.WHISTLE))
         database.messageDao().insertMessage(testMessage(MESSAGE_ID, conversationId = "whistle-1"))

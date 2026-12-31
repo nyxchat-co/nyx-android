@@ -323,7 +323,7 @@ class TransferStoreTest {
         database.conversationDao().insertConversation(testConversation(id = "mailbox-chat"))
         database.messageDao().insertMessage(testMessage("mailbox-message", conversationId = "mailbox-chat"))
         database.attachmentDao().insertAttachments(listOf(encrypted("mailbox-item", "mailbox-message").copy(conversationId = "mailbox-chat")))
-        val store = TransferStore(database.attachmentDao(), database.messageDao(), database.transactionRunner(), mailboxChats = { it == "mailbox-chat" })
+        val store = TransferStore(database.attachmentDao(), database.messageDao(), database.transactionRunner(), mailboxChats = { id -> "did:mb:box".takeIf { id == "mailbox-chat" } })
 
         // Then
         assertEquals(listOf(MESSAGE_ID), store.queue(TransferLane.MAIN))
