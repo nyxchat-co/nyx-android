@@ -1,7 +1,10 @@
 package com.nyx.nyxchat.ui.window
 
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ComposeUiTest
@@ -17,6 +20,7 @@ import com.nyx.nyxchat.R
 import com.nyx.nyxchat.domain.model.Conversation
 import com.nyx.nyxchat.domain.model.ConversationStatus
 import com.nyx.nyxchat.domain.model.ConversationType
+import com.nyx.nyxchat.domain.model.ThemeMode
 import com.nyx.nyxchat.ui.chat.components.ForwardPickerContent
 import com.nyx.nyxchat.ui.chat.selection.ForwardPickerState
 import com.nyx.nyxchat.ui.components.BottomSheetModal
@@ -24,6 +28,7 @@ import com.nyx.nyxchat.ui.groupmembers.GroupMembersContent
 import com.nyx.nyxchat.ui.groupmembers.GroupMembersUiState
 import com.nyx.nyxchat.ui.groupmembers.MemberCandidate
 import com.nyx.nyxchat.ui.theme.MyApplicationTheme
+import com.nyx.nyxchat.ui.theme.NyxTheme
 import com.nyx.nyxchat.ui.update.UpdateRequiredSheet
 import com.nyx.nyxchat.ui.whistles.components.WhistleBanner
 import com.nyx.nyxchat.ui.whistles.components.WhistleBannerAction
@@ -42,6 +47,26 @@ class WindowStatesTest {
         setContent { MyApplicationTheme { WindowModals { content() } } }
         waitForIdle()
         body()
+    }
+
+    @Test
+    fun `a text that names no colour takes the theme's, dark or light`() = runComposeUiTest {
+        val mode = mutableStateOf(ThemeMode.DARK)
+        var text = Color.Unspecified
+        var content = Color.Unspecified
+        setContent {
+            MyApplicationTheme(mode.value) {
+                WindowModals {
+                    text = LocalContentColor.current
+                    content = NyxTheme.colors.content
+                }
+            }
+        }
+        for (theme in listOf(ThemeMode.DARK, ThemeMode.LIGHT)) {
+            mode.value = theme
+            waitForIdle()
+            assertEquals(content, text)
+        }
     }
 
     @Test

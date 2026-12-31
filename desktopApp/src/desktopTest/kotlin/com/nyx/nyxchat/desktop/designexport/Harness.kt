@@ -266,12 +266,12 @@ internal fun Stage(component: DesktopComponent, mode: ThemeMode, language: Local
         LocalAttachmentDragSource provides component.attachmentDrag,
     ) {
         MyApplicationTheme(themeMode = mode) {
-            val scene = @Composable {
-                GlassScene {
-                    androidx.compose.material3.Surface(Modifier.fillMaxSize(), color = NyxTheme.colors.background) { content() }
-                }
+            if (PHONE) {
+                GlassScene { androidx.compose.material3.Surface(Modifier.fillMaxSize(), color = NyxTheme.colors.background) { content() } }
+            } else {
+                // No Surface, as the window has none
+                WindowModals { GlassScene { Box(Modifier.fillMaxSize().background(NyxTheme.colors.background)) { content() } } }
             }
-            if (PHONE) scene() else WindowModals { scene() }
         }
     }
 }

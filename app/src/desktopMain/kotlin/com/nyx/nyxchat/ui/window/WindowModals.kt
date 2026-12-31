@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.key
@@ -47,6 +48,8 @@ fun AboveModals(content: @Composable () -> Unit) {
 @Composable
 fun WindowModals(content: @Composable BoxScope.() -> Unit) {
     CompositionLocalProvider(
+        // No Surface stands under the window to set it, and a text that names no colour would be black
+        LocalContentColor provides NyxTheme.colors.content,
         LocalModalLook provides WindowModalLook,
         // Here with the PIN panel, so every window that asks for a PIN types it in private
         LocalSecureInput provides remember { systemSecureInput() },
