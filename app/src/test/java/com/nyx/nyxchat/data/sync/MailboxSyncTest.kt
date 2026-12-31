@@ -1,5 +1,11 @@
 package com.nyx.nyxchat.data.sync
 
+import com.nyx.nyxchat.domain.sync.SyncWire
+import org.mockito.kotlin.mock
+import com.nyx.nyxchat.domain.sync.SentSync
+import com.nyx.nyxchat.domain.whistle.usecase.FlushMailboxOutboxUseCase
+import com.nyx.nyxchat.domain.control.usecase.FlushControlOutboxUseCase
+import com.nyx.nyxchat.domain.control.handler.IncomingSyncHandler
 import com.nyx.nyxchat.domain.whistle.MailboxReach
 import kotlinx.coroutines.withContext
 import androidx.room.Room
@@ -237,6 +243,53 @@ class MailboxSyncTest {
         outbox(twoChats).queueByPerson(LinkItems.bare(LinkItems.ACCOUNT_DELETE))
 
         assertEquals(listOf("did:mb:link" to true, "did:mb:link2" to true), wire.sent.map { it.from to it.dial })
+    }
+
+    private val arrived = """{"type":"${SyncWire.TYPE}","from":"$PEER_LINK","to":["did:mb:link"],"body":{"items":[]}}"""
+
+    private fun handler(outbox: SyncOutbox) = IncomingSyncHandler({ _, _, _ -> }, sync = dagger.Lazy<SentSync> { outbox })
+
+    /** A link pair that is a mailbox, with an item of no chat and one of a chat waiting. */
+    private suspend fun linkPairOwing(): SyncOutbox {
+        pairWith(otherIsMain = false, ourLink = "did:mb:link")
+        val outbox = outbox(twoChats)
+        outbox.queueQuietFor("d1", listOf(LinkItems.bare(LinkItems.UNLINK), SyncItem.Read("c1", 5L)))
+        return outbox
+    }
+
+    @Test
+    fun `what a link pair that is a mailbox owes leaves on it behind a frame that arrived on it`() = runTest {
+        val handler = handler(linkPairOwing())
+
+        handler.handleMessage(arrived)
+        assertTrue("a frame that did not come on a mailbox says nothing about one", wire.sent.isEmpty())
+        withContext(MailboxReach("did:mb:link")) { handler.handleMessage(arrived) }
+
+        assertEquals(listOf(Triple("did:mb:link", listOf(LinkItems.UNLINK), false)), wire.sent.map { Triple(it.from, it.items.map { item -> item.t }, it.dial) })
+        assertEquals(listOf("read c1"), owedTypes())
+    }
+
+    @Test
+    fun `what a link pair owes leaves as its link comes up, and no chat's item does`() = runTest {
+        val outbox = linkPairOwing()
+        val controls = FlushControlOutboxUseCase(mock(), dagger.Lazy<SentSync> { outbox })
+
+        FlushMailboxOutboxUseCase(mock(), mock(), controls).flush("did:mb:link", now)
+
+        assertEquals(listOf(listOf(LinkItems.UNLINK)), wire.sent.map { it.items.map { item -> item.t } })
+        assertEquals(listOf("read c1"), owedTypes())
+    }
+
+    @Test
+    fun `behind a note to self the rest of what the link pair owes leaves on it`() = runTest {
+        val outbox = linkPairOwing()
+        store.notes += "note"
+
+        outbox.sent("note", ENVELOPE, 1L)
+
+        assertEquals(setOf(LinkItems.UNLINK, "sent"), wire.sent.flatMap { it.items }.map { it.t }.toSet())
+        assertEquals(setOf("did:mb:link"), wire.sent.map { it.from }.toSet())
+        assertEquals(listOf("read c1"), owedTypes())
     }
 
     @Test

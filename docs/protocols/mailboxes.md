@@ -53,9 +53,9 @@ Chats moving to mailboxes are sent again one mailbox at a time, minutes apart, a
 linked devices of a contact hear of a move in such a turn too, so chats that are answered together are not written together.
 
 Items that belong to no chat (settings, contacts, device lists, tokens) go on the link pair. A link pair that is a mailbox
-is written when its own link authenticates, or by a linking action the person started (linking, unlinking, signing out,
-deleting the account, a request to the main device and its answer). A removed device is told to leave when its own pair
-authenticates.
+is written when its own link authenticates, behind a frame that arrived on it or a note to self sent on it, or by a
+linking action the person started (linking, unlinking, signing out, deleting the account, a request to the main device and
+its answer). A removed device is told to leave when its own pair authenticates.
 
 ### The price
 
@@ -76,9 +76,10 @@ if the app is closed or locked during it, the chats not yet reached are not sent
 ## What an act that could not go does
 
 A mailbox that holds something the person did since its last authentication is due at once: a deleted chat, a leave, a
-removal, an invite or its answer, a roster, a delete, edit, reaction, pin, timer or verification frame, a message still not
-sent, or the `chat-delete` owed to another device. The sweep takes those first, at random, still one mailbox at a time and 30
-to 90 s apart. One that did not come up is not put first again for 10 minutes. Nothing else dials for them.
+removal, an invite or its answer, a roster, a delete, edit, reaction, pin, timer or verification frame, a message still
+not sent, or the `chat-delete` owed to another device. The sweep takes those first, at random, still one mailbox at a time
+and 30 to 90 s apart. One that did not come up is not put first again for 10 minutes. Nothing else dials for them. A link
+pair is never put first for what it holds: it keeps its ordinary turn, since a report of a new mailbox waits there.
 
 ## Copies queued for other devices
 

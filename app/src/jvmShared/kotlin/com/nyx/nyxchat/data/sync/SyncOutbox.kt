@@ -306,6 +306,11 @@ class SyncOutbox internal constructor(
 
     override suspend fun fromMailbox(did: String, queuedBy: Long) = guarded { pass(Trigger.LinkUp(did, queuedBy)) }
 
+    override suspend fun linkPairHeard() {
+        val from = MailboxReach.current()?.mailbox ?: return
+        guarded { pass(Trigger.Caused(from)) }
+    }
+
     /** Sends every owed item that no held mailbox carries. Called behind a user frame and when the connection comes up. */
     override suspend fun flush() = guarded {
         if (dao.ownDevices().isEmpty()) return@guarded
@@ -362,7 +367,7 @@ class SyncOutbox internal constructor(
             override fun takes(conversation: String?) = false
         }
 
-        /** What the person's linking would send, when a frame of the mailbox [did] caused it: that link pair alone, and nothing is dialled. */
+        /** A frame of the mailbox [did] caused it, or arrived on it: that link pair alone, and nothing is dialled. */
         class Caused(val did: String?) : Trigger {
             override fun takes(conversation: String?) = conversation == null
         }
@@ -379,8 +384,12 @@ class SyncOutbox internal constructor(
      */
     private fun heldDial(trigger: Trigger, device: OwnDeviceEntity, conversation: String?, ourDid: String): Boolean? = when (trigger) {
         is Trigger.Owed -> null
-        // A note to self is the person's own message, and no other frame goes to the link pair for it
-        is Trigger.Frame -> (trigger.dial || conversation == Conversation.NOTE_TO_SELF_SYNC_ID).takeIf { trigger.takes(conversation) }
+        // A note to self is the person's own message, and no other frame goes to the link pair for it. The rest of what
+        // the pair owes leaves behind it.
+        is Trigger.Frame -> when {
+            trigger.takes(conversation) -> trigger.dial || conversation == Conversation.NOTE_TO_SELF_SYNC_ID
+            else -> false.takeIf { conversation == null && trigger.conversation == Conversation.NOTE_TO_SELF_SYNC_ID && ourDid == device.linkOurDid }
+        }
         is Trigger.LinkUp -> false.takeIf { ourDid == trigger.did }
         is Trigger.Caused -> false.takeIf { conversation == null && ourDid == trigger.did }
         is Trigger.Person -> true.takeIf { conversation == null && (trigger.deviceId == null || trigger.deviceId == device.id) }

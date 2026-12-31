@@ -34,6 +34,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import org.mockito.kotlin.any
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.eq
@@ -146,6 +147,21 @@ class MailboxSessionWiringTest {
     }
 
     @Test
+    fun `a session that arrives on a mailbox is served with no main connection`() = runTest {
+        var serve: (suspend (Pair<String, String>) -> Unit)? = null
+        whenever(ratchet.serveHeldSessions(any())).doSuspendableAnswer {
+            serve = it.getArgument(0)
+            Unit
+        }
+        wiring()
+        runCurrent()
+
+        serve?.invoke(BOX_A to "did:peer:theirs")
+
+        verify(outbox).sessionArrived(BOX_A, "did:peer:theirs")
+    }
+
+    @Test
     fun `a link pair that authenticates retries the unlinks it owes`() = runTest {
         whenever(registry.conversationOf(BOX_A)).thenReturn(null)
         wiring()
@@ -155,6 +171,8 @@ class MailboxSessionWiringTest {
         runCurrent()
 
         verify(unlinks).run(BOX_A)
+        // Its own items go with its outbox, as a chat's do
+        verify(outbox).flush(eq(BOX_A), any())
     }
 
     @Test

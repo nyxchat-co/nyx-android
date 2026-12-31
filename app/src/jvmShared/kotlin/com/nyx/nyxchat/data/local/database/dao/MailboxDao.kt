@@ -119,7 +119,8 @@ interface MailboxDao {
     /**
      * The mailboxes that hold something the person did, or a message of theirs not sent, newer than their last authentication:
      * a deleted chat, a leave, a removal, an invite or its answer, a control frame of their chat that goes alone. One dated
-     * after [now] does not count, since a clock set back would keep it new for good.
+     * after [now] does not count, since a clock set back would keep it new for good. A link pair never owes for its items of
+     * no chat: a report of a mailbox just made waits there, and a dial for it would tie that mailbox to the account.
      */
     @Query(
         "SELECT m.did FROM mailboxes m WHERE " +

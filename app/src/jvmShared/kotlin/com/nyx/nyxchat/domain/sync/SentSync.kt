@@ -16,6 +16,9 @@ interface SentSync {
     /** A user frame that is not a send went out (a receipt, a reaction, a control frame): the owed items may leave behind it where that links no chats. */
     suspend fun userFrame()
 
+    /** A frame of a link pair was taken. Where it arrived on a mailbox, what that pair owes leaves on it, and on no other. */
+    suspend fun linkPairHeard() = Unit
+
     /** The link of our mailbox [did] came up: the items that go out from it and were queued by [queuedBy] leave on it, and nothing dials. */
     suspend fun fromMailbox(did: String, queuedBy: Long)
 

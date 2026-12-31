@@ -55,6 +55,15 @@ class MailboxOwingTest {
     )
 
     @Test
+    fun `a queued report leaves a link pair's turn where it was`() = runTest {
+        database.mailboxDao().insert(MailboxEntity(did = "did:mb:link", conversation = null, wakeKey = "link", state = "ACTIVE", lastAuthAt = AUTH))
+        database.deviceDao().putOwnDevice(OwnDeviceEntity("d1", "Phone", "android", main = true, linkOurDid = "did:mb:link", linkPeerDid = "did:peer:theirs"))
+        database.deviceDao().enqueueSync(SyncOutboxEntity(ownDeviceId = "d1", item = """{"t":"device-keys","root":"did:peer:r"}""", queuedAt = 2000L))
+
+        assertEquals(emptyList<String>(), database.mailboxDao().owing(NOW))
+    }
+
+    @Test
     fun `a mailbox owes what the person did since its link last authenticated`() = runTest {
         database.deviceDao().putOwnDevice(OwnDeviceEntity("d1", "Laptop", "desktop", main = false, linkOurDid = "did:peer:ours", linkPeerDid = "did:peer:theirs"))
         for (name in listOf("deleted", "failed", "control", "gone", "older", "future", "received", "profile", "quiet")) mailbox(name)
