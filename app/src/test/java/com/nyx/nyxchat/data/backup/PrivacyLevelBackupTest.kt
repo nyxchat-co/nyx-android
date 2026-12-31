@@ -27,6 +27,8 @@ class PrivacyLevelBackupTest {
             routes.setLevel(target)
             return PrivacyLevelResult.APPLIED
         }
+
+        override suspend fun tellInForce() = Unit
     }
 
     private suspend fun restored(name: String?, held: PrivacyLevel?): Pair<PrivacyLevel, Boolean> {
