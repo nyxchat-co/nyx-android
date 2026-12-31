@@ -67,6 +67,7 @@ import com.nyx.nyxchat.ui.storage.LowSpaceBanner
 import com.nyx.nyxchat.ui.storage.StorageChatScreen
 import com.nyx.nyxchat.ui.storage.StorageChatViewModel
 import com.nyx.nyxchat.ui.storage.StorageScreen
+import com.nyx.nyxchat.ui.toroffer.StandardOfferHost
 import com.nyx.nyxchat.ui.transfer.LinkJoinScreen
 import com.nyx.nyxchat.ui.transfer.RestoreTransferScreen
 import com.nyx.nyxchat.ui.transfer.SendTransferScreen
@@ -405,6 +406,8 @@ fun MainNavigation(
 
                 // Update screens: Play's immediate update, or the blocking sheet where Play offers none
                 if (isPastOnboarding) UpdateRequiredHost()
+                // Past the PIN, so the sheet goes with the lock
+                if (isPastOnboarding) StandardOfferHost()
             }
         }
     }

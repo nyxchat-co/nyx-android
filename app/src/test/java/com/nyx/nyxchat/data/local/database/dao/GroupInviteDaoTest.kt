@@ -58,6 +58,23 @@ class GroupInviteDaoTest {
         database.close()
     }
 
+    @Test
+    fun `the invite of a group from one member is the one that waits, else the newest`() = runTest {
+        suspend fun store(id: String, group: String, inviter: String, at: Long, status: String) = inviteDao.insertIncomingInvite(
+            IncomingGroupInviteEntity(id, group, inviter, BOB_PAIRWISE_DID, "Bob", nonce = id, receivedAt = at, status = status),
+        )
+        store("old-answered", G1, BOB_G1_DID, 1, "ACCEPTED")
+        store("waits", G1, BOB_G1_DID, 2, "PENDING")
+        store("newer-ignored", G1, BOB_G1_DID, 3, "REJECTED")
+        store("of-another-member", G1, DAVID_G1_DID, 4, "PENDING")
+        store("older", G2, BOB_G1_DID, 5, "ACCEPTED")
+        store("newest", G2, BOB_G1_DID, 6, "REJECTED")
+
+        assertEquals("waits", inviteDao.findIncomingInviteFrom(G1, BOB_G1_DID)?.id)
+        assertEquals("newest", inviteDao.findIncomingInviteFrom(G2, BOB_G1_DID)?.id)
+        assertNull(inviteDao.findIncomingInviteFrom(G2, DAVID_G1_DID))
+    }
+
     // recordAccepterGroupDid
 
     @Test

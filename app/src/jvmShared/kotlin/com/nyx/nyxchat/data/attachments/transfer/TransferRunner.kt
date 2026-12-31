@@ -347,7 +347,10 @@ class TransferRunner internal constructor(
         // are prepared ahead of their time and kept, and their upload waits for the send that moves
         // them to `SENDING`
         val queue = if (sending) loggedRead { queueOf(phases, run.conversationId) } else emptyList()
-        for ((messageId, messagePhases) in queue) {
+        // A pass that both prepares and uploads prepares all of it first: a source is read while its grant holds, and
+        // one source in several chats is read once for all of them, however long the first upload takes
+        val preparingFirst = if (TransferPhase.PREPARE in phases && TransferPhase.UPLOAD in phases) queue.map { (messageId, messagePhases) -> messageId to messagePhases - TransferPhase.UPLOAD } else emptyList()
+        for ((messageId, messagePhases) in preparingFirst + queue) {
             if (messageId in run.deferred) continue
             currentCoroutineContext().ensureActive()
             if (!session.checkSessionUsable()) return QueueOutcome.Ended(PassEnd.End(TransferPassResult.NoSession))

@@ -1,7 +1,8 @@
 package com.nyx.nyxchat.ui.groupmembers
 
 import com.nyx.nyxchat.domain.chats.usecase.GetConversationsUseCase
-import com.nyx.nyxchat.domain.devices.maximumMode
+import com.nyx.nyxchat.domain.devices.RootRequests
+import com.nyx.nyxchat.domain.devices.rootAccess
 import com.nyx.nyxchat.domain.model.Conversation
 import com.nyx.nyxchat.domain.model.ConversationStatus
 import com.nyx.nyxchat.domain.model.ConversationType
@@ -17,6 +18,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.whenever
 
 class NewGroupViewModelTest {
 
@@ -28,16 +30,21 @@ class NewGroupViewModelTest {
             )
         }
 
-        val lists = NewGroupViewModel(conversations, maximumMode()).candidates.toList()
+        val lists = NewGroupViewModel(conversations, rootAccess()).candidates.toList()
 
         assertEquals(listOf("did:peer:ana"), lists.first()!!.map { it.pairwiseDid })
         assertNull(lists.last())
     }
 
     @Test
-    fun `offers no invites at Maximum`() {
-        assertTrue(NewGroupViewModel(mock(), maximumMode()).invitesOffered)
-        assertFalse(NewGroupViewModel(mock(), maximumMode { true }).invitesOffered)
+    fun `offers no invites while the main device is at Maximum`() {
+        val requests: RootRequests = mock()
+        val viewModel = NewGroupViewModel(mock(), rootAccess(main = false, requests = requests))
+        assertTrue(viewModel.invitesOffered)
+
+        whenever(requests.refusedHere("invite-group")).thenReturn(true)
+
+        assertFalse(viewModel.invitesOffered)
     }
 
     private fun chat(name: String, type: ConversationType = ConversationType.DIRECT, status: ConversationStatus = ConversationStatus.ACTIVE) = Conversation(

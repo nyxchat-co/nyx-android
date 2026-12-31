@@ -6,6 +6,7 @@ import com.nyx.nyxchat.domain.group.usecase.CreateGroupUseCase
 import com.nyx.nyxchat.domain.group.usecase.SendGroupInviteUseCase
 import com.nyx.nyxchat.domain.invite.repository.InviteRepository
 import com.nyx.nyxchat.domain.invite.usecase.GenerateInviteQrCodeWithRetryUseCase
+import com.nyx.nyxchat.domain.model.IncomingGroupInvite
 import com.nyx.nyxchat.domain.qr.QrCodeRenderer
 import com.nyx.nyxchat.domain.qr.QrMatrix
 import com.nyx.nyxchat.domain.repository.GroupRepository
@@ -23,6 +24,7 @@ import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
@@ -50,7 +52,7 @@ class LinkedRootRoutingTest {
         val args = argumentCaptor<JSONObject>()
         whenever(requests.askOnce(eq("create-group"), args.capture(), any(), any())).thenReturn(RootRequests.Reply.Done(JSONObject().put("group_id", "g1")))
 
-        val result = CreateGroupUseCase(groups, connection, mock(), mock(), linked, maximumMode())("Friends")
+        val result = CreateGroupUseCase(groups, connection, mock(), mock(), linked)("Friends")
 
         assertTrue(result.exceptionOrNull() is GroupFailure.DoneOnMainDevice)
         assertEquals("Friends", args.firstValue.getString("name"))
@@ -58,50 +60,60 @@ class LinkedRootRoutingTest {
     }
 
     @Test
-    fun `a linked device sends the chosen contacts with the group it asks for, and none at Maximum`() = runTest {
+    fun `a linked device sends the chosen contacts with the group it asks for`() = runTest {
         val args = argumentCaptor<JSONObject>()
         whenever(requests.askOnce(eq("create-group"), args.capture(), any(), any())).thenReturn(RootRequests.Reply.Done(JSONObject().put("group_id", "g1")))
-        var atMaximum = false
-        val create = CreateGroupUseCase(groups, connection, mock(), mock(), linked, maximumMode { atMaximum })
+        val create = CreateGroupUseCase(groups, connection, mock(), mock(), linked)
 
         create("Friends", members = listOf("did:peer:ana", "did:peer:ben"))
         create("Friends")
-        atMaximum = true
-        create("Friends", members = listOf("did:peer:ana"))
 
-        assertEquals(
-            listOf("""["did:peer:ana","did:peer:ben"]""", "[]", "[]"),
-            args.allValues.map { it.getJSONArray("members").toString() },
-        )
+        assertEquals(listOf("""["did:peer:ana","did:peer:ben"]""", "[]"), args.allValues.map { it.getJSONArray("members").toString() })
+    }
+
+    @Test
+    fun `an ask refused as main only is told as that, and a code is not asked for again`() = runTest {
+        val refused = RootRequests.Reply.Failed(RootRequests.ERROR_MAIN_ONLY)
+        whenever(requests.askOnce(any(), any(), any(), any())).thenReturn(refused)
+        whenever(requests.ask(any(), any(), any())).thenReturn(refused)
+
+        assertTrue(CreateGroupUseCase(groups, connection, mock(), mock(), linked)("Friends").exceptionOrNull() is GroupFailure.MainDeviceOnly)
+        assertTrue(AcceptGroupInviteUseCase(groups, users, connection, linked)("invite-1").exceptionOrNull() is GroupFailure.MainDeviceOnly)
+        assertEquals(GenerateInviteQrCodeWithRetryUseCase.Result.MainDeviceOnly, GenerateInviteQrCodeWithRetryUseCase(invites, renderer, connection, linked)("Ana"))
+        verify(requests).ask(eq("show-code"), any(), any())
+        verify(groups, never()).createGroup(any())
+        verify(groups, never()).acceptIncomingInvite(any(), any())
+        verifyNoInteractions(invites)
     }
 
     @Test
     fun `a linked device whose clock the main device refuses says the clocks differ`() = runTest {
         whenever(requests.askOnce(any(), any(), any(), any())).thenReturn(RootRequests.Reply.Failed(RootRequests.ERROR_STALE))
 
-        assertTrue(CreateGroupUseCase(groups, connection, mock(), mock(), linked, maximumMode())("Friends").exceptionOrNull() is GroupFailure.DeviceClocksDiffer)
+        assertTrue(CreateGroupUseCase(groups, connection, mock(), mock(), linked)("Friends").exceptionOrNull() is GroupFailure.DeviceClocksDiffer)
     }
 
     @Test
     fun `a linked device whose main device does not answer creates no group`() = runTest {
         whenever(requests.askOnce(any(), any(), any(), any())).thenReturn(RootRequests.Reply.TimedOut)
 
-        val result = CreateGroupUseCase(groups, connection, mock(), mock(), linked, maximumMode())("Friends")
+        val result = CreateGroupUseCase(groups, connection, mock(), mock(), linked)("Friends")
 
         assertTrue(result.exceptionOrNull() is GroupFailure.MainDeviceAway)
         verifyNoInteractions(groups)
     }
 
     @Test
-    fun `a linked device asks the main device to accept a group invite and mints no group DID`() = runTest {
+    fun `a linked device asks the main device to accept a group invite, naming it by group and inviter, and mints no group DID`() = runTest {
         val args = argumentCaptor<JSONObject>()
+        whenever(groups.getIncomingInvite("invite-1")).thenReturn(IncomingGroupInvite("g1", "did:peer:ana-in-g1", "did:peer:ana", "Ana", "nonce", 1, id = "invite-1"))
         whenever(requests.ask(eq("accept-group"), args.capture(), any())).thenReturn(RootRequests.Reply.Done(JSONObject()))
 
         val result = AcceptGroupInviteUseCase(groups, users, connection, linked)("invite-1")
 
         assertTrue(result.exceptionOrNull() is GroupFailure.DoneOnMainDevice)
-        assertEquals("invite-1", args.firstValue.getString("group_id"))
-        verifyNoInteractions(groups)
+        assertEquals(listOf("invite-1", "g1", "did:peer:ana-in-g1"), listOf("group_id", "group", "inviter").map { args.firstValue.optString(it) })
+        verify(groups, never()).acceptIncomingInvite(any(), any())
     }
 
     @Test
@@ -118,7 +130,7 @@ class LinkedRootRoutingTest {
         for ((reply, failure) in answers) {
             whenever(requests.ask(eq("invite-group"), args.capture(), any())).thenReturn(reply)
 
-            assertEquals(failure, SendGroupInviteUseCase(groups, connection, linked, maximumMode())("g1", "did:peer:ana", "Ana").exceptionOrNull()!!::class)
+            assertEquals(failure, SendGroupInviteUseCase(groups, connection, linked)("g1", "did:peer:ana", "Ana").exceptionOrNull()!!::class)
         }
 
         assertEquals("g1", args.firstValue.getString("group_id"))
@@ -128,13 +140,16 @@ class LinkedRootRoutingTest {
     }
 
     @Test
-    fun `at Maximum a linked device refuses a group invite before anything is sent, and the main device sends its own`() = runTest {
-        val refused = SendGroupInviteUseCase(groups, connection, linked, maximumMode { true })("g1", "did:peer:ana", "Ana")
+    fun `a linked device refuses an invite its main device would refuse, before anything is sent, and the main device sends its own`() = runTest {
+        whenever(requests.refusedHere("invite-group")).thenReturn(true)
+
+        val refused = SendGroupInviteUseCase(groups, connection, linked)("g1", "did:peer:ana", "Ana")
 
         assertTrue(refused.exceptionOrNull() is GroupFailure.InviteOnMainDevice)
-        verifyNoInteractions(requests, groups, socket)
+        verify(requests, never()).ask(any(), any(), any())
+        verifyNoInteractions(groups, socket)
 
-        SendGroupInviteUseCase(groups, connection, rootAccess(), maximumMode { true })("g1", "did:peer:ana", "Ana")
+        SendGroupInviteUseCase(groups, connection, rootAccess())("g1", "did:peer:ana", "Ana")
         verify(groups).sendGroupInvite("g1", "did:peer:ana", "Ana")
     }
 
@@ -153,7 +168,7 @@ class LinkedRootRoutingTest {
     fun `a platform that mints no roots asks for a group even when its book calls it main`() = runTest {
         whenever(requests.askOnce(eq("create-group"), any(), any(), any())).thenReturn(RootRequests.Reply.Done(JSONObject().put("group_id", "g1")))
 
-        val result = CreateGroupUseCase(groups, connection, mock(), mock(), desktop, maximumMode())("Friends")
+        val result = CreateGroupUseCase(groups, connection, mock(), mock(), desktop)("Friends")
 
         assertTrue(result.exceptionOrNull() is GroupFailure.DoneOnMainDevice)
         verifyNoInteractions(groups)
@@ -166,7 +181,7 @@ class LinkedRootRoutingTest {
         val result = AcceptGroupInviteUseCase(groups, users, connection, desktop)("invite-1")
 
         assertTrue(result.exceptionOrNull() is GroupFailure.DoneOnMainDevice)
-        verifyNoInteractions(groups)
+        verify(groups, never()).acceptIncomingInvite(any(), any())
     }
 
     @Test

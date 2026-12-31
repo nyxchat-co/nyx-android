@@ -153,8 +153,10 @@ lives in `noBackupFilesDir/tor`. Two routes use it: each whistle account has its
 setting "Use Tor for all chats" moves the main account's socket and blob transfers onto the onion route
 (`MediatorRouteController`). Both share the onion hosts baked into the build (`OnionHosts`) and a
 proof-of-work handshake (`PowSolver`). What the chats say while the main socket is not up over Tor is
-`ObserveMainTorNoticeUseCase`, a count of the waiting (`TorWait`) that stays quiet about a short one. Details in
-[whistles](docs/protocols/whistles.md).
+`ObserveMainTorNoticeUseCase`, a count of the waiting (`TorWait`) that stays quiet about a short one. When it has
+waited for minutes, `ObserveStandardOfferUseCase` offers Standard (a sheet), `SwitchToStandardUseCase` is its one
+tap, and `ObserveStandardReturnUseCase` offers the way back above the chat list; the level moves only by a tap.
+Details in [whistles](docs/protocols/whistles.md).
 
 ## Backup and device transfer
 

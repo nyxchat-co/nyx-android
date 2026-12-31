@@ -41,6 +41,7 @@
     <string name="main_device_outdated">حدّث Nyx على جهازك الرئيسي، ثم حاول مرة أخرى.</string>
     <string name="group_invite_sent_by_main_device">أُرسلت من جهازك الرئيسي</string>
     <string name="group_invite_from_main_device">في مستوى «أقصى»، ادعُ الأشخاص إلى المجموعة من جهازك الرئيسي.</string>
+    <string name="maximum_from_main_device">في مستوى «أقصى»، قم بذلك من جهازك الرئيسي.</string>
     <string name="device_clocks_differ">الوقت على جهازيك مختلف. اضبط الوقت في كليهما على التلقائي، ثم حاول مرة أخرى.</string>
     <string name="qr_scan_error_already_contact">لديك بالفعل محادثة مع جهة الاتصال هذه.</string>
     <string name="linked_devices_history_note">لدى هذا الجهاز جهات اتصالك لكن ليس سجل الرسائل بعد.</string>

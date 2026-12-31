@@ -139,7 +139,9 @@ phone without Play services wakes nothing until UnifiedPush is chosen.
   that was not answered for raises one consent dialog naming it; until the answer no transport is selected.
   Approving stores the package with the SHA-256 of its signing certificate, and a package that later carries
   another certificate counts as unapproved. "Not now" declines it and the level's normal rule applies. Standard
-  with Play services stays on Google and never asks. The endpoint must be `https` with a host, no user info and
+  with Play services stays on Google and never asks, unless it was taken from the offer of Standard
+  ([whistles](whistles.md)): while the way back is stored the rule of Medium holds, so that tap hands nothing to
+  Google. The endpoint must be `https` with a host, no user info and
   port 443 or none, as the mediator requires.
 - Switching registers the new transport first and deletes the old transport's registration only after the new ACK,
   so a switch that never finishes leaves the old way working; Settings says "Not finished yet".

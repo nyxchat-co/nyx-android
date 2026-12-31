@@ -72,4 +72,14 @@
     <string name="privacy_setup_subtitle">いつでも「設定」の「プライバシーレベル」から変更できます。</string>
     <string name="privacy_setup_continue">続ける</string>
 
+    <!-- The offer of Standard after a long wait for Tor, and the way back from it in the chat list -->
+    <string name="tor_offer_title">プライベート接続ができません</string>
+    <string name="tor_offer_body">Nyxは数分間、プライベートな経路で接続できていません。メッセージは待機中で、接続でき次第送信されます。</string>
+    <string name="tor_offer_switch_body">標準に切り替えれば今すぐ送信できます。その場合、当社のサーバーとお使いのネットワークは接続元を確認できるようになります。メッセージはエンドツーエンド暗号化されたままです。</string>
+    <string name="tor_offer_main_device">プライバシーレベルはメインデバイスで設定します。</string>
+    <string name="tor_offer_wait">待つ</string>
+    <string name="tor_offer_switch">標準に切り替える</string>
+    <string name="tor_offer_privacy_settings">プライバシー設定</string>
+    <string name="tor_offer_return_row">現在は標準です。中に戻す</string>
+
 </resources>

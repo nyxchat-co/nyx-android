@@ -1,6 +1,8 @@
 package com.nyx.nyxchat.data.push
 
 import com.nyx.nyxchat.TestNyxChatApplication
+import com.nyx.nyxchat.data.tor.MediatorRouteStore
+import com.nyx.nyxchat.data.tor.routeStore
 import com.nyx.nyxchat.domain.push.model.DistributorConsentRequest
 import com.nyx.nyxchat.domain.push.model.GooglePush
 import com.nyx.nyxchat.domain.tor.model.PrivacyLevel
@@ -84,7 +86,10 @@ class PushRegistrarUnifiedPushTest {
 
     private val wakeHandler by lazy { PushWakeHandler(store, keys, notifier, endpointSignal, noRing()) }
 
-    private fun TestScope.registrar(firebaseConfigured: Boolean = true) = newPushRegistrar(
+    private fun TestScope.registrar(
+        firebaseConfigured: Boolean = true,
+        routes: MediatorRouteStore? = null,
+    ) = newPushRegistrar(
         control = control,
         store = store,
         keys = keys,
@@ -97,10 +102,41 @@ class PushRegistrarUnifiedPushTest {
         today = { DAY },
         gateway = gateway,
         endpointSignal = endpointSignal,
-        level = { level },
+        level = { routes?.level?.value ?: level },
+        wayBackStored = { routes?.returnLevel() != null },
     )
 
     private var level = PrivacyLevel.STANDARD
+
+    @Test
+    fun `should keep the approved distributor through the switch of the offer of Standard and back, and move for a Standard from Settings`() = test {
+        playServices = PlayServicesStatus.READY
+        distributorAnswers()
+        registeredViaUnifiedPush()
+        val routes = routeStore(torForAll = true)
+        val registrar = registrar(routes = routes)
+        suspend fun move(to: PrivacyLevel) {
+            routes.setLevel(to)
+            registrar.selectTransport()
+            advanceUntilIdle()
+        }
+
+        routes.keepingWayBack(PrivacyLevel.TOR) { move(PrivacyLevel.STANDARD) }
+        // A later connection of the same Standard, as after a restart
+        registrar.syncOnConnection()
+        advanceUntilIdle()
+
+        assertEquals(PushTransportKind.UNIFIED_PUSH, store.read().transport)
+        assertEquals("nothing was asked of Google", emptyList<String>(), tokenClient.calls)
+
+        move(PrivacyLevel.TOR)
+        assertEquals(PushTransportKind.UNIFIED_PUSH, store.read().transport)
+        assertEquals(emptyList<String>(), tokenClient.calls)
+
+        // Chosen in Settings, Standard is on Google as before
+        move(PrivacyLevel.STANDARD)
+        assertEquals(PushTransportKind.FCM, store.read().transport)
+    }
 
     private fun test(block: suspend TestScope.() -> Unit) = runTest(dispatcher) { block() }
 

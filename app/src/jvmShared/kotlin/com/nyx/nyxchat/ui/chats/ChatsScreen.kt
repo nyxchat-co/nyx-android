@@ -115,6 +115,8 @@ fun ChatsScreen(
     // Height of the translucent bottom bar this content draws behind, supplied by MainScreen
     bottomContentPadding: Dp = Dimensions.bottomNavHeight,
     onModalStateChanged: ((Boolean) -> Unit)? = null,
+    // The way back from Standard, above the list; a phone only, since a linked device never took the offer
+    returnRow: @Composable () -> Unit = {},
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val moveProgress by moveBanner.progress.collectAsStateWithLifecycle()
@@ -256,6 +258,11 @@ fun ChatsScreen(
                                 onFilterSelected = viewModel::onSearchFilterSelected,
                             )
                         }
+                    }
+
+                    // The way back from Standard stays while rows are picked, so no row moves under the finger
+                    if (!uiState.isSearchActive) {
+                        TabHeaderExtras(header) { returnRow() }
                     }
 
                     if (showsConversations) {

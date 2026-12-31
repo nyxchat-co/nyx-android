@@ -157,6 +157,27 @@ class ItemPreparerImageTest {
         assertNoTmp()
     }
 
+    @Test
+    fun `should give a second chat of a share the photo as the first prepared it, size and thumbnail included`() = runTest {
+        // Given - one photo picked for two chats
+        database.conversationDao().insertConversation(testConversation(id = "chat-2"))
+        database.messageDao().insertMessage(testMessage("message-2", conversationId = "chat-2").copy(type = MessageType.IMAGE.name))
+        val row = pickedPhoto(cameraPhoto)
+        val other = row.copy(id = "item-2", messageId = "message-2", conversationId = "chat-2")
+        database.attachmentDao().insertAttachments(listOf(other))
+
+        // When - the source can be read for the first alone
+        val first = (preparer().prepare(row) as PrepareOutcome.Prepared).item
+        sources.granted.clear()
+        val second = (preparer().prepare(other) as PrepareOutcome.Prepared).item
+
+        // Then
+        assertEquals(Triple(first.width, first.height, first.mediaType), Triple(second.width, second.height, second.mediaType))
+        assertArrayEquals(decrypt(first), decrypt(second))
+        assertFalse(first.blobKey.contentEquals(second.blobKey))
+        assertArrayEquals(database.attachmentDao().getPreview(ITEM_ID)!!.thumb, database.attachmentDao().getPreview("item-2")!!.thumb)
+    }
+
     // a picked photo
 
     @Test

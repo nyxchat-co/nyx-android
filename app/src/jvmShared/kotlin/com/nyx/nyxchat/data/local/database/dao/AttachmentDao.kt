@@ -43,6 +43,17 @@ interface AttachmentDao {
     @Query("SELECT * FROM attachment_previews WHERE attachment_id = :attachmentId")
     suspend fun getPreview(attachmentId: String): AttachmentPreviewEntity?
 
+    /** The `PREPARING` items of [kind] still to be read from [sourceUri], in messages that are sending or scheduled. */
+    @Query(
+        """
+        SELECT attachments.* FROM attachments
+        INNER JOIN messages ON messages.id = attachments.message_id
+        WHERE attachments.source_uri = :sourceUri AND attachments.kind = :kind
+            AND attachments.transfer_state = 'PREPARING' AND messages.status IN ('SENDING', 'SCHEDULED')
+        """,
+    )
+    suspend fun getPreparingFrom(sourceUri: String, kind: String): List<AttachmentEntity>
+
     /**
      * Every file name a row references under `noBackupFilesDir/attachments`: an item's own file,
      * and the copy an item is encrypted again from, which its `source_uri` names until then

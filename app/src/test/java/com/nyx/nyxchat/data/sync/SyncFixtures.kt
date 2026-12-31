@@ -30,6 +30,7 @@ class RecordingStore : SyncStore {
     val sentStored = mutableListOf<Pair<String, String>>()
     val received = mutableListOf<Triple<String, String, String>>()
     val notes = mutableSetOf<String>()
+    val mainLevels = mutableListOf<Pair<String, Long>>()
 
     override suspend fun isNote(conversationId: String) = conversationId in notes
 
@@ -49,6 +50,10 @@ class RecordingStore : SyncStore {
     override suspend fun wireIdsOf(conversationId: String, messageIds: List<String>) = messageIds.map { "wire-$it" }
     override suspend fun applySettings(item: SyncItem.Settings) {
         settings += item
+    }
+
+    override suspend fun rememberMainLevel(level: String, rev: Long) {
+        mainLevels += level to rev
     }
 
     override suspend fun storeSent(conversationId: String, inner: JSONObject): Boolean {

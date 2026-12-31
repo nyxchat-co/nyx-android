@@ -153,6 +153,68 @@ class SendAttachmentsUseCase @Inject constructor(
      *   voice note stays the composer's
      */
     override suspend operator fun invoke(params: SendAttachmentsParams): Message {
+        val checked = checked(params)
+        val voiceNote = params.voiceNote
+        val whistle = checked.conversation.type == ConversationType.WHISTLE
+
+        // The rows and the hand-over finish together, whatever becomes of the caller
+        val stored = withContext(NonCancellable) {
+            val names = if (whistle) OutgoingNames.GENERIC else OutgoingNames.PICKED
+            val created = if (voiceNote != null) outgoingAttachments.createVoiceMessage(checked.message, voiceNote) else outgoingAttachments.createMessage(checked.message, params.items, names)
+            created.also { transfers.enqueueSend(it.id) }
+        }
+
+        if (!checked.conversation.isNoteToSelf && params.scheduledAt == null) {
+            requestFirstTransferPermission()
+        }
+        return stored
+    }
+
+    /**
+     * [invoke] for one share sent to several chats at once: the same items in each, sent now, in chats with people.
+     * Each is checked, then every row of every chat is stored in one transaction before any message is handed to the
+     * transfer layer, so the first preparation of a source finds them all and gives each a copy of what it read
+     * ([OutgoingAttachmentRepository.createMessages]).
+     *
+     * @return the messages as stored, `SENDING`
+     * @throws AppError.ValidationError as [invoke] does, and [FIELD_CONVERSATION] for a whistle thread; nothing is
+     *   stored for any chat then
+     */
+    suspend fun toSeveral(params: List<SendAttachmentsParams>): List<Message> {
+        val items = params.first().items
+        require(params.all { it.items == items && it.voiceNote == null && it.scheduledAt == null && !it.viewOnce }) { "One share, sent now" }
+        val checked = params.map { checked(it) }
+        if (checked.any { it.conversation.type == ConversationType.WHISTLE }) throw AppError.ValidationError("A whistle thread takes a share alone", field = FIELD_CONVERSATION)
+
+        val stored = withContext(NonCancellable) {
+            val created = outgoingAttachments.createMessages(checked.map { it.message }, items, OutgoingNames.PICKED)
+            // Every chat's rows are written: a closed or locked app loses none, and the transfer layer finds them again
+            created.forEach { handOver(it.id) }
+            created
+        }
+
+        if (checked.any { !it.conversation.isNoteToSelf }) {
+            requestFirstTransferPermission()
+        }
+        return stored
+    }
+
+    /** The rows are stored: a hand-over that fails leaves them for the transfer layer to find after the next PIN, and fails no chat. */
+    private suspend fun handOver(messageId: String) {
+        try {
+            transfers.enqueueSend(messageId)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // The type only: a throwable passed to Logger skips its sanitiser.
+            Logger.w(TAG, "A share was not handed over: ${e.javaClass.simpleName}")
+        }
+    }
+
+    /** A message that passed every check, and its conversation. */
+    private class Checked(val message: Message, val conversation: Conversation)
+
+    private suspend fun checked(params: SendAttachmentsParams): Checked {
         val voiceNote = params.voiceNote
         if (voiceNote != null) {
             if (params.items.isNotEmpty()) throw AppError.ValidationError("A voice note is sent alone", field = FIELD_VOICE_NOTE)
@@ -192,18 +254,7 @@ class SendAttachmentsUseCase @Inject constructor(
             viewOnce = params.viewOnce,
             scheduledAt = scheduledAt,
         )
-
-        // The rows and the hand-over finish together, whatever becomes of the caller
-        val stored = withContext(NonCancellable) {
-            val names = if (whistle) OutgoingNames.GENERIC else OutgoingNames.PICKED
-            val created = if (voiceNote != null) outgoingAttachments.createVoiceMessage(message, voiceNote) else outgoingAttachments.createMessage(message, params.items, names)
-            created.also { transfers.enqueueSend(it.id) }
-        }
-
-        if (!note && scheduledAt == null) {
-            requestFirstTransferPermission()
-        }
-        return stored
+        return Checked(message, conversation)
     }
 
     /**
