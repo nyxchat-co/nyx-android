@@ -10,6 +10,7 @@ import com.nyx.nyxchat.domain.devices.PlatformCapabilities
 import com.nyx.nyxchat.domain.onboarding.model.StartDestination
 import com.nyx.nyxchat.domain.onboarding.usecase.GetStartDestinationUseCase
 import com.nyx.nyxchat.domain.transfer.ErasedNoticeStore
+import com.nyx.nyxchat.domain.transfer.WipeNotice
 import com.nyx.nyxchat.ui.Destinations
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CoroutineDispatcher
@@ -47,7 +48,12 @@ class WelcomeRestoreViewModel @Inject constructor(
     init {
         // The restart after "transfer to a new phone" or "erase Nyx from this phone" lands here.
         viewModelScope.launch {
-            if (withContext(ioDispatcher) { erasedNotice.consume() }) flow.fail(RestoreNotice.PhoneErased)
+            when (withContext(ioDispatcher) { erasedNotice.consume() }) {
+                WipeNotice.PhoneErased -> flow.fail(RestoreNotice.PhoneErased)
+                WipeNotice.LinkUnfinished -> flow.fail(RestoreNotice.LinkUnfinished)
+                WipeNotice.LinkNoSpace -> flow.fail(RestoreNotice.LinkNoSpace)
+                null -> Unit
+            }
         }
     }
 

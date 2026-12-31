@@ -27,9 +27,9 @@ import com.nyx.nyxchat.ui.duress.DuressPinViewModel
 import com.nyx.nyxchat.ui.hidden.HiddenCodeUiState
 import com.nyx.nyxchat.ui.hidden.HiddenCodeViewModel
 import com.nyx.nyxchat.ui.security.PinStepUp
-import com.nyx.nyxchat.ui.settings.LinkedHistoryViewModel
 import com.nyx.nyxchat.ui.settings.SettingsUiState
 import com.nyx.nyxchat.ui.settings.SettingsViewModel
+import com.nyx.nyxchat.ui.settings.UnlinkDeviceViewModel
 import com.nyx.nyxchat.ui.settings.tor.TorSettingsUiState
 import com.nyx.nyxchat.ui.settings.tor.TorSettingsViewModel
 import com.nyx.nyxchat.ui.theme.MyApplicationTheme
@@ -51,6 +51,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Test
 import org.mockito.kotlin.any
+import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
@@ -215,27 +216,26 @@ class SettingsPanesTest {
     @Test
     fun `unlinking asks for the PIN and then whether to unlink`() {
         val leaver = mock<DeviceLeaver>()
-        val history = LinkedHistoryViewModel(
-            fetchHistory = mock(),
+        val unlink = UnlinkDeviceViewModel(
             leaver = Lazy { leaver },
             left = LeftNotice.None,
             pinStepUp = PinStepUp(mock { onBlocking { invoke(any()) } doReturn ValidatePinUseCase.Result.Success }),
             appScope = CoroutineScope(Dispatchers.Main),
         )
 
-        window({ ComputerPage(history, back = null) }) {
+        window({ ComputerPage(unlink, back = null) }) {
             onNodeWithText("Unlink this computer").performClick()
             onNodeWithText("Unlink this computer?").assertDoesNotExist()
 
             type(listOf(Key.One, Key.Two, Key.Three, Key.Four, Key.Five, Key.Six))
 
             onNodeWithText("Unlink this computer?").assertExists()
-            verifyBlocking(leaver, never()) { leave() }
+            verifyBlocking(leaver, never()) { leave(anyOrNull()) }
 
             onNodeWithText("Unlink").performClick()
             waitForIdle()
 
-            verifyBlocking(leaver) { leave() }
+            verifyBlocking(leaver) { leave(null) }
         }
     }
 }

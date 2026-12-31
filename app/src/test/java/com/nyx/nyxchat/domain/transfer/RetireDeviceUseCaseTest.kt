@@ -36,11 +36,11 @@ class RetireDeviceUseCaseTest {
         }
     }
     private val notice = object : ErasedNoticeStore {
-        override fun mark() {
+        override fun mark(notice: WipeNotice) {
             steps += "notice"
         }
 
-        override fun consume(): Boolean = false
+        override fun consume(): WipeNotice? = null
     }
     private val restarter = AppRestarter { steps += "restart" }
 

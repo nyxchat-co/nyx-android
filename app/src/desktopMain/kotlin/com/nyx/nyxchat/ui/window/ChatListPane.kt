@@ -67,6 +67,8 @@ import com.nyx.nyxchat.ui.NyxTestTags
 import com.nyx.nyxchat.ui.chats.ChatMoveBannerViewModel
 import com.nyx.nyxchat.ui.chats.ChatsUiState
 import com.nyx.nyxchat.ui.chats.ChatsViewModel
+import com.nyx.nyxchat.ui.chats.HistoryBanner
+import com.nyx.nyxchat.ui.chats.HistoryBannerViewModel
 import com.nyx.nyxchat.ui.components.ARCHIVED_ROW_KEY
 import com.nyx.nyxchat.ui.components.CenteredProgress
 import com.nyx.nyxchat.ui.components.ErrorState
@@ -115,6 +117,7 @@ fun ChatListPane(
     openChatId: String?,
     viewModel: ChatsViewModel,
     moveBanner: ChatMoveBannerViewModel,
+    historyBanner: HistoryBannerViewModel,
     onArchive: () -> Unit,
     modifier: Modifier = Modifier,
     onHasChats: (Boolean) -> Unit = {},
@@ -191,6 +194,7 @@ fun ChatListPane(
                 state.isLoadingConversations -> CenteredProgress(color = NyxTheme.colors.content)
                 state.hasNoConversationsAtAll -> Said(stringResource(R.string.desktop_no_chats_title), stringResource(R.string.desktop_no_chats))
                 else -> Column {
+                    HistoryBanner(historyBanner, waiting = R.string.desktop_history_banner)
                     MoveBanner(moveBanner)
                     if (state.shouldShowFilters) Filters(state.currentFilter, viewModel::onFilterSelected)
                     Chats(state, selection.selectedIds, openChatId, viewModel, onArchive)

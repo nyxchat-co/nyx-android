@@ -75,7 +75,11 @@ constructor(
 
             _startDestination.value =
                 when (result.destination) {
-                    StartDestination.LOGIN -> if (sessionUsableCheck.usableOrFalse()) Destinations.HOME else Destinations.LOGIN
+                    StartDestination.LOGIN -> when {
+                        !sessionUsableCheck.usableOrFalse() -> Destinations.LOGIN
+                        result.joinPending -> Destinations.LINK_JOIN
+                        else -> Destinations.HOME
+                    }
                     StartDestination.WELCOME -> Destinations.WELCOME
                     StartDestination.CLEAR_APP_DATA -> Destinations.CLEAR_APP_DATA
                 }

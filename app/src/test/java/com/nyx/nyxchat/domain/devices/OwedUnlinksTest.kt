@@ -32,8 +32,8 @@ class OwedUnlinksTest {
         override suspend fun oweUnlink(device: OwnDevice) {
             debts[device.id] = device
         }
-        override suspend fun settleUnlink(id: String) {
-            debts.remove(id)
+        override suspend fun settleUnlink(device: OwnDevice) {
+            debts.remove(device.id)
         }
     }
 

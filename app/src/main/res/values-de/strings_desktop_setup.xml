@@ -16,6 +16,7 @@
     <string name="desktop_setup_arriving_hint">Lass Nyx auf deinem Telefon und auf diesem Computer geöffnet.</string>
     <string name="desktop_setup_receiving">Dein Konto wird empfangen</string>
     <string name="desktop_setup_preparing">Deine Chats werden vorbereitet</string>
+    <string name="desktop_history_hint">Öffne Nyx auf deinem Telefon und verbinde es und diesen Computer mit demselben WLAN.</string>
     <string name="desktop_setup_no_subscription_title">Dein Konto braucht ein Abonnement</string>
     <string name="desktop_setup_no_subscription">Das Verknüpfen eines Computers gehört dazu. Abonniere in Nyx auf deinem Telefon und versuche es dann erneut.</string>
     <string name="desktop_setup_level_below_title">Dein Telefon nutzt eine höhere Stufe</string>
@@ -23,7 +24,7 @@
     <string name="desktop_setup_change_level">Datenschutzstufe ändern</string>
     <string name="desktop_setup_limit_title">Du hast bereits fünf Geräte</string>
     <string name="desktop_setup_limit">Entferne eines in Nyx auf deinem Telefon und versuche es dann erneut.</string>
-    <string name="desktop_setup_failed_title">Dein Konto ist nicht angekommen</string>
-    <string name="desktop_setup_failed">Unterwegs ist etwas schiefgegangen. Versuche es mit einem neuen Code.</string>
     <string name="desktop_setup_refused_title">Dieser Computer wurde nicht verknüpft</string>
+    <string name="desktop_setup_outdated">Auf deinem Telefon läuft eine neuere Version von Nyx. Aktualisiere Nyx auf diesem Computer und versuche es dann erneut.</string>
+    <string name="desktop_setup_no_space">Auf diesem Computer ist nicht genug Speicherplatz frei. Gib Speicherplatz frei und versuche es dann erneut.</string>
 </resources>

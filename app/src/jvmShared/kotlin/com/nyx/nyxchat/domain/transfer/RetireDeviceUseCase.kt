@@ -29,12 +29,12 @@ class RetireDeviceUseCase @Inject constructor(
     private val restarter: AppRestarter,
     @com.nyx.nyxchat.di.ApplicationScope private val scope: CoroutineScope,
 ) {
-    /** @param notice whether Welcome shows the note after the restart; a deleted account leaves none */
-    suspend operator fun invoke(notice: Boolean = true) {
+    /** @param notice what Welcome says after the restart; a deleted account leaves none */
+    suspend operator fun invoke(notice: WipeNotice? = WipeNotice.PhoneErased) {
         scope.async { retire(notice) }.await()
     }
 
-    private suspend fun retire(notice: Boolean) {
+    private suspend fun retire(notice: WipeNotice?) {
         try {
             authState.onLogout()
         } catch (e: CancellationException) {
@@ -50,7 +50,7 @@ class RetireDeviceUseCase @Inject constructor(
             Logger.w(TAG, "Socket not disconnected: ${e.javaClass.simpleName}")
         }
         wipe.wipe()
-        if (notice) erasedNotice.mark()
+        if (notice != null) erasedNotice.mark(notice)
         restarter.restart()
     }
 

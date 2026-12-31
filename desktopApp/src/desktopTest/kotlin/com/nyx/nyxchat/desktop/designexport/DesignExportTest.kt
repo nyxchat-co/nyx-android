@@ -25,6 +25,8 @@ import com.nyx.nyxchat.desktop.MacTitleBarHeight
 import com.nyx.nyxchat.desktop.SETTINGS_PANE
 import com.nyx.nyxchat.desktop.di.DesktopComponent
 import com.nyx.nyxchat.desktop.shell.ShortcutCommand
+import com.nyx.nyxchat.domain.devices.HistoryState
+import com.nyx.nyxchat.domain.devices.JoinProblem
 import com.nyx.nyxchat.domain.devices.JoinStep
 import com.nyx.nyxchat.domain.devices.LinkRefusal
 import com.nyx.nyxchat.domain.model.Language
@@ -97,10 +99,14 @@ class DesignExportTest {
             "code-failed" to LinkJoinUiState(step = JoinStep.FAILED, codeFailed = true),
             "receiving" to LinkJoinUiState(step = JoinStep.PAIRED),
             "preparing" to LinkJoinUiState(step = JoinStep.MINTING),
+            "messages" to LinkJoinUiState(step = JoinStep.DONE, history = HistoryState.RECEIVING),
+            "messages-waiting" to LinkJoinUiState(step = JoinStep.DONE, history = HistoryState.WAITING),
             "failed" to LinkJoinUiState(step = JoinStep.FAILED),
+            "outdated" to LinkJoinUiState(step = JoinStep.FAILED, problem = JoinProblem.OUTDATED),
+            "no-space" to LinkJoinUiState(step = JoinStep.FAILED, problem = JoinProblem.NO_SPACE),
         ) + LinkRefusal.entries.map { "refused-${it.name.lowercase()}" to LinkJoinUiState(step = JoinStep.REFUSED, refusal = it) }) {
             setupShot("link", state, "LinkWindow", "Joining an existing account as a linked device: the code the main device scans, then the account on its way, or why it does not come.") {
-                LinkWindowContent(ui, {}, {}, {})
+                LinkWindowContent(ui, {}, {}, {}, {})
             }
         }
     }

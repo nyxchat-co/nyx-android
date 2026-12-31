@@ -5,7 +5,9 @@ import com.nyx.nyxchat.domain.model.InviteKeys
 import com.nyx.nyxchat.domain.sync.SentSync
 import com.nyx.nyxchat.domain.sync.SyncWire
 import com.nyx.nyxchat.domain.tor.model.PrivacyLevel
+import com.nyx.nyxchat.domain.whistle.MailboxHold
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -14,6 +16,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -21,6 +24,7 @@ import org.mockito.kotlin.any
 import org.mockito.kotlin.argThat
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
@@ -39,6 +43,8 @@ class LinkDeviceWatchdogTest {
         val devices: List<OwnDevice> get() = rows
         val debts = mutableListOf<OwnDevice>()
         var afterLookup: suspend () -> Unit = {}
+        val listed = mutableSetOf<String>()
+        override suspend fun isListed(ownDeviceId: String) = ownDeviceId in listed
         override suspend fun ownDevices() = rows.toList()
         override suspend fun ownDeviceById(id: String) = rows.firstOrNull { it.id == id }
         override suspend fun oweUnlink(device: OwnDevice) {
@@ -72,11 +78,31 @@ class LinkDeviceWatchdogTest {
         onBlocking { send(any(), any(), any(), any()) } doReturn WireResult.ACKED
     }
     private val sync: SentSync = mock()
-    private val snapshots: SnapshotSender = mock { onBlocking { send(any()) } doReturn true }
+    private val snapshots: SnapshotSender = mock {
+        onBlocking { send(any(), any()) } doSuspendableAnswer {
+            it.getArgument<() -> Unit>(1)()
+            true
+        }
+    }
     private val env: LinkEnvironment = mock {
         onBlocking { level() } doReturn PrivacyLevel.STANDARD
         onBlocking { subscribed() } doReturn true
         on { deviceName() } doReturn "Phone"
+    }
+    private val pending = object : PendingLinkStore {
+        var link: PendingLink? = null
+        var writable = true
+
+        override fun get() = link
+
+        override fun put(link: PendingLink): Boolean {
+            if (writable) this.link = link
+            return writable
+        }
+
+        override fun clear() {
+            link = null
+        }
     }
     private val withdrawn = mutableListOf<String>()
     private val withdrawal = DeviceWithdrawal {
@@ -85,11 +111,11 @@ class LinkDeviceWatchdogTest {
     }
     private val roots: RootChats = RootChats { listOf(RootChat("did:peer:root", "conv", emptyList())) }
 
-    private fun TestScope.useCase(): LinkDeviceUseCase {
+    private fun TestScope.useCase(mailboxes: MailboxHold = MailboxHold.None): LinkDeviceUseCase {
         val queue: SyncQueue = object : SyncQueue by outbox {
             override suspend fun owedTo(ownDeviceId: String) = owed
         }
-        return LinkDeviceUseCase(env, transport, book, snapshots, queue, roots, withdrawal, sync, backgroundScope)
+        return LinkDeviceUseCase(env, transport, book, snapshots, queue, roots, withdrawal, pending, sync, backgroundScope, mailboxes)
     }
 
     private suspend fun LinkDeviceUseCase.linkAndAccept() {
@@ -107,7 +133,7 @@ class LinkDeviceWatchdogTest {
 
         inOrder(sync, snapshots) {
             verify(sync).settingsChanged(level = "standard")
-            verify(snapshots).send(code.nonce)
+            verify(snapshots).send(eq(code.nonce), any())
         }
     }
 
@@ -123,7 +149,7 @@ class LinkDeviceWatchdogTest {
         assertTrue(book.devices.isEmpty())
         assertEquals(LinkStage.IDLE, useCase.stage.value)
         verify(transport).retire("did:peer:ours", "did:peer:new")
-        verify(snapshots, never()).send(any())
+        verify(snapshots, never()).send(any(), any())
     }
 
     @Test
@@ -272,7 +298,7 @@ class LinkDeviceWatchdogTest {
         useCase.accepted("did:peer:new", LinkFrames.Accept(code.nonce, "Desk", "desktop"))
 
         assertTrue(book.devices.isEmpty())
-        verify(snapshots, never()).send(any())
+        verify(snapshots, never()).send(any(), any())
         assertEquals(LinkStage.IDLE, useCase.stage.value)
     }
 
@@ -288,5 +314,166 @@ class LinkDeviceWatchdogTest {
         assertTrue(useCase.link(code) is LinkDeviceUseCase.Outcome.Refused)
         runCurrent()
         verify(transport).send(eq(LinkFrames.TYPE_REFUSED), any(), any(), any())
+    }
+
+    @Test
+    fun `A process that died before the snapshot was queued leaves a device that is undone at the next connect`() = runTest {
+        snapshots.stub { onBlocking { send(any(), any()) } doSuspendableAnswer { awaitCancellation() } }
+        val died = useCase()
+        died.link(code)
+        backgroundScope.launch { died.accepted("did:peer:new", LinkFrames.Accept(code.nonce, "Desk", "desktop")) }
+        runCurrent()
+
+        val restarted = useCase()
+        restarted.resume()
+
+        assertTrue(book.devices.isEmpty())
+        assertEquals(listOf(code.nonce), withdrawn)
+        assertEquals(LinkStage.FAILED, restarted.stage.value)
+        assertNull(pending.link)
+    }
+
+    @Test
+    fun `A process that died while the queued snapshot was being sent leaves a link that goes on`() = runTest {
+        snapshots.stub {
+            onBlocking { send(any(), any()) } doSuspendableAnswer {
+                it.getArgument<() -> Unit>(1)()
+                awaitCancellation()
+            }
+        }
+        owed = 40
+        val died = useCase()
+        died.link(code)
+        backgroundScope.launch { died.accepted("did:peer:new", LinkFrames.Accept(code.nonce, "Desk", "desktop")) }
+        runCurrent()
+
+        val restarted = useCase()
+        restarted.resume()
+
+        assertEquals(LinkStage.SENDING, restarted.stage.value)
+        assertEquals(1, book.devices.size)
+        assertTrue(withdrawn.isEmpty())
+    }
+
+    @Test
+    fun `A Cancel that comes before the snapshot is queued leaves no mark of it`() = runTest {
+        val useCase = useCase()
+        snapshots.stub {
+            onBlocking { send(any(), any()) } doSuspendableAnswer {
+                useCase.cancel()
+                it.getArgument<() -> Unit>(1)()
+                true
+            }
+        }
+
+        useCase.linkAndAccept()
+
+        assertNull(pending.link)
+        assertEquals(LinkStage.IDLE, useCase.stage.value)
+    }
+
+    @Test
+    fun `A connect does not wait for a link that is beginning`() = runTest {
+        transport.stub { onBlocking { send(eq(LinkFrames.TYPE_LINK), any(), any(), any()) } doSuspendableAnswer { awaitCancellation() } }
+        val useCase = useCase()
+        backgroundScope.launch { useCase.link(code) }
+        runCurrent()
+
+        val connect = backgroundScope.launch { useCase.resume() }
+        runCurrent()
+
+        assertTrue(connect.isCompleted)
+        assertEquals(1, book.devices.size)
+        assertEquals(LinkStage.WAITING, useCase.stage.value)
+    }
+
+    @Test
+    fun `A link over a mailbox is taken up when its own link comes up, and by nothing else`() = runTest {
+        snapshots.stub { onBlocking { send(any(), any()) } doSuspendableAnswer { awaitCancellation() } }
+        val died = useCase()
+        died.link(code)
+        val ours = book.devices.single().linkOurDid
+        backgroundScope.launch { died.accepted("did:peer:new", LinkFrames.Accept(code.nonce, "Desk", "desktop")) }
+        runCurrent()
+
+        val restarted = useCase(MailboxHold { it == ours || it == "did:mb:other" })
+        restarted.resume(up = null)
+        restarted.resume(up = "did:mb:other")
+        assertEquals(1, book.devices.size)
+        verify(transport, never()).send(eq(SyncWire.TYPE), any(), any(), any())
+
+        restarted.resume(up = ours)
+
+        assertTrue(book.devices.isEmpty())
+        assertEquals(LinkStage.FAILED, restarted.stage.value)
+    }
+
+    @Test
+    fun `A link taken up after the snapshot was queued gets the usual time, and is undone when no DID comes`() = runTest {
+        useCase().linkAndAccept()
+
+        val restarted = useCase()
+        restarted.resume()
+        passSeconds(LinkCodec.READY_SECONDS / 2)
+        assertEquals(1, book.devices.size)
+        assertEquals(LinkStage.SETTLING, restarted.stage.value)
+
+        passSeconds(LinkCodec.READY_SECONDS / 2 + 20)
+
+        assertTrue(book.devices.isEmpty())
+        assertNull(pending.link)
+    }
+
+    @Test
+    fun `A device that is on a list is linked, and neither a restart, a stalled queue nor a Cancel undoes it`() = runTest {
+        useCase().linkAndAccept()
+        book.listed += code.nonce
+
+        val restarted = useCase()
+        restarted.resume()
+        assertEquals(LinkStage.IDLE, restarted.stage.value)
+        assertNull(pending.link)
+
+        val second = useCase()
+        second.linkAndAccept()
+        owed = 40
+        second.cancel()
+
+        assertEquals(1, book.devices.size)
+        assertTrue(withdrawn.isEmpty())
+        assertEquals(LinkStage.IDLE, second.stage.value)
+    }
+
+    @Test
+    fun `A restart with no link under way undoes nothing`() = runTest {
+        book.putOwnDevice(OwnDevice("linked", "Desk", "desktop", main = false, linkOurDid = "did:peer:a", linkPeerDid = "did:peer:b"))
+        val useCase = useCase()
+
+        useCase.resume()
+        useCase.left("linked")
+
+        assertEquals(listOf("linked"), book.devices.map { it.id })
+        assertEquals(LinkStage.IDLE, useCase.stage.value)
+    }
+
+    @Test
+    fun `A device that gives up ends the link at once`() = runTest {
+        val useCase = useCase()
+        useCase.linkAndAccept()
+
+        useCase.left(code.nonce)
+
+        assertEquals(LinkStage.FAILED, useCase.stage.value)
+        assertNull(pending.link)
+    }
+
+    @Test
+    fun `A link whose mark does not reach the disk does not begin`() = runTest {
+        pending.writable = false
+
+        assertEquals(LinkDeviceUseCase.Outcome.Failed, useCase().link(code))
+
+        assertTrue(book.devices.isEmpty())
+        verify(transport).retire("did:peer:ours", "did:peer:new")
     }
 }

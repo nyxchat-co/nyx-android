@@ -287,9 +287,10 @@ class SyncOutbox internal constructor(
         flushLinking()
     }
 
-    /** [queueFor] for what the person just asked for: at Maximum it may dial that device's link pair when it is a mailbox. */
-    suspend fun queueForByPerson(ownDeviceId: String, items: List<SyncItem>) = guarded {
+    /** [queueFor] for what the person just asked for: at Maximum it may dial that device's link pair when it is a mailbox. [onQueued] runs before the send. */
+    suspend fun queueForByPerson(ownDeviceId: String, items: List<SyncItem>, onQueued: () -> Unit = {}) = guarded {
         queueQuietFor(ownDeviceId, items)
+        onQueued()
         linking(Trigger.Person(ownDeviceId))
     }
 
@@ -524,19 +525,32 @@ class SyncOutbox internal constructor(
                 group.filter { SyncWire.parseItem(it.item) is SyncItem.Recv }.forEach { dao.removeSyncItem(it.id) }
                 continue
             }
-            // A report of this device's keys names a mailbox just made: it waits for the pair's own link
-            val rows = if (trigger is Trigger.Caused) group.filterNot(::isKeysReport) else group
+            val rows = if (carriesReports(trigger, pair.first)) group else group.filterNot(::isKeysReport)
             if (!mailboxes.holds(pair.first)) {
                 // Nothing on the main connection behind a frame of a mailbox, which would tie the two in time
                 if (from == null && trigger.takes(conversation) && !sendRows(rows, pair.first, pair.second)) return false
                 continue
             }
             val dial = heldDial(trigger, device, conversation, pair.first) ?: continue
+            if (trigger is Trigger.Person) dialledForPerson[pair.first] = clock()
             val due = if (trigger is Trigger.LinkUp) rows.filter { it.queuedAt <= trigger.queuedBy } else rows
             sendRows(due, pair.first, pair.second, dial)
         }
         return true
     }
+
+    /**
+     * Whether a pass of [trigger] may take the reports of this device's keys that wait for the pair of [ourDid]. A report names a mailbox just
+     * made, so it goes when the link of the pair comes up by itself, and not when the person had it dialled.
+     */
+    private fun carriesReports(trigger: Trigger, ourDid: String): Boolean = when (trigger) {
+        is Trigger.Owed -> true
+        is Trigger.LinkUp -> dialledForPerson[ourDid].let { it == null || clock() - it !in 0..PERSON_DIAL_MS }
+        is Trigger.Frame, is Trigger.Caused, is Trigger.Person -> false
+    }
+
+    /** When the mailbox of a link pair was last dialled for the person, by our DID. */
+    private val dialledForPerson = java.util.concurrent.ConcurrentHashMap<String, Long>()
 
     private suspend fun sendRows(rows: List<SyncOutboxEntity>, ourDid: String, peerDid: String, dial: Boolean = true): Boolean {
         for (batch in batches(rows)) {
@@ -662,6 +676,9 @@ class SyncOutbox internal constructor(
     }
 
     companion object {
+        /** How long a link that comes up is taken for the one the person had dialled; over Tor that takes a while. */
+        const val PERSON_DIAL_MS = 2 * 60_000L
+
         /** Kept with a queued row and never sent: the mailboxes it leaves between, once its chat is gone. */
         private const val VIA = "via"
 
