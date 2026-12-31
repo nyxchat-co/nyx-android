@@ -116,7 +116,11 @@ class SyncApplier internal constructor(
             is SyncItem.Read -> store.markRead(item.conv, item.until)
             is SyncItem.Conv -> applyNewer("${SyncOutbox.CONV_SCOPE}${item.conv}", item.rev) { store.applyConv(item) }
             is SyncItem.LocalDelete -> store.deleteLocal(item.conv, item.ids)
-            is SyncItem.Settings -> applyNewer(SyncOutbox.SETTINGS_SCOPE, item.rev) { store.applySettings(item) }
+            is SyncItem.Settings -> {
+                // The main device's level is taken as it comes, lowered too, and ordered apart from the rest: a change made here must not hide it
+                if (device?.main == true) item.level?.let { store.rememberMainLevel(it, item.rev) }
+                applyNewer(SyncOutbox.SETTINGS_SCOPE, item.rev) { store.applySettings(item) }
+            }
             is SyncItem.Other -> device?.let { others(it, item) }
         }
     }

@@ -13,6 +13,7 @@ import com.nyx.nyxchat.data.sync.RecordingWire
 import com.nyx.nyxchat.data.sync.SyncOutbox
 import com.nyx.nyxchat.domain.invite.usecase.RequestWithQrUseCase
 import com.nyx.nyxchat.domain.sync.SyncItem
+import com.nyx.nyxchat.domain.tor.model.PrivacyLevel
 import kotlinx.coroutines.async
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -44,6 +45,14 @@ class RootRequestsTest {
     private var shown = 0
     private val accepted = mutableListOf<String>()
     private var maximum = false
+    private var told: PrivacyLevel? = null
+    private val mainLevel = object : MainDeviceLevel {
+        override val level get() = told
+
+        override fun remember(level: PrivacyLevel, rev: Long) {
+            told = level
+        }
+    }
     private var takeResult: RequestWithQrUseCase.Outcome = RequestWithQrUseCase.Outcome.Sent("conv-1")
 
     private val ops = object : RootOps {
@@ -87,7 +96,7 @@ class RootRequestsTest {
             .setTransactionExecutor(direct)
             .build()
         val directory = DeviceDirectory(database.deviceDao())
-        requests = RootRequests(RoomDeviceBook(database.deviceDao(), InlineTransactionRunner), OutboxSyncQueue(SyncOutbox(database.deviceDao(), directory, RecordingStore(), wire) { 1L }), ops, maximumMode { maximum })
+        requests = RootRequests(RoomDeviceBook(database.deviceDao(), InlineTransactionRunner), OutboxSyncQueue(SyncOutbox(database.deviceDao(), directory, RecordingStore(), wire) { 1L }), ops, maximumMode { maximum }, mainLevel)
     }
 
     @After
@@ -209,17 +218,38 @@ class RootRequestsTest {
     }
 
     @Test
-    fun `a linked device at Maximum sends none of those asks`() = runTest {
+    fun `a linked device asks by the level of its main device, not by its own`() = runTest {
+        asLinked()
+        // Its own level at Maximum, what the main device told of its own, and whether the asks go. The last two are the main device's coming down
+        val cases = listOf(
+            Triple(true, null, true),
+            Triple(true, PrivacyLevel.STANDARD, true),
+            Triple(false, PrivacyLevel.MAXIMUM, false),
+            Triple(true, PrivacyLevel.TOR, true),
+        )
+        for ((own, level, goes) in cases) {
+            maximum = own
+            told = level
+            val before = wire.sent.size
+            for ((op, args) in rootAsks()) {
+                for (reply in listOf(requests.ask(op, args, timeoutMs = 100), requests.askOnce(op, args, timeoutMs = 100))) {
+                    val expected = if (goes) "sent" else RootRequests.ERROR_MAIN_ONLY
+                    assertEquals("$op at $own/$level", expected, (reply as? RootRequests.Reply.Failed)?.error ?: "sent")
+                }
+            }
+            assertEquals("$own/$level", goes, wire.sent.size > before)
+        }
+    }
+
+    @Test
+    fun `the history is still asked for at Maximum`() = runTest {
         asLinked()
         maximum = true
+        told = PrivacyLevel.MAXIMUM
 
-        for ((op, args) in rootAsks()) {
-            for (reply in listOf(requests.ask(op, args, timeoutMs = 100), requests.askOnce(op, args, timeoutMs = 100))) {
-                assertEquals(op, RootRequests.ERROR_MAIN_ONLY, (reply as? RootRequests.Reply.Failed)?.error)
-            }
-        }
+        assertEquals(RootRequests.Reply.TimedOut, requests.ask(LinkItems.OP_HISTORY, timeoutMs = 100))
 
-        assertTrue(wire.sent.isEmpty())
+        assertEquals(LinkItems.OP_HISTORY, LinkItems.parseAsk(wire.sent.single().items.single() as SyncItem.Other)!!.op)
     }
 
     @Test

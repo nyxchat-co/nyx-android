@@ -757,17 +757,10 @@ class GlobalModalManager @Inject constructor(
                 }
                 .collect { invites ->
                     val next = invites.firstOrNull { it.id.isNotBlank() && (it.id to it.receivedAt) !in handledInvites }
-                    when {
-                        next == null -> {
-                            // Nothing left to act on; close a modal whose invite is gone.
-                            if (_groupInviteModalState.value.isVisible &&
-                                _groupInviteModalState.value.inviteId !in invites.map { it.id }
-                            ) {
-                                hideGroupInviteModal()
-                            }
-                        }
-                        !_groupInviteModalState.value.isVisible -> showGroupInviteModal(next)
-                    }
+                    val shown = _groupInviteModalState.value
+                    // The invite shown was settled elsewhere. While its own accept runs, the sheet closes only when nothing else waits
+                    if (shown.isVisible && shown.inviteId !in invites.map { it.id } && (next == null || !shown.isLoading)) hideGroupInviteModal()
+                    if (next != null && !_groupInviteModalState.value.isVisible) showGroupInviteModal(next)
                 }
         }
     }

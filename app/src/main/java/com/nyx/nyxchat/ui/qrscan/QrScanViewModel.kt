@@ -544,6 +544,10 @@ class QrScanViewModel @Inject constructor(
 
     /** A linked device holds no root key, so the main device takes the scanned code and sends the INVITE (protocol 7.7, `ask` with `take-code`). Nobody names the contact: the chat takes the name the code carries. */
     private suspend fun requestQrThroughMainDevice(qr: String) {
+        if (roots.refusedHere(LinkItems.OP_TAKE_CODE)) {
+            _uiState.value = _uiState.value.copy(isProcessingCode = false, error = QrScanError.MAIN_DEVICE_ONLY)
+            return
+        }
         connectionProblem()?.let { problem ->
             keepLink()
             _uiState.value = _uiState.value.copy(isProcessingCode = false, error = problem)
@@ -678,6 +682,7 @@ class QrScanViewModel @Inject constructor(
         _uiState.value = _uiState.value.copy(codeEntry = CodeEntryState(isSending = true))
         codeJob = viewModelScope.launch {
             try {
+                if (!roots.isMain() && roots.refusedHere(LinkItems.OP_TAKE_CODE)) return@launch codeProblem(CodeEntryProblem.MainDeviceOnly)
                 when (awaitInviteConnection { _uiState.value = _uiState.value.copy(codeEntry = _uiState.value.codeEntry.copy(isConnecting = it)) }) {
                     AwaitInviteConnectionUseCase.Outcome.NO_NETWORK -> codeProblem(CodeEntryProblem.NoInternet)
                     AwaitInviteConnectionUseCase.Outcome.UNREACHABLE -> codeProblem(CodeEntryProblem.NoConnection)

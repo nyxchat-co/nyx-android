@@ -2,6 +2,7 @@ package com.nyx.nyxchat.domain.devices
 
 import com.nyx.nyxchat.domain.invite.usecase.RequestWithQrUseCase
 import com.nyx.nyxchat.domain.tor.MaxAnonymityMode
+import com.nyx.nyxchat.domain.tor.model.PrivacyLevel
 import com.nyx.nyxchat.utils.logging.Logger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -47,6 +48,7 @@ class RootRequests @Inject constructor(
     private val outbox: SyncQueue,
     private val ops: RootOps,
     private val maximum: MaxAnonymityMode,
+    private val mainLevel: MainDeviceLevel,
 ) {
 
     sealed interface Reply {
@@ -75,11 +77,11 @@ class RootRequests @Inject constructor(
     private val unanswered = ConcurrentHashMap<String, Sent>()
 
     /**
-     * Asks the main device to run [op] with [args], and waits up to [timeoutMs] for its answer. What [mainOnly] names is not sent:
+     * Asks the main device to run [op] with [args], and waits up to [timeoutMs] for its answer. What [refusedHere] names is not sent:
      * the answer here is the main device's own [ERROR_MAIN_ONLY].
      */
     suspend fun ask(op: String, args: JSONObject = JSONObject(), timeoutMs: Long = TIMEOUT_MS): Reply {
-        if (mainOnly(op)) return Reply.Failed(ERROR_MAIN_ONLY)
+        if (refusedHere(op)) return Reply.Failed(ERROR_MAIN_ONLY)
         val main = mainDevice() ?: return Reply.NoMainDevice
         val sent = send(main, op, args)
         try {
@@ -94,7 +96,7 @@ class RootRequests @Inject constructor(
      * the wait here ran out: until it is too old for that, the same [op] and [args] wait for that ask and send no other.
      */
     suspend fun askOnce(op: String, args: JSONObject, timeoutMs: Long = TIMEOUT_MS, nowMs: Long = System.currentTimeMillis()): Reply {
-        if (mainOnly(op)) return Reply.Failed(ERROR_MAIN_ONLY)
+        if (refusedHere(op)) return Reply.Failed(ERROR_MAIN_ONLY)
         val main = mainDevice() ?: return Reply.NoMainDevice
         unanswered.filterValues { nowMs - it.atMs > ASK_MAX_AGE_MS }.keys.forEach(::forget)
         val what = "$op $args"
@@ -105,10 +107,15 @@ class RootRequests @Inject constructor(
     /**
      * At Maximum, what has the main device make something under a root is done only where the person asks for it: the request on
      * the link pair, and what it makes on a mailbox right after, would tie the account's devices to that chat for the mediator.
-     * The history is not one of these: its transfer is on the local network and registers nothing. A level that cannot be read
-     * reads as Maximum.
+     * The history is not one of these: its transfer is on the local network and registers nothing.
+     *
+     * A linked device goes by the level of its main device, as far as that one has told ([MainDeviceLevel]), and not by its own,
+     * which stays up after the main device's came down. Until it has told, the ask goes and the main device decides.
      */
-    private fun mainOnly(op: String) = op in MAKES_UNDER_A_ROOT && maximum.isLevelChosen && maximum.isOn()
+    fun refusedHere(op: String): Boolean = op in MAKES_UNDER_A_ROOT && mainLevel.level == PrivacyLevel.MAXIMUM
+
+    /** The main device goes by its own level, and a level that cannot be read reads as Maximum. */
+    private fun refusedAsMain(op: String) = op in MAKES_UNDER_A_ROOT && maximum.isLevelChosen && maximum.isOn()
 
     private suspend fun mainDevice(): OwnDevice? = devices.ownDevices().firstOrNull { it.main }
 
@@ -143,7 +150,7 @@ class RootRequests @Inject constructor(
         if (!devices.isMain() || from.main) return
         val answer = try {
             // Before any work: a linked device on an older app still asks
-            if (mainOnly(ask.op)) failed(ask.id, ERROR_MAIN_ONLY) else run(ask, nowMs)
+            if (refusedAsMain(ask.op)) failed(ask.id, ERROR_MAIN_ONLY) else run(ask, nowMs)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

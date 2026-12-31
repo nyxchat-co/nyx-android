@@ -1445,6 +1445,21 @@ class GlobalModalManagerTest {
     }
 
     @Test
+    fun `should close the sheet of an invite settled elsewhere while another one waits`() = runTest {
+        val invites = MutableStateFlow(listOf(incomingInvite(), incomingInvite(id = "invite-2")))
+        whenever(getPendingGroupInvitesUseCase()).thenReturn(invites)
+        whenever(authenticationStateManager.isAuthenticated).thenReturn(MutableStateFlow(true))
+        whenever(authenticationStateManager.isSetupCompleted).thenReturn(MutableStateFlow(true))
+        val manager = managerOver(authenticationStateManager)
+        advanceUntilIdle()
+
+        invites.value = listOf(incomingInvite(id = "invite-2"))
+        advanceUntilIdle()
+
+        assertEquals("invite-2", manager.groupInviteModalState.first().inviteId)
+    }
+
+    @Test
     fun `should show an ignored invite again when its inviter sends it again`() = runTest {
         // Given the user ignored the invite and its row left the pending stream
         whenever(rejectGroupInviteUseCase(INVITE_ID)).thenReturn(Result.success(Unit))

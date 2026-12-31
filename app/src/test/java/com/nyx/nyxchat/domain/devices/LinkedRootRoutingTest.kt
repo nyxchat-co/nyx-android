@@ -23,6 +23,7 @@ import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
@@ -125,7 +126,7 @@ class LinkedRootRoutingTest {
         for ((reply, failure) in answers) {
             whenever(requests.ask(eq("invite-group"), args.capture(), any())).thenReturn(reply)
 
-            assertEquals(failure, SendGroupInviteUseCase(groups, connection, linked, maximumMode())("g1", "did:peer:ana", "Ana").exceptionOrNull()!!::class)
+            assertEquals(failure, SendGroupInviteUseCase(groups, connection, linked)("g1", "did:peer:ana", "Ana").exceptionOrNull()!!::class)
         }
 
         assertEquals("g1", args.firstValue.getString("group_id"))
@@ -135,13 +136,16 @@ class LinkedRootRoutingTest {
     }
 
     @Test
-    fun `at Maximum a linked device refuses a group invite before anything is sent, and the main device sends its own`() = runTest {
-        val refused = SendGroupInviteUseCase(groups, connection, linked, maximumMode { true })("g1", "did:peer:ana", "Ana")
+    fun `a linked device refuses an invite its main device would refuse, before anything is sent, and the main device sends its own`() = runTest {
+        whenever(requests.refusedHere("invite-group")).thenReturn(true)
+
+        val refused = SendGroupInviteUseCase(groups, connection, linked)("g1", "did:peer:ana", "Ana")
 
         assertTrue(refused.exceptionOrNull() is GroupFailure.InviteOnMainDevice)
-        verifyNoInteractions(requests, groups, socket)
+        verify(requests, never()).ask(any(), any(), any())
+        verifyNoInteractions(groups, socket)
 
-        SendGroupInviteUseCase(groups, connection, rootAccess(), maximumMode { true })("g1", "did:peer:ana", "Ana")
+        SendGroupInviteUseCase(groups, connection, rootAccess())("g1", "did:peer:ana", "Ana")
         verify(groups).sendGroupInvite("g1", "did:peer:ana", "Ana")
     }
 

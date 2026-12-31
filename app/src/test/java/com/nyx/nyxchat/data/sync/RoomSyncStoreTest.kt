@@ -13,6 +13,7 @@ import com.nyx.nyxchat.domain.control.MessageEditCodec
 import com.nyx.nyxchat.domain.control.PinCodec
 import com.nyx.nyxchat.domain.control.ReactionCodec
 import com.nyx.nyxchat.domain.control.handler.IncomingControlFrameHandler
+import com.nyx.nyxchat.domain.devices.MainDeviceLevel
 import com.nyx.nyxchat.domain.group.handler.IncomingGroupMessageHandler
 import com.nyx.nyxchat.domain.model.Conversation
 import com.nyx.nyxchat.domain.model.ConversationStatus
@@ -47,6 +48,7 @@ import org.mockito.kotlin.never
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
+import org.mockito.kotlin.verifyNoMoreInteractions
 import org.mockito.kotlin.whenever
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
@@ -75,6 +77,7 @@ class RoomSyncStoreTest {
     private val attachmentHandler: IncomingAttachmentMessageHandler = mock()
     private val groupHandler: IncomingGroupMessageHandler = mock()
     private val controlHandler: IncomingControlFrameHandler = mock()
+    private val mainLevel: MainDeviceLevel = mock()
     private val conversation = Conversation(
         "c1", null,
         listOf(Participant(OUR, "me", null, ParticipantRole.MEMBER, 0L, true), Participant(PEER, "them", null, ParticipantRole.MEMBER, 0L, false)),
@@ -95,7 +98,8 @@ class RoomSyncStoreTest {
             database.conversationDao(), database.messageDao(), database.groupMemberDao(), database.accountDao(),
             messages, deletions, contacts, notifications, dagger.Lazy { level }, dagger.Lazy { chatHandler }, dagger.Lazy { attachmentHandler },
             dagger.Lazy { groupHandler }, dagger.Lazy { controlHandler },
-        ) { NOW }
+            { NOW }, mainLevel,
+        )
     }
 
     @After
@@ -264,6 +268,15 @@ class RoomSyncStoreTest {
 
         store.applySettings(SyncItem.Settings(2, null, "maximum"))
         verify(level).takeOver(eq(PrivacyLevel.MAXIMUM))
+    }
+
+    @Test
+    fun `the level of the main device is kept by its name, and one not known here is not`() = runTest {
+        store.rememberMainLevel("nonsense", 1)
+        store.rememberMainLevel("tor", 2)
+
+        verify(mainLevel).remember(PrivacyLevel.TOR, 2)
+        verifyNoMoreInteractions(mainLevel)
     }
 
     @Test

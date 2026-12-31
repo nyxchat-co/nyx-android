@@ -1216,6 +1216,22 @@ class QrScanViewModelTest {
     }
 
     @Test
+    fun `what only the main device takes is refused without waiting for a connection`() = runTest(testDispatcher) {
+        viewModel = codeRig()
+        whenever(deviceDirectory.isMain()).thenReturn(false)
+        whenever(rootRequests.refusedHere("take-code")).thenReturn(true)
+        connectionStateFlow.value = false
+        connectionRig.network.value = NetworkStatus.CONNECTED
+
+        viewModel.onQrCodeScanned(scannedQr, ScanIntake.CAMERA)
+        assertEquals(QrScanError.MAIN_DEVICE_ONLY, viewModel.uiState.value.error)
+
+        viewModel.onCodeSubmitted(codeText, "")
+        assertEquals(CodeEntryProblem.MainDeviceOnly, viewModel.uiState.value.codeEntry.problem)
+        assertFalse(viewModel.uiState.value.codeEntry.isSending)
+    }
+
+    @Test
     fun `a take that did not answer is resumed with the same claim and receive DID`() = runTest(testDispatcher) {
         viewModel = codeRig()
         val claims = mutableListOf<List<Byte>>()

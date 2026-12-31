@@ -2,8 +2,9 @@ package com.nyx.nyxchat.ui.groupmembers
 
 import androidx.lifecycle.ViewModel
 import com.nyx.nyxchat.domain.chats.usecase.GetConversationsUseCase
+import com.nyx.nyxchat.domain.devices.LinkItems
+import com.nyx.nyxchat.domain.devices.RootAccess
 import com.nyx.nyxchat.domain.model.Conversation
-import com.nyx.nyxchat.domain.tor.MaxAnonymityMode
 import com.nyx.nyxchat.utils.logging.Logger
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.Flow
@@ -22,11 +23,11 @@ import javax.inject.Inject
 @HiltViewModel
 class NewGroupViewModel @Inject constructor(
     private val getConversations: GetConversationsUseCase,
-    private val maximum: MaxAnonymityMode,
+    private val roots: RootAccess,
 ) : ViewModel() {
 
-    /** False at Maximum, where a linked device invites nobody. */
-    val invitesOffered: Boolean get() = !(maximum.isLevelChosen && maximum.isOn())
+    /** False while the main device is at Maximum, where a linked device invites nobody. */
+    val invitesOffered: Boolean get() = !roots.refusedHere(LinkItems.OP_INVITE_GROUP)
 
     /** Null once the chats cannot be read, as after the lock. */
     val candidates: Flow<List<MemberCandidate>?> = flow { emitAll(getConversations()) }

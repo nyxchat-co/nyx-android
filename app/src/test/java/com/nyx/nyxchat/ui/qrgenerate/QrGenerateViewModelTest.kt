@@ -88,6 +88,7 @@ class QrGenerateViewModelTest {
         connectionStateFlow = MutableStateFlow(true)
         whenever(observeWebSocketConnectionUseCase.invoke()).thenReturn(connectionStateFlow)
         kotlinx.coroutines.runBlocking { whenever(observeWebSocketConnectionUseCase.canSend()).thenReturn(false) }
+        kotlinx.coroutines.runBlocking { whenever(generateInviteQrCodeWithRetryUseCase.mainDeviceOnly()).thenReturn(false) }
         connectionRig = InviteConnectionRig(observeWebSocketConnectionUseCase)
     }
 
@@ -169,6 +170,27 @@ class QrGenerateViewModelTest {
         )
 
         assertFalse("Should not be loading", viewModel.uiState.value.isLoading)
+        verify(qrErrorProvider).showQrError(BannerMessage.Resource(R.string.maximum_from_main_device))
+    }
+
+    @Test
+    fun `a code only the main device shows is refused without waiting for a connection`() = runTest(testDispatcher) {
+        connectionStateFlow.value = false
+        connectionRig.network.value = com.nyx.nyxchat.domain.model.NetworkStatus.CONNECTED
+        whenever(generateInviteQrCodeWithRetryUseCase.mainDeviceOnly()).thenReturn(true)
+        viewModel = QrGenerateViewModel(
+            generateInviteQrCodeWithRetryUseCase,
+            getUserProfileUseCase,
+            observeWebSocketConnectionUseCase,
+            qrErrorProvider,
+            markInviteExportedUseCase,
+            createInviteCodeUseCase,
+            revokeInviteCodeUseCase,
+            testDispatcher,
+            connectionRig.await,
+        )
+
+        assertFalse(viewModel.uiState.value.isConnecting)
         verify(qrErrorProvider).showQrError(BannerMessage.Resource(R.string.maximum_from_main_device))
     }
 

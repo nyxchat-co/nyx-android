@@ -68,6 +68,9 @@ class GenerateInviteQrCodeWithRetryUseCase @Inject constructor(
     /** The code is the main device's to show ([RootRequests]). */
     private class MainDeviceOnly : IllegalStateException()
 
+    /** Whether the code is the main device's alone to show ([RootAccess.refusedHere]), which needs no connection to say. */
+    suspend fun mainDeviceOnly(): Boolean = !roots.isMain() && roots.refusedHere(LinkItems.OP_SHOW_CODE)
+
     suspend operator fun invoke(
         contactName: String,
         maxRetries: Int = MAX_RETRIES,

@@ -98,6 +98,11 @@ class QrGenerateViewModel @Inject constructor(
         if (_uiState.value.isConnecting) return
         viewModelScope.launch {
             try {
+                // Said at once: what is not asked for needs no wait for a connection
+                if (generateInviteQrCodeWithRetryUseCase.mainDeviceOnly()) {
+                    qrErrorProvider.showQrError(BannerMessage.Resource(R.string.maximum_from_main_device))
+                    return@launch
+                }
                 val connection = awaitInviteConnection { _uiState.value = _uiState.value.copy(isConnecting = it, isLoading = it) }
                 if (connection != AwaitInviteConnectionUseCase.Outcome.CONNECTED) {
                     hasAttemptedGeneration = _uiState.value.qrData.isNotEmpty()

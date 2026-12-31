@@ -135,12 +135,17 @@ with the id and time it came with; a linked device passes nothing on.
   more than 10 minutes from its own clock, either way, and one on an older app answers `unsupported`; the person is
   told to set the clocks or to update. It invites only whom its own picker lists: a chat that is hidden there, or not
   active yet, is answered like a contact it does not have.
-- At Maximum a linked device asks the main one for nothing under a root: `invite-group`, `create-group`, `accept-group`,
-  `take-code` or `show-code`. The request would go on the link pair and what the main device does with it on a mailbox
-  right after, and the mediator could tie the account's devices to that chat. A linked device refuses before it sends
-  anything and says to do it on the main device. A main device at Maximum answers `main-only` before it does any work,
-  for a linked device on an older app too. A level that cannot be read counts as Maximum. `history` stays: the transfer
-  is on the local network and registers nothing with the mediator.
+- While the main device is at Maximum a linked device asks it for nothing under a root: `invite-group`, `create-group`,
+  `accept-group`, `take-code` or `show-code`. The request would go on the link pair and what the main device does with it
+  on a mailbox right after, and the mediator could tie the account's devices to that chat. A linked device goes by the
+  level of the main one, not by its own, which does not come down by itself: it keeps what the main device's `settings`
+  item says, a lowering too, ordered by the item's `rev`, never in a backup, and forgets it when a replaced main device
+  is confirmed. It then refuses before it sends anything and says to do it on the main device. Until it has heard a level
+  it sends the ask, and the main device decides: at Maximum it answers `main-only` before it does any work. A main device
+  whose level cannot be read counts as at Maximum. `history` stays: the transfer is on the local network and registers
+  nothing with the mediator.
+- An invite the person took on the main device is done on the linked one too: when the `contact` item files the group,
+  the invites to it that still wait there become accepted.
 - The main device sends the others its member list once a member got it, and they add the members it names under the
   rules above. A list from a linked device is dropped: it decides who may write in the group.
 - A new name or picture of a group we created goes to the others behind the first member's copy; the higher revision wins.
