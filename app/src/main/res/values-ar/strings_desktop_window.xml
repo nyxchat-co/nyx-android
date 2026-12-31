@@ -60,6 +60,7 @@
     <string name="desktop_double_click">النقر المزدوج على رسالة</string>
     <string name="desktop_double_click_description">ما يفعله النقر المزدوج على فقاعة الرسالة</string>
     <string name="desktop_computer_linked">هذا جهاز مرتبط. تتم إضافة الأجهزة وإزالتها من هاتفك.</string>
+    <string name="desktop_history_banner">تصل رسائلك عندما يكون هاتفك وهذا الكمبيوتر على شبكة Wi-Fi نفسها.</string>
     <string name="desktop_unlink_computer">إلغاء ربط هذا الحاسوب</string>
     <string name="desktop_unlink_description">يغادر Nyx حسابك ويمحو نفسه من هنا. يحتفظ هاتفك بكل شيء.</string>
     <string name="desktop_unlink_title">إلغاء ربط هذا الحاسوب؟</string>

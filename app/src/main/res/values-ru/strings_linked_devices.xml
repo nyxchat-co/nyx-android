@@ -44,6 +44,10 @@
     <string name="maximum_from_main_device">На максимальном уровне делайте это с основного устройства.</string>
     <string name="device_clocks_differ">Время на двух ваших устройствах различается. Включите автоматическую настройку на обоих и повторите попытку.</string>
     <string name="qr_scan_error_already_contact">У тебя уже есть чат с этим контактом.</string>
+    <string name="linked_history_receiving">Получаем сообщения</string>
+    <string name="linked_history_hint">Откройте Nyx на основном устройстве и подключите оба устройства к одной сети Wi-Fi.</string>
+    <string name="linked_history_later">Получить позже</string>
+    <string name="linked_history_banner">Сообщения придут, когда основное и это устройство будут в одной сети Wi-Fi.</string>
     <string name="main_replaced_title">Основное устройство изменилось</string>
     <string name="main_replaced_message">Подтвердите на этом устройстве, что это были вы. Пока вы не подтвердите, это устройство ничего не принимает от основного.</string>
     <string name="main_replaced_confirm">Это был я</string>

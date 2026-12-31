@@ -56,6 +56,7 @@
     <string name="desktop_double_click">Duplo clique numa mensagem</string>
     <string name="desktop_double_click_description">O que um duplo clique no balão de uma mensagem faz</string>
     <string name="desktop_computer_linked">Este é um dispositivo vinculado. Os dispositivos são adicionados e removidos no seu telefone.</string>
+    <string name="desktop_history_banner">Suas mensagens chegam quando o telefone e este computador estiverem na mesma rede Wi-Fi.</string>
     <string name="desktop_unlink_computer">Desvincular este computador</string>
     <string name="desktop_unlink_description">O Nyx sai da sua conta e se apaga aqui. Seu telefone mantém tudo.</string>
     <string name="desktop_unlink_title">Desvincular este computador?</string>

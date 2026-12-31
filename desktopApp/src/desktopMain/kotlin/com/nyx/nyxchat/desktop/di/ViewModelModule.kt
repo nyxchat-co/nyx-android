@@ -17,6 +17,7 @@ import com.nyx.nyxchat.ui.chat.schedule.ScheduledSendViewModel
 import com.nyx.nyxchat.ui.chat.selection.ForwardPickerViewModel
 import com.nyx.nyxchat.ui.chat.selection.MessageSelectionViewModel
 import com.nyx.nyxchat.ui.chats.ChatMoveBannerViewModel
+import com.nyx.nyxchat.ui.chats.HistoryBannerViewModel
 import com.nyx.nyxchat.ui.chats.ChatsViewModel
 import com.nyx.nyxchat.ui.chats.StandardReturnViewModel
 import com.nyx.nyxchat.ui.call.CallViewModel
@@ -291,6 +292,11 @@ interface ViewModelModule {
     @IntoMap
     @ClassKey(ChatMoveBannerViewModel::class)
     fun chatMoveBanner(viewModel: ChatMoveBannerViewModel): ViewModel
+
+    @Binds
+    @IntoMap
+    @ClassKey(HistoryBannerViewModel::class)
+    fun historyBanner(viewModel: HistoryBannerViewModel): ViewModel
 
     @Binds
     @IntoMap

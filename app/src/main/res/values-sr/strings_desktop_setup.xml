@@ -16,6 +16,7 @@
     <string name="desktop_setup_arriving_hint">Drži Nyx otvoren na telefonu i na ovom računaru.</string>
     <string name="desktop_setup_receiving">Prima se nalog</string>
     <string name="desktop_setup_preparing">Pripremaju se razgovori</string>
+    <string name="desktop_history_hint">Otvori Nyx na telefonu i poveži telefon i ovaj računar na istu Wi-Fi mrežu.</string>
     <string name="desktop_setup_no_subscription_title">Tvom nalogu treba pretplata</string>
     <string name="desktop_setup_no_subscription">Povezivanje računara je deo pretplate. Pretplati se u Nyxu na telefonu, pa probaj ponovo.</string>
     <string name="desktop_setup_level_below_title">Tvoj telefon koristi viši nivo</string>

@@ -18,9 +18,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nyx.nyxchat.R
+import com.nyx.nyxchat.domain.devices.HistoryState
 import com.nyx.nyxchat.domain.devices.JoinStep
 import com.nyx.nyxchat.domain.devices.LinkRefusal
 import com.nyx.nyxchat.ui.backup.BackupScaffold
@@ -37,6 +41,9 @@ import com.nyx.nyxchat.ui.theme.ButtonSize
 import com.nyx.nyxchat.ui.theme.Dimensions
 import com.nyx.nyxchat.ui.theme.NyxTheme
 
+/** The steps with no way back: the account is on its way in, or is here and waits for its messages. */
+private val ARRIVING = setOf(JoinStep.RECEIVING, JoinStep.IMPORTING, JoinStep.MINTING, JoinStep.DONE)
+
 /** Onboarding, after the PIN: "This is a linked device". Shows the code the main device scans, then the waiting states. */
 @Composable
 fun LinkJoinScreen(
@@ -45,12 +52,14 @@ fun LinkJoinScreen(
     viewModel: LinkJoinViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val busy = state.step == JoinStep.RECEIVING || state.step == JoinStep.IMPORTING || state.step == JoinStep.MINTING
+    val busy = state.step in ARRIVING
+    val waiting = state.history == HistoryState.WAITING
 
     LaunchedEffect(viewModel) {
         viewModel.events.collect { event -> navigationHandler.navigateAndClearStack(event.route) }
     }
-    KeepScreenOn(enabled = true)
+    // The main device can be away for hours, and the messages come without this screen too
+    KeepScreenOn(enabled = !waiting)
     // Once the account is arriving, Back does nothing: leaving would abandon a half-filed account
     BackHandler(enabled = !busy, onBack = viewModel::onCancelClicked)
     BackHandler(enabled = busy) { }
@@ -83,7 +92,20 @@ fun LinkJoinScreen(
 
             state.step == JoinStep.IMPORTING -> ProgressPanel(stringResource(R.string.link_join_importing))
 
-            state.step == JoinStep.MINTING || state.step == JoinStep.DONE -> ProgressPanel(stringResource(R.string.link_join_minting))
+            state.step == JoinStep.MINTING -> ProgressPanel(stringResource(R.string.link_join_minting))
+
+            state.step == JoinStep.DONE -> {
+                ProgressPanel(stringResource(R.string.linked_history_receiving))
+                if (waiting) {
+                    Text(
+                        text = stringResource(R.string.linked_history_hint),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onBackground.copy(alpha = SettingsDefaults.SECONDARY_ALPHA),
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    )
+                    FlatButton(text = stringResource(R.string.linked_history_later), onClick = viewModel::onLaterClicked, fillMaxWidth = true, size = ButtonSize.Medium)
+                }
+            }
 
             else -> {
                 state.qr?.let { bitmap ->

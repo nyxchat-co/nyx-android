@@ -16,6 +16,7 @@
     <string name="desktop_setup_arriving_hint">Mantén Nyx abierto en tu teléfono y en este ordenador.</string>
     <string name="desktop_setup_receiving">Recibiendo tu cuenta</string>
     <string name="desktop_setup_preparing">Preparando tus chats</string>
+    <string name="desktop_history_hint">Abre Nyx en tu teléfono y conéctalo a la misma red Wi-Fi que este ordenador.</string>
     <string name="desktop_setup_no_subscription_title">Tu cuenta necesita una suscripción</string>
     <string name="desktop_setup_no_subscription">Vincular un ordenador forma parte de ella. Suscríbete en Nyx en tu teléfono y vuelve a intentarlo.</string>
     <string name="desktop_setup_level_below_title">Tu teléfono usa un nivel más alto</string>

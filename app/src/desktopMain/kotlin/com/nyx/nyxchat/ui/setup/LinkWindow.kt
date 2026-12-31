@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nyx.nyxchat.R
+import com.nyx.nyxchat.domain.devices.HistoryState
 import com.nyx.nyxchat.domain.devices.JoinStep
 import com.nyx.nyxchat.domain.devices.LinkRefusal
 import com.nyx.nyxchat.ui.common.toImageBitmap
@@ -57,18 +58,23 @@ fun LinkWindow(navigationHandler: NavigationHandler, viewModel: LinkJoinViewMode
     LaunchedEffect(viewModel) {
         viewModel.events.collect { event -> navigationHandler.navigateAndClearStack(event.route) }
     }
-    LinkWindowContent(state, onRetry = viewModel::showCode, onChangeLevel = viewModel::onChangeLevelClicked, onCancel = viewModel::onCancelClicked)
+    LinkWindowContent(state, onRetry = viewModel::showCode, onChangeLevel = viewModel::onChangeLevelClicked, onCancel = viewModel::onCancelClicked, onLater = viewModel::onLaterClicked)
 }
 
 @Composable
-fun LinkWindowContent(state: LinkJoinUiState, onRetry: () -> Unit, onChangeLevel: () -> Unit, onCancel: () -> Unit) {
+fun LinkWindowContent(state: LinkJoinUiState, onRetry: () -> Unit, onChangeLevel: () -> Unit, onCancel: () -> Unit, onLater: () -> Unit) {
     when (state.step) {
         JoinStep.IDLE, JoinStep.SHOWING_CODE -> CodeStep(state, onRetry, onCancel)
         // Until the account starts to arrive the phone may still give up, so the way out stays
-        JoinStep.PAIRED -> ArrivingStep(current = 0, onCancel = onCancel)
+        JoinStep.PAIRED -> ArrivingStep(current = 0) { CancelButton(onCancel) }
         JoinStep.RECEIVING -> ArrivingStep(current = 0)
         JoinStep.IMPORTING -> ArrivingStep(current = 1)
-        JoinStep.MINTING, JoinStep.DONE -> ArrivingStep(current = 2)
+        JoinStep.MINTING -> ArrivingStep(current = 2)
+        JoinStep.DONE -> if (state.history == HistoryState.WAITING) {
+            ArrivingStep(current = 3, hint = R.string.desktop_history_hint) { SetupTextButton(stringResource(R.string.linked_history_later), onLater) }
+        } else {
+            ArrivingStep(current = 3)
+        }
         JoinStep.FAILED -> if (state.codeFailed) {
             CodeStep(state, onRetry, onCancel)
         } else {
@@ -155,13 +161,13 @@ private fun CodeCard(state: LinkJoinUiState, onRetry: () -> Unit) {
     }
 }
 
-/** The three stages of the account on its way; those before [current] are done. */
+/** The stages of the account on its way; those before [current] are done. [hint] says what the person can do meanwhile, [footer] is the way out. */
 @Composable
-private fun ArrivingStep(current: Int, onCancel: (() -> Unit)? = null) {
-    val stages = listOf(R.string.desktop_setup_receiving, R.string.link_join_importing, R.string.desktop_setup_preparing)
-    SetupFrame(footer = { onCancel?.let { CancelButton(it) } }) {
+private fun ArrivingStep(current: Int, hint: Int = R.string.desktop_setup_arriving_hint, footer: @Composable () -> Unit = {}) {
+    val stages = listOf(R.string.desktop_setup_receiving, R.string.link_join_importing, R.string.desktop_setup_preparing, R.string.linked_history_receiving)
+    SetupFrame(footer = { footer() }) {
         MiddleColumn {
-            SetupHeading(stringResource(R.string.desktop_setup_arriving_title), stringResource(R.string.desktop_setup_arriving_hint))
+            SetupHeading(stringResource(R.string.desktop_setup_arriving_title), stringResource(hint), Modifier.semantics { liveRegion = LiveRegionMode.Polite })
             Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 stages.forEachIndexed { index, stage -> Stage(stringResource(stage), done = index < current, running = index == current) }
             }

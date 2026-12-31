@@ -16,6 +16,7 @@
     <string name="desktop_setup_arriving_hint">Не закрывайте Nyx на телефоне и на этом компьютере.</string>
     <string name="desktop_setup_receiving">Получаем аккаунт</string>
     <string name="desktop_setup_preparing">Готовим ваши чаты</string>
+    <string name="desktop_history_hint">Откройте Nyx на телефоне и подключите телефон и этот компьютер к одной сети Wi-Fi.</string>
     <string name="desktop_setup_no_subscription_title">Вашему аккаунту нужна подписка</string>
     <string name="desktop_setup_no_subscription">Связывание компьютера входит в неё. Оформите подписку в Nyx на телефоне и попробуйте снова.</string>
     <string name="desktop_setup_level_below_title">На телефоне уровень выше</string>

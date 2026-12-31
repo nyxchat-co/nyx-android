@@ -44,6 +44,10 @@
     <string name="maximum_from_main_device">「最大」では、この操作はメインデバイスから行ってください。</string>
     <string name="device_clocks_differ">2台のデバイスの時刻が異なります。両方とも自動に設定してから、もう一度お試しください。</string>
     <string name="qr_scan_error_already_contact">このコンタクトとのチャットはすでにあります。</string>
+    <string name="linked_history_receiving">メッセージを受信中</string>
+    <string name="linked_history_hint">メインデバイスでNyxを開き、両方のデバイスを同じWi-Fiネットワークに接続してください。</string>
+    <string name="linked_history_later">あとで受信</string>
+    <string name="linked_history_banner">メインデバイスとこのデバイスが同じWi-Fiネットワークにあると、メッセージが届きます。</string>
     <string name="main_replaced_title">メインデバイスが変更されました</string>
     <string name="main_replaced_message">あなた自身が行ったことを、このデバイスで確認してください。確認するまで、このデバイスはメインデバイスからの内容を一切受け付けません。</string>
     <string name="main_replaced_confirm">自分で行いました</string>
