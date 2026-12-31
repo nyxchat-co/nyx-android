@@ -741,17 +741,19 @@ class AutoDownloadsTest {
         onMailbox += TEST_CONVERSATION_ID
         up += MAILBOX
         val item = received("arrived")
-        answers(3)
         val hang = CompletableDeferred<Unit>()
         downloads.answers += { _, sink ->
             sink.write(sealed.bytes, 0, 70_000)
             hang.await()
             BlobGetResult.Received(70_000)
         }
+        // For the download that goes on: its grant, and the GET after the one that hangs
+        grants.grantDownload(sealed.ciphertextSize)
+        answers(1)
         val auto = autoDownloads()
         auto.enqueue("arrived")
         runCurrent()
-        assertEquals(1, grants.downloadRequests.size)
+        assertEquals(TransferState.DOWNLOADING.name, state(item))
 
         // When - the app is left and opened: the link was kept, so it authenticates no more
         conditions.foreground.value = false
