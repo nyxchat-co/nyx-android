@@ -86,9 +86,9 @@ class MailboxSessionWiring @Inject internal constructor(
                 links.authentications.collect { did ->
                     val at = clock.nowMillis()
                     launch {
-                        settleHit(did)
+                        val byWake = settleHit(did)
                         queue.withLock { flushQueue(did) }
-                        flushOutbox(did, at)
+                        flushOutbox(did, at, byWake)
                     }
                 }
             },
@@ -135,10 +135,21 @@ class MailboxSessionWiring @Inject internal constructor(
         }
     }
 
-    /** The hit of [did] is served: its link came up, and what waited there arrives on it. */
-    private suspend fun settleHit(did: String) = attempt {
-        val key = registry.wakeKeyOf(did) ?: return@attempt
-        withContext(io) { store.settle(WakeSlot.id(key)) }
+    /**
+     * The hit of [did] is served: its link came up, and what waited there arrives on it. True when a hit was waiting, or when that could not
+     * be read: what a wake had dialled is then taken for one.
+     */
+    private suspend fun settleHit(did: String): Boolean = try {
+        val key = registry.wakeKeyOf(did)
+        key != null && withContext(io) {
+            val slot = WakeSlot.id(key)
+            (slot in store.read().pending).also { store.settle(slot) }
+        }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Logger.w(TAG, "A wake hit could not be settled (${e.javaClass.simpleName})")
+        true
     }
 
     /** Dials the mailboxes of [hit] and of the slots that hit before and have not been up since, which the store keeps. */
@@ -176,9 +187,9 @@ class MailboxSessionWiring @Inject internal constructor(
         }
     }
 
-    private suspend fun flushOutbox(did: String, queuedBy: Long) {
+    private suspend fun flushOutbox(did: String, queuedBy: Long, byWake: Boolean) {
         try {
-            outbox.get().flush(did, queuedBy)
+            outbox.get().flush(did, queuedBy, byWake)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

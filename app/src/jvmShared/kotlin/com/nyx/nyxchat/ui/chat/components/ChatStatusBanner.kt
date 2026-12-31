@@ -74,7 +74,7 @@ fun ChatStatusBanner(
             modifier = modifier,
         )
         chatSetup != null -> WhistleBanner(
-            message = stringResource(if (chatSetup == ChatSetup.BEING_SET_UP) R.string.linked_chat_being_set_up else R.string.linked_chat_not_set_up),
+            message = stringResource(chatSetup.line),
             modifier = modifier,
         )
     }
@@ -85,3 +85,7 @@ fun ChatStatusBanner(
 private fun whistleBusyTime(retryAtMs: Long): String = remember(retryAtMs) {
     java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date(retryAtMs))
 }
+
+/** The line a chat that is not set up shows in place of the composer, and says to a share that cannot land in it. */
+internal val ChatSetup.line: Int
+    get() = if (this == ChatSetup.BEING_SET_UP) R.string.linked_chat_being_set_up else R.string.linked_chat_not_set_up

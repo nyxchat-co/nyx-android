@@ -1,6 +1,8 @@
 package com.nyx.nyxchat.domain.devices
 
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
+import javax.inject.Inject
 
 /** Why a chat takes no message on this linked device yet. */
 enum class ChatSetup {
@@ -18,8 +20,13 @@ fun interface ChatSetups {
      * from the moment the chat has a DID of this device.
      */
     fun observe(conversationId: String): Flow<ChatSetup?>
+
+    /** The chats with such a reason, anew at each change: none of them is a target of a forward or a share, and none takes a call. */
+    fun observeNotReady(): Flow<Set<String>> = flowOf(emptySet())
 }
 
-class ObserveChatSetupUseCase @javax.inject.Inject constructor(private val setups: ChatSetups) {
+class ObserveChatSetupUseCase @Inject constructor(private val setups: ChatSetups) {
     operator fun invoke(conversationId: String): Flow<ChatSetup?> = setups.observe(conversationId)
+
+    fun notReady(): Flow<Set<String>> = setups.observeNotReady()
 }

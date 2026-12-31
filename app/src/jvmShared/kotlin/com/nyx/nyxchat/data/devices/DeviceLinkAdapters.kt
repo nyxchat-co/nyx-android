@@ -2,6 +2,7 @@ package com.nyx.nyxchat.data.devices
 
 import com.nyx.nyxchat.data.diag.DiagLog
 import com.nyx.nyxchat.data.local.database.dao.DeviceDao
+import com.nyx.nyxchat.data.local.database.dao.NEW_CHAT_SCOPE
 import com.nyx.nyxchat.data.local.database.entity.DeviceEntity
 import com.nyx.nyxchat.data.local.database.entity.DeviceListEntity
 import com.nyx.nyxchat.data.local.database.entity.OwnDeviceEntity
@@ -85,6 +86,8 @@ class RoomDeviceBook @Inject constructor(
         report()
     }
 
+    override suspend fun forgetNew(conversationId: String) = dao.dropRev("$NEW_CHAT_SCOPE$conversationId")
+
     override suspend fun putOwnList(root: String, version: Long, tag: String, blob: ByteArray) = dao.putList(DeviceListEntity(root, own = true, version = version, tag = tag, blob = blob))
 
     private companion object {
@@ -133,6 +136,7 @@ class ListsDeviceWithdrawal @Inject constructor(private val lists: dagger.Lazy<O
 class RatchetSpareSessions @Inject constructor(private val ratchet: dagger.Lazy<RatchetService>) : SpareSessions {
 
     override suspend fun start(ourDid: String, peerDid: String, bundle: PeerBundle) {
-        ratchet.get().startOutbound(ourDid, peerDid, bundle)
+        // The spare came on the link pair: a chat of a mailbox that wrote at once would be tied to the pair in time
+        ratchet.get().startOutbound(ourDid, peerDid, bundle, quiet = true)
     }
 }

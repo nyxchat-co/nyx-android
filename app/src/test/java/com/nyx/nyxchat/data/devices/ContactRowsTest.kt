@@ -103,4 +103,28 @@ class ContactRowsTest {
             assertEquals("held: $held", listOf("g1" to isNew), chats.map { it.conversationId to it.isNew })
         }
     }
+
+    @Test
+    fun `a chat that still waited for its acceptance at the link becomes active and new once it is accepted`() = runTest {
+        suspend fun TestAppDatabase.direct(status: ConversationStatus) {
+            val me = Participant("did:peer:us", "me", null, ParticipantRole.MEMBER, 1, true)
+            val them = Participant("did:peer:them", "them", null, ParticipantRole.MEMBER, 1, false)
+            conversationDao().insertConversation(
+                ConversationMapper.toEntity(Conversation("c1", "Them", listOf(me, them), null, 0, false, 0L, 0L, ConversationType.DIRECT, status, null)),
+            )
+        }
+        val (main, mainRows) = device()
+        main.direct(ConversationStatus.ACTIVE)
+        val item = mainRows.rows("c1")!!
+
+        for ((held, isNew) in listOf(ConversationStatus.PENDING to true, ConversationStatus.ACTIVE to false)) {
+            val (linked, linkedRows) = device()
+            linked.direct(held)
+
+            linkedRows.file(listOf(item))
+
+            val chats = OwnRootChats(OwnRoots(linked.conversationDao(), linked.groupMemberDao()), linked.deviceDao()).all()
+            assertEquals("held: $held", listOf("c1" to isNew), chats.map { it.conversationId to it.isNew })
+        }
+    }
 }

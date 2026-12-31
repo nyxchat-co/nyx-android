@@ -61,5 +61,5 @@
     <string name="main_replaced_unlink_action">إلغاء الربط</string>
     <string name="backup_restore_relink_note">الأجهزة التي ربطتها بعد إنشاء هذه النسخة الاحتياطية لا تُستعاد. اربطها من جديد.</string>
     <string name="linked_chat_not_set_up">لم يتم إعداد هذه الدردشة على هذا الجهاز. للكتابة، استخدم جهازك الرئيسي.</string>
-    <string name="linked_chat_being_set_up">يجري إعداد هذه الدردشة على هذا الجهاز. يستغرق ذلك من يوم إلى ثلاثة أيام. حتى ذلك الحين، استخدم جهازك الرئيسي.</string>
+    <string name="linked_chat_being_set_up">يجري إعداد هذه الدردشة على هذا الجهاز. يستغرق ذلك عادةً من يوم إلى ثلاثة أيام. حتى ذلك الحين، استخدم جهازك الرئيسي.</string>
 </resources>

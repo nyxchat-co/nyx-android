@@ -61,6 +61,7 @@ class DeviceMinter @Inject constructor(
                     val items = part.map { (peer, bundle) -> DeviceKeyBundle(did, peer, bundle.otk, bundle.kem, bundle.caps) }
                     outbox.queueQuiet(LinkItems.deviceKeys(DeviceKeys(chat.root, did, ik, items)))
                 }
+                devices.forgetNew(chat.conversationId)
             }
             // At Maximum the report waits for the link pair's own link: sent behind the mint, it would tie the new mailbox to the account
             if (!atMaximum()) outbox.flush()

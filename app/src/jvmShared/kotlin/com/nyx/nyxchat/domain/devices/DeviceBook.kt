@@ -67,6 +67,9 @@ interface DeviceBook {
     /** Records the DID [did] this device made under [root], with its identity key, in one write with [report], which tells the main device of it. */
     suspend fun putThisDevice(did: String, root: String, ik: ByteArray?, report: suspend () -> Unit = {})
 
+    /** Drops the mark that [conversationId] is new to this device, once its DID is stored. */
+    suspend fun forgetNew(conversationId: String) = Unit
+
     /** Files the signed list [blob] of our own [root] at [version], with its `dl` [tag]. */
     suspend fun putOwnList(root: String, version: Long, tag: String, blob: ByteArray)
 }

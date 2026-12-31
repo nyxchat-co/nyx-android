@@ -96,7 +96,7 @@ class ContactRows @Inject constructor(
             }
             try {
                 if (known != null) {
-                    if (rejoin(known, byTable)) filed += item.conv
+                    if (accepted(known, byTable) || rejoin(known, byTable)) filed += item.conv
                     continue
                 }
                 database.transaction {
@@ -126,6 +126,25 @@ class ContactRows @Inject constructor(
             "UPDATE incoming_group_invites SET status = ? WHERE group_id = ? AND status IN (?, ?)",
             listOf(GroupInviteStatus.ACCEPTED.name, conversation, GroupInviteStatus.PENDING.name, GroupInviteStatus.REVIVED.name),
         )
+    }
+
+    /**
+     * A direct chat still waiting for its acceptance when this device was linked, and active in [byTable]: it becomes active here
+     * too, as a chat learned of after the link.
+     *
+     * @return whether it did
+     */
+    private suspend fun accepted(known: ConversationEntity, byTable: Map<String, RowCodec.Decoded>): Boolean {
+        if (known.type != ConversationType.DIRECT.name || known.status != ConversationStatus.PENDING.name) return false
+        val row = byTable[CONVERSATIONS]?.rows?.single() ?: return false
+        if (row["status"] != ConversationStatus.ACTIVE.name) return false
+        val participants = row["participants"] as? String ?: return false
+        database.transaction {
+            execute("UPDATE conversations SET status = ?, participants = ? WHERE id = ?", listOf(ConversationStatus.ACTIVE.name, participants, known.id))
+            byTable["contacts"]?.rows?.forEach { insert("contacts", it) }
+            markNew(known.id)
+        }
+        return true
     }
 
     /**

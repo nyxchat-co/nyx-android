@@ -61,6 +61,7 @@ import com.nyx.nyxchat.domain.websocket.usecase.ObserveUpdateRequiredUseCase
 import com.nyx.nyxchat.domain.whistle.usecase.CloseWhistleUseCase
 import com.nyx.nyxchat.domain.whistle.usecase.WhistleThreadLinkUseCase
 import com.nyx.nyxchat.ui.base.BaseViewModel
+import com.nyx.nyxchat.ui.chat.components.line
 import com.nyx.nyxchat.ui.modal.GlobalModalManager
 import com.nyx.nyxchat.ui.navigation.NavigationHandler
 import com.nyx.nyxchat.utils.logging.Logger
@@ -78,6 +79,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
@@ -116,7 +118,7 @@ class ChatViewModel @Inject constructor(
     profilePictures: ProfilePictureRepository,
     observeIsGroupCreatorUseCase: ObserveIsGroupCreatorUseCase,
     getGroupsWeWereRemovedFromUseCase: GetGroupsWeWereRemovedFromUseCase,
-    observeChatSetupUseCase: ObserveChatSetupUseCase,
+    private val observeChatSetupUseCase: ObserveChatSetupUseCase,
     sendAttachmentsUseCase: SendAttachmentsUseCase,
     observeWhistleAttachmentSupportUseCase: ObserveWhistleAttachmentSupportUseCase,
     hasSentWhistleImageUseCase: HasSentWhistleImageUseCase,
@@ -518,7 +520,20 @@ class ChatViewModel @Inject constructor(
     fun onPhotosPicked(uris: List<String>) = attachments.onPhotosPicked(uris)
     fun onImagesReceived(read: () -> List<ReceivedImage?>) = attachments.onImagesReceived(read)
     fun onDocumentsPicked(uris: List<String>) = attachments.onDocumentsPicked(uris)
-    fun onSharedIn(content: SharedContent) = attachments.onSharedIn(content)
+    fun onSharedIn(content: SharedContent) = onShareClaimed(content, handBack = {})
+
+    /**
+     * A share for this chat, picked for it or dropped on its window. A chat this linked device cannot write in yet takes none of it, so
+     * no stored draft is touched: [handBack] leaves the share to be placed elsewhere, and the person is told why.
+     */
+    fun onShareClaimed(content: SharedContent, handBack: () -> Unit) {
+        launchWithErrorHandling {
+            val setup = observeChatSetupUseCase(conversationId).first()
+            if (setup == null) return@launchWithErrorHandling attachments.onSharedIn(content)
+            handBack()
+            chat.showMessage(setup.line)
+        }
+    }
     fun onRemoveAttachment(item: PendingAttachment) = attachments.onRemoveAttachment(item)
     fun onSendAsFileChanged(item: PendingAttachment, sendAsFile: Boolean) = attachments.onSendAsFileChanged(item, sendAsFile)
 

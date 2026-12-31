@@ -29,11 +29,12 @@ fun rememberPendingShareStore(): PendingShareStore {
 /**
  * Takes the share the user aimed at [conversationId] and hands it to [onClaimed], once: the claim
  * empties the store, so a recomposition or a rotation finds nothing and a draft is not added twice.
+ * A chat that cannot take it calls `handBack`, and the share waits for another chat again.
  */
 @Composable
-fun SharedContentClaim(conversationId: String, onClaimed: (SharedContent) -> Unit) {
+fun SharedContentClaim(conversationId: String, onClaimed: (SharedContent, handBack: () -> Unit) -> Unit) {
     val store = rememberPendingShareStore()
     LaunchedEffect(conversationId) {
-        store.claim(conversationId)?.let(onClaimed)
+        store.claim(conversationId)?.let { content -> onClaimed(content) { store.offer(content) } }
     }
 }

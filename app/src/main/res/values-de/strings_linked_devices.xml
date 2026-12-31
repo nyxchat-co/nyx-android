@@ -61,5 +61,5 @@
     <string name="main_replaced_unlink_action">Trennen</string>
     <string name="backup_restore_relink_note">Geräte, die du nach dieser Sicherung verknüpft hast, werden nicht wiederhergestellt. Verknüpfe sie erneut.</string>
     <string name="linked_chat_not_set_up">Dieser Chat ist auf diesem Gerät nicht eingerichtet. Zum Schreiben nimm dein Hauptgerät.</string>
-    <string name="linked_chat_being_set_up">Dieser Chat wird auf diesem Gerät eingerichtet. Das dauert ein bis drei Tage. Nimm bis dahin dein Hauptgerät.</string>
+    <string name="linked_chat_being_set_up">Dieser Chat wird auf diesem Gerät eingerichtet. Das dauert meist ein bis drei Tage. Nimm bis dahin dein Hauptgerät.</string>
 </resources>

@@ -14,6 +14,7 @@ import com.nyx.nyxchat.domain.chat.ReactionRules
 import com.nyx.nyxchat.domain.chat.usecase.DeleteMessagesUseCase
 import com.nyx.nyxchat.domain.chat.usecase.GetChatMessagesUseCase
 import com.nyx.nyxchat.domain.chat.usecase.GetConversationByIdUseCase
+import com.nyx.nyxchat.domain.devices.ObserveChatSetupUseCase
 import com.nyx.nyxchat.domain.message.usecase.ConsumeViewOnceUseCase
 import com.nyx.nyxchat.domain.message.usecase.OpenViewOnceUseCase
 import com.nyx.nyxchat.domain.model.Conversation
@@ -130,6 +131,7 @@ class AttachmentViewerViewModel @Inject constructor(
     private val deleteMessagesUseCase: DeleteMessagesUseCase,
     private val chatRequests: ViewerChatRequests,
     private val viewOnceCapture: ViewOnceCapture,
+    private val observeChatSetupUseCase: ObserveChatSetupUseCase,
     @ApplicationScope private val appScope: CoroutineScope,
     private val navigationHandler: NavigationHandler,
     savedStateHandle: SavedStateHandle,
@@ -199,13 +201,17 @@ class AttachmentViewerViewModel @Inject constructor(
     private fun observeItem() {
         viewModelScope.launch {
             try {
-                combine(getConversationByIdUseCase(conversationId), getChatMessagesUseCase.holdingAttachment(conversationId, attachmentId)) { conversation, holder ->
+                combine(
+                    getConversationByIdUseCase(conversationId),
+                    getChatMessagesUseCase.holdingAttachment(conversationId, attachmentId),
+                    observeChatSetupUseCase(conversationId),
+                ) { conversation, holder, setup ->
                     val ownDid = conversation?.participants?.firstOrNull { it.isCurrentUser }?.userId
                     // Nothing leaves a whistle thread, nor a conversation that has not answered,
                     // and no view-once item ever leaves it, ours included
                     val once = holder != null && holder.viewOnce && !isOwnMessage(holder.senderId, ownDid)
                     val canExport = conversation != null && conversation.type != ConversationType.WHISTLE && holder?.viewOnce != true
-                    ShownPages(holder?.pagesUi(ownDid, canExport).orEmpty(), holder?.id.takeIf { once }, holder?.let { viewerMessage(it, conversation, ownDid) })
+                    ShownPages(holder?.pagesUi(ownDid, canExport).orEmpty(), holder?.id.takeIf { once }, holder?.let { viewerMessage(it, conversation, ownDid, takesActions = setup == null) })
                 }
                     .distinctUntilChanged()
                     .collect { (all, onceId, message) ->
@@ -233,9 +239,11 @@ class AttachmentViewerViewModel @Inject constructor(
 
     private data class ShownPages(val pages: List<AttachmentUi>, val viewOnceId: String?, val message: ViewerMessage?)
 
-    private fun viewerMessage(holder: Message, conversation: Conversation?, ownDid: String?): ViewerMessage {
+    private fun viewerMessage(holder: Message, conversation: Conversation?, ownDid: String?, takesActions: Boolean): ViewerMessage {
         val own = isOwnMessage(holder.senderId, ownDid)
         val offered = conversation != null && !holder.viewOnce
+        // A chat this linked device cannot write in yet offers nothing that would tell the other side
+        val acting = conversation.takeIf { takesActions }
         return ViewerMessage(
             id = holder.id,
             sender = conversation?.nicknameOf(holder.senderId) ?: conversation?.participants?.firstOrNull { it.userId == holder.senderId }?.displayName?.ifBlank { null },
@@ -244,11 +252,11 @@ class AttachmentViewerViewModel @Inject constructor(
             caption = holder.content.takeIf { it.isNotBlank() },
             details = holder.attachments.associate { it.id to AttachmentDetails(it.size, it.sniffedType ?: it.mediaType, it.width, it.height) },
             ownDid = ownDid,
-            canReply = offered && conversation != null && ForwardRules.acceptsForward(conversation),
+            canReply = offered && acting != null && ForwardRules.acceptsForward(acting),
             canForward = offered && MessageSelectionRules.canForward(listOf(holder), conversation),
-            canReact = offered && ReactionRules.canReact(holder, conversation),
+            canReact = offered && ReactionRules.canReact(holder, acting),
             canDelete = conversation != null,
-            canDeleteForEveryone = MessageSelectionRules.canDeleteForEveryone(listOf(holder), conversation) { own },
+            canDeleteForEveryone = MessageSelectionRules.canDeleteForEveryone(listOf(holder), acting) { own },
             isWhistle = conversation?.type == ConversationType.WHISTLE,
         )
     }

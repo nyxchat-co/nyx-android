@@ -84,7 +84,7 @@ fun CallInfoScreen(
     var confirmingBlock by rememberSaveable { mutableStateOf(false) }
     val conversationId = viewModel.conversationId
     val name = state.contact?.displayName ?: stringResource(R.string.chat_unknown_user)
-    val entry = callViewModel.entry(state.isLiveContact, listed, tor)
+    val entry = callViewModel.entry(state.isLiveContact && state.isSetUp, listed, tor)
     val openChat = { navigationHandler.navigate(Destinations.chatRoute(conversationId)) { launchSingleTop = true } }
 
     LaunchedEffect(state.isEmpty) {

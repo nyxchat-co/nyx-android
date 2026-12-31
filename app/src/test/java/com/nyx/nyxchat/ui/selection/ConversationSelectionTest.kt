@@ -330,6 +330,22 @@ class ConversationSelectionTest {
     }
 
     @Test
+    fun `a chat this device cannot write in yet is deleted here only`() = runTest {
+        val rig = SelectionTestRig(mainDispatcherRule.testDispatcher, notReady = setOf("a"))
+        val sel = selection(rig)
+        sel.selectAll(listOf(a))
+        sel.onAction(ConversationAction.DELETE)
+        advanceUntilIdle()
+        assertFalse(sel.state.value.deleteReachesOtherSide)
+
+        sel.onConfirm(alsoOnOtherSide = true)
+        advanceUntilIdle()
+
+        verify(rig.deleteConversation).invoke("a")
+        verify(rig.deleteConversation, never()).invoke("a", true)
+    }
+
+    @Test
     fun `every chat of a delete of several is deleted here before the first delete leaves, and the rest wait their gap`() = runTest {
         val rig = rig(maximum = true)
         val sel = selection(rig)

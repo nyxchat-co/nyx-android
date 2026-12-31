@@ -61,5 +61,5 @@
     <string name="main_replaced_unlink_action">Dissocier</string>
     <string name="backup_restore_relink_note">Les appareils associés après cette sauvegarde ne sont pas restaurés. Associez-les de nouveau.</string>
     <string name="linked_chat_not_set_up">Ce chat n\'est pas configuré sur cet appareil. Pour écrire, utilise ton appareil principal.</string>
-    <string name="linked_chat_being_set_up">Ce chat est en cours de configuration sur cet appareil. Cela prend un à trois jours. D\'ici là, utilise ton appareil principal.</string>
+    <string name="linked_chat_being_set_up">Ce chat est en cours de configuration sur cet appareil. Cela prend généralement un à trois jours. D\'ici là, utilise ton appareil principal.</string>
 </resources>

@@ -1217,6 +1217,14 @@ class RatchetServiceTest {
         verify(b.sender).sendHello(B, C)
         assertEquals(listOf(B to A, B to C), ready)
         assertEquals(listOf<String?>(B), reaches)
+
+        // One made on a spare from the link pair writes nothing by itself, link up or not: its mailbox's own link-up does
+        val d = "did:peer:2.EzD"
+        b.service.startOutbound(B, d, Device("d", setOf(d to B)).service.mintBundle(d), quiet = true)
+        runCurrent()
+
+        assertEquals(listOf(B to A, B to C), ready)
+        verify(b.messages, never()).flushAwaitingSession(B, d)
         job.cancelAndJoin()
         main.cancelAndJoin()
     }

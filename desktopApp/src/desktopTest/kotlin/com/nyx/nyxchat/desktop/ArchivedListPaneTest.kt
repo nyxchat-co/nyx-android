@@ -1,5 +1,6 @@
 package com.nyx.nyxchat.desktop
 
+import com.nyx.nyxchat.domain.devices.ObserveChatSetupUseCase
 import com.nyx.nyxchat.domain.whistle.ChatSpacing
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.getValue
@@ -44,6 +45,7 @@ import kotlin.test.assertFalse
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
 import org.mockito.kotlin.any
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
@@ -62,7 +64,7 @@ class ArchivedListPaneTest {
         val repository = mock<MessageRepository>()
         whenever(repository.getConversations()).thenReturn(chats)
         val selection = ConversationSelectionFactory(
-            mock(), mock(), mock(), mock(), mock(), mock(), PinStepUp(mock()), mock(), mock(), Dispatchers.Unconfined, CoroutineScope(Dispatchers.Unconfined), ChatSpacing.None,
+            mock(), mock(), mock(), mock(), mock(), mock(), PinStepUp(mock()), mock(), mock(), Dispatchers.Unconfined, CoroutineScope(Dispatchers.Unconfined), ChatSpacing.None, ObserveChatSetupUseCase { flowOf(null) },
         )
         viewModel = ArchivedChatsViewModel(SavedStateHandle(), GetConversationsUseCase(repository), navigation, selection)
         setContent {

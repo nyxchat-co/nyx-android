@@ -172,7 +172,7 @@ class MailboxSessionWiringTest {
 
         verify(unlinks).run(BOX_A)
         // Its own items go with its outbox, as a chat's do
-        verify(outbox).flush(eq(BOX_A), any())
+        verify(outbox).flush(eq(BOX_A), any(), eq(false))
     }
 
     @Test
@@ -318,5 +318,7 @@ class MailboxSessionWiringTest {
         runCurrent()
 
         verify(store).settle(WakeSlot.id(KEY_A))
+        // The outbox is told that the wake had it dialled
+        verify(outbox).flush(eq(BOX_A), any(), eq(true))
     }
 }

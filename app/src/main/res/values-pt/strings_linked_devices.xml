@@ -61,5 +61,5 @@
     <string name="main_replaced_unlink_action">Desvincular</string>
     <string name="backup_restore_relink_note">Os dispositivos que vinculaste depois deste backup não são restaurados. Vincula-os de novo.</string>
     <string name="linked_chat_not_set_up">Esta conversa não está configurada neste dispositivo. Para escrever, use o seu dispositivo principal.</string>
-    <string name="linked_chat_being_set_up">Esta conversa está sendo configurada neste dispositivo. Leva de um a três dias. Até lá, use o seu dispositivo principal.</string>
+    <string name="linked_chat_being_set_up">Esta conversa está sendo configurada neste dispositivo. Geralmente leva de um a três dias. Até lá, use o seu dispositivo principal.</string>
 </resources>

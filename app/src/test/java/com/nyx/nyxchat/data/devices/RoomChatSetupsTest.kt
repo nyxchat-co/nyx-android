@@ -46,6 +46,7 @@ class RoomChatSetupsTest {
         OwnRoots(database.conversationDao(), database.groupMemberDao()),
         DeviceDirectory(database.deviceDao()),
         routes,
+        database.conversationDao(),
     )
 
     @After
@@ -67,11 +68,13 @@ class RoomChatSetupsTest {
         chat("new")
         database.deviceDao().putRev(SyncRevEntity("${NEW_CHAT_SCOPE}new", 1))
         assertEquals("the main device", null, of("old"))
+        assertEquals("the main device", emptySet<String>(), setups.observeNotReady().first())
 
         database.deviceDao().putOwnDevice(OwnDeviceEntity("phone", "Phone", "android", main = true, linkOurDid = "did:peer:a", linkPeerDid = "did:peer:b"))
         assertEquals(ChatSetup.NOT_SET_UP, of("old"))
         assertEquals(ChatSetup.BEING_SET_UP, of("new"))
         assertEquals("a chat that is not there", null, of("none"))
+        assertEquals(setOf("old", "new"), setups.observeNotReady().first())
 
         level.value = PrivacyLevel.TOR
         assertEquals("below Maximum", null, of("old"))
@@ -79,5 +82,18 @@ class RoomChatSetupsTest {
         level.value = PrivacyLevel.MAXIMUM
         database.deviceDao().putDevice(DeviceEntity("did:peer:mine", "did:peer:our-new", ByteArray(32), thisDevice = true))
         assertEquals("the address was made", null, of("new"))
+        assertEquals(setOf("old"), setups.observeNotReady().first())
+    }
+
+    @Test
+    fun `the mark of a new chat goes with the chat`() = runTest {
+        chat("kept")
+        database.deviceDao().putRev(SyncRevEntity("${NEW_CHAT_SCOPE}kept", 1))
+        database.deviceDao().putRev(SyncRevEntity("${NEW_CHAT_SCOPE}gone", 1))
+
+        database.deviceDao().removeMarksOfGoneChats()
+
+        assertEquals(1L, database.deviceDao().revOf("${NEW_CHAT_SCOPE}kept"))
+        assertEquals(null, database.deviceDao().revOf("${NEW_CHAT_SCOPE}gone"))
     }
 }

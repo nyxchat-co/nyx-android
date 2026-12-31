@@ -122,15 +122,38 @@ ended if it cannot finish, when the pair's own link comes up.
 
 A linked device writes each chat from a DID of its own under the account's DID there, and at Maximum that DID is a mailbox. It
 makes one only for a chat made after the link (or a group joined again since), never because something arrived: not at the join
-and not when the main device's `contact` item comes. Such chats are made one at a time on the schedule of the chat moves. The
-chats the link brought get no mailbox there by themselves, and a mailbox already made stays. How a device tells the two apart is
-its own: the reference app keeps a mark beside each chat it was told of after the link.
+and not when the main device's `contact` item comes. A direct chat that still waited for its acceptance at the link counts as
+made after it. Such chats are made one at a time on the schedule of the chat moves, with no gap drawn under 30 minutes; one that
+was already due when the session opened waits 5 to 40 minutes more. The chats the link brought get no mailbox there by
+themselves, and a mailbox already made stays. How a device tells the two apart is its own: the reference app keeps a mark beside
+each chat it was told of after the link.
 
-The report of such a mailbox (`device-keys`) leaves the link pair no sooner than 3 hours after it was queued, one chat's report
-each time the pair's own link comes up (each pass, where the pair is no mailbox), and not on a link-up that the person had
-dialled.
+### The report of a new mailbox
 
-Until the chat has its DID, the device writes nothing in it and says so in place of the composer.
+The linked device tells the main device of the DID with `device-keys`. Made at Maximum, or naming a mailbox, a report keeps
+these rules whatever the level is when it leaves:
+
+- it has a time of its own, drawn when it is queued: from 3 to 24 hours later;
+- one report leaves at a time, picked at random among those that are due, and the next one on that pair waits 6 to 18 hours;
+- it goes when the link of the pair comes up by itself (at a connection, where the pair is no mailbox): not on the first link-up
+  since the app started, not on one a wake caused, and not on the first after the person had the link dialled.
+
+Every `device-keys` item is filled with a member `pad` to 32,768 bytes of JSON, so its size does not tell the size of a group; a
+receiver reads the members it knows. A group larger than one item holds is still reported in several. A report that waits keeps no
+sign-out and no level change waiting.
+
+The session the main device's answer starts on a new mailbox writes nothing by itself: what waits for it leaves when that
+mailbox's link next authenticates, or behind a frame the person causes in the chat.
+
+A root that moved since the linked device took it is followed: the main device keeps, locally, where its roots moved while it has
+a linked device, files the reported DID under the chat's current root and owes its contacts the new list without writing any of
+their mailboxes for it.
+
+### A chat that is not set up
+
+Until the chat has its DID, the device writes nothing in it and says so in place of the composer. It offers nothing there that
+would have to reach the other side (sending, reacting, deleting for everyone, pinning, the timer, group changes, calls), and the
+chat is not a target of a forward or a share. Deleting it for this device and reading it stay.
 
 A mailbox that comes up settles its own messages only: those of other chats keep waiting.
 

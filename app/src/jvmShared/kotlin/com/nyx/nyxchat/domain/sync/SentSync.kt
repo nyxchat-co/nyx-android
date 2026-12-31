@@ -19,8 +19,11 @@ interface SentSync {
     /** A frame of a link pair was taken. Where it arrived on a mailbox, what that pair owes leaves on it, and on no other. */
     suspend fun linkPairHeard() = Unit
 
-    /** The link of our mailbox [did] came up: the items that go out from it and were queued by [queuedBy] leave on it, and nothing dials. */
-    suspend fun fromMailbox(did: String, queuedBy: Long)
+    /**
+     * The link of our mailbox [did] came up: the items that go out from it and were queued by [queuedBy] leave on it, and nothing dials.
+     * With [byWake] a wake had it dialled, and it carries no report of a linked device's keys.
+     */
+    suspend fun fromMailbox(did: String, queuedBy: Long, byWake: Boolean = false)
 
     /** A session arrived between our held mailbox [ourDid] and [peerDid]: what waits for a device of ours that [peerDid] is leaves on it. */
     suspend fun sessionReady(ourDid: String, peerDid: String) = Unit
@@ -99,7 +102,7 @@ interface SentSync {
         override suspend fun sent(conversationId: String, envelope: String, createdAt: Long) = Unit
         override suspend fun flush() = Unit
         override suspend fun userFrame() = Unit
-        override suspend fun fromMailbox(did: String, queuedBy: Long) = Unit
+        override suspend fun fromMailbox(did: String, queuedBy: Long, byWake: Boolean) = Unit
         override suspend fun read(conversationId: String, until: Long) = Unit
         override suspend fun conversationsChanged(conversationIds: List<String>) = Unit
         override suspend fun wireIdsOf(conversationId: String, messageIds: List<String>): List<String> = emptyList()

@@ -178,4 +178,43 @@ class DidRebindSchedulerTest {
             scheduler.stop()
         }
     }
+
+    @Test
+    fun `a mint overdue when the session opens waits some minutes more, and no wait is drawn under half an hour`() = runTest {
+        val minute = 60L * 1000
+        for ((kept, shortest, longest) in listOf(
+            Triple((System.currentTimeMillis() - 1).toString(), DidRebindScheduler.OVERDUE_MIN_MS, DidRebindScheduler.OVERDUE_MIN_MS + DidRebindScheduler.OVERDUE_SPREAD_MS),
+            Triple("", DidRebindScheduler.MIN_MINT_GAP_MS, DidRebindScheduler.LONGEST_GAP_MS),
+        )) {
+            val store = mutableMapOf(DidRebindScheduler.KEY_NEXT_MINT to kept, DidRebindScheduler.KEY_EARLIER_MINT to "1")
+            val preferences = object : AutoDownloadPreferences {
+                override fun getString(key: String) = store[key]
+
+                override fun putString(key: String, value: String) {
+                    store[key] = value
+                }
+            }
+            val mode = object : MaxAnonymityMode {
+                override fun isOn() = true
+
+                override val isLevelChosen = true
+            }
+            val sender: DidRebindSender = mock()
+            whenever(sender.waiting()).thenReturn(0)
+            whenever(sender.arrivals()).thenReturn(emptyFlow())
+            val minter: DeviceMinter = mock()
+            whenever(minter.pending()).thenReturn(1)
+            val scheduler = DidRebindScheduler(sender, preferences, minter, mode, backgroundScope)
+
+            val before = System.currentTimeMillis()
+            scheduler.start()
+            runCurrent()
+
+            val due = store.getValue(DidRebindScheduler.KEY_NEXT_MINT).toLong()
+            assertTrue("kept '$kept': ${(due - before) / minute} min", due - before in shortest..longest + minute)
+            assertEquals("", store[DidRebindScheduler.KEY_EARLIER_MINT])
+            verify(minter, never()).mintAll(1)
+            scheduler.stop()
+        }
+    }
 }

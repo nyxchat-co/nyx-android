@@ -7,6 +7,8 @@ import com.nyx.nyxchat.domain.chat.usecase.ForwardParams
 import com.nyx.nyxchat.domain.chat.usecase.ForwardResult
 import com.nyx.nyxchat.domain.chats.usecase.GetConversationsUseCase
 import com.nyx.nyxchat.domain.conversation.usecase.OpenNoteToSelfUseCase
+import com.nyx.nyxchat.domain.devices.ChatSetups
+import com.nyx.nyxchat.domain.devices.ObserveChatSetupUseCase
 import com.nyx.nyxchat.domain.model.AppError
 import com.nyx.nyxchat.domain.model.Conversation
 import com.nyx.nyxchat.domain.model.ConversationStatus
@@ -63,10 +65,17 @@ class ForwardPickerViewModelTest {
         avatarUrl = null,
     )
 
+    /** The chats this device cannot write in yet. */
+    private var notReady = emptySet<String>()
+
     private fun viewModel(vararg chats: Conversation): ForwardPickerViewModel {
         runBlocking { whenever(conversations()).thenReturn(flowOf(chats.toList())) }
         whenever(selectionFactory.create(any(), any())).thenReturn(selection)
-        return ForwardPickerViewModel(conversations, forward, openNote, selectionFactory).also { main.testDispatcher.scheduler.advanceUntilIdle() }
+        val setups = object : ChatSetups {
+            override fun observe(conversationId: String) = flowOf(null)
+            override fun observeNotReady() = flowOf(notReady)
+        }
+        return ForwardPickerViewModel(conversations, forward, openNote, selectionFactory, ObserveChatSetupUseCase(setups)).also { main.testDispatcher.scheduler.advanceUntilIdle() }
     }
 
     @Test
@@ -80,6 +89,15 @@ class ForwardPickerViewModelTest {
         )
 
         assertEquals(listOf("new", "group", "old"), vm.state.value.candidates.map { it.id })
+    }
+
+    @Test
+    fun `should offer no chat that this device cannot write in yet`() {
+        notReady = setOf("waits")
+
+        val vm = viewModel(chat("ready", "Ready", 1), chat("waits", "Waits", 2))
+
+        assertEquals(listOf("ready"), vm.state.value.candidates.map { it.id })
     }
 
     @Test

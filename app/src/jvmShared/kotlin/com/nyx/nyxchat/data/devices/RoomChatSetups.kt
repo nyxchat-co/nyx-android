@@ -1,5 +1,6 @@
 package com.nyx.nyxchat.data.devices
 
+import com.nyx.nyxchat.data.local.database.dao.ConversationDao
 import com.nyx.nyxchat.data.local.database.dao.DeviceDao
 import com.nyx.nyxchat.data.local.database.endOnLock
 import com.nyx.nyxchat.domain.devices.ChatSetup
@@ -18,7 +19,18 @@ class RoomChatSetups @Inject constructor(
     private val roots: OwnRoots,
     private val directory: DeviceDirectory,
     private val routes: MediatorRouteRepository,
+    private val conversations: ConversationDao,
 ) : ChatSetups {
+
+    override fun observeNotReady(): Flow<Set<String>> = combine(
+        routes.privacyLevel,
+        dao.observeThisDeviceRoots().endOnLock(),
+        // Read for its emissions: a chat that comes, goes or changes is looked at anew
+        conversations.getActiveConversationsIncludingHidden().endOnLock(),
+    ) { level, mine, _ ->
+        if (level != PrivacyLevel.MAXIMUM || directory.isMain()) return@combine emptySet()
+        roots.all().filter { it.root !in mine }.mapTo(HashSet()) { it.conversationId }
+    }.distinctUntilChanged()
 
     override fun observe(conversationId: String): Flow<ChatSetup?> = combine(
         routes.privacyLevel,

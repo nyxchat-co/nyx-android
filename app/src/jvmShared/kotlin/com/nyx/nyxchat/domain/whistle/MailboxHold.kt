@@ -19,6 +19,7 @@ import javax.inject.Singleton
 class MailboxHold internal constructor(
     private val speakingAs: suspend (String) -> String = { it },
     private val linkUp: (String) -> Boolean = { false },
+    private val mailbox: suspend (String) -> Boolean = { false },
     private val test: suspend (String) -> Boolean,
 ) {
 
@@ -26,6 +27,7 @@ class MailboxHold internal constructor(
     constructor(mode: MaxAnonymityMode, mailboxes: Lazy<MailboxDids>, devices: Lazy<DeviceReceiveDids>, links: Lazy<MailboxLinkState>) : this(
         speakingAs = { did -> if (mode.isLevelChosen && mode.isOn()) devices.get().speakingAs(listOf(did)).firstOrNull() ?: did else did },
         linkUp = { did -> links.get().isUp(did) },
+        mailbox = { did -> mailboxes.get().isMailbox(did) },
         test = { did -> mode.isLevelChosen && mode.isOn() && mailboxes.get().isMailboxOrUnknown(did) },
     )
 
@@ -33,6 +35,9 @@ class MailboxHold internal constructor(
     suspend fun wireDidOf(ourDid: String): String = speakingAs(ourDid)
 
     suspend fun holds(ourDid: String): Boolean = test(wireDidOf(ourDid))
+
+    /** Whether [ourDid] is a mailbox, whatever the level is. */
+    suspend fun isMailbox(ourDid: String): Boolean = mailbox(ourDid)
 
     /**
      * Whether what an event calls for may leave from [ourDid] now: nothing holds it, or its link is up, so nothing is

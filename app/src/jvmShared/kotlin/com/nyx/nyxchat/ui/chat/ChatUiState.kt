@@ -509,11 +509,23 @@ data class ChatUiState(
         get() = isWhistle && pendingVoiceNote != null
 
     /**
+     * Whether anything that tells the other side may be offered. Not in a chat this linked device cannot write in yet ([chatSetup]): a
+     * reaction, a pin, a delete for everyone, a leave or a call would look done there and reach nobody. What only reads, and a delete
+     * here, stay.
+     */
+    val takesActions: Boolean
+        get() = chatSetup == null
+
+    /** The conversation as the rules of those actions read it: none where they are not offered. */
+    val actingConversation: Conversation?
+        get() = conversation.takeIf { takesActions }
+
+    /**
      * The disappearing-messages timer is offered in a live direct chat or group; never in a
      * whistle thread or the note to self, and not once a group is left or the chat closed.
      */
     val canSetTimer: Boolean
-        get() = conversation?.let { (it.type == ConversationType.DIRECT || it.type == ConversationType.GROUP) && it.status == ConversationStatus.ACTIVE } == true
+        get() = actingConversation?.let { (it.type == ConversationType.DIRECT || it.type == ConversationType.GROUP) && it.status == ConversationStatus.ACTIVE } == true
 
     /** The chat's timer in seconds, 0 for off. */
     val timerSecs: Int
@@ -551,7 +563,7 @@ data class ChatUiState(
 
     /** Leaving is offered on an ACTIVE group only — a group we left has nothing left to leave. */
     val canLeaveGroup: Boolean
-        get() = isGroup && conversation?.status == ConversationStatus.ACTIVE && !isLeavingGroup
+        get() = isGroup && actingConversation?.status == ConversationStatus.ACTIVE && !isLeavingGroup
 
     /**
      * Removing a member is offered to the group's creator only, in an ACTIVE group, and not while a
@@ -559,14 +571,14 @@ data class ChatUiState(
      */
     val canRemoveMembers: Boolean
         get() = isGroup &&
-            conversation?.status == ConversationStatus.ACTIVE &&
+            actingConversation?.status == ConversationStatus.ACTIVE &&
             isGroupCreator &&
             !isLeavingGroup &&
             !isRemovingMember
 
     /** Renaming is offered to the group's creator only, in an ACTIVE group (`group-info`). */
     val canRenameGroup: Boolean
-        get() = isGroup && conversation?.status == ConversationStatus.ACTIVE && isGroupCreator && !isLeavingGroup
+        get() = isGroup && actingConversation?.status == ConversationStatus.ACTIVE && isGroupCreator && !isLeavingGroup
 
     /**
      * Our own DID inside this conversation. For a group that is our per-group DID, which is what

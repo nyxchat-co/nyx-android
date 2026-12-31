@@ -54,9 +54,9 @@ enum class InitReason(val wire: String) {
 /**
  * A session between [ourDid] and [peerDid] is ready to send on. It is a nudge, not the record of
  * what is owed: what the session still owes the peer is in the database ([OwedWork]), so a nudge
- * nobody collected costs nothing.
+ * nobody collected costs nothing. A [quiet] one was made behind another mailbox's frame, and writes nothing on a held mailbox by itself.
  */
-class SessionReady(val ourDid: String, val peerDid: String, val wasHeld: Boolean = false) {
+class SessionReady(val ourDid: String, val peerDid: String, val wasHeld: Boolean = false, val quiet: Boolean = false) {
     override fun toString(): String = "SessionReady"
 }
 
@@ -269,14 +269,14 @@ class RatchetService internal constructor(
      *
      * @return true when a session was made
      */
-    suspend fun startOutbound(ourDid: String, peerDid: String, bundle: PeerBundle): Boolean {
+    suspend fun startOutbound(ourDid: String, peerDid: String, bundle: PeerBundle, quiet: Boolean = false): Boolean {
         val made = transaction {
             val peer = dao.getPeer(ourDid, peerDid)
             if (peer?.peerIk?.contentEquals(bundle.ik) == true && dao.sessionCount(ourDid, peerDid) > 0) return@transaction false
             makeOutbound(ourDid, peerDid, bundle, replace = false, lastInitTime = null, owed = null)
             true
         }
-        if (made) ready.tryEmit(SessionReady(ourDid, peerDid))
+        if (made) ready.tryEmit(SessionReady(ourDid, peerDid, quiet = quiet))
         return made
     }
 

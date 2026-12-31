@@ -8,6 +8,7 @@ import com.nyx.nyxchat.domain.chat.usecase.ForwardMessagesUseCase
 import com.nyx.nyxchat.domain.chat.usecase.ForwardParams
 import com.nyx.nyxchat.domain.chats.usecase.GetConversationsUseCase
 import com.nyx.nyxchat.domain.conversation.usecase.OpenNoteToSelfUseCase
+import com.nyx.nyxchat.domain.devices.ObserveChatSetupUseCase
 import com.nyx.nyxchat.domain.model.AppError
 import com.nyx.nyxchat.domain.model.Conversation
 import com.nyx.nyxchat.domain.search.SearchText
@@ -20,6 +21,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -91,6 +93,7 @@ class ForwardPickerViewModel @Inject constructor(
     private val forward: ForwardMessagesUseCase,
     private val openNoteToSelf: OpenNoteToSelfUseCase,
     selectionFactory: ConversationSelectionFactory,
+    observeChatSetup: ObserveChatSetupUseCase,
 ) : ViewModel() {
 
     /** Asks the secret code when the note to self is hidden; the sheet draws its dialogs. */
@@ -101,11 +104,11 @@ class ForwardPickerViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
-            getConversations()
+            combine(getConversations(), observeChatSetup.notReady()) { conversations, notReady -> conversations to notReady }
                 .catch { e -> Logger.e(TAG, "Chats not loaded for the picker: ${e.javaClass.simpleName}") }
-                .collect { conversations ->
+                .collect { (conversations, notReady) ->
                     val note = conversations.firstOrNull { it.isNoteToSelf } ?: Conversation.noteToSelf()
-                    val candidates = conversations.filter { ForwardRules.acceptsForward(it) && !it.isNoteToSelf }.sortedByDescending { it.updatedAt }
+                    val candidates = conversations.filter { ForwardRules.acceptsForward(it) && !it.isNoteToSelf && it.id !in notReady }.sortedByDescending { it.updatedAt }
                     // A chat that stopped taking forwards while it was picked is no longer picked
                     _state.update {
                         it.copy(

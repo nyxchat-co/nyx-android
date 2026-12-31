@@ -7,6 +7,7 @@ import com.nyx.nyxchat.di.IoDispatcher
 import com.nyx.nyxchat.domain.conversation.DeleteReach
 import com.nyx.nyxchat.domain.conversation.usecase.ChangeConversationsUseCase
 import com.nyx.nyxchat.domain.conversation.usecase.DeleteConversationUseCase
+import com.nyx.nyxchat.domain.devices.ObserveChatSetupUseCase
 import com.nyx.nyxchat.domain.hidden.HiddenCodePolicy
 import com.nyx.nyxchat.domain.hidden.usecase.IsHiddenCodeSetUseCase
 import com.nyx.nyxchat.domain.hidden.usecase.MatchHiddenCodeUseCase
@@ -29,9 +30,12 @@ import com.nyx.nyxchat.ui.security.PinStepUpPrompt
 import com.nyx.nyxchat.utils.logging.Logger
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -92,6 +96,7 @@ class ConversationSelectionFactory @Inject constructor(
     @IoDispatcher private val ioDispatcher: CoroutineDispatcher,
     @ApplicationScope private val appScope: CoroutineScope,
     private val spacing: ChatSpacing,
+    private val chatSetup: ObserveChatSetupUseCase,
 ) {
     /** A selection for the list of a view model running on [scope]; [inHiddenList] swaps hide for reveal. */
     fun create(scope: CoroutineScope, inHiddenList: Boolean = false): ConversationSelection = ConversationSelection(
@@ -109,6 +114,7 @@ class ConversationSelectionFactory @Inject constructor(
         globalModalManager = globalModalManager,
         stepUp = pinStepUp.prompt(scope),
         spacing = spacing,
+        notReady = chatSetup.notReady(),
     )
 }
 
@@ -150,11 +156,15 @@ class ConversationSelection internal constructor(
     val stepUp: PinStepUpPrompt,
     private val clock: () -> Long = System::currentTimeMillis,
     private val spacing: ChatSpacing,
+    notReady: Flow<Set<String>> = emptyFlow(),
 ) {
     private val _state = MutableStateFlow(ConversationSelectionState())
     val state: StateFlow<ConversationSelectionState> = _state.asStateFlow()
 
     private var selected: Map<String, Conversation> = emptyMap()
+
+    /** The chats a linked device cannot write in yet: a delete there is of this device's copy only. */
+    private var unready: Set<String> = emptySet()
 
     /** The whistle a delete for everyone could not ask, kept while its dialog is up. */
     private var unreachable: Conversation? = null
@@ -170,6 +180,18 @@ class ConversationSelection internal constructor(
     /** What the right code runs, while the sheet that asks for it is up. */
     private var onRightCode: (() -> Unit)? = null
     private var isCheckingCode = false
+
+    init {
+        scope.launch {
+            notReady.catch { Logger.w(TAG, "The chats not set up could not be read: ${it.javaClass.simpleName}") }.collect {
+                unready = it
+                if (selected.isNotEmpty()) publish()
+            }
+        }
+    }
+
+    /** Whether a delete of [conversation] can ask its other side too. */
+    private fun reaches(conversation: Conversation) = conversation.id !in unready && DeleteReach.offeredFor(conversation)
 
     /** The list's rows changed: a selected row that is gone leaves the selection, the others are refreshed. */
     fun onRowsChanged(rows: List<Conversation>) {
@@ -279,7 +301,7 @@ class ConversationSelection internal constructor(
                         deleteInTurns(targets, alsoOnOtherSide)
                     } else {
                         targets.count { target ->
-                            val outcome = deleteOne(target, alsoOnOtherSide)
+                            val outcome = deleteOne(target, alsoOnOtherSide && target.id !in unready)
                             // Alone, an unreachable whistle asks the person what to do; among others it counts as a failure
                             if (outcome == DeleteOutcome.UNREACHABLE && targets.size == 1) {
                                 askUnreachable(target)
@@ -313,7 +335,7 @@ class ConversationSelection internal constructor(
         var failed = 0
         val stored = targets.mapNotNull { target ->
             try {
-                target to deleteConversation.store(target.id, alsoOnOtherSide)
+                target to deleteConversation.store(target.id, alsoOnOtherSide && target.id !in unready)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -322,9 +344,9 @@ class ConversationSelection internal constructor(
                 null
             }
         }
-        val (telling, quiet) = stored.partition { (target, _) -> target.type == ConversationType.GROUP || alsoOnOtherSide && DeleteReach.offeredFor(target) }
+        val (telling, quiet) = stored.partition { (target, _) -> target.type == ConversationType.GROUP || alsoOnOtherSide && reaches(target) }
         val send: suspend (Pair<Conversation, DeleteConversationUseCase.Stored>) -> Unit = { (target, delete) ->
-            if (deleteOne(target, alsoOnOtherSide) { delete.send() } != DeleteOutcome.DONE) failed++
+            if (deleteOne(target, alsoOnOtherSide && target.id !in unready) { delete.send() } != DeleteOutcome.DONE) failed++
         }
         quiet.forEach { send(it) }
         spacing.inTurn(telling, { (target, _) -> target.participants.firstOrNull { it.isCurrentUser }?.userId }, turn = send)
@@ -454,7 +476,7 @@ class ConversationSelection internal constructor(
                 soleType = rows.singleOrNull()?.type,
                 soleStatus = rows.singleOrNull()?.status,
                 soleName = rows.singleOrNull()?.displayName,
-                deleteReachesOtherSide = rows.any(DeleteReach::offeredFor),
+                deleteReachesOtherSide = rows.any(::reaches),
             )
         }
     }

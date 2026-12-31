@@ -83,6 +83,8 @@ class DidRebindScheduler @Inject constructor(
      * made at once, and a pass that got nowhere waits longer each time.
      */
     private suspend fun mintDeviceDids() {
+        // What an earlier version kept its wait under
+        if (!preferences.getString(KEY_EARLIER_MINT).isNullOrEmpty()) preferences.putString(KEY_EARLIER_MINT, "")
         var wait = SETTLE_EVERY_MS
         while (currentCoroutineContext().isActive) {
             val waiting = if (mode.isLevelChosen) guardedCount { minter.pending() } else 0
@@ -100,9 +102,15 @@ class DidRebindScheduler @Inject constructor(
 
     private suspend fun mintOnSchedule(waiting: Int) {
         val now = System.currentTimeMillis()
-        val due = stored(KEY_NEXT_MINT, now, LONGEST_GAP_MS)
-            ?: (now + gapMs(waiting, random.nextDouble()).coerceAtMost(LONGEST_GAP_MS)).also { preferences.putString(KEY_NEXT_MINT, it.toString()) }
-        if (due > now) delay(due - now)
+        val kept = stored(KEY_NEXT_MINT, now, LONGEST_GAP_MS)
+        val due = when {
+            kept == null -> now + gapMs(waiting, random.nextDouble()).coerceIn(MIN_MINT_GAP_MS, LONGEST_GAP_MS)
+            // Overdue: the session has just opened, and a mailbox made beside its first dials would be tied to them
+            kept <= now -> now + OVERDUE_MIN_MS + (OVERDUE_SPREAD_MS * random.nextDouble()).toLong()
+            else -> kept
+        }
+        if (due != kept) preferences.putString(KEY_NEXT_MINT, due.toString())
+        delay(due - now)
         guarded { minter.mintAll(1) }
         preferences.putString(KEY_NEXT_MINT, "")
     }
@@ -138,6 +146,14 @@ class DidRebindScheduler @Inject constructor(
         const val KEY_NEXT_MOVE = "rebind_next_move_at"
         const val KEY_NEXT_MOVE_BACK = "rebind_next_move_back_at"
         const val KEY_NEXT_MINT = "device_next_new_mint_at"
+        const val KEY_EARLIER_MINT = "device_next_mint_at"
+
+        /** No wait for a new chat's mailbox is drawn shorter than this. */
+        const val MIN_MINT_GAP_MS = 30L * 60 * 1000
+
+        /** How long a mint that was overdue when the session opened waits: at least this, and up to the spread more. */
+        const val OVERDUE_MIN_MS = 5L * 60 * 1000
+        const val OVERDUE_SPREAD_MS = 35L * 60 * 1000
         const val SETTLE_EVERY_MS = 15_000L
         const val MAX_MINT_WAIT_MS = 60L * 60 * 1000
         const val SPREAD_MS = 7L * 24 * 60 * 60 * 1000

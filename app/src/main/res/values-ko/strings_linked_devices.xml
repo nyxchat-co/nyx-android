@@ -61,5 +61,5 @@
     <string name="main_replaced_unlink_action">연결 해제</string>
     <string name="backup_restore_relink_note">이 백업 이후에 연결한 기기는 복원되지 않습니다. 다시 연결하세요.</string>
     <string name="linked_chat_not_set_up">이 기기에는 이 채팅이 설정되어 있지 않습니다. 메시지를 쓰려면 주 기기를 사용하세요.</string>
-    <string name="linked_chat_being_set_up">이 기기에서 이 채팅을 설정하는 중입니다. 1~3일이 걸립니다. 그때까지는 주 기기를 사용하세요.</string>
+    <string name="linked_chat_being_set_up">이 기기에서 이 채팅을 설정하는 중입니다. 보통 1~3일이 걸립니다. 그때까지는 주 기기를 사용하세요.</string>
 </resources>

@@ -61,5 +61,5 @@
     <string name="main_replaced_unlink_action">Odveži</string>
     <string name="backup_restore_relink_note">Uređaji koje si povezao nakon ove rezervne kopije se ne vraćaju. Poveži ih ponovo.</string>
     <string name="linked_chat_not_set_up">Ovaj čet nije pripremljen na ovom uređaju. Piši sa glavnog uređaja.</string>
-    <string name="linked_chat_being_set_up">Ovaj čet se priprema na ovom uređaju. To traje jedan do tri dana. Do tada piši sa glavnog uređaja.</string>
+    <string name="linked_chat_being_set_up">Ovaj čet se priprema na ovom uređaju. To obično traje jedan do tri dana. Do tada piši sa glavnog uređaja.</string>
 </resources>

@@ -28,6 +28,12 @@ data class WaitingChat(val conv: String, val oldest: Long)
 data class QueuedSize(val id: Long, val sender: String?, val bytes: Long)
 
 /** DAO of the multi-device tables: device lists, devices, spare bundles, own devices and the sync outbox. */
+/**
+ * The scope prefix in `sync_revs` under which the main device keeps where a root of ours moved: `moved-root:<old DID> <new DID>`, never
+ * exported or sent. A linked device that had no DID under the old root reports one for it still.
+ */
+const val MOVED_ROOT_SCOPE = "moved-root:"
+
 /** The scope prefix in `sync_revs` that marks a chat a linked device learned of after the link: `new-chat:<conversation id>`. */
 const val NEW_CHAT_SCOPE = "new-chat:"
 
@@ -199,6 +205,10 @@ abstract class DeviceDao {
     )
     abstract suspend fun removeSyncStateOfGoneChatsBefore(before: Long): Int
 
+    /** The marks of new chats whose chat is gone go with it. */
+    @Query("DELETE FROM sync_revs WHERE scope >= '$NEW_CHAT_SCOPE' AND scope < 'new-chat;' AND substr(scope, length('$NEW_CHAT_SCOPE') + 1) NOT IN (SELECT id FROM conversations)")
+    abstract suspend fun removeMarksOfGoneChats()
+
     @Query("SELECT * FROM sync_outbox WHERE own_device_id = :ownDeviceId ORDER BY id")
     abstract suspend fun syncItemsOf(ownDeviceId: String): List<SyncOutboxEntity>
 
@@ -259,6 +269,13 @@ abstract class DeviceDao {
 
     @Query("SELECT COUNT(*) FROM sync_outbox WHERE own_device_id = :ownDeviceId AND item = :item")
     abstract suspend fun countSyncItem(ownDeviceId: String, item: String): Int
+
+    /** The first scope of `sync_revs` from [from] up to [before]: what is noted under a prefix ([MOVED_ROOT_SCOPE]). */
+    @Query("SELECT scope FROM sync_revs WHERE scope >= :from AND scope < :before LIMIT 1")
+    abstract suspend fun scopeBetween(from: String, before: String): String?
+
+    @Query("DELETE FROM sync_revs WHERE scope >= :from AND scope < :before")
+    abstract suspend fun dropScopesBetween(from: String, before: String)
 
     @Query("SELECT rev FROM sync_revs WHERE scope = :scope")
     abstract suspend fun revOf(scope: String): Long?

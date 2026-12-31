@@ -32,6 +32,8 @@ internal enum class MessageAction { COPY, SELECT_TEXT, EDIT, FORWARD, PIN, UNPIN
  * - **Remind me** is offered for exactly one note of the Note to self chat that has no reminder; **Edit reminder**
  *   and **Remove reminder** take its place for one that has ([reminderActions]).
  * - **Forward** is offered when [ForwardRules] takes every message and the chat they are in.
+ * - Nothing that tells the other side is offered where the chat takes no action on this device (`takesActions`): no pin, and the
+ *   caller reads the reaction and the delete for everyone without a conversation.
  * - **Delete** is always offered. Delete for everyone is offered inside it only when
  *   [canDeleteForEveryone].
  */
@@ -55,6 +57,7 @@ internal object MessageSelectionRules {
         canReply: Boolean,
         isOwn: (Message) -> Boolean,
         pinnedIds: Set<String> = emptySet(),
+        takesActions: Boolean = true,
     ): List<MessageAction> {
         if (selected.isEmpty()) return emptyList()
         return buildList {
@@ -62,7 +65,7 @@ internal object MessageSelectionRules {
             if (selectTextTarget(selected) != null) add(MessageAction.SELECT_TEXT)
             if (canReply && editTarget(selected, conversation, isOwn) != null) add(MessageAction.EDIT)
             if (canForward(selected, conversation)) add(MessageAction.FORWARD)
-            pinAction(selected, conversation, pinnedIds)?.let(::add)
+            if (takesActions) pinAction(selected, conversation, pinnedIds)?.let(::add)
             addAll(reminderActions(selected, conversation))
             add(MessageAction.DELETE)
         }

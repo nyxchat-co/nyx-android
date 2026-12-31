@@ -5,20 +5,29 @@ import com.nyx.nyxchat.domain.tor.MaxAnonymityMode
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import org.junit.runner.RunWith
 import org.mockito.kotlin.any
+import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
+import org.robolectric.RobolectricTestRunner
 
+@RunWith(RobolectricTestRunner::class)
 class DeviceMinterTest {
 
     @Test
     fun `nothing is sent behind a mint at Maximum, and below it is`() = runTest {
         for (maximum in listOf(true, false)) {
             val outbox: SyncQueue = mock()
-            val devices: DeviceBook = mock { onBlocking { thisDeviceRoots() } doReturn emptySet() }
+            val devices: DeviceBook = mock {
+                onBlocking { thisDeviceRoots() } doReturn emptySet()
+                // The write runs what goes with it, as the book does
+                onBlocking { putThisDevice(any(), any(), anyOrNull(), any()) } doSuspendableAnswer { call -> call.getArgument<suspend () -> Unit>(3).invoke() }
+            }
             val transport: LinkTransport = mock {
                 onBlocking { mintDeviceDid("c1") } doReturn "did:peer:mine"
                 onBlocking { mintBundle("did:peer:mine") } doReturn TEST_PEER_BUNDLE
@@ -32,6 +41,7 @@ class DeviceMinterTest {
             DeviceMinter({ listOf(RootChat("did:peer:root", "c1", emptyList(), isNew = true)) }, transport, devices, outbox, mode).mintAll()
 
             verify(outbox, times(if (maximum) 0 else 1)).flush()
+            verify(devices).forgetNew("c1")
         }
     }
 
