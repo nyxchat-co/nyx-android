@@ -635,7 +635,6 @@ class GroupCallRuntime @Inject constructor(
     private fun appearedOwn(current: Live, keys: GroupCallKeys, pid: String) {
         current.own.add(pid)
         if (ownSeat(current, pid) != current.seat) manager.handle(GroupCallEvent.OwnJoined(pid))
-        media.coverSubscribe(pid)
         step(current, keys, GroupCallKeyPlan.Event.Own(pid, monotonic.elapsedRealtimeMs()))
     }
 

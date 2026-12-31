@@ -92,12 +92,6 @@ interface GroupCallMediaPort {
      */
     suspend fun setScreenShare(sourceId: String?): Boolean = false
 
-    /**
-     * Subscribes to the audio of [pid], a seat of our own account, which gets no key and gives none: its frames are dropped, and
-     * to the media node the pair looks like any other. A [GroupCallFrameKeys.dropKey] of [pid] ends it.
-     */
-    fun coverSubscribe(pid: String) = Unit
-
     /** Sends [payload] on the reliable data channel to [pid] only; false when it did not go. */
     suspend fun sendData(pid: String, payload: ByteArray): Boolean
 

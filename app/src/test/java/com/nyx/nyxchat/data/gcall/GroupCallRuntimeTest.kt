@@ -192,13 +192,6 @@ class GroupCallRuntimeTest {
             isOpen = false
         }
 
-        /** The pseudonyms whose audio was taken with no key. */
-        val covered = mutableListOf<String>()
-
-        override fun coverSubscribe(pid: String) {
-            covered += pid
-        }
-
         override fun participants() = inRoom
         override fun setMicrophone(enabled: Boolean) = Unit
         override fun setCamera(enabled: Boolean) = Unit
@@ -1216,7 +1209,6 @@ class GroupCallRuntimeTest {
                 assertEquals(mine, GroupCallPhase.ACTIVE, call.runtime.state.value.phase)
                 assertEquals(mine, emptyList<GroupCallParticipant>(), call.runtime.state.value.participants)
                 assertEquals(mine, listOf("cover", "cover"), call.kinds(sibling))
-                assertEquals(mine, listOf(sibling), call.room.covered)
                 assertFalse(mine, sibling in call.room.keys)
 
                 call.runtime.hangUp()

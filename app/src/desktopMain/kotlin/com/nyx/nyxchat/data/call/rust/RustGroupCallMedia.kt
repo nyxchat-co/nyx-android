@@ -40,7 +40,7 @@ import uniffi.navia_call.Room as NativeRoom
  * puts every frame under the sender keys of [frameKeys]: HKDF, 256 bits, the `NYX-GCALL` magic bytes, a window and key ring of 16,
  * failure tolerance -1 and frames dropped while a key is missing, exactly as the phones' key provider is built. The data channel
  * is not encrypted by the library: the keys travel inside the pair ratchet. No name or attribute is sent, the pseudonym is the identity.
- * A dropped key is overwritten at every index of the ring, and the library takes the audio, screen and video of a pseudonym only while it holds a key ([RoomInterface.setProven]) or is a seat of our own account ([coverSubscribe]), whose frames stay shut.
+ * A dropped key is overwritten at every index of the ring, and the library takes the audio, screen and video of a pseudonym only while it holds a key ([RoomInterface.setProven]).
  */
 @Singleton
 class RustGroupCallMedia internal constructor(
@@ -66,18 +66,6 @@ class RustGroupCallMedia internal constructor(
 
     /** The pseudonyms a proof set a key for. Guarded by [lock]. */
     private val keyed = HashSet<String>()
-
-    /** Our own account's seats, whose audio is taken with no key ([coverSubscribe]). Guarded by [lock]. */
-    private val covered = HashSet<String>()
-
-    private fun takes(): List<String> = (keyed + covered).toList()
-
-    override fun coverSubscribe(pid: String) {
-        synchronized(lock) {
-            covered.add(pid)
-            room?.setProven(takes())
-        }
-    }
     private var room: RoomInterface? = null
     private val views = HashMap<String?, FrameView>()
     private var screenView: FrameView? = null
@@ -88,7 +76,7 @@ class RustGroupCallMedia internal constructor(
                 latestKeys.put(pid, material, index)
                 keyed.add(pid)
                 keys?.setKey(pid, material, index)
-                room?.setProven(takes())
+                room?.setProven(keyed.toList())
             }
         }
 
@@ -97,8 +85,7 @@ class RustGroupCallMedia internal constructor(
         override fun dropKey(pid: String) {
             synchronized(lock) {
                 forget(pid)
-                covered.remove(pid)
-                room?.setProven(takes())
+                room?.setProven(keyed.toList())
             }
         }
     }
@@ -142,7 +129,7 @@ class RustGroupCallMedia internal constructor(
         }
         synchronized(lock) {
             room = next
-            next.setProven(takes())
+            next.setProven(keyed.toList())
             views.forEach { (target, view) -> sink(next, target, view) }
             screenView?.let { screenSink(next, it) }
         }
@@ -154,7 +141,6 @@ class RustGroupCallMedia internal constructor(
         synchronized(lock) {
             latestKeys.clear()
             keyed.clear()
-            covered.clear()
             sessions.clear()
         }
     }
@@ -291,7 +277,7 @@ class RustGroupCallMedia internal constructor(
         }
         present.add(event.pid)
         mutableEvents.tryEmit(GroupCallMediaEvent.RemotePresent(event.pid, event.existing && before == null))
-        synchronized(lock) { room?.setProven(takes()) }
+        synchronized(lock) { room?.setProven(keyed.toList()) }
     }
 
     /** The leave of a session that another one already replaced is no leave. */
@@ -303,7 +289,7 @@ class RustGroupCallMedia internal constructor(
                 forget(event.pid)
             }
             // The library drops the proof of the pseudonym on any leave, so the live session gets it back
-            room?.setProven(takes())
+            room?.setProven(keyed.toList())
             last
         }
         if (!current) return
