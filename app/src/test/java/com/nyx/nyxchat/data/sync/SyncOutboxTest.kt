@@ -298,6 +298,28 @@ class SyncOutboxTest {
     }
 
     @Test
+    fun `a level told by itself is one above the rev held, without the clock, and is noted as told`() = runTest {
+        pairWith(otherIsMain = false)
+        wire.result = WireResult.HELD
+        val dao = database.deviceDao()
+        assertEquals(null, outbox.toldLevel())
+
+        assertEquals(1L, outbox.levelByItself("tor"))
+        assertEquals("tor", outbox.toldLevel())
+        dao.putRev(SyncRevEntity(SyncOutbox.SETTINGS_SCOPE, 40))
+        assertEquals(41L, outbox.levelByItself("maximum"))
+        assertEquals("maximum", outbox.toldLevel())
+        // A change the person makes takes the clock, and is told as well
+        val byPerson = checkNotNull(outbox.settingsChanged(level = "standard"))
+        assertTrue(byPerson >= NOW)
+        assertEquals("standard", outbox.toldLevel())
+        assertEquals(byPerson + 1, outbox.levelByItself("standard"))
+        // A rev held past the ceiling counts for nothing, and the clock is taken
+        dao.putRev(SyncRevEntity(SyncOutbox.SETTINGS_SCOPE, NOW + 400L * 24 * 60 * 60 * 1000))
+        assertTrue(checkNotNull(outbox.levelByItself("tor")) in NOW..NOW + 1_000)
+    }
+
+    @Test
     fun `a settings change keeps the name or level still queued and replaces the queued item`() = runTest {
         pairWith(otherIsMain = false)
         wire.result = WireResult.HELD

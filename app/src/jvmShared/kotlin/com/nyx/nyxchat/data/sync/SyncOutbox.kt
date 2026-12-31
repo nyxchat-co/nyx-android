@@ -29,6 +29,7 @@ import com.nyx.nyxchat.domain.sync.SentSync
 import com.nyx.nyxchat.domain.sync.SyncItem
 import com.nyx.nyxchat.domain.sync.SyncRules
 import com.nyx.nyxchat.domain.sync.SyncWire
+import com.nyx.nyxchat.domain.tor.model.PrivacyLevel
 import com.nyx.nyxchat.domain.whistle.ChatSpacing
 import com.nyx.nyxchat.domain.whistle.MailboxHold
 import com.nyx.nyxchat.domain.whistle.MailboxReach
@@ -44,6 +45,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONException
 import org.json.JSONObject
+import java.util.Locale
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -319,13 +321,21 @@ class SyncOutbox internal constructor(
     private suspend fun owedOnPair(ownDeviceId: String): List<SyncOutboxEntity> = if (!routes.perConversation()) dao.syncItemsOf(ownDeviceId) else dao.syncItemsOfNoChat(ownDeviceId) + dao.syncItemsIn(ownDeviceId, Conversation.NOTE_TO_SELF_SYNC_ID)
 
     /** The account's name or level changed on this device; what a queued item of the account's settings still holds stays in the one that leaves. */
-    override suspend fun settingsChanged(name: String?, level: String?): Long? {
+    override suspend fun settingsChanged(name: String?, level: String?): Long? = queueSettings(name, level, ::nextRev)
+
+    override suspend fun levelByItself(level: String): Long? = queueSettings(null, level, ::followingRev)
+
+    override suspend fun toldLevel(): String? = dao.revOf(TOLD_LEVEL_SCOPE)?.let { PrivacyLevel.entries.getOrNull(it.toInt()) }?.name?.lowercase(Locale.ROOT)
+
+    private suspend fun queueSettings(name: String?, level: String?, revFor: suspend (String) -> Long): Long? {
         var queued: Long? = null
         guarded {
             if (name == null && level == null || dao.ownDevices().isEmpty()) return@guarded
-            val rev = nextRev(SETTINGS_SCOPE)
+            val rev = revFor(SETTINGS_SCOPE)
             if (!enqueue(SyncItem.Settings(rev, name, level))) return@guarded
             queued = rev
+            // The ordinal of the level, in the column of a rev: what [toldLevel] answers from
+            PrivacyLevel.entries.firstOrNull { it.name.equals(level, ignoreCase = true) }?.let { dao.putRev(SyncRevEntity(TOLD_LEVEL_SCOPE, it.ordinal.toLong())) }
             flushSoon()
         }
         return queued
@@ -706,6 +716,18 @@ class SyncOutbox internal constructor(
         rev
     }
 
+    /**
+     * One above the rev held for [scope], without the clock: for what no change of the person's made, so it outranks none made
+     * elsewhere. A rev held past the ceiling of [Revisions] counts for nothing, and the clock is taken then, as for a change.
+     */
+    private suspend fun followingRev(scope: String): Long = revLock.withLock {
+        val now = clock()
+        val held = dao.revOf(scope) ?: 0L
+        val rev = if (Revisions.isSound(held, now)) held + 1 else now
+        dao.putRev(SyncRevEntity(scope, rev))
+        rev
+    }
+
     private fun innerOf(envelope: String, createdAt: Long): String? = try {
         val json = JSONObject(envelope)
         JSONObject()
@@ -740,6 +762,7 @@ class SyncOutbox internal constructor(
 
         const val CONV_SCOPE = "conv:"
         const val SETTINGS_SCOPE = "settings"
+        const val TOLD_LEVEL_SCOPE = "settings-told"
         const val CONTACT_SCOPE = "contact:"
         const val CONTACT_SEEDED = "contact-seeded"
         const val FLUSH_DEBOUNCE_MS = 2_000L

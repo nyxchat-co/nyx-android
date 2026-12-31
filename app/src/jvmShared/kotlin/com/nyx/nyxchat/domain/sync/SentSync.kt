@@ -43,6 +43,15 @@ interface SentSync {
      */
     suspend fun settingsChanged(name: String? = null, level: String? = null): Long?
 
+    /**
+     * [level] as this main device tells it by itself, with no change of the person's behind it: under one above the rev held and not the
+     * clock, so it outranks no change a linked device made that has yet to arrive. The rev, or null when nothing was queued.
+     */
+    suspend fun levelByItself(level: String): Long? = null
+
+    /** The level last queued for the account's other devices, or null when none was. */
+    suspend fun toldLevel(): String? = null
+
     /** [conversationId] was deleted on this device: the other devices delete it too. */
     suspend fun chatDeleted(conversationId: String)
 

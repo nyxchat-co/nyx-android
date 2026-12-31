@@ -132,7 +132,7 @@ class LinkDeviceWatchdogTest {
         useCase().linkAndAccept()
 
         inOrder(sync, snapshots) {
-            verify(sync).settingsChanged(level = "standard")
+            verify(sync).levelByItself("standard")
             verify(snapshots).send(eq(code.nonce), any())
         }
     }
