@@ -19,6 +19,7 @@ import com.nyx.nyxchat.data.prekey.SlotResult
 import com.nyx.nyxchat.data.websocket.WebSocketManager
 import com.nyx.nyxchat.data.whistle.MailboxLinks
 import com.nyx.nyxchat.domain.control.KnownTagsBlob
+import com.nyx.nyxchat.domain.devices.NewContactRings
 import com.nyx.nyxchat.domain.invite.InviteCodeLimitException
 import com.nyx.nyxchat.domain.invite.InviteKeyUnavailableException
 import com.nyx.nyxchat.domain.invite.InviteSlotCodec
@@ -212,6 +213,7 @@ class InviteRepositoryImplTest {
         pay: com.nyx.nyxchat.domain.pay.PayFunding = com.nyx.nyxchat.domain.pay.PayFunding.None,
         webSocketRepository: WebSocketRepository = this.webSocketRepository,
         mailboxes: MailboxHold = MailboxHold.None,
+        newContactRings: NewContactRings = NewContactRings.None,
     ) = InviteRepositoryImpl(
         keyDirectory = keyDirectory,
         webSocketRepository = webSocketRepository,
@@ -233,6 +235,7 @@ class InviteRepositoryImplTest {
         mainSocket = { settler },
         scope = CoroutineScope(Dispatchers.Unconfined),
         mailboxes = mailboxes,
+        newContactRings = newContactRings,
     )
 
     private suspend fun stubConnectedAndPacking() {
@@ -1239,6 +1242,16 @@ class InviteRepositoryImplTest {
             peerDid = eq(contactDid),
             displayName = eq("Bojana"),
         )
+    }
+
+    @Test
+    fun `should tell of the new chat once the accepted conversation is active`() = runTest {
+        stubAcceptable(storedRecord())
+        val told = mutableListOf<String>()
+
+        val result = repository(newContactRings = { told += it }).acceptInvitation(acceptRequest())
+
+        assertEquals(listOf((result as AcceptInvitationResult.Success).conversationId), told)
     }
 
     @Test

@@ -3,9 +3,11 @@ package com.nyx.nyxchat.data.devices
 import androidx.room.Room
 import com.nyx.nyxchat.data.backup.RoomBackupDatabase
 import com.nyx.nyxchat.data.local.database.TestAppDatabase
+import com.nyx.nyxchat.data.local.database.entity.ContactEntity
 import com.nyx.nyxchat.data.local.database.entity.GroupMemberEntity
 import com.nyx.nyxchat.data.local.database.entity.IncomingGroupInviteEntity
 import com.nyx.nyxchat.data.local.database.mapper.ConversationMapper
+import com.nyx.nyxchat.domain.invite.model.pendingDirectConversation
 import com.nyx.nyxchat.domain.model.Conversation
 import com.nyx.nyxchat.domain.model.ConversationStatus
 import com.nyx.nyxchat.domain.model.ConversationType
@@ -80,5 +82,25 @@ class ContactRowsTest {
             val statuses = listOf("waits", "sent-again", "ignored", "elsewhere").map { linked.statusOf(it) }
             assertEquals("held before: $heldBefore", listOf("ACCEPTED", "ACCEPTED", "REJECTED", "PENDING"), statuses)
         }
+    }
+
+    @Test
+    fun `a contact the snapshot brought while it waited goes active with the item of any version, and an item of the waiting chat changes nothing after`() = runTest {
+        val chat = pendingDirectConversation("did:peer:ana", "did:peer:ours", "Me", "Ana")
+        val (main, mainRows) = device()
+        main.conversationDao().insertConversation(ConversationMapper.toEntity(chat))
+        val waiting = mainRows.rows(chat.id)!!
+        val (linked, linkedRows) = device()
+        assertEquals(listOf(chat.id), linkedRows.file(listOf(waiting)))
+        linked.conversationDao().setPinned(listOf(chat.id), true)
+
+        main.conversationDao().activateVerified(chat.id, "SCAN", 5L)
+        main.contactDao().insertContact(ContactEntity(chat.id, "Ana", "did:peer:ana"))
+        assertEquals(listOf(chat.id), linkedRows.file(listOf(mainRows.rows(chat.id)!!)))
+        assertEquals(emptyList<String>(), linkedRows.file(listOf(waiting)))
+
+        val row = linked.conversationDao().getConversationById(chat.id)!!
+        assertEquals(listOf("ACTIVE", "SCAN", 5L, true), listOf(row.status, row.verifiedVia, row.verifiedAt, row.isPinned))
+        assertEquals("Ana", linked.contactDao().getContactByDid("did:peer:ana")?.displayName)
     }
 }

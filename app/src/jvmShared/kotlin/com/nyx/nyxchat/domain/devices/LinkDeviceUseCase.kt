@@ -376,6 +376,7 @@ class SnapshotSender @Inject constructor(
      * of it is queued and before any of it is sent, which can take long: from there on it leaves in the next process too.
      */
     suspend fun send(ownDeviceId: String, onQueued: () -> Unit): Boolean {
+        outbox.snapshotBegins(ownDeviceId)
         val out = ByteArrayOutputStream()
         val key = LinkKeys.snapshotKey(ownDeviceId)
         try {

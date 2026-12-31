@@ -68,6 +68,11 @@ is the exception: it leaves only when the link pair's own link comes up by itsel
 link the person had dialled in the last two minutes. A note to self that goes to several devices writes the first pair at once and
 each further one after a gap.
 
+A chat made on the main device goes to the linked devices as a `contact` item. Below Maximum it leaves by itself two seconds later.
+At Maximum it is only queued then: a frame on the link pair right after a new mailbox, or behind the first message in it, would tie
+the account's devices to that chat. It waits for the pair's own turn like every item above, and until it came a message sent in that
+chat waits here too.
+
 A linked device asks its main device for the message history by itself until it has it. At Maximum that ask only waits in the queue
 for the pair's own turn, and none follows an unlock or a change of the network. It dials only while the person waits for the history
 on the setup screen, or taps the strip above the chats.

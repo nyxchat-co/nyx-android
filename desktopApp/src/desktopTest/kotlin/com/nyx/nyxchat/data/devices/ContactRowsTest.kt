@@ -17,7 +17,13 @@ import com.nyx.nyxchat.domain.model.ConversationType
 import com.nyx.nyxchat.domain.model.Participant
 import com.nyx.nyxchat.domain.model.ParticipantRole
 import com.nyx.nyxchat.domain.sync.SyncItem
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.json.JSONObject
 import java.io.File
 import java.nio.file.Files
@@ -34,6 +40,7 @@ class ContactRowsTest {
     private lateinit var db: AppDatabase
     private lateinit var contacts: ContactRows
     private val gate = KeyGate()
+    private val listening = CompletableDeferred<Unit>()
 
     @BeforeTest
     fun setUp() {
@@ -82,6 +89,16 @@ class ContactRowsTest {
         assertEquals(listOf("did:peer:ana"), contacts.file(listOf(item)))
         assertEquals("Ana", assertNotNull(db.conversationDao().getConversationById("did:peer:ana")).displayName)
         assertEquals(emptyList(), contacts.file(listOf(item)))
+    }
+
+    @Test
+    fun `an open chat list shows a filed chat at once`() = runBlocking {
+        val shown = async(Dispatchers.Default) { withTimeout(10_000) { db.conversationDao().getActiveConversations().onEach { listening.complete(Unit) }.first { it.isNotEmpty() } } }
+        listening.await()
+
+        contacts.file(listOf(chat("did:peer:ana")))
+
+        assertEquals(listOf<String?>("Ana"), shown.await().map { it.displayName })
     }
 
     @Test

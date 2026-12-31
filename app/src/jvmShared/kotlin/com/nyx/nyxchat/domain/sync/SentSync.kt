@@ -74,6 +74,13 @@ interface SentSync {
      */
     suspend fun actSent(conversationId: String) = Unit
 
+    /**
+     * A direct chat was asked for or went active here, or a group was made or joined, and its rows are committed. The other devices are told of
+     * it a moment later. Where the chats have mailboxes of their own the item only waits for the link pair's own turn: a frame there right
+     * after a new mailbox would tie the two.
+     */
+    suspend fun chatMade() = Unit
+
     /** We joined [groupId], maybe not for the first time: the other devices are told of it as of a new chat, whatever they were told before. Called in the transaction of the join. */
     suspend fun joined(groupId: String)
 
