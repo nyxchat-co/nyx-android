@@ -225,6 +225,7 @@ class MessageDeletionRepositoryImpl internal constructor(
                 val cancelledFor = cancelled[row.id]
                 if (cancelledFor != null) {
                     messageDao.deleteControlOutboxFor(row.wireSenderId, row.wireId)
+                    messageDao.deleteSyncCopiesOf(row.conversationId, row.wireId)
                     gone.packed += row.id
                     for (recipient in cancelledFor) queue(conversationId, row, recipient, now)
                     deleted++
@@ -298,6 +299,7 @@ class MessageDeletionRepositoryImpl internal constructor(
         MessageControlOps.writeTombstone(messageDao, row.conversationId, row.wireSenderId, row.wireId, now)
         messageDao.deletePendingOpsFor(row.wireSenderId, row.wireId)
         messageDao.deleteControlOutboxFor(row.wireSenderId, row.wireId)
+        messageDao.deleteSyncCopiesOf(row.conversationId, row.wireId)
         MessageControlOps.rewriteQuotes(messageDao, row, null)
         conversationDao.touch(row.conversationId)
         if (!isOurs(row) && row.status != MessageStatus.READ.name) {

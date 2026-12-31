@@ -151,6 +151,8 @@ with the id and time it came with; a linked device passes nothing on.
 - A revision stamped from a clock (a chat's mute, pin, archive, block and nickname, the level and name, a name or picture
   from a `profile` or `group-info` frame) is taken only when it is at most 366 days past the receiver's clock. A stored one
   beyond that counts as none, so the next change replaces it.
+- A `sent` or `recv` item waiting for another device goes when its message or its chat is deleted here or has expired, and
+  after 30 days. One that asks for a delete or says we left stays until it is taken.
 - A group that was left and joined again goes to the others as a new `contact` item. They take it when we joined later
   than in the membership they hold, whether or not the leave has reached them, so a late item of the old membership
   brings nothing back.

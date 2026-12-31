@@ -16,7 +16,9 @@ import com.nyx.nyxchat.data.local.database.entity.MessagePendingOpEntity
 import com.nyx.nyxchat.data.local.database.entity.MessageReactionEntity
 import com.nyx.nyxchat.data.local.database.entity.MessageRecipientEntity
 import com.nyx.nyxchat.data.local.database.entity.MessageRecipientStatus
+import com.nyx.nyxchat.data.local.database.entity.OwnDeviceEntity
 import com.nyx.nyxchat.data.local.database.entity.PendingOpKind
+import com.nyx.nyxchat.data.local.database.entity.SyncOutboxEntity
 import com.nyx.nyxchat.data.local.database.mapper.ConversationMapper
 import com.nyx.nyxchat.domain.attachment.model.TransferState
 import com.nyx.nyxchat.domain.devices.PeerDevices
@@ -411,6 +413,18 @@ class MessageDeletionRepositoryImplTest {
         assertTrue(database.messageDao().isTombstoned(PEER, "wire-m1", NOW))
         assertEquals(listOf("file-m1.nyx"), removedFiles)
         assertEquals(listOf("m1"), removedPacked)
+    }
+
+    @Test
+    fun `should take the copy queued for our other devices with a message deleted here`() = runTest {
+        database.deviceDao().putOwnDevice(OwnDeviceEntity("d1", "Laptop", "desktop", main = false, linkOurDid = "did:peer:ours", linkPeerDid = "did:peer:theirs"))
+        val copy = "{\"t\":\"sent\",\"conv\":\"$DIRECT\",\"inner\":{\"id\":\"m1\",\"type\":\"text\",\"body\":{}}}"
+        database.deviceDao().enqueueSync(SyncOutboxEntity(ownDeviceId = "d1", item = copy, queuedAt = NOW))
+        store("m1")
+
+        repo.deleteForMe(DIRECT, listOf("m1"))
+
+        assertTrue(database.deviceDao().syncItemsOf("d1").isEmpty())
     }
 
     @Test

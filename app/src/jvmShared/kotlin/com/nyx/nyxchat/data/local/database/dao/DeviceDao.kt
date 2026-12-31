@@ -5,6 +5,7 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
+import com.nyx.nyxchat.data.local.database.SYNC_COPY
 import com.nyx.nyxchat.data.local.database.entity.DeviceEntity
 import com.nyx.nyxchat.data.local.database.entity.DeviceListEntity
 import com.nyx.nyxchat.data.local.database.entity.OwnDeviceEntity
@@ -97,6 +98,10 @@ abstract class DeviceDao {
 
     @Insert
     abstract suspend fun enqueueSync(item: SyncOutboxEntity): Long
+
+    /** A copy that has waited since before [before] is not kept any longer ([SYNC_COPY]). */
+    @Query("DELETE FROM sync_outbox WHERE $SYNC_COPY AND queued_at < :before")
+    abstract suspend fun removeSyncCopiesBefore(before: Long): Int
 
     @Query("SELECT * FROM sync_outbox WHERE own_device_id = :ownDeviceId ORDER BY id")
     abstract suspend fun syncItemsOf(ownDeviceId: String): List<SyncOutboxEntity>

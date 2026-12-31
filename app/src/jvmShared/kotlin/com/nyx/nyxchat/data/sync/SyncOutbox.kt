@@ -382,6 +382,7 @@ class SyncOutbox internal constructor(
         // What a pass may send is what its trigger takes, whoever happens to run it
         withContext(MailboxReach.Unbound) {
             passLock.withLock {
+                dao.removeSyncCopiesBefore(clock() - COPY_MAX_AGE_MS)
                 for (device in dao.ownDevices()) {
                     if (!deliver(device, trigger)) break
                 }
@@ -562,6 +563,9 @@ class SyncOutbox internal constructor(
     }
 
     companion object {
+        /** How long a copy of a message waits for a device that does not take it. */
+        private const val COPY_MAX_AGE_MS = 30L * 24 * 60 * 60 * 1000
+
         const val CONV_SCOPE = "conv:"
         const val SETTINGS_SCOPE = "settings"
         const val CONTACT_SCOPE = "contact:"

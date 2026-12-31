@@ -94,6 +94,7 @@ internal suspend fun MessageRepositoryImpl.eraseConversation(conversationId: Str
         // The `messages` foreign key already cascades. Deleting explicitly as well keeps the
         // behaviour from depending on whether foreign-key enforcement is on for this connection.
         messageDao.deleteMessagesForConversation(conversationId)
+        messageDao.deleteSyncCopiesIn(conversationId)
 
         // The contact is a projection of this conversation and is filed under its id.
         // Leaving it behind puts a row in the Contacts tab that opens a chat that is gone.

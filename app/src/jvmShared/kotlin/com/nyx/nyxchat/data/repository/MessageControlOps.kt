@@ -70,7 +70,8 @@ internal object MessageControlOps {
      * (expiry, delete for me), in the caller's transaction: a received message leaves a tombstone,
      * kept [TOMBSTONE_RETENTION_MS], so a resend after a ratchet reset cannot bring it back; the
      * quotes of it lose their snippet; the control-outbox rows that name it go, except the DELETE
-     * rows that still ask the peers to remove a message of ours; and the row goes, with its items,
+     * rows that still ask the peers to remove a message of ours; the copies queued for our other
+     * devices go; and the row goes, with its items,
      * previews, recipients, thumbnail and reactions by foreign key. The files of the items and the
      * unread count are the caller's.
      */
@@ -78,6 +79,7 @@ internal object MessageControlOps {
         tombstoneReceived(dao, listOf(row), now)
         rewriteQuotes(dao, row, null)
         dao.deleteControlOutboxExceptDeletesFor(row.wireSenderId, row.wireId)
+        dao.deleteSyncCopiesOf(row.conversationId, row.wireId)
         dao.deleteMessageById(row.id)
     }
 
