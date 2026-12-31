@@ -219,7 +219,10 @@ data class CallView(
     val connectedAtMs: Long? = null,
     /** The call's chat is muted: it rings with no sound. */
     val muted: Boolean = false,
-    /** The call's media leaves Tor (a mailbox chat, or the device uses Tor) and the person has not confirmed that yet: answering shows the IP warning first. */
+    /**
+     * The call's media leaves Tor (a mailbox chat, or the device uses Tor) and the person has not confirmed that yet: answering shows the IP
+     * warning first. A second caller's is off where the call that is on covers it.
+     */
     val warns: Boolean = false,
 ) {
     override fun toString(): String = "CallView(direction=$direction, presentation=$presentation, requestedMedia=$requestedMedia, localMedia=$localMedia, remoteMedia=$remoteMedia, cameraEnabled=$cameraEnabled, remoteRinging=$remoteRinging, screenSharing=$screenSharing, remoteScreenSharing=$remoteScreenSharing)"
