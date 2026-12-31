@@ -5,6 +5,7 @@ import com.nyx.nyxchat.domain.control.usecase.ClearContactVerificationUseCase
 import com.nyx.nyxchat.domain.control.usecase.ConfirmDigitsMatchUseCase
 import com.nyx.nyxchat.domain.control.usecase.GetContactSecurityUseCase
 import com.nyx.nyxchat.domain.control.usecase.SetContactNicknameUseCase
+import com.nyx.nyxchat.domain.control.usecase.SetContactPictureUseCase
 import com.nyx.nyxchat.domain.devices.PlatformCapabilities
 import com.nyx.nyxchat.domain.model.Conversation
 import com.nyx.nyxchat.domain.model.ConversationStatus
@@ -13,6 +14,7 @@ import com.nyx.nyxchat.domain.repository.ContactRepository
 import com.nyx.nyxchat.domain.repository.ContactVerificationRepository
 import com.nyx.nyxchat.domain.user.ProfilePictureRepository
 import com.nyx.nyxchat.domain.user.usecase.SetShareAvatarUseCase
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -29,10 +31,15 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
+import org.mockito.kotlin.stub
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyBlocking
+import org.mockito.kotlin.verifyNoInteractions
+import org.mockito.kotlin.verifyNoMoreInteractions
 import org.mockito.kotlin.whenever
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -42,6 +49,7 @@ class ContactInfoViewModelTest {
     private val contacts: ContactRepository = mock()
     private val setShareAvatar: SetShareAvatarUseCase = mock()
     private val pictures: ProfilePictureRepository = mock { on { observeOwn() } doReturn flowOf(null) }
+    private val setContactPicture: SetContactPictureUseCase = mock()
     private val digits = "1234567890".repeat(6)
 
     private fun security(verified: Boolean) = ContactSecurity("Bojana", verified, digits, "https://invite.nyxchat.co/v#x")
@@ -56,7 +64,7 @@ class ContactInfoViewModelTest {
         Dispatchers.resetMain()
     }
 
-    private fun viewModel(capabilities: PlatformCapabilities = PlatformCapabilities) = ContactInfoViewModel("chat", GetContactSecurityUseCase(verification), ConfirmDigitsMatchUseCase(verification), ClearContactVerificationUseCase(verification), SetContactNicknameUseCase(contacts, CoroutineScope(Dispatchers.Unconfined)), setShareAvatar, pictures, capabilities)
+    private fun viewModel(capabilities: PlatformCapabilities = PlatformCapabilities) = ContactInfoViewModel("chat", GetContactSecurityUseCase(verification), ConfirmDigitsMatchUseCase(verification), ClearContactVerificationUseCase(verification), SetContactNicknameUseCase(contacts, CoroutineScope(Dispatchers.Unconfined)), setShareAvatar, setContactPicture, pictures, capabilities)
 
     @Test
     fun `should read the security of the chat and start with Advanced closed`() = runTest {
@@ -195,17 +203,18 @@ class ContactInfoViewModelTest {
     }
 
     @Test
-    fun `should save the nickname draft, clear it, and read the chat again`() = runTest {
-        whenever(verification.securityOf("chat")).thenReturn(security(false))
+    fun `should save the typed name once, clear it, and read the chat again`() = runTest {
+        whenever(verification.securityOf("chat")).thenReturn(security(false), security(false).copy(nickname = "Mum", theirName = "Bojana"), security(false))
         val viewModel = viewModel()
 
-        viewModel.onEditNicknameClicked()
-        viewModel.onNicknameDraftChanged("Mum")
-        assertTrue(viewModel.uiState.value.isEditingNickname)
+        viewModel.onNicknameDraftChanged(" Mum ")
+        viewModel.onNicknameSaved()
+        // Done, then leaving the field, then closing the sheet
+        viewModel.onNicknameSaved()
         viewModel.onNicknameSaved()
 
-        assertFalse(viewModel.uiState.value.isEditingNickname)
         verify(contacts).setNickname("chat", "Mum")
+        assertNull(viewModel.uiState.value.nicknameDraft)
 
         viewModel.onNicknameCleared()
         verify(contacts).setNickname("chat", "")
@@ -213,16 +222,58 @@ class ContactInfoViewModelTest {
     }
 
     @Test
-    fun `should start the draft from the current nickname and drop it on cancel`() = runTest {
-        whenever(verification.securityOf("chat")).thenReturn(security(false).copy(nickname = "Mum"))
+    fun `should store no nickname for a blank name or the one the contact chose`() = runTest {
+        for (typed in listOf("", "   ", "Bojana")) {
+            whenever(verification.securityOf("chat")).thenReturn(security(false).copy(nickname = "Mum"))
+            val viewModel = viewModel()
+
+            viewModel.onNicknameDraftChanged(typed)
+            viewModel.onNicknameSaved()
+        }
+        whenever(verification.securityOf("chat")).thenReturn(security(false))
+        val untouched = viewModel()
+        untouched.onNicknameSaved()
+        untouched.onNicknameDraftChanged("Bojana")
+        untouched.onNicknameSaved()
+
+        verify(contacts, times(3)).setNickname("chat", "")
+        verify(contacts, times(3)).setNickname(org.mockito.kotlin.any(), org.mockito.kotlin.any())
+    }
+
+    @Test
+    fun `should set the picked photo, and say so when it cannot be read`() = runTest {
+        whenever(verification.securityOf("chat")).thenReturn(security(false))
+        whenever(setContactPicture.invoke("chat", "content://photo")).thenReturn(SetContactPictureUseCase.Result.SET)
+        whenever(setContactPicture.invoke("chat", "content://broken")).thenReturn(SetContactPictureUseCase.Result.UNREADABLE)
         val viewModel = viewModel()
 
-        viewModel.onEditNicknameClicked()
-        assertEquals("Mum", viewModel.uiState.value.nicknameDraft)
-        viewModel.onNicknameEditCancelled()
+        viewModel.onPicturePicked(null)
+        verifyNoInteractions(setContactPicture)
 
-        assertFalse(viewModel.uiState.value.isEditingNickname)
-        verify(contacts, never()).setNickname(org.mockito.kotlin.any(), org.mockito.kotlin.any())
+        viewModel.onPicturePicked("content://broken")
+        assertTrue(viewModel.uiState.value.pictureFailed)
+
+        viewModel.onPicturePicked("content://photo")
+        assertFalse(viewModel.uiState.value.pictureFailed)
+        assertFalse(viewModel.uiState.value.isWriting)
+        assertFalse(viewModel.uiState.value.isMakingPicture)
+    }
+
+    @Test
+    fun `should take no second picture while one is being made`() = runTest {
+        whenever(verification.securityOf("chat")).thenReturn(security(false))
+        val made = CompletableDeferred<SetContactPictureUseCase.Result>()
+        setContactPicture.stub { onBlocking { invoke(org.mockito.kotlin.any(), org.mockito.kotlin.anyOrNull()) } doSuspendableAnswer { made.await() } }
+        val viewModel = viewModel()
+
+        viewModel.onPicturePicked("content://first")
+        assertTrue(viewModel.uiState.value.isMakingPicture)
+        viewModel.onPicturePicked("content://second")
+        viewModel.onPictureRemoved()
+        made.complete(SetContactPictureUseCase.Result.SET)
+
+        verifyBlocking(setContactPicture) { invoke("chat", "content://first") }
+        verifyNoMoreInteractions(setContactPicture)
     }
 
     @Test

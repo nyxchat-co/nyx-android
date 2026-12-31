@@ -1,8 +1,9 @@
 package com.nyx.nyxchat.ui.contactinfo
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,13 +19,15 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -38,6 +41,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nyx.nyxchat.R
 import com.nyx.nyxchat.domain.control.ContactSecurity
 import com.nyx.nyxchat.ui.chat.ComposerKeyboard
+import com.nyx.nyxchat.ui.chat.components.AttachmentDefaults
 import com.nyx.nyxchat.ui.components.AvatarImage
 import com.nyx.nyxchat.ui.components.BottomSheetModal
 import com.nyx.nyxchat.ui.components.FlatButton
@@ -50,6 +54,7 @@ import com.nyx.nyxchat.ui.components.WindowActions
 import com.nyx.nyxchat.ui.components.grayFill
 import com.nyx.nyxchat.ui.icons.NyxIcon
 import com.nyx.nyxchat.ui.icons.NyxIcons
+import com.nyx.nyxchat.ui.platform.rememberImagePicker
 import com.nyx.nyxchat.ui.platform.shareText
 import com.nyx.nyxchat.ui.theme.ButtonSize
 import com.nyx.nyxchat.ui.theme.Dimensions
@@ -60,8 +65,9 @@ import com.nyx.nyxchat.utils.rememberPlatformContext
 import dev.chrisbanes.haze.HazeState
 
 /**
- * The contact sheet of the direct chat [conversationId]: the contact's name, a small mark when the
- * chat is verified, and an Advanced section with the security code and the verification link.
+ * The contact sheet of the direct chat [conversationId]: the picture and the name the contact is shown with, which the user may
+ * change for themselves, a small mark when the chat is verified, and an Advanced section with the security code and the
+ * verification link. A name is saved on Done, on leaving its field and on closing; a picture when it is picked.
  * Nothing here asks the user to verify: an unverified chat shows no mark and no warning.
  */
 @Composable
@@ -78,17 +84,18 @@ fun ContactInfoSheet(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     // The view model outlives the sheet, so each opening reads the chat again
     LaunchedEffect(viewModel) { viewModel.onOpened() }
+    val pickPicture = rememberImagePicker(viewModel::onPicturePicked)
     ContactInfoContent(
         state = state,
         conversationId = conversationId,
         onAdvancedToggled = viewModel::onAdvancedToggled,
         onDigitsMatch = viewModel::onDigitsMatch,
         onClearVerification = viewModel::onClearVerificationClicked,
-        onEditNickname = viewModel::onEditNicknameClicked,
         onNicknameDraftChange = viewModel::onNicknameDraftChanged,
         onNicknameSave = viewModel::onNicknameSaved,
-        onNicknameCancel = viewModel::onNicknameEditCancelled,
         onNicknameClear = viewModel::onNicknameCleared,
+        onChangePicture = pickPicture,
+        onRemovePicture = viewModel::onPictureRemoved,
         onShowMyPictureChange = viewModel::onShowMyPictureChanged,
         onDismiss = onDismiss,
         modifier = modifier,
@@ -104,11 +111,11 @@ internal fun ContactInfoContent(
     onAdvancedToggled: () -> Unit,
     onDigitsMatch: () -> Unit,
     onClearVerification: () -> Unit,
-    onEditNickname: () -> Unit,
     onNicknameDraftChange: (String) -> Unit,
     onNicknameSave: () -> Unit,
-    onNicknameCancel: () -> Unit,
     onNicknameClear: () -> Unit,
+    onChangePicture: () -> Unit,
+    onRemovePicture: () -> Unit,
     onShowMyPictureChange: (Boolean) -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
@@ -116,6 +123,9 @@ internal fun ContactInfoContent(
 ) {
     val security = state.security
     val isWindow = LocalModalLook.current.isWindow
+    // However the sheet closes, a name still in the field is saved
+    val saveOnClose by rememberUpdatedState(onNicknameSave)
+    DisposableEffect(Unit) { onDispose { saveOnClose() } }
     BottomSheetModal(
         // A window's panel is titled by what it is, and names the contact under the picture
         title = if (isWindow) stringResource(R.string.chat_menu_action_contact_info) else security?.contactName.orEmpty(),
@@ -125,14 +135,14 @@ internal fun ContactInfoContent(
         scrollable = true,
     ) {
         if (security == null) return@BottomSheetModal
-        AvatarImage(
-            name = security.contactName,
-            seed = conversationId,
-            avatar = security.picture,
-            size = if (isWindow) WINDOW_AVATAR else Dimensions.avatarSizeChatHeader,
-            cornerRadius = if (isWindow) WINDOW_AVATAR / 2 else Dimensions.avatarCornerRadiusChatHeader,
-            contentDescription = null,
-            modifier = Modifier.align(Alignment.CenterHorizontally),
+        ContactPicture(
+            security = security,
+            conversationId = conversationId,
+            canChange = state.canChangePicture,
+            enabled = !state.isWriting,
+            isMaking = state.isMakingPicture,
+            onChange = onChangePicture,
+            onRemove = onRemovePicture,
         )
         if (isWindow) {
             Column(Modifier.fillMaxWidth().padding(top = Dimensions.paragraphGap), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -155,15 +165,12 @@ internal fun ContactInfoContent(
                 Modifier
             },
         ) {
-            NicknameRow(
+            NameField(
                 security = security,
-                isEditing = state.isEditingNickname,
                 draft = state.nicknameDraft,
-                enabled = !state.isWriting,
-                onEdit = onEditNickname,
+                pictureFailed = state.pictureFailed,
                 onDraftChange = onNicknameDraftChange,
                 onSave = onNicknameSave,
-                onCancel = onNicknameCancel,
                 onClear = onNicknameClear,
             )
             if (state.hasOwnPicture) {
@@ -189,82 +196,100 @@ internal fun ContactInfoContent(
     }
 }
 
+/** The picture the contact is shown with: a tap picks one of the user's own, and the button under it takes that one away. */
 @Composable
-private fun NicknameRow(
+private fun ColumnScope.ContactPicture(
     security: ContactSecurity,
-    isEditing: Boolean,
-    draft: String,
+    conversationId: String,
+    canChange: Boolean,
     enabled: Boolean,
-    onEdit: () -> Unit,
-    onDraftChange: (String) -> Unit,
-    onSave: () -> Unit,
-    onCancel: () -> Unit,
-    onClear: () -> Unit,
+    isMaking: Boolean,
+    onChange: () -> Unit,
+    onRemove: () -> Unit,
 ) {
-    val focusRequester = remember { FocusRequester() }
-    val keyboardController = LocalSoftwareKeyboardController.current
-    LaunchedEffect(isEditing) {
-        if (isEditing) focusRequester.requestFocus()
-    }
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    val isWindow = LocalModalLook.current.isWindow
+    val change = stringResource(R.string.settings_profile_change_picture)
+    Column(
+        modifier = Modifier.align(Alignment.CenterHorizontally),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(Dimensions.spacingMedium),
     ) {
-        if (isEditing) {
-            Box(modifier = Modifier.weight(1f)) {
-                NoPersonalizedLearning {
-                    GlassTextField(
-                        value = draft,
-                        onValueChange = onDraftChange,
-                        label = stringResource(R.string.contact_info_nickname_hint),
-                        description = stringResource(R.string.contact_info_nickname_label),
-                        fieldModifier = Modifier.focusRequester(focusRequester),
-                        enabled = enabled,
-                        singleLine = true,
-                        keyboardOptions = ComposerKeyboard.nameKeyboardOptions(),
-                        keyboardActions = KeyboardActions(
-                            onDone = {
-                                keyboardController?.hide()
-                                onSave()
-                            },
-                        ),
-                    )
-                }
-            }
-            IconButton(onClick = onCancel) {
-                NyxIcon(glyph = NyxIcons.X, contentDescription = stringResource(R.string.settings_profile_cancel), tint = NyxTheme.colors.contentSecondary)
-            }
-            IconButton(onClick = onSave, enabled = enabled) {
-                NyxIcon(glyph = NyxIcons.Check, contentDescription = stringResource(R.string.settings_profile_save), tint = NyxTheme.colors.content)
-            }
-        } else {
-            if (security.nickname == null) {
-                if (LocalModalLook.current.isWindow) NicknameCaption(Modifier.weight(1f)) else Spacer(Modifier.weight(1f))
+        AvatarImage(
+            name = security.contactName,
+            seed = conversationId,
+            avatar = security.picture,
+            size = if (isWindow) WINDOW_AVATAR else Dimensions.avatarSizeLarge,
+            cornerRadius = if (isWindow) WINDOW_AVATAR / 2 else Dimensions.avatarCornerRadiusListItem,
+            contentDescription = change.takeIf { canChange },
+            modifier = if (canChange) {
+                Modifier
+                    .alpha(if (isMaking) AttachmentDefaults.DISABLED_ALPHA else 1f)
+                    .clip(RoundedCornerShape(Dimensions.avatarCornerRadiusListItem))
+                    .clickable(enabled = enabled, onClickLabel = change, role = Role.Button, onClick = onChange)
             } else {
-                Text(
-                    text = stringResource(R.string.contact_info_their_name, security.theirName),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = NyxTheme.colors.contentSecondary,
-                    modifier = Modifier.weight(1f),
-                )
-                IconButton(onClick = onClear, enabled = enabled) {
-                    NyxIcon(glyph = NyxIcons.X, contentDescription = stringResource(R.string.contact_info_nickname_clear), tint = NyxTheme.colors.contentSecondary)
-                }
-            }
-            IconButton(onClick = onEdit, enabled = enabled) {
-                NyxIcon(glyph = NyxIcons.Pencil, contentDescription = stringResource(R.string.contact_info_nickname_label), tint = NyxTheme.colors.contentSecondary)
-            }
+                Modifier
+            },
+        )
+        if (canChange && security.picture?.local == true) {
+            FlatButton(
+                text = stringResource(R.string.settings_profile_remove_picture),
+                onClick = onRemove,
+                size = ButtonSize.Small,
+                enabled = enabled,
+            )
         }
     }
 }
 
-/** What the pencil is for, where no nickname is set yet. */
+/**
+ * The name the contact is shown with, the user's to change: the nickname, else the name the contact chose. With a nickname, the
+ * line under it says what they call themselves and takes it back.
+ */
 @Composable
-private fun NicknameCaption(modifier: Modifier = Modifier) {
-    Column(modifier) {
-        Text(text = stringResource(R.string.contact_info_nickname_label), style = MaterialTheme.typography.bodyMedium, color = NyxTheme.colors.content)
-        Text(text = stringResource(R.string.contact_info_nickname_hint), style = MaterialTheme.typography.bodySmall, color = NyxTheme.colors.contentSecondary)
+private fun NameField(
+    security: ContactSecurity,
+    draft: String?,
+    pictureFailed: Boolean,
+    onDraftChange: (String) -> Unit,
+    onSave: () -> Unit,
+    onClear: () -> Unit,
+) {
+    val keyboardController = LocalSoftwareKeyboardController.current
+    NoPersonalizedLearning {
+        GlassTextField(
+            value = draft ?: security.nickname ?: security.theirName,
+            onValueChange = onDraftChange,
+            label = stringResource(R.string.contact_info_nickname_label),
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = Dimensions.textGap),
+            fieldModifier = Modifier.onFocusChanged { if (!it.isFocused) onSave() },
+            isError = pictureFailed,
+            supportingText = stringResource(if (pictureFailed) R.string.settings_profile_picture_failed else R.string.contact_info_nickname_hint),
+            singleLine = true,
+            keyboardOptions = ComposerKeyboard.nameKeyboardOptions(),
+            keyboardActions = KeyboardActions(
+                onDone = {
+                    keyboardController?.hide()
+                    onSave()
+                },
+            ),
+        )
+    }
+    if (security.nickname != null) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = stringResource(R.string.contact_info_their_name, security.theirName),
+                style = MaterialTheme.typography.bodyMedium,
+                color = NyxTheme.colors.contentSecondary,
+                modifier = Modifier.weight(1f),
+            )
+            IconButton(onClick = onClear) {
+                NyxIcon(glyph = NyxIcons.X, contentDescription = stringResource(R.string.contact_info_nickname_clear), tint = NyxTheme.colors.contentSecondary)
+            }
+        }
     }
 }
 

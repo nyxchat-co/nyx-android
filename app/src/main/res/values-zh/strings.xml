@@ -529,7 +529,7 @@
     <string name="contact_info_send_link_hint">无法当面或通话核对？请在 Nyx 之外发送验证链接。对方在自己的手机上打开后，会核对同一个验证码。</string>
     <string name="contact_info_clear_verification">清除验证</string>
     <string name="contact_info_nickname_label">昵称</string>
-    <string name="contact_info_nickname_hint">只有你能看到这个名称</string>
+    <string name="contact_info_nickname_hint">只有你能看到这个名称和头像</string>
     <string name="contact_info_nickname_clear">移除昵称</string>
     <string name="contact_info_their_name">对方的名称：%1$s</string>
     <string name="contact_info_link_share_text">在 Nyx 中打开此链接，验证我们的聊天：%1$s</string>
