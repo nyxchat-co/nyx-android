@@ -6,9 +6,9 @@ import com.nyx.nyxchat.domain.backup.BackupOutdated
 import com.nyx.nyxchat.domain.devices.LinkedDevices
 import com.nyx.nyxchat.domain.devices.MainReplacedGuard
 import com.nyx.nyxchat.domain.devices.PeerDevices
-import com.nyx.nyxchat.domain.pay.PayFunding
 import com.nyx.nyxchat.domain.model.ConversationType
 import com.nyx.nyxchat.domain.model.InboundChannel
+import com.nyx.nyxchat.domain.pay.PayFunding
 import com.nyx.nyxchat.domain.ratchet.RatchetSessions
 import com.nyx.nyxchat.domain.repository.ControlOutboxRepository
 import com.nyx.nyxchat.domain.repository.DeviceListsRepository
