@@ -4,11 +4,15 @@ import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.SQLiteDriver
 import androidx.sqlite.SQLiteException
 import androidx.sqlite.SQLiteStatement
+import org.sqlite.core.DB
+import org.sqlite.core.NativeDB
+import org.sqlite.jdbc4.JDBC4Connection
+import java.lang.reflect.InvocationTargetException
 import java.sql.Connection
-import java.sql.DriverManager
 import java.sql.PreparedStatement
 import java.sql.ResultSet
 import java.sql.SQLException
+import java.sql.Statement
 import java.sql.Types
 import java.util.Properties
 import java.util.logging.Level
@@ -37,19 +41,9 @@ class EncryptedSQLiteDriver(
 
     override fun open(fileName: String): SQLiteConnection {
         check(keySpec.any { it != 0.toByte() }) { "The driver is closed" }
-        val properties =
-            Properties().apply {
-                setProperty("cipher", "sqlcipher")
-                // Without legacy=4 the library leaves header bytes 16..23 in the clear, which stock
-                // SQLCipher 4 cannot open.
-                setProperty("legacy", "4")
-                // JDBC takes the key as a string. The library keeps these Properties in the connection's
-                // config, so the key stays in memory for as long as the connection lives.
-                setProperty("key", String(keySpec, Charsets.US_ASCII))
-            }
         val connection =
             try {
-                DriverManager.getConnection("jdbc:sqlite:$fileName", properties)
+                openKeyed(fileName, keySpec)
             } catch (e: SQLException) {
                 throw SQLiteException(e.message ?: "Cannot open $fileName")
             }
@@ -81,7 +75,62 @@ class EncryptedSQLiteDriver(
 }
 
 /**
- * A plain SQLite build ignores the `key` property and writes the file in the clear, so a connection
+ * Opens [fileName] and applies [keySpec] as bytes that are zeroed afterwards. The `key` connection property takes a String, which
+ * cannot be wiped and which the library keeps for as long as the connection lives.
+ *
+ * The library reads the file inside its constructor, so the key has to go in before the first statement it creates there.
+ * SQLite's own copies are out of reach: the text of the PRAGMA in freed native memory, and the key the open connection works with.
+ */
+private fun openKeyed(
+    fileName: String,
+    keySpec: ByteArray,
+): Connection {
+    var keyed = false
+    val connection =
+        object : JDBC4Connection("jdbc:sqlite:$fileName", fileName, Properties()) {
+            override fun createStatement(): Statement {
+                if (!keyed) {
+                    applyKey(database, keySpec)
+                    keyed = true
+                }
+                return super.createStatement()
+            }
+        }
+    if (!keyed) {
+        connection.close()
+        throw SQLException("The connection was opened without its key")
+    }
+    return connection
+}
+
+private fun applyKey(
+    database: DB,
+    keySpec: ByteArray,
+) {
+    // Without legacy=4 the library leaves header bytes 16..23 in the clear, which stock SQLCipher 4 cannot open.
+    val prefix = "PRAGMA cipher='sqlcipher'; PRAGMA legacy=4; PRAGMA key=\"".toByteArray(Charsets.US_ASCII)
+    val pragma = ByteArray(prefix.size + keySpec.size + 1)
+    prefix.copyInto(pragma)
+    keySpec.copyInto(pragma, prefix.size)
+    pragma[pragma.lastIndex] = '"'.code.toByte()
+    try {
+        val result = execUtf8.invoke(database, pragma) as Int
+        if (result != SQLITE_OK) throw SQLException("The key was refused with code $result")
+    } catch (e: InvocationTargetException) {
+        // Without its message or cause, which could quote the statement.
+        throw e.targetException as? Error ?: SQLException("The key could not be applied")
+    } finally {
+        pragma.fill(0)
+    }
+}
+
+/** The library's own entry for SQL as bytes; its public ones all take a String. */
+private val execUtf8 = NativeDB::class.java.getDeclaredMethod("_exec_utf8", ByteArray::class.java).apply { isAccessible = true }
+
+private const val SQLITE_OK = 0
+
+/**
+ * A plain SQLite build ignores the key and writes the file in the clear, so a connection
  * is only used when it runs the SQLite3 Multiple Ciphers build.
  */
 internal fun requireCipherBuild(connection: Connection) {

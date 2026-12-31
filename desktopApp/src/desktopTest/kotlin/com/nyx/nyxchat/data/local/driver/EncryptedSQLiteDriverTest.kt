@@ -12,14 +12,19 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import com.sun.management.HotSpotDiagnosticMXBean
 import java.io.File
+import java.lang.management.ManagementFactory
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.nio.channels.FileChannel
 import java.lang.reflect.Proxy
 import java.nio.file.Files
 import java.sql.Connection
+import java.sql.DriverManager
 import java.sql.SQLException
 import java.sql.Statement
+import java.util.Properties
 import javax.crypto.Cipher
 import javax.crypto.Mac
 import javax.crypto.spec.IvParameterSpec
@@ -204,6 +209,48 @@ class EncryptedSQLiteDriverTest {
         createWithRows()
         val other = key.copyOf().also { it[0] = (it[0] + 1).toByte() }
         assertFailsWith<SQLiteException> { driver(other).open(file.path) }
+    }
+
+    @Test
+    fun aFileKeyedThroughTheConnectionPropertyStillOpens() {
+        val properties = Properties().apply {
+            setProperty("cipher", "sqlcipher")
+            setProperty("legacy", "4")
+            setProperty("key", key.joinToString("", "x'", "'") { "%02x".format(it) })
+        }
+        DriverManager.getConnection("jdbc:sqlite:${file.path}", properties).use { c ->
+            c.createStatement().use { it.execute("PRAGMA journal_mode = WAL") }
+            c.createStatement().use { it.execute("CREATE TABLE t AS SELECT 'kept' AS v") }
+        }
+        driver().open(file.path).use { c ->
+            c.prepare("SELECT v FROM t").use { s ->
+                assertTrue(s.step())
+                assertEquals("kept", s.getText(0))
+            }
+        }
+    }
+
+    /** Searches a dump of the live heap, so a copy held anywhere, by the JDBC library too, is found. */
+    @Test
+    fun anOpenConnectionLeavesNoKeyOnTheHeapOnceTheDriverIsClosed() {
+        val driver = driver()
+        driver.open(file.path).use { c ->
+            c.execSQL("CREATE TABLE t(v)")
+            assertTrue(keyIsOnTheHeap("before"), "the driver's own copy, which proves the search finds one")
+            driver.close()
+            assertFalse(keyIsOnTheHeap("after"))
+            c.execSQL("INSERT INTO t VALUES (1)")
+        }
+    }
+
+    private fun keyIsOnTheHeap(name: String): Boolean {
+        val dump = File(dir, "$name.hprof")
+        ManagementFactory.getPlatformMXBean(HotSpotDiagnosticMXBean::class.java).dumpHeap(dump.path, true)
+        val hex = key.joinToString("") { "%02x".format(it) }.toByteArray(Charsets.US_ASCII)
+        return FileChannel.open(dump.toPath()).use { channel ->
+            val bytes = channel.map(FileChannel.MapMode.READ_ONLY, 0, channel.size())
+            (0..bytes.limit() - hex.size).any { at -> hex.indices.all { bytes[at + it] == hex[it] } }
+        }
     }
 
     @Test

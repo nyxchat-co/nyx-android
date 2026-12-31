@@ -216,6 +216,35 @@ val appResources by tasks.registering(Sync::class) {
     }
 }
 
+// The jars above go into the package without the native libraries of every other system, and without the copies of the ones that
+// already lie next to the app. Compose finds the Skia jar by the start of its name, takes this system's library out and leaves the
+// rest in.
+val macArch = if (isArm) "arm64" else "x64"
+val otherMacArch = if (isArm) "x64" else "arm64"
+val slimJars = mapOf(
+    "sqlite-jdbc-" to listOf("org/sqlite/native/**"),
+    "jna-" to listOf("com/sun/jna/**/*.so", "com/sun/jna/**/*.dll", "com/sun/jna/**/*.jnilib", "com/sun/jna/**/*.a"),
+    "skiko-awt-runtime-macos-$macArch-" to listOf("libskiko-macos-$otherMacArch.dylib*"),
+).map { (prefix, unused) ->
+    prefix to tasks.register<Zip>("slim" + prefix.split('-').joinToString("") { part -> part.replaceFirstChar { it.uppercase() } } + "Jar") {
+        val jar = configurations.named("desktopRuntimeClasspath").map { files -> files.filter { it.name.startsWith(prefix) } }
+        from(jar.map { files -> files.map { zipTree(it) } })
+        exclude(unused)
+        archiveFileName = "${prefix}slim.jar"
+        destinationDirectory = layout.buildDirectory.dir("slimJars")
+        isPreserveFileTimestamps = false
+        isReproducibleFileOrder = true
+    }
+}
+afterEvaluate {
+    tasks.withType<AbstractJPackageTask>().configureEach {
+        val all = files(files.from.toList())
+        val slim = slimJars.filter { (prefix, _) -> !prefix.startsWith("skiko") || isMac }
+        val replaced = slim.map { it.first }
+        files.setFrom(all.filter { jar -> replaced.none { jar.name.startsWith(it) } }, slim.map { it.second })
+    }
+}
+
 // jpackage drops the executable bit of the resources it copies, so the helpers would be unusable once installed. The app image is
 // fixed in place; the deb is unpacked, fixed and packed again. The release variants write to main-release. The deb also gets
 // the AppArmor profile without which Ubuntu 24.04 lets no decode child start, and the script lines that install and remove it.
@@ -277,12 +306,22 @@ compose.desktop.application {
         "-Djna.library.path=\$APPDIR/resources",
         "-Djna.nosys=true",
         "-XX:+DisableAttachMechanism",
+        // Without these Java takes 1/64 of the computer's memory at start and up to a quarter of it later.
+        "-Xms64m",
+        "-Xmx1g",
+        // HeapTrim relies on these: a full collection gives what it freed back to the system instead of keeping the pages.
+        "-XX:MinHeapFreeRatio=10",
+        "-XX:MaxHeapFreeRatio=30",
     )
+    // Java leaves the bridge off until the user turns it on with a command-line tool, jabswitch.
+    if (isWindows) jvmArgs += "-Djavax.accessibility.assistive_technologies=com.sun.java.accessibility.AccessBridge"
     nativeDistributions {
         targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
         packageName = "Nyx"
         packageVersion = "1.0.0"
         vendor = "Nyx Chat"
+        // The bridge to Windows screen readers; the module holds nothing on the other systems.
+        if (isWindows) modules("jdk.accessibility")
         modules("java.compiler", "java.instrument", "java.management", "java.naming", "java.sql", "jdk.crypto.ec", "jdk.localedata", "jdk.unsupported")
         appResourcesRootDir.set(layout.buildDirectory.dir("appResources"))
         macOS {
@@ -324,6 +363,8 @@ compose.desktop.application {
 tasks.withType<AbstractJLinkTask>().configureEach {
     @Suppress("UNCHECKED_CAST")
     (javaClass.getMethod("getStripNativeCommands\$compose").invoke(this) as Property<Boolean>).set(false)
+    // Halves the installed runtime.
+    freeArgs.addAll("--compress", "2")
 }
 
 tasks.matching { it.name.startsWith("prepareAppResources") }.configureEach { dependsOn(appResources) }
