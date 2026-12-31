@@ -1316,6 +1316,35 @@ class GroupCallRuntimeTest {
     }
 
     @Test
+    fun `a member who was asked and then left the group or has a new key is no longer named as having to update`() {
+        class Case(val name: String, val change: (MutableStateFlow<List<GroupMember>>, Seats) -> Unit)
+        listOf(
+            Case("left the group") { members, _ -> members.value = members.value.filterNot { it.groupDid == MEMBER_DID } },
+            Case("a new identity key, so asked anew") { _, seats -> seats.keys.value = mapOf(MEMBER_DID to "after") },
+        ).forEach { case ->
+            runTest {
+                val members = MutableStateFlow(listOf(GroupMember("Member", MEMBER_DID), GroupMember("Us", OUR_GROUP_DID)))
+                whenever(groups.getGroupMembers(any())).thenReturn(members)
+                val seats = Seats(own = OUR_DEVICE).apply {
+                    devices.value = mapOf(OUR_DEVICE to OUR_GROUP_DID)
+                    keys.value = mapOf(MEMBER_DID to "before")
+                }
+                val call = Joined(this, seats, main = false).join()
+                call.appears(MEMBER_DID)
+                call.pass(GroupCallRules.OUTDATED_AFTER_MS + 1_000)
+                assertEquals(case.name, "Member", call.runtime.state.value.needsUpdate?.name)
+
+                case.change(members, seats)
+                call.pass(GroupCallKeyPlan.LEAVE_BATCH_MS + 1_000)
+
+                assertNull(case.name, call.runtime.state.value.needsUpdate)
+                call.runtime.hangUp()
+                runCurrent()
+            }
+        }
+    }
+
+    @Test
     fun `the sheet is asked for by the DID the device sits under, and for one that cannot be told from a mailbox`() = runTest {
         class Case(val name: String, val mailbox: String?, val unknown: String?, val warned: Boolean)
         for (case in listOf(Case("the seat is a mailbox", OUR_DEVICE, null, true), Case("the root is, which the seat is not", OUR_GROUP_DID, null, false), Case("the seat cannot be told", null, OUR_DEVICE, true))) {

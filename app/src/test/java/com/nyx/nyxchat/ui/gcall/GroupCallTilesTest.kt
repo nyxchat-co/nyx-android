@@ -1,7 +1,11 @@
 package com.nyx.nyxchat.ui.gcall
 
+import android.view.View
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -13,9 +17,12 @@ import com.nyx.nyxchat.domain.gcall.GroupCallParticipant
 import com.nyx.nyxchat.domain.gcall.GroupCallVideo
 import com.nyx.nyxchat.ui.ComposeSemanticsHost
 import com.nyx.nyxchat.ui.theme.MyApplicationTheme
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.kotlin.any
+import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.mock
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -32,10 +39,52 @@ class GroupCallTilesTest {
         val participant = GroupCallParticipant("pid", "did:peer:m", name, null, muted = true, camera = false, speaking = false, proven = true, otherDevice = true)
         val video: GroupCallVideo = mock()
 
+        assertNameShortenedAndSuffixWhole(name) { ParticipantTile(TileModel(participant, shownName(participant)), video, showVideo = false) }
+    }
+
+    @Test
+    fun `the caption of a shared screen is shortened the same way`() {
+        val name = "Aleksandra Konstantinovic Obradovic"
+        val sharer = GroupCallParticipant("pid", "did:peer:m", name, null, muted = false, camera = false, speaking = false, proven = true, otherDevice = true)
+        val video: GroupCallVideo = mock { on { createScreenView(any(), any()) } doAnswer { View(it.getArgument(0)) } }
+
+        assertNameShortenedAndSuffixWhole(name) { ScreenTile(sharer, video, Modifier.fillMaxSize()) }
+    }
+
+    @Test
+    fun `in the strip a second device is named alone and read out in full`() {
+        val participant = GroupCallParticipant("pid", "did:peer:m", "Ana", null, muted = false, camera = false, speaking = false, proven = true, otherDevice = true)
+        val video: GroupCallVideo = mock()
+
+        ComposeSemanticsHost {
+            MyApplicationTheme { Box { ParticipantTile(TileModel(participant, shownName(participant)), video, showVideo = false, modifier = Modifier.size(96.dp), inStrip = true) } }
+        }.use { host ->
+            val nodes = host.unmergedNodes()
+            val texts = nodes.mapNotNull { it.config.getOrNull(SemanticsProperties.Text)?.joinToString("") }
+            // The avatar draws the initial
+            assertEquals(listOf("Ana"), texts.filter { it.length > 1 })
+            assertEquals(listOf("Ana (on another device)"), nodes.mapNotNull { it.config.getOrNull(SemanticsProperties.ContentDescription)?.joinToString("") })
+        }
+    }
+
+    @Test
+    fun `words about the device that do not fit even without the name end in an ellipsis`() {
+        ComposeSemanticsHost {
+            MyApplicationTheme { Box { Box(Modifier.size(60.dp)) { NameLine("Ana (on another device)", "Ana", MaterialTheme.typography.labelMedium) } } }
+        }.use { host ->
+            val suffix = host.unmergedNodes().single { node -> node.config.getOrNull(SemanticsProperties.Text)?.any { "another" in it.text } == true }
+            val layouts = mutableListOf<TextLayoutResult>()
+            suffix.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(layouts)
+            assertTrue(layouts.single().isLineEllipsized(0))
+        }
+    }
+
+    /** Shows [content] 200 dp wide: the end that says it is another device is drawn whole, and [name] is what gave way. */
+    private fun assertNameShortenedAndSuffixWhole(name: String, content: @Composable () -> Unit) {
         ComposeSemanticsHost {
             MyApplicationTheme {
-                // The root has the screen's size whatever it asks for, so the tile's own width is set one level down
-                Box { Box(Modifier.size(200.dp)) { ParticipantTile(TileModel(participant, shownName(participant)), video, showVideo = false) } }
+                // The root has the screen's size whatever it asks for, so the content's own width is set one level down
+                Box { Box(Modifier.size(200.dp)) { content() } }
             }
         }.use { host ->
             // Each text of the tile with the width it got and the width all of it needs

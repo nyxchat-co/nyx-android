@@ -29,13 +29,20 @@ package com.nyx.nyxchat.domain.gcall
 class GroupCallKeyPlan {
     sealed interface Event {
         /** Already in the room when we arrived; [member] is null when its pseudonym belongs to no one on the roster. */
-        data class PeerPresent(val pid: String, val member: String?, val now: Long) : Event
+        data class PeerPresent(val pid: String, val member: String?, val now: Long) : Event {
+            // [member] is a DID, which names a person
+            override fun toString(): String = "PeerPresent"
+        }
 
         /** Joined while we were in the room. */
-        data class PeerJoined(val pid: String, val member: String?, val now: Long) : Event
+        data class PeerJoined(val pid: String, val member: String?, val now: Long) : Event {
+            override fun toString(): String = "PeerJoined"
+        }
 
         /** The roster grew and [pid] now belongs to [member]. */
-        data class Mapped(val pid: String, val member: String, val now: Long) : Event
+        data class Mapped(val pid: String, val member: String, val now: Long) : Event {
+            override fun toString(): String = "Mapped"
+        }
 
         data class PeerLeft(val pid: String, val now: Long) : Event
 
@@ -43,10 +50,14 @@ class GroupCallKeyPlan {
         data class Own(val pid: String, val now: Long) : Event
 
         /** A key of [pid] opened in the session of [member]. */
-        data class KeyReceived(val pid: String, val member: String, val now: Long) : Event
+        data class KeyReceived(val pid: String, val member: String, val now: Long) : Event {
+            override fun toString(): String = "KeyReceived"
+        }
 
         /** A `need` of [pid] opened in the session of [member]. */
-        data class NeedReceived(val pid: String, val member: String, val now: Long) : Event
+        data class NeedReceived(val pid: String, val member: String, val now: Long) : Event {
+            override fun toString(): String = "NeedReceived"
+        }
 
         /** Frames of [pid] cannot be opened: its key is missing or wrong. */
         data class KeyMissing(val pid: String, val now: Long) : Event

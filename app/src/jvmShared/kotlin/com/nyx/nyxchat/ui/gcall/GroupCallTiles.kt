@@ -59,10 +59,11 @@ internal fun shownName(participant: GroupCallParticipant): String = if (particip
 
 /**
  * One person of the call: their picture while their camera is on and the tile is [showVideo], else their avatar, with their
- * name and a muted mark, and the accent ring while they speak.
+ * name and a muted mark, and the accent ring while they speak. A tile [inStrip] has room for the name only, and reads out the
+ * whole label.
  */
 @Composable
-internal fun ParticipantTile(tile: TileModel, video: GroupCallVideo, showVideo: Boolean, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) {
+internal fun ParticipantTile(tile: TileModel, video: GroupCallVideo, showVideo: Boolean, modifier: Modifier = Modifier, inStrip: Boolean = false, onClick: (() -> Unit)? = null) {
     val ring = if (tile.speaking) Modifier.border(2.dp, NyxTheme.colors.accent, TileShape) else Modifier
     Box(
         modifier = modifier
@@ -90,25 +91,26 @@ internal fun ParticipantTile(tile: TileModel, video: GroupCallVideo, showVideo: 
                     tint = NyxTheme.colors.content,
                 )
             }
-            TileLabel(tile, MaterialTheme.typography.labelMedium, Modifier.padding(start = Dimensions.spacingXSmall))
+            val spoken = if (inStrip) Modifier.semantics { contentDescription = tile.label } else Modifier
+            NameLine(if (inStrip) tile.name else tile.label, tile.name, MaterialTheme.typography.labelMedium, Modifier.padding(start = Dimensions.spacingXSmall).then(spoken))
         }
     }
 }
 
-/** The label of a tile on one line. Where it is too long the name is shortened, and what the label says beside the name stays whole. */
+/** A line that says who is shown. Where it is too long the name in it is shortened first, and what the line says beside the name only where that alone does not fit. */
 @Composable
-internal fun TileLabel(tile: TileModel, style: TextStyle, modifier: Modifier = Modifier) {
-    val at = if (tile.label == tile.name) -1 else tile.label.indexOf(tile.name)
+internal fun NameLine(text: String, name: String, style: TextStyle, modifier: Modifier = Modifier) {
+    val at = if (text == name) -1 else text.indexOf(name)
     val color = NyxTheme.colors.content
     if (at < 0) {
-        Text(text = tile.label, style = style, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = modifier)
+        Text(text = text, style = style, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = modifier)
         return
     }
     // Read by a screen reader as one label
     Row(modifier.semantics(mergeDescendants = true) {}) {
-        if (at > 0) Text(text = tile.label.substring(0, at), style = style, color = color, maxLines = 1)
-        Text(text = tile.name, style = style, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-        Text(text = tile.label.substring(at + tile.name.length), style = style, color = color, maxLines = 1)
+        if (at > 0) Text(text = text.substring(0, at), style = style, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(text = name, style = style, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+        Text(text = text.substring(at + name.length), style = style, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -119,12 +121,10 @@ internal fun ScreenTile(sharer: GroupCallParticipant, video: GroupCallVideo, mod
         PinchZoom(Modifier.fillMaxSize()) {
             NativeVideo(sharer.pid, { context -> video.createScreenView(context, sharer.pid) }, video::release, Modifier.fillMaxSize())
         }
-        Text(
+        NameLine(
             text = stringResource(R.string.gcall_screen_of, shownName(sharer)),
+            name = sharer.name,
             style = MaterialTheme.typography.labelMedium,
-            color = NyxTheme.colors.content,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.align(Alignment.BottomStart).padding(Dimensions.spacingSmall),
         )
     }

@@ -48,10 +48,15 @@ internal class GroupCallKeys(
 
     sealed interface Result {
         /** The key of [pid] opened in the session with [seatDid], a seat of the member [memberDid]. */
-        data class Proven(val pid: String, val memberDid: String, val seatDid: String = memberDid) : Result
+        data class Proven(val pid: String, val memberDid: String, val seatDid: String = memberDid) : Result {
+            // The DIDs name a person
+            override fun toString(): String = "Proven"
+        }
 
         /** [pid] asked for our key again, and the ask opened in the session with [seatDid], a seat of the member [memberDid]. */
-        data class Needed(val pid: String, val memberDid: String, val seatDid: String = memberDid) : Result
+        data class Needed(val pid: String, val memberDid: String, val seatDid: String = memberDid) : Result {
+            override fun toString(): String = "Needed"
+        }
 
         /** A cover packet, or one that did not open or could not be proven. */
         data object Dropped : Result
