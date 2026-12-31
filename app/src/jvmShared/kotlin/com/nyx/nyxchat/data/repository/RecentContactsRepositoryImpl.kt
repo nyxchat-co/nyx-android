@@ -1,11 +1,10 @@
 package com.nyx.nyxchat.data.repository
 
-import com.google.gson.Gson
-import com.google.gson.reflect.TypeToken
 import com.nyx.nyxchat.data.local.database.dao.ConversationDao
 import com.nyx.nyxchat.data.local.database.dao.GroupMemberDao
 import com.nyx.nyxchat.data.local.database.endOnLock
 import com.nyx.nyxchat.data.local.database.entity.ConversationEntity
+import com.nyx.nyxchat.data.local.database.mapper.ConversationMapper
 import com.nyx.nyxchat.domain.model.AvatarRef
 import com.nyx.nyxchat.domain.model.ConversationType
 import com.nyx.nyxchat.domain.model.RecentContact
@@ -36,8 +35,7 @@ class RecentContactsRepositoryImpl @Inject constructor(
             if (conversation.type == ConversationType.DIRECT.name) {
                 try {
                     // Parse participants JSON to extract the other participant
-                    val type = object : TypeToken<List<com.nyx.nyxchat.domain.model.Participant>>() {}.type
-                    val participants = Gson().fromJson<List<com.nyx.nyxchat.domain.model.Participant>>(conversation.participants, type)
+                    val participants = ConversationMapper.toDomainModel(conversation).participants
 
                     // Find the other participant (not current user)
                     val otherParticipant = participants.find { !it.isCurrentUser }
@@ -82,8 +80,7 @@ class RecentContactsRepositoryImpl @Inject constructor(
                 var looks: Map<String, MemberLook>? = null
                 // Search both direct and group conversations for participants
                 try {
-                    val type = object : TypeToken<List<com.nyx.nyxchat.domain.model.Participant>>() {}.type
-                    val participants = Gson().fromJson<List<com.nyx.nyxchat.domain.model.Participant>>(conversation.participants, type)
+                    val participants = ConversationMapper.toDomainModel(conversation).participants
 
                     // Find participants matching the query (excluding current user)
                     for (participant in participants) {
