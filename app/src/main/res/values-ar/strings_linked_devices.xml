@@ -50,9 +50,15 @@
     <string name="device_clocks_differ">الوقت على جهازيك مختلف. اضبط الوقت في كليهما على التلقائي، ثم حاول مرة أخرى.</string>
     <string name="qr_scan_error_already_contact">لديك بالفعل محادثة مع جهة الاتصال هذه.</string>
     <string name="linked_history_receiving">جارٍ استلام رسائلك</string>
+    <string name="linked_history_waiting">في انتظار رد جهازك الرئيسي</string>
+    <string name="linked_history_open">افتح Nyx على جهازك الرئيسي وأبقِه مفتوحًا.</string>
+    <string name="linked_history_unreachable">تعذّر الوصول إلى جهازك الرئيسي</string>
+    <string name="linked_history_still_there">لا تزال رسائلك على جهازك الرئيسي</string>
+    <string name="linked_history_failed">لم تصل رسائلك</string>
     <string name="linked_history_hint">افتح Nyx على جهازك الرئيسي وصِل الجهازين بشبكة Wi-Fi نفسها.</string>
     <string name="linked_history_later">استلامها لاحقًا</string>
     <string name="linked_history_banner">تصل رسائلك عندما يكون جهازك الرئيسي وهذا الجهاز على شبكة Wi-Fi نفسها. انقر للمحاولة الآن.</string>
+    <string name="linked_history_on_tap">لا تزال رسائلك على جهازك الرئيسي. افتح Nyx عليه، وصِل الجهازين بشبكة Wi-Fi نفسها، ثم انقر هنا.</string>
     <string name="main_replaced_title">تغيّر جهازك الرئيسي</string>
     <string name="main_replaced_message">أكّد على هذا الجهاز أنّك أنت من فعل ذلك. إلى أن تفعل، لن يقبل هذا الجهاز أي شيء من جهازك الرئيسي.</string>
     <string name="main_replaced_confirm">كنت أنا</string>

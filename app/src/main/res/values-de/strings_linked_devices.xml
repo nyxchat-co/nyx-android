@@ -50,9 +50,15 @@
     <string name="device_clocks_differ">Die Uhrzeit auf deinen beiden Geräten weicht voneinander ab. Stelle sie auf beiden auf automatisch und versuche es dann erneut.</string>
     <string name="qr_scan_error_already_contact">Du hast bereits einen Chat mit diesem Kontakt.</string>
     <string name="linked_history_receiving">Deine Nachrichten werden empfangen</string>
+    <string name="linked_history_waiting">Warten auf die Antwort deines Hauptgeräts</string>
+    <string name="linked_history_open">Öffne Nyx auf deinem Hauptgerät und lass es geöffnet.</string>
+    <string name="linked_history_unreachable">Dein Hauptgerät ist nicht erreichbar</string>
+    <string name="linked_history_still_there">Deine Nachrichten sind noch auf deinem Hauptgerät</string>
+    <string name="linked_history_failed">Deine Nachrichten sind nicht angekommen</string>
     <string name="linked_history_hint">Öffne Nyx auf deinem Hauptgerät und verbinde beide Geräte mit demselben WLAN.</string>
     <string name="linked_history_later">Später empfangen</string>
     <string name="linked_history_banner">Deine Nachrichten kommen an, wenn dein Hauptgerät und dieses Gerät im selben WLAN sind. Tippe, um es jetzt zu versuchen.</string>
+    <string name="linked_history_on_tap">Deine Nachrichten sind noch auf deinem Hauptgerät. Öffne dort Nyx, verbinde beide Geräte mit demselben WLAN und tippe hier.</string>
     <string name="main_replaced_title">Dein Hauptgerät hat sich geändert</string>
     <string name="main_replaced_message">Bestätige auf diesem Gerät, dass du es warst. Bis dahin nimmt dieses Gerät nichts von deinem Hauptgerät an.</string>
     <string name="main_replaced_confirm">Das war ich</string>

@@ -13,6 +13,8 @@ import com.nyx.nyxchat.data.local.database.transaction.DatabaseTransactionRunner
 import com.nyx.nyxchat.data.ratchet.RatchetService
 import com.nyx.nyxchat.data.sync.SyncOutbox
 import com.nyx.nyxchat.data.sync.SyncRoutes
+import com.nyx.nyxchat.di.ApplicationScope
+import com.nyx.nyxchat.domain.auth.isLockRefusal
 import com.nyx.nyxchat.domain.devices.DeviceBundle
 import com.nyx.nyxchat.domain.devices.DeviceFrames
 import com.nyx.nyxchat.domain.devices.DeviceKeys
@@ -26,9 +28,14 @@ import com.nyx.nyxchat.domain.devices.SpareHandOver
 import com.nyx.nyxchat.domain.rebind.RebindLists
 import com.nyx.nyxchat.domain.repository.ControlOutboxRepository
 import com.nyx.nyxchat.domain.storage.StorageClock
+import com.nyx.nyxchat.domain.whistle.MailboxReach
 import com.nyx.nyxchat.utils.logging.Logger
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.coroutines.EmptyCoroutineContext
 
 /**
  * The main device's book of the lists it signs (protocol 7.6): for each of our roots, the linked devices of
@@ -57,6 +64,7 @@ class OwnDeviceLists internal constructor(
     private val release: suspend (conversationId: String, recipient: String) -> Unit = { _, _ -> },
     private val transaction: DatabaseTransactionRunner = InPlace,
     private val forgetDevice: suspend (deviceDid: String) -> Unit = {},
+    private val scope: CoroutineScope? = null,
 ) : RebindLists {
 
     @Inject
@@ -75,6 +83,7 @@ class OwnDeviceLists internal constructor(
         controlRepository: dagger.Lazy<ControlOutboxRepository>,
         routes: SyncRoutes,
         transaction: DatabaseTransactionRunner,
+        @ApplicationScope scope: CoroutineScope,
     ) : this(
         dao,
         roots,
@@ -96,6 +105,7 @@ class OwnDeviceLists internal constructor(
         { conversationId, recipient -> if (!routes.perConversation()) controlRepository.get().releaseDevices(conversationId, recipient) },
         transaction,
         { deviceDid -> ratchet.get().forgetDevice(deviceDid) },
+        scope,
     )
 
     /** Where the spares of the peers come from, so the book is tested without a ratchet. */
@@ -132,10 +142,28 @@ class OwnDeviceLists internal constructor(
             outbox.flushLinking()
         }
         val blob = list?.blob ?: return
-        for (bundle in keys.bundles) {
-            if (bundle.peer !in chat.peers) continue
-            // At once, as at a removal: a contact that does not know the new device takes it for an app too old to hear it in a call, and drops its first message
-            owe(chat.conversationId, bundle.peer, DevicesFrame(blob, listOf(DeviceBundle(keys.did, bundle.otk, bundle.kem, bundle.caps))), immediately = true)
+        // At once, as at a removal: a contact that does not know the new device takes it for an app too old to hear it in a call, and drops its first message
+        val owed = keys.bundles.filter { it.peer in chat.peers }.flatMap { bundle ->
+            owe(chat.conversationId, bundle.peer, DevicesFrame(blob, listOf(DeviceBundle(keys.did, bundle.otk, bundle.kem, bundle.caps))))
+        }
+        releaseBehind(chat.conversationId, owed)
+    }
+
+    /**
+     * Sends what is [owed] beside the frame at hand: a large group is a frame and an ACK for each member, and what the new device asks next,
+     * the history first of all, would wait for all of them. The rows are stored, so what a lock cuts off goes with a later pass.
+     */
+    private suspend fun releaseBehind(conversationId: String, owed: List<String>) {
+        val send: suspend () -> Unit = { owed.forEach { release(conversationId, it) } }
+        if (scope == null) return send()
+        scope.launch(MailboxReach.current() ?: EmptyCoroutineContext) {
+            try {
+                send()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (!e.isLockRefusal()) Logger.w(TAG, "The new device was not announced at once: ${e.javaClass.simpleName}")
+            }
         }
     }
 
@@ -156,7 +184,7 @@ class OwnDeviceLists internal constructor(
             val list = sign(row.rootDid) ?: continue
             changed += row.rootDid
             val chat = roots.of(row.rootDid) ?: continue
-            for (peer in chat.peers) owe(chat.conversationId, peer, DevicesFrame(list.blob, emptyList()), immediately = true)
+            for (peer in chat.peers) owe(chat.conversationId, peer, DevicesFrame(list.blob, emptyList())).forEach { release(chat.conversationId, it) }
         }
         val remaining = dao.ownDevices().filter { it.id != ownDeviceId }
         for (device in remaining) {
@@ -201,9 +229,10 @@ class OwnDeviceLists internal constructor(
 
     private suspend fun handOverSpares(chat: OwnRootChat): List<SpareHandOver> = chat.peers.mapNotNull { spares.take(chat.root, it) }
 
-    /** Owes [frame] to the peer root and to each of its linked devices (protocol 7.6: each device of each peer). */
-    private suspend fun owe(conversationId: String, peer: String, frame: DevicesFrame, immediately: Boolean = false) {
-        for (recipient in devicesOf(peer)) {
+    /** Owes [frame] to the peer root and to each of its linked devices (protocol 7.6: each device of each peer), and returns them. */
+    private suspend fun owe(conversationId: String, peer: String, frame: DevicesFrame): List<String> {
+        val recipients = devicesOf(peer)
+        for (recipient in recipients) {
             val now = clock()
             val queuedAt = control.queuedAt(ControlOutboxKind.DEVICES.name, conversationId, "", "", recipient)
             control.enqueue(
@@ -217,8 +246,8 @@ class OwnDeviceLists internal constructor(
                     payload = DeviceFrames.devicesBody(frame).toString(),
                 ),
             )
-            if (immediately) release(conversationId, recipient)
         }
+        return recipients
     }
 
     private object InPlace : DatabaseTransactionRunner {

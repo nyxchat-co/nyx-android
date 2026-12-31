@@ -14,16 +14,20 @@ import com.nyx.nyxchat.domain.chat.usecase.MarkMessagesAsReadUseCase
 import com.nyx.nyxchat.domain.devices.FakeHistoryArrival
 import com.nyx.nyxchat.domain.devices.HistoryArrival
 import com.nyx.nyxchat.domain.devices.OwedHistory
+import com.nyx.nyxchat.domain.devices.routesAt
 import com.nyx.nyxchat.domain.model.MessageStatus
 import com.nyx.nyxchat.domain.sync.SyncItem
 import com.nyx.nyxchat.domain.sync.SyncWire
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.yield
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -211,7 +215,7 @@ class HistoryFilingTest {
 
     private fun BackupKit.messages(arrival: HistoryArrival): MessageRepositoryImpl {
         val devices = RoomDeviceBook(database.deviceDao(), database.transactionRunner())
-        val owed = OwedHistory(mock(), mock(), { devices }, { userRepository }, { arrival }, { mock() }, { emptyFlow() }, BackupWorkHold(), CoroutineScope(Dispatchers.Unconfined))
+        val owed = OwedHistory(mock(), mock(), { devices }, { userRepository }, { arrival }, { mock() }, { routesAt() }, { emptyFlow() }, { 0L }, BackupWorkHold(), CoroutineScope(Dispatchers.Unconfined))
         return MessageRepositoryImpl(
             messageDao = database.messageDao(), conversationDao = database.conversationDao(), groupMemberDao = mock(), groupInviteDao = mock(),
             groupRosterOutboxDao = mock(), contactDao = mock(), naviaManager = mock(), webSocketRepository = mock(), groupRepository = mock(),
@@ -273,6 +277,43 @@ class HistoryFilingTest {
         assertEquals(listOf("photo", "photo"), linked.contents())
         assertArrayEquals("photo r1".toByteArray(), linked.attachmentFiles()["r1.nyxb"])
         assertArrayEquals("photo r2".toByteArray(), linked.attachmentFiles()["r2.nyxb"])
+    }
+
+    @Test
+    fun `an erase that closes the database before the rows are in leaves no file`() = runTest {
+        main.photo("r1", at = 1)
+        var closed = false
+        val closing = object : BackupDatabase by linked.backupDatabase {
+            override suspend fun <T> transaction(block: suspend RawSql.() -> T): T {
+                closed = closed || linked.attachmentFiles().isNotEmpty()
+                if (closed) throw IllegalStateException("closed")
+                return linked.backupDatabase.transaction(block)
+            }
+        }
+
+        assertTrue(runCatching { hand(closing) }.isFailure)
+
+        assertTrue(closed)
+        assertEquals(emptySet<String>(), linked.attachmentFiles().keys)
+    }
+
+    @Test
+    fun `a run that is ended as its rows are committed keeps their files`() = runTest {
+        main.photo("r1", at = 1)
+        lateinit var run: Job
+        val ending = object : BackupDatabase by linked.backupDatabase {
+            override suspend fun <T> transaction(block: suspend RawSql.() -> T): T = linked.backupDatabase.transaction(block).also {
+                if (linked.count("messages") > 0) run.cancel()
+                yield()
+            }
+        }
+
+        run = launch { hand(ending) }
+        run.join()
+
+        assertTrue(run.isCancelled)
+        assertEquals(listOf("photo"), linked.contents())
+        assertEquals(setOf("r1.nyxb"), linked.attachmentFiles().keys)
     }
 
     @Test

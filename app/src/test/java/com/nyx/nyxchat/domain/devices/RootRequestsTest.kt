@@ -11,8 +11,11 @@ import com.nyx.nyxchat.data.local.database.entity.OwnDeviceEntity
 import com.nyx.nyxchat.data.sync.RecordingStore
 import com.nyx.nyxchat.data.sync.RecordingWire
 import com.nyx.nyxchat.data.sync.SyncOutbox
+import com.nyx.nyxchat.domain.control.ControlWire
+import com.nyx.nyxchat.domain.control.WireResult
 import com.nyx.nyxchat.domain.invite.usecase.RequestWithQrUseCase
 import com.nyx.nyxchat.domain.sync.SyncItem
+import com.nyx.nyxchat.domain.sync.SyncWire
 import com.nyx.nyxchat.domain.tor.model.PrivacyLevel
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
@@ -25,6 +28,7 @@ import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -50,6 +54,7 @@ class RootRequestsTest {
     private var making: CompletableDeferred<Unit>? = null
     private val accepted = mutableListOf<Triple<String, String?, String?>>()
     private var maximum = false
+    private var elapsedMs = 0L
     private var told: PrivacyLevel? = null
     private val mainLevel = object : MainDeviceLevel {
         override val level get() = told
@@ -114,9 +119,9 @@ class RootRequestsTest {
     }
 
     /** The asks of a process that has just started. */
-    private fun startedRequests(): RootRequests {
-        val queue = OutboxSyncQueue(SyncOutbox(database.deviceDao(), DeviceDirectory(database.deviceDao()), RecordingStore(), wire) { 1L })
-        return RootRequests(RoomDeviceBook(database.deviceDao(), InlineTransactionRunner), queue, ops, maximumMode { maximum }, mainLevel, arrival)
+    private fun startedRequests(over: ControlWire = wire): RootRequests {
+        val queue = OutboxSyncQueue(SyncOutbox(database.deviceDao(), DeviceDirectory(database.deviceDao()), RecordingStore(), over) { 1L })
+        return RootRequests(RoomDeviceBook(database.deviceDao(), InlineTransactionRunner), queue, ops, maximumMode { maximum }, mainLevel, arrival) { elapsedMs }
     }
 
     @After
@@ -281,10 +286,24 @@ class RootRequestsTest {
         assertEquals(RootRequests.Reply.TimedOut, requests.historyAnswer(100))
 
         requests.onAnswer(Answer("asked-before-the-restart", ok = true, result = JSONObject().put("qr", "the-qr")))
+        elapsedMs = 5_000
         requests.askForHistory(byPerson = false)
 
-        assertEquals("the-qr", (requests.historyAnswer(100) as RootRequests.Reply.Done).result.getString("qr"))
+        val answer = requests.historyAnswer(100) as RootRequests.Reply.Done
+        assertEquals("the-qr" to 0L, answer.result.getString("qr") to answer.atMs)
         assertEquals(1, wire.sent.size)
+    }
+
+    @Test
+    fun `a code nobody waited for ends its ask, so the next run of the app asks for another`() = runTest {
+        asLinked()
+        requests.askForHistory(byPerson = false)
+        val ask = LinkItems.parseAsk(wire.sent.single().items.single() as SyncItem.Other)!!
+
+        requests.onAnswer(Answer(ask.id, ok = true, result = JSONObject().put("qr", "the-qr")))
+
+        assertNull(arrival.ask)
+        assertTrue(requests.historyAnswer(100) is RootRequests.Reply.Done)
     }
 
     @Test
@@ -299,6 +318,23 @@ class RootRequestsTest {
         assertEquals(RootRequests.Reply.TimedOut, requests.historyAnswer(100))
 
         requests.onAnswer(Answer(ask.id, ok = false, result = refusal))
+        assertTrue(requests.historyAnswer(100) is RootRequests.Reply.Failed)
+    }
+
+    @Test
+    fun `a refusal that is here before the ask is acknowledged ends the wait too`() = runTest {
+        asLinked()
+        val quick = object : ControlWire {
+            override suspend fun send(envelope: String, from: String, to: String, dial: Boolean): WireResult {
+                val ask = LinkItems.parseAsk(SyncWire.parse(JSONObject(envelope).get("body")).single() as SyncItem.Other)!!
+                requests.onAnswer(Answer(ask.id, ok = false, result = JSONObject().put("error", RootRequests.ERROR_FAILED)))
+                return WireResult.ACKED
+            }
+        }
+        requests = startedRequests(quick)
+
+        requests.askForHistory(byPerson = true)
+
         assertTrue(requests.historyAnswer(100) is RootRequests.Reply.Failed)
     }
 

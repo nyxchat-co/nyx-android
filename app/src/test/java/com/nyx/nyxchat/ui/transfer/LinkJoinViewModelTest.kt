@@ -37,6 +37,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.mockito.kotlin.atLeastOnce
+import org.mockito.kotlin.clearInvocations
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
@@ -144,6 +145,7 @@ class LinkJoinViewModelTest {
     @Test
     fun `the app opens once the messages of the account are here`() = test {
         val viewModel = viewModel()
+        viewModel.onShown(true)
         progress.set(JoinStep.DONE)
         history.value = HistoryState.TRYING
         advanceUntilIdle()
@@ -175,7 +177,7 @@ class LinkJoinViewModelTest {
     fun `the person can go on without the messages, on their way or not, and Cancel no longer undoes the join`() = test {
         val viewModel = viewModel()
         progress.set(JoinStep.DONE)
-        for (state in listOf(HistoryState.WAITING, HistoryState.RECEIVING)) {
+        for (state in listOf(HistoryState.WAITING, HistoryState.UNREACHABLE, HistoryState.BLOCKED, HistoryState.RECEIVING)) {
             history.value = state
             advanceUntilIdle()
             assertTrue("$state", viewModel.uiState.value.canGoOn)
@@ -187,6 +189,23 @@ class LinkJoinViewModelTest {
 
         viewModel.onLaterClicked()
         assertEquals(LinkJoinEvent.GoHome, viewModel.events.first())
+        verify(owed, atLeastOnce()).awaited = false
+    }
+
+    @Test
+    fun `the messages are waited for only while the screen is in front`() = test {
+        val viewModel = viewModel()
+        progress.set(JoinStep.DONE)
+        advanceUntilIdle()
+        verify(owed, never()).awaited = true
+
+        viewModel.onShown(true)
+        advanceUntilIdle()
+        verify(owed).awaited = true
+
+        clearInvocations(owed)
+        viewModel.onShown(false)
+        advanceUntilIdle()
         verify(owed).awaited = false
     }
 

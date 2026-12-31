@@ -4,6 +4,7 @@ import com.nyx.nyxchat.data.crypto.KeyVault
 import com.nyx.nyxchat.desktop.testComponent
 import com.nyx.nyxchat.desktop.shell.DesktopRelauncher
 import com.nyx.nyxchat.domain.security.DuressWipe
+import com.nyx.nyxchat.domain.backup.BackupWorkHold
 import com.nyx.nyxchat.domain.security.VaultDestroyer
 import java.io.File
 import java.nio.file.Files
@@ -44,14 +45,19 @@ class DesktopWipeTest {
             File(root, "sub").mkdir()
             File(root, "sub/db").writeText("rows")
             var destroyed = 0
+            val workHold = BackupWorkHold()
+            workHold.onStop { assertEquals(0, destroyed) }
+            var stopped = false
+            workHold.onStop { stopped = true }
             val wipe = DesktopDeviceWipe(DesktopAppDirs(root), vaultDestroyer = object : VaultDestroyer {
                 override suspend fun destroy() {
                     destroyed++
                 }
-            }, openFiles = OpenFiles())
+            }, openFiles = OpenFiles(), workHold)
 
             wipe.wipe()
 
+            assertTrue(stopped)
             assertEquals(1, destroyed)
             assertEquals(listOf("instance.lock"), root.list()!!.toList())
         } finally {
@@ -81,6 +87,7 @@ class DesktopWipeTest {
                     }
                 },
                 openFiles,
+                BackupWorkHold(),
             )
             val duress = DuressWipe(KeyGate(), mock(), object : DeviceTraces {
                 override fun clear() = Unit
