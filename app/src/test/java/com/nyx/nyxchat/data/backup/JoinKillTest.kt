@@ -47,6 +47,7 @@ import com.nyx.nyxchat.domain.model.PeerBundle
 import com.nyx.nyxchat.domain.onboarding.model.StartDestination
 import com.nyx.nyxchat.domain.onboarding.usecase.GetStartDestinationUseCase
 import com.nyx.nyxchat.domain.sync.SyncItem
+import com.nyx.nyxchat.domain.tor.MaxAnonymityMode
 import com.nyx.nyxchat.domain.tor.model.PrivacyLevel
 import com.nyx.nyxchat.domain.transfer.OldInstallProbe
 import com.nyx.nyxchat.domain.transfer.WipeMarker
@@ -228,7 +229,7 @@ class JoinKillTest(private val kill: Kill, private val found: Found) {
             erased.complete(notice)
         }
 
-        private val minter = DeviceMinter(roots, transport, book, queue)
+        private val minter = DeviceMinter(roots, transport, book, queue, mock<MaxAnonymityMode>())
         val join = JoinAccountUseCase(
             env, transport, book, snapshots, minter, signer, mock(), progress, mock(), marker,
             JoinConfirmation(env, book, roots, minter, queue),

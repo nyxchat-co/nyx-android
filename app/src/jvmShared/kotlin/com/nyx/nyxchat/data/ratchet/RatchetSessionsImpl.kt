@@ -14,6 +14,8 @@ import com.nyx.nyxchat.domain.repository.ControlOutboxRepository
 import com.nyx.nyxchat.domain.repository.DeviceListsRepository
 import com.nyx.nyxchat.domain.repository.MessageControlRepository
 import com.nyx.nyxchat.domain.repository.MessageRepository
+import com.nyx.nyxchat.domain.whistle.MailboxHold
+import com.nyx.nyxchat.domain.whistle.MailboxReach
 import com.nyx.nyxchat.utils.logging.Logger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -23,6 +25,7 @@ import kotlinx.coroutines.flow.onSubscription
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import org.json.JSONException
 import org.json.JSONObject
 import java.util.concurrent.ConcurrentHashMap
@@ -53,6 +56,7 @@ class RatchetSessionsImpl internal constructor(
     private val advertiser: dagger.Lazy<MediatorAuthAdvertiser>,
     private val backup: BackupOutdated,
     private val pay: PayFunding,
+    private val mailboxes: MailboxHold = MailboxHold.None,
     private val now: () -> Long,
 ) : RatchetSessions {
 
@@ -68,10 +72,11 @@ class RatchetSessionsImpl internal constructor(
         lists: dagger.Lazy<DeviceListsRepository>,
         mainReplaced: MainReplacedGuard,
         devices: LinkedDevices,
+        mailboxes: MailboxHold,
         advertiser: dagger.Lazy<MediatorAuthAdvertiser>,
         backup: BackupOutdated,
         pay: PayFunding,
-    ) : this(service, messages, directory, initSender, control, chatLines, peerDevices, lists, mainReplaced, devices, advertiser, backup, pay, { System.currentTimeMillis() })
+    ) : this(service, messages, directory, initSender, control, chatLines, peerDevices, lists, mainReplaced, devices, advertiser, backup, pay, mailboxes, { System.currentTimeMillis() })
 
     /** When the last resend of history to each pair (our DID, peer DID) started and was done. */
     private val resentAt = ConcurrentHashMap<Pair<String, String>, Long>()
@@ -115,7 +120,7 @@ class RatchetSessionsImpl internal constructor(
         }
     }
 
-    override suspend fun flushUntilCancelled(onSessionReady: suspend () -> Unit) = coroutineScope {
+    override suspend fun flushUntilCancelled(onSessionReady: suspend (Pair<String, String>?) -> Unit) = coroutineScope {
         val ratchet = service.get()
         val later = Deferrals(this, ratchet, onSessionReady)
         ratchet.sessionReady
@@ -123,17 +128,40 @@ class RatchetSessionsImpl internal constructor(
             // nudged to the collector rather than lost, and one made before it is in the database
             .onSubscription { sweep(ratchet, onSessionReady, later) }
             .collect { ready ->
-                try {
+                flushing {
+                    if (mailboxes.holds(ready.ourDid)) return@flushing
                     later.after(ready.ourDid, ready.peerDid, serve(ratchet, ready.ourDid, ready.peerDid))
-                    directory.parkSpare(ready.ourDid, ready.peerDid) { ratchet.mintBundle(ready.ourDid) }
-                    onSessionReady()
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    // The type only; what stays owed is in the database and the next connect's sweep sends it
-                    Logger.e(TAG, "Flush after a session failed: ${e.javaClass.simpleName}")
+                    if (!ratchet.isHeld(ready.ourDid, ready.peerDid)) directory.parkSpare(ready.ourDid, ready.peerDid) { ratchet.mintBundle(ready.ourDid) }
+                    onSessionReady(ready.ourDid to ready.peerDid)
                 }
             }
+    }
+
+    override suspend fun serveHeldSessions(onSessionReady: suspend (Pair<String, String>) -> Unit) {
+        val ratchet = service.get()
+        ratchet.sessionReady.collect { ready ->
+            flushing {
+                if (!mailboxes.holds(ready.ourDid)) return@flushing
+                // The session is something of that mailbox: it writes no other
+                withContext(MailboxReach(mailboxes.wireDidOf(ready.ourDid))) {
+                    // No timer writes a held mailbox: a resend put off stays owed until its link is next up
+                    if (mailboxes.goesNow(ready.ourDid)) serve(ratchet, ready.ourDid, ready.peerDid)
+                    if (!ratchet.isHeld(ready.ourDid, ready.peerDid)) directory.parkSpare(ready.ourDid, ready.peerDid) { ratchet.mintBundle(ready.ourDid) }
+                    onSessionReady(ready.ourDid to ready.peerDid)
+                }
+            }
+        }
+    }
+
+    private suspend fun flushing(flush: suspend () -> Unit) {
+        try {
+            flush()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // The type only; what stays owed is in the database and the next connect's sweep sends it
+            Logger.e(TAG, "Flush after a session failed: ${e.javaClass.simpleName}")
+        }
     }
 
     /**
@@ -144,7 +172,7 @@ class RatchetSessionsImpl internal constructor(
     private inner class Deferrals(
         private val scope: CoroutineScope,
         private val ratchet: RatchetService,
-        private val onSessionReady: suspend () -> Unit,
+        private val onSessionReady: suspend (Pair<String, String>?) -> Unit,
     ) {
         private val waiting = ConcurrentHashMap.newKeySet<Pair<String, String>>()
 
@@ -155,8 +183,10 @@ class RatchetSessionsImpl internal constructor(
                 try {
                     delay(waitMs)
                     waiting.remove(ourDid to peerDid)
+                    // A pair whose mailbox became held meanwhile waits for its link
+                    if (mailboxes.holds(ourDid)) return@launch
                     serve(ratchet, ourDid, peerDid, due = true)
-                    onSessionReady()
+                    onSessionReady(ourDid to peerDid)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -171,9 +201,9 @@ class RatchetSessionsImpl internal constructor(
      * sessions owe ([RatchetService.owedWork]) and what the outbox holds for a session that has
      * arrived since ([MessageRepository.pairsAwaitingSession]). A nudge that nobody collected, a
      * flush that threw and a process that died between the commit of a session and its flush all
-     * end up here.
+     * end up here. A pair of a held mailbox ([MailboxHold]) waits for that mailbox's link ([serveAccount]).
      */
-    private suspend fun sweep(ratchet: RatchetService, onSessionReady: suspend () -> Unit, later: Deferrals) {
+    private suspend fun sweep(ratchet: RatchetService, onSessionReady: suspend (Pair<String, String>?) -> Unit, later: Deferrals) {
         try {
             val pairs = LinkedHashSet<Pair<String, String>>()
             for (work in ratchet.owedWork()) pairs += work.ourDid to work.peerDid
@@ -182,9 +212,10 @@ class RatchetSessionsImpl internal constructor(
             }
             // A session made while nothing collected [RatchetService.sessionReady] still parks its spare
             for (peer in directory.allPeers()) {
-                if (ratchet.hasSession(peer.ourDid, peer.peerDid)) directory.parkSpare(peer.ourDid, peer.peerDid) { ratchet.mintBundle(peer.ourDid) }
+                if (ratchet.hasSession(peer.ourDid, peer.peerDid) && !ratchet.isHeld(peer.ourDid, peer.peerDid)) directory.parkSpare(peer.ourDid, peer.peerDid) { ratchet.mintBundle(peer.ourDid) }
             }
-            for ((ourDid, peerDid) in pairs) {
+            val served = pairs.filterNot { mailboxes.holds(it.first) }
+            for ((ourDid, peerDid) in served) {
                 try {
                     later.after(ourDid, peerDid, serve(ratchet, ourDid, peerDid))
                 } catch (e: CancellationException) {
@@ -193,7 +224,7 @@ class RatchetSessionsImpl internal constructor(
                     Logger.e(TAG, "Sweep of a session failed: ${e.javaClass.simpleName}")
                 }
             }
-            if (pairs.isNotEmpty()) onSessionReady()
+            if (served.isNotEmpty()) onSessionReady(null)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -205,14 +236,14 @@ class RatchetSessionsImpl internal constructor(
         try {
             val ratchet = service.get()
             val pairs = LinkedHashSet<Pair<String, String>>()
-            for (work in ratchet.owedWork()) if (work.ourDid == ourDid) pairs += work.ourDid to work.peerDid
+            for (work in ratchet.owedWork()) if (mailboxes.takes(work.ourDid, ourDid)) pairs += work.ourDid to work.peerDid
             for (pair in messages.get().pairsAwaitingSession()) {
-                if (pair.first == ourDid && ratchet.hasSession(pair.first, pair.second)) pairs += pair
+                if (mailboxes.takes(pair.first, ourDid) && ratchet.hasSession(pair.first, pair.second)) pairs += pair
             }
-            for ((_, peerDid) in pairs) {
+            for ((pairDid, peerDid) in pairs) {
                 try {
                     // A resend put off for the minimum interval stays owed: the next pass serves it
-                    serve(ratchet, ourDid, peerDid)
+                    serve(ratchet, pairDid, peerDid)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -239,6 +270,8 @@ class RatchetSessionsImpl internal constructor(
      * a whistle account both do.
      */
     private suspend fun serve(ratchet: RatchetService, ourDid: String, peerDid: String, due: Boolean = false): Long = serving.withLock {
+        // Served once it is released, which announces it
+        if (ratchet.isHeld(ourDid, peerDid)) return@withLock 0L
         val owed = ratchet.owedOf(ourDid, peerDid)
         if (owed?.hello == true && initSender.get().sendHello(ourDid, peerDid)) ratchet.helloDone(ourDid, peerDid)
         messages.get().flushAwaitingSession(ourDid, peerDid)
@@ -260,12 +293,15 @@ class RatchetSessionsImpl internal constructor(
         0L
     }
 
-    override suspend fun announceRestored() {
+    override suspend fun announceRestored(ourDid: String?) {
         // A linked device keeps its sessions under its device DIDs and holds no root ratchet account: an init minted for the root would replace the peer's sessions with ones it cannot open
         if (!devices.isMain()) return
         val ratchet = service.get()
         val t = now()
         for (peer in directory.allPeers()) {
+            // An init dials its mailbox's link: a held one is asked for only when that link is up
+            val asked = if (ourDid == null) !mailboxes.holds(peer.ourDid) else mailboxes.takes(peer.ourDid, ourDid)
+            if (!asked) continue
             val interval = if (t - peer.since < AppConstants.Ratchet.RESTORE_YOUNG_PAIR_MS) AppConstants.Ratchet.INIT_FAILED_MIN_INTERVAL_MS else AppConstants.Ratchet.RESTORE_OLD_PAIR_INTERVAL_MS
             // The root and each device its list names: a device accepts the `init` as the root's new generation
             for (target in listOf(peer.peerDid) + peerDevices.linkedOf(peer.peerDid)) {

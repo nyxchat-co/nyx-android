@@ -30,8 +30,10 @@ class UnfinishedJoin @Inject constructor(
         }
     }
 
-    /** Sends the `left` that [dropPair] owes; what does not go now goes at the next connect. */
-    suspend fun tellLeft() = owed.run()
+    /** Sends the `left` that [dropPair] owes; what does not go now goes at the next connect. A pair that is a mailbox is told on its own link. */
+    suspend fun tellLeft() {
+        for (pair in devices.owedUnlinks().filter { it.main }) owed.run(up = pair.linkOurDid)
+    }
 
     /** Whether an import that failed took back all it filed. */
     suspend fun isUntouched(): Boolean = !recovery.isPending() && !users.isSetupComplete()
@@ -49,10 +51,11 @@ class UnfinishedJoin @Inject constructor(
     private suspend fun sayLeft() {
         val main = devices.ownDevices().firstOrNull { it.main && it.linkPeerDid.isNotEmpty() } ?: return
         withTimeoutOrNull(LinkCodec.LEFT_SECONDS * 1000) {
-            queue.queueFor(main.id, listOf(LinkItems.bare(LinkItems.LEFT)))
-            while (!queue.nothingOwedTo(main.id)) {
+            while (true) {
+                // An item that is queued already is only sent again
+                queue.queueForPerson(main.id, listOf(LinkItems.bare(LinkItems.LEFT)))
+                if (queue.nothingOwedTo(main.id)) break
                 delay(RETRY_MS)
-                queue.flush()
             }
         }
     }

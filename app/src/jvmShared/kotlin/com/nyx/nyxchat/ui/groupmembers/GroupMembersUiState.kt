@@ -27,6 +27,8 @@ data class MemberCandidate(
     val ownName: String,
     val avatarUrl: String?,
     val avatar: AvatarRef? = null,
+    /** Our DID in that chat, the one the invite leaves from. */
+    val ourDid: String? = null,
 )
 
 /** This chat's person as someone to invite, or null: only an active one-to-one chat with a reachable peer can carry an invite. */
@@ -41,6 +43,7 @@ internal fun Conversation.toCandidateOrNull(): MemberCandidate? {
         ownName = other.displayName,
         avatarUrl = other.avatarUrl,
         avatar = avatarRef,
+        ourDid = participants.firstOrNull { it.isCurrentUser }?.userId,
     )
 }
 

@@ -566,7 +566,7 @@
     <string name="contact_info_send_link_hint">Can\'t compare in person or on a call? Send them a verification link outside Nyx. When they open it on their phone, it checks the same code.</string>
     <string name="contact_info_clear_verification">Clear verification</string>
     <string name="contact_info_nickname_label">Nickname</string>
-    <string name="contact_info_nickname_hint">Only you see this name</string>
+    <string name="contact_info_nickname_hint">Only you see this name and picture</string>
     <string name="contact_info_nickname_clear">Remove nickname</string>
     <string name="contact_info_their_name">Their name: %1$s</string>
     <string name="contact_info_link_share_text">Open this link in Nyx to verify our chat: %1$s</string>

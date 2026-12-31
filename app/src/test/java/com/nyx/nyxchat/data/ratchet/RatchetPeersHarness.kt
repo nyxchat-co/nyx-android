@@ -64,6 +64,7 @@ import com.nyx.nyxchat.domain.repository.NaviaRepository
 import com.nyx.nyxchat.domain.repository.WebSocketRepository
 import com.nyx.nyxchat.domain.storage.StorageClock
 import com.nyx.nyxchat.domain.websocket.model.AckResult
+import com.nyx.nyxchat.domain.whistle.MailboxHold
 import com.nyx.nyxchat.domain.whistle.handler.IncomingWhistleMessageHandler
 import com.nyx.nyxchat.domain.whistle.model.OrgDirectory
 import com.nyx.nyxchat.domain.whistle.model.Organization
@@ -401,9 +402,9 @@ class RatchetPeer internal constructor(
             whistleWakes += whistleDid
         }
 
-        override suspend fun send(whistleDid: String, to: String, envelope: String, openNavia: Boolean): AckResult {
+        override suspend fun send(whistleDid: String, to: String, envelope: String, openNavia: Boolean, dial: Boolean): AckResult {
             if (!whistleLinksUp) {
-                whistleWakes += whistleDid
+                if (dial) whistleWakes += whistleDid
                 return AckResult.NotConnected
             }
             post(pack(envelope, whistleDid, to))
@@ -465,6 +466,7 @@ class RatchetPeer internal constructor(
         dagger.Lazy { advertiser },
         backup,
         pay,
+        MailboxHold.None,
         { clock.nowMs },
     )
 

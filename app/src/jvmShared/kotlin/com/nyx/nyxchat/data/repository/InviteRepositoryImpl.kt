@@ -57,6 +57,7 @@ import com.nyx.nyxchat.domain.websocket.model.DidClass
 import com.nyx.nyxchat.domain.websocket.model.MediatorNackedException
 import com.nyx.nyxchat.domain.websocket.model.NackCode
 import com.nyx.nyxchat.domain.websocket.model.SendUnconfirmedException
+import com.nyx.nyxchat.domain.whistle.MailboxHold
 import com.nyx.nyxchat.domain.whistle.ReceiveDidFactory
 import com.nyx.nyxchat.utils.Base64Url
 import com.nyx.nyxchat.utils.logging.Logger
@@ -114,6 +115,7 @@ class InviteRepositoryImpl @Inject constructor(
     @WebSocketScope private val scope: CoroutineScope,
     internal val newContactRings: com.nyx.nyxchat.domain.devices.NewContactRings = com.nyx.nyxchat.domain.devices.NewContactRings.None,
     private val mainSocket: dagger.Lazy<MainSocketSettler>,
+    private val mailboxes: MailboxHold = MailboxHold.None,
 ) : InviteRepository {
 
     companion object {
@@ -692,10 +694,11 @@ class InviteRepositoryImpl @Inject constructor(
         if (!webSocketRepository.canSendFrom(null)) return 0
         // Rides on the same connect: the slots a revoke could not drop are dropped again
         retrySlotDrops()
-        return resumeAccepts(onCommitted) { webSocketRepository.canSendFrom(it) }
+        // An accept sent from a held mailbox is resumed by that mailbox's link, not beside those of other chats
+        return resumeAccepts(onCommitted) { webSocketRepository.canSendFrom(it) && !mailboxes.holds(it) }
     }
 
-    override suspend fun resumeUnconfirmedAcceptsFrom(mailboxDid: String, onCommitted: (conversationId: String) -> Unit): Int = resumeAccepts(onCommitted) { it == mailboxDid }
+    override suspend fun resumeUnconfirmedAcceptsFrom(mailboxDid: String, onCommitted: (conversationId: String) -> Unit): Int = resumeAccepts(onCommitted) { mailboxes.takes(it, mailboxDid) }
 
     private suspend fun resumeAccepts(onCommitted: (conversationId: String) -> Unit, sendsFrom: suspend (did: String) -> Boolean): Int {
         var committed = 0

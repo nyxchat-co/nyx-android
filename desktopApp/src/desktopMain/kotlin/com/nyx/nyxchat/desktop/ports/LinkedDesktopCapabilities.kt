@@ -19,4 +19,5 @@ class LinkedDesktopCapabilities @Inject constructor() : PlatformCapabilities {
     override val canVerifyContacts = false
     override val canManageStorage = false
     override val canPullDownFilters = false
+    override val canDrawPhotos = false
 }

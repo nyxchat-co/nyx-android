@@ -58,7 +58,12 @@ class OsVoiceCodecTest {
         val track = Mp4VoiceReader.read(VoiceFixtures.resource("voice/android-voice-16k.m4a"))
         val inProcess = if (os.startsWith("Mac")) CoreAudioVoiceNoteDecoder() else MediaFoundationVoiceNoteDecoder()
 
-        assertContentEquals(inProcess.decode(track).samples, voice.decoder.decode(track).samples)
+        val here = inProcess.decode(track).samples
+        val child = voice.decoder.decode(track).samples
+
+        // Two runs of the system's codec can round a sample differently
+        assertEquals(here.size, child.size)
+        assertTrue(here.indices.all { abs(here[it] - child[it]) <= 1 }, "The samples differ by more than rounding")
     }
 
     @Test

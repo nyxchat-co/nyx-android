@@ -1,6 +1,7 @@
 package com.nyx.nyxchat.data.wake
 
 import com.nyx.nyxchat.constants.AppConstants
+import com.nyx.nyxchat.domain.whistle.catchUpGap
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -9,7 +10,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlin.math.ceil
-import kotlin.math.ln
 import kotlin.random.Random
 
 /**
@@ -23,6 +23,12 @@ import kotlin.random.Random
  * - the sweep, for frames that are never hinted and to keep the 90-day stamp alive: one mailbox at a
  *   time, the least recently connected first with a random pick among the oldest quarter, gaps of 30
  *   to 90 s. A mailbox with traffic in the last 14 days is due once a day, any other once a week.
+ *
+ * The sweep and the catch-up take no turn while Tor is down, and a dial that does not come up is given up: links kept
+ * waiting would all dial in the second Tor returned.
+ *
+ * A mailbox that owes something the person did is due at once and swept first, one a gap like any other, taking turns with
+ * those merely due. One tried for it is left alone for [OWED_RETRY_MS], unless its ordinary period passes before that.
  *
  * Links are opened and closed through a [MailboxDialer]; time and chance are parameters, so a test
  * runs it on virtual time.
@@ -97,6 +103,7 @@ class MailboxScheduler(
     /** Catches up [dids]: the pinned one at once, the rest in random order with the first gap short and the next ones random. */
     suspend fun catchUp(dids: Set<String>) {
         val job = scope.launch {
+            dialer.awaitReady()
             val pinnedNow = lock.withLock { pinned }
             if (pinnedNow != null && pinnedNow in dids) bringUp(pinnedNow, forHit = true)
             var first = true
@@ -119,9 +126,22 @@ class MailboxScheduler(
         idle.forEach { close(it) }
     }
 
+    /** When each owing mailbox was put first. */
+    private val sweptOwing = java.util.concurrent.ConcurrentHashMap<String, Long>()
+
+    /** Whether the sweep's last pick owed something: the next one then goes to a mailbox that is merely due, when there is one. */
+    @Volatile private var owedLast = false
+
     /** Dials the next mailbox of the sweep, or none when none is due. Returns its DID. */
     suspend fun sweepOnce(): String? {
-        val next = nextSweep(dialer.mailboxes(), hot().toSet(), clock(), random) ?: return null
+        if (!dialer.ready()) return null
+        val now = clock()
+        val boxes = dialer.mailboxes()
+        // A clock set back ends the wait too
+        sweptOwing.values.removeAll { now - it !in 0 until OWED_RETRY_MS }
+        val next = nextSweep(boxes, hot().toSet(), now, random, sweptOwing.keys, ordinaryFirst = owedLast) ?: return null
+        owedLast = boxes.any { it.did == next && it.owes && !sweptOwing.containsKey(next) }
+        if (owedLast) sweptOwing[next] = now
         return next.takeIf { bringUp(it) }
     }
 
@@ -137,7 +157,10 @@ class MailboxScheduler(
             }
             makeRoom()
         }
-        if (!(if (forHit) dialer.dialForHit(did) else dialer.dial(did))) return false
+        if (!(if (forHit) dialer.dialForHit(did) else dialer.dial(did))) {
+            dialer.giveUp(did)
+            return false
+        }
         synchronized(lastFrameAt) { lastFrameAt[did] = clock() }
         return true
     }
@@ -163,28 +186,29 @@ class MailboxScheduler(
     internal companion object {
         const val IDLE_CHECK_MS = 10_000L
 
-        /** A gap with an exponential distribution of mean 8 s, held to 2 to 30 s. */
-        fun exponentialGap(random: Random): Long {
-            val raw = -AppConstants.Mailbox.CATCH_UP_GAP_MEAN_MS * ln(1.0 - random.nextDouble())
-            return raw.toLong().coerceIn(AppConstants.Mailbox.CATCH_UP_GAP_MIN_MS, AppConstants.Mailbox.CATCH_UP_GAP_MAX_MS)
-        }
+        /** A gap of the catch-up ([catchUpGap]). */
+        fun exponentialGap(random: Random): Long = catchUpGap(random)
 
         /**
          * The mailbox the sweep dials next: among those not in [hot] and due (traffic in the last 14 days:
          * not connected for a day; any other: for a week), the least recently connected first, picked at
          * random from the oldest quarter. Null when none is due.
          */
-        fun nextSweep(mailboxes: List<MailboxActivity>, hot: Set<String>, now: Long, random: Random): String? {
+        fun nextSweep(mailboxes: List<MailboxActivity>, hot: Set<String>, now: Long, random: Random, tried: Set<String> = emptySet(), ordinaryFirst: Boolean = false): String? {
             val due = mailboxes.filter { box ->
                 val active = now - box.lastTrafficAtMs <= AppConstants.Mailbox.SWEEP_ACTIVE_WINDOW_MS
                 val period = if (active) AppConstants.Mailbox.SWEEP_ACTIVE_PERIOD_MS else AppConstants.Mailbox.SWEEP_IDLE_PERIOD_MS
-                box.did !in hot && now - box.lastConnectedAtMs >= period
+                box.did !in hot && ((box.owes && box.did !in tried) || now - box.lastConnectedAtMs >= period)
             }.sortedBy { it.lastConnectedAtMs }
             if (due.isEmpty()) return null
-            val oldestQuarter = due.take(ceil(due.size / OLDEST_FRACTION).toInt().coerceAtLeast(1))
+            val (owing, ordinary) = due.partition { it.owes && it.did !in tried }
+            if (owing.isNotEmpty() && !(ordinaryFirst && ordinary.isNotEmpty())) return owing.random(random).did
+            val pool = ordinary.ifEmpty { due }
+            val oldestQuarter = pool.take(ceil(pool.size / OLDEST_FRACTION).toInt().coerceAtLeast(1))
             return oldestQuarter.random(random).did
         }
 
         private const val OLDEST_FRACTION = 4.0
+        const val OWED_RETRY_MS = 10L * 60 * 1000
     }
 }

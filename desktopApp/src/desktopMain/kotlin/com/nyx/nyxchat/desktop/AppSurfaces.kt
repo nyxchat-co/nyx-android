@@ -8,10 +8,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalUriHandler
 import com.nyx.nyxchat.desktop.shell.SystemCommands
+import com.nyx.nyxchat.desktop.update.DesktopUpdateController
 import com.nyx.nyxchat.domain.version.model.UpdateChannel
 import com.nyx.nyxchat.domain.websocket.usecase.ObserveUpdateRequiredUseCase
 import com.nyx.nyxchat.ui.paywall.SubscriptionEndedBannerHost
 import com.nyx.nyxchat.ui.update.ClockFaultStrip
+import com.nyx.nyxchat.ui.update.FlexibleUpdateBanner
 import com.nyx.nyxchat.ui.update.UpdateReadOnlyBanner
 import com.nyx.nyxchat.ui.update.UpdateRequiredSheet
 import com.nyx.nyxchat.ui.update.target
@@ -24,12 +26,14 @@ import java.util.Locale
 @Composable
 internal fun SignedInBanners(
     observeUpdateRequired: ObserveUpdateRequiredUseCase,
+    updates: DesktopUpdateController,
     locale: Locale,
     openDateSettings: (() -> Unit)?,
     keepReading: MutableState<Boolean>,
 ) {
     ClockFaultStrip(onOpenSettings = openDateSettings)
     UpdateRequiredSurfaces(observeUpdateRequired, locale.language, keepReading)
+    SoftUpdateBanner(updates, locale.language)
     SubscriptionEndedBannerHost()
 }
 
@@ -43,10 +47,24 @@ private fun UpdateRequiredSurfaces(observe: ObserveUpdateRequiredUseCase, langua
     var keepReading by answer
     LaunchedEffect(required == null) { if (required == null) keepReading = false }
     if (required == null) return
-    val uriHandler = LocalUriHandler.current
-    val openUpdate = { uriHandler.openUri(UpdateChannel.Sideload.target(language, "").uri) }
+    val openUpdate = rememberOpenDownloadPage(language)
     UpdateRequiredSheet(isVisible = !keepReading, onUpdate = openUpdate, onKeepReading = { keepReading = true })
     if (keepReading) UpdateReadOnlyBanner(onUpdate = openUpdate)
+}
+
+/** The newer build the mediator announces while it still takes this one: the phone's banner, and nothing while it refuses the build. */
+@Composable
+private fun SoftUpdateBanner(updates: DesktopUpdateController, language: String) {
+    val banner by updates.banner.collectAsState()
+    val urgent by updates.urgent.collectAsState()
+    // Nothing installs yet, so the controller offers no restart and the empty onRestart is never offered
+    FlexibleUpdateBanner(update = banner, urgent = urgent, onUpdate = rememberOpenDownloadPage(language), onRestart = {}, onDismiss = updates::dismiss)
+}
+
+@Composable
+private fun rememberOpenDownloadPage(language: String): () -> Unit {
+    val uriHandler = LocalUriHandler.current
+    return { uriHandler.openUri(UpdateChannel.Sideload.target(language, "").uri) }
 }
 
 /** The date and time settings of the system, where it has them. */

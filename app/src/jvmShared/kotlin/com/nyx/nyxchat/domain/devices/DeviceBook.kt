@@ -80,6 +80,9 @@ interface SyncQueue {
     /** [items], in order, owed to the one device [ownDeviceId] only. */
     suspend fun queueFor(ownDeviceId: String, items: List<SyncItem>)
 
+    /** [queueFor] for what the person just asked for (linking, unlinking, a request and its answer): at Maximum it may dial that device's link pair. */
+    suspend fun queueForPerson(ownDeviceId: String, items: List<SyncItem>) = queueFor(ownDeviceId, items)
+
     /** Whether every item owed to [ownDeviceId] has been taken by the mediator. */
     suspend fun nothingOwedTo(ownDeviceId: String): Boolean
 

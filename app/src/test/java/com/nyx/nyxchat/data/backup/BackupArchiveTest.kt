@@ -422,12 +422,14 @@ class BackupArchiveTest {
         Seed.populate(source, whistle = false)
         source.put("conversation_avatars", "conversation_id" to "c-direct", "jpeg" to byteArrayOf(-1, -40, -1, -32, 9))
         source.put("account_avatar", "id" to 0, "jpeg" to byteArrayOf(-1, -40, -1, -32, 7))
+        source.put("contact_pictures", "conversation_id" to "c-direct", "jpeg" to byteArrayOf(-1, -40, -1, -32, 8), "rev" to 5L)
 
         restore(backup())
 
         assertEquals(listOf("c-direct"), target.dump("conversation_avatars").map { it["conversation_id"] })
         assertEquals(listOf("blob:ffd8ffe007"), target.dump("account_avatar").map { it["jpeg"] })
         assertEquals(listOf("blob:ffd8ffe009"), target.dump("conversation_avatars").map { it["jpeg"] })
+        assertEquals(listOf(listOf("c-direct", "blob:ffd8ffe008", 5L)), target.dump("contact_pictures").map { listOf(it["conversation_id"], it["jpeg"], it["rev"]) })
     }
 
     @Test

@@ -19,6 +19,7 @@ import com.nyx.nyxchat.domain.auth.NoEngagedCallHook
 import com.nyx.nyxchat.domain.repository.MediatorDidRepository
 import com.nyx.nyxchat.domain.websocket.model.ControlResult
 import com.nyx.nyxchat.domain.websocket.model.NackCode
+import com.nyx.nyxchat.domain.whistle.MailboxReach
 import com.nyx.nyxchat.unpackedOf
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -3204,6 +3205,22 @@ class WebSocketManagerInboundPipelineTest {
         advanceUntilIdle()
 
         assertEquals(listOf(receivedAt + 5_000L), stamps)
+    }
+
+    @Test
+    fun `a handler is bound to the mailbox its frame came on, and to none for a frame of another link`() = runTest {
+        stubInbound()
+        unpacked["payload-m1"] = messageTo("m-1", listOf(WHISTLE_DID))
+        unpacked["payload-m2"] = messageTo("m-2", listOf(WHISTLE_DID))
+        val manager = testManager()
+        val reaches = mutableListOf<String?>()
+        manager.addMessageHandler(HANDLER_ID) { reaches += MailboxReach.current()!!.mailbox }
+
+        manager.offer("{\"delivery_id\":\"delivery-m1\",\"json\":\"payload-m1\"}", FakeOrigin(isMailbox = true))
+        manager.offer("{\"delivery_id\":\"delivery-m2\",\"json\":\"payload-m2\"}", FakeOrigin())
+        advanceUntilIdle()
+
+        assertEquals(listOf(WHISTLE_DID, null), reaches)
     }
 
     @Test

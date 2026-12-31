@@ -48,6 +48,12 @@ interface WhistleBlobLanes {
      */
     suspend fun laneOf(conversationId: String): BlobLane?
 
+    /**
+     * The lane of the mailbox [did], for the blobs of a chat that is gone with its row: the account is named by the caller,
+     * who read it while the row stood.
+     */
+    suspend fun laneOfMailbox(did: String): BlobLane? = null
+
     /** Forgets what the lanes kept of the accounts: the app lock and a logout call it ([TransferManager.stopForLock]). */
     fun clear() = Unit
 }
@@ -116,8 +122,13 @@ class TorWhistleBlobLanes internal constructor(
 
     override suspend fun laneOf(conversationId: String): BlobLane? {
         val account = accountOf(conversationId)?.takeIf { it.did.isNotBlank() } ?: return null
+        return laneFor(account, isOpen = { accountOf(conversationId)?.isOpen == true }, organisation = { accountOf(conversationId)?.organisation })
+    }
+
+    override suspend fun laneOfMailbox(did: String): BlobLane = laneFor(LaneAccount(did, organisation = null, isOpen = true, mailbox = true), isOpen = { true }, organisation = { null })
+
+    private fun laneFor(account: LaneAccount, isOpen: suspend () -> Boolean, organisation: suspend () -> String?): BlobLane {
         val kept = accounts.computeIfAbsent(account.did) { Account() }
-        val isOpen: suspend () -> Boolean = { accountOf(conversationId)?.isOpen == true }
         val transfers = TorBlobTransfers(
             newClient = { newClient(account.isolationKey) },
             urls = OnionBlobUrls(onionHosts, kept.hostIndex),
@@ -129,7 +140,7 @@ class TorWhistleBlobLanes internal constructor(
         val grants = if (account.mailbox) {
             WhistleBlobControl(account.did, isOpen, { null }, mailboxControl, kept.judge, needsTarget = false)
         } else {
-            WhistleBlobControl(account.did, isOpen, { accountOf(conversationId)?.organisation }, control, kept.judge)
+            WhistleBlobControl(account.did, isOpen, organisation, control, kept.judge)
         }
         // A mailbox's link retires when it is idle, and its `/blob` port goes with it: a transfer holds the link for as long as it runs
         if (account.mailbox) {

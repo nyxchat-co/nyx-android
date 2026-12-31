@@ -103,7 +103,7 @@ class ScreenShareUiTest {
         setContent { GroupScreen(state(sharer = "pid-bob"), video) }
         waitForIdle()
 
-        onNodeWithText("Screen of Bob").assertIsDisplayed()
+        onNodeWithContentDescription("Screen of Bob").assertIsDisplayed()
         assertEquals(listOf("pid-bob"), video.screens)
         assertTrue("pid-bob" in video.cameras)
     }

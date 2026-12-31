@@ -85,7 +85,7 @@ class ControlOutboxQuietTest {
     private var duringSend: suspend (String) -> Unit = {}
     private val rung = mutableListOf<Triple<String, String, String>>()
     private val wire = object : ControlWire {
-        override suspend fun send(envelope: String, from: String, to: String): WireResult {
+        override suspend fun send(envelope: String, from: String, to: String, dial: Boolean): WireResult {
             sent += JSONObject(envelope).getString("type") to to
             envelopes += envelope
             duringSend(to)

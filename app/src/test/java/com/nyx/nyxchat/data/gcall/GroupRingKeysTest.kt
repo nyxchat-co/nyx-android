@@ -99,6 +99,11 @@ class GroupRingKeysTest {
         runCurrent()
         assertEquals(listOf("reconcile g1"), taken())
 
+        // What the call's room made is announced late, its sent mark cleared when it was made
+        sessions.emit(SessionReady("ours", "stranger", wasHeld = true))
+        runCurrent()
+        assertEquals(listOf("reconcile g1"), taken())
+
         owedAgain.value = listOf("g1 b")
         runCurrent()
         assertEquals("a member handed us a new key", listOf("reconcile g1"), taken())
@@ -119,7 +124,7 @@ class GroupRingKeysTest {
         advanceTimeBy(SETTLED)
         rosters.value = listOf("g1 a", "g1 b")
         advanceTimeBy(SETTLED)
-        assertEquals(listOf("withdraw", "advertise did of g1", "advertise did of boxed"), taken())
+        assertEquals(listOf("withdraw", "advertise did of g1"), taken())
 
         level.value = PrivacyLevel.TOR
         advanceTimeBy(SETTLED)

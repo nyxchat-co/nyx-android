@@ -33,7 +33,7 @@ robolectric = "4.16"
 navia = "6.8.0"
 # libwebrtc M150 (docs/protocols/calls.md, "On the device"), the prefixed variant: its Java package is livekit.org.webrtc, so a later LiveKit SDK shares one native library.
 # Bump within 14 days of a Chrome stable security update that touches WebRTC, libvpx, libaom, dav1d, openh264 or Opus.
-# A bump must keep a libwebrtc whose binary contains "dropping frame with SIF trailer but unexpected payload" (the frame cryptor's IsKnownSifPayload guard), or a frame with the SIF trailer plays unencrypted.
+# A bump must keep a libwebrtc whose binary contains "dropping frame with SIF trailer but unexpected payload" (the frame cryptor's IsKnownSifPayload guard), or a frame with the SIF trailer plays unencrypted (verifyWebRtcFrameGuard checks it).
 # A bump must also be read for its logging (WebRtcRuntime): the native library writes nothing to logcat until something injects a logger.
 webrtc = "150.7871.10"
 # LiveKit 2.32.0 depends on exactly the webrtc build above, so one libwebrtc ships (see :app:dependencies).

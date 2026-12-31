@@ -132,7 +132,7 @@ class RootRequests @Inject constructor(
         }
         val id = UUID.randomUUID().toString()
         historyAsk = id
-        outbox.queueFor(main.id, listOf(LinkItems.ask(Ask(id, LinkItems.OP_HISTORY, JSONObject()))))
+        outbox.queueForPerson(main.id, listOf(LinkItems.ask(Ask(id, LinkItems.OP_HISTORY, JSONObject()))))
         return true
     }
 
@@ -151,8 +151,9 @@ class RootRequests @Inject constructor(
      * the link pair, and what it makes on a mailbox right after, would tie the account's devices to that chat for the mediator.
      * The history is not one of these: its transfer is on the local network and registers nothing.
      *
-     * A linked device goes by the level of its main device, as far as that one has told ([MainDeviceLevel]), and not by its own,
-     * which stays up after the main device's came down. Until it has told, the ask goes and the main device decides.
+     * A linked device goes by the level of its main device, as far as that one has told or this device's own raise has made it
+     * ([MainDeviceLevel]), and not by its own, which stays up after the main device's came down. Until either, the ask goes and the
+     * main device decides.
      */
     fun refusedHere(op: String): Boolean = op in MAKES_UNDER_A_ROOT && mainLevel.level == PrivacyLevel.MAXIMUM
 
@@ -165,7 +166,7 @@ class RootRequests @Inject constructor(
         val sent = Sent(UUID.randomUUID().toString(), nowMs, CompletableDeferred())
         waiting[sent.id] = sent.answer
         try {
-            outbox.queueFor(main.id, listOf(LinkItems.ask(Ask(sent.id, op, args))))
+            outbox.queueForPerson(main.id, listOf(LinkItems.ask(Ask(sent.id, op, args))))
         } catch (e: Throwable) {
             waiting.remove(sent.id)
             throw e
@@ -206,7 +207,8 @@ class RootRequests @Inject constructor(
             Logger.w(TAG, "A request of a linked device failed: ${e.javaClass.simpleName}")
             failed(ask.id, ERROR_FAILED)
         }
-        outbox.queueFor(from.id, listOf(LinkItems.answer(answer)))
+        // Part of what the person asked for on the other device, on the same link pair: that device is waiting
+        outbox.queueForPerson(from.id, listOf(LinkItems.answer(answer)))
     }
 
     private suspend fun run(ask: Ask, nowMs: Long): Answer = when (ask.op) {

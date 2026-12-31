@@ -10,8 +10,11 @@ interface ControlWire {
     /**
      * Sends [envelope], a DIDComm document, from [from] to [to] and waits for the mediator's answer.
      * It never throws except for cancellation: every other failure is a [WireResult].
+     *
+     * @param dial whether a mailbox link of [from] that is down may be dialled for this frame; without it such a send is
+     *   [WireResult.HELD] and leaves no demand behind
      */
-    suspend fun send(envelope: String, from: String, to: String): WireResult
+    suspend fun send(envelope: String, from: String, to: String, dial: Boolean = true): WireResult
 }
 
 /** How one send of a control frame ended, in the terms the outbox acts on. */

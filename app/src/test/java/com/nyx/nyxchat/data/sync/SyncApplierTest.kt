@@ -7,6 +7,7 @@ import com.nyx.nyxchat.data.local.database.entity.DeviceEntity
 import com.nyx.nyxchat.data.local.database.entity.GroupMemberEntity
 import com.nyx.nyxchat.data.local.database.entity.OwnDeviceEntity
 import com.nyx.nyxchat.data.local.database.entity.SyncRevEntity
+import com.nyx.nyxchat.domain.control.Revisions
 import com.nyx.nyxchat.domain.devices.MainReplacedGuard
 import com.nyx.nyxchat.domain.model.DidCommTypes
 import com.nyx.nyxchat.domain.sync.SyncItem
@@ -31,6 +32,7 @@ import java.util.concurrent.Executor
 class SyncApplierTest {
 
     private companion object {
+        const val CLOCK = 1_800_000_000_000L
         const val PEER_LINK = "did:peer:link-theirs"
         const val OUR_LINK = "did:peer:link-ours"
         const val ROOT = "did:peer:our-group-root"
@@ -62,7 +64,7 @@ class SyncApplierTest {
             .setQueryExecutor(direct)
             .setTransactionExecutor(direct)
             .build()
-        applier = SyncApplier(database.deviceDao(), DeviceDirectory(database.deviceDao()), store, mainReplaced = guard) { _, item -> others += item.t }
+        applier = SyncApplier(database.deviceDao(), DeviceDirectory(database.deviceDao()), store, mainReplaced = guard, clock = { CLOCK }) { _, item -> others += item.t }
     }
 
     @After
@@ -140,6 +142,24 @@ class SyncApplierTest {
         applier.apply(PEER_LINK, OUR_LINK, settings(2_000, "maximum"))
 
         assertEquals(listOf("maximum" to 5L, "standard" to 6L), store.mainLevels)
+    }
+
+    @Test
+    fun `the main device answers a linked device's level with its own, applied or dropped, and a linked device answers nothing`() = runTest {
+        fun settings(rev: Long, level: String?) = body(JSONObject().put("t", "settings").put("rev", rev).put("name", "Ana").apply { level?.let { put("level", it) } })
+        pairWith(otherIsMain = false)
+
+        applier.apply(PEER_LINK, OUR_LINK, settings(5, "tor"))
+        // Under a rename of ours made since, so the item is dropped and the raise it carries with it
+        database.deviceDao().putRev(SyncRevEntity(SyncOutbox.SETTINGS_SCOPE, 1_000))
+        applier.apply(PEER_LINK, OUR_LINK, settings(6, "maximum"))
+        applier.apply(PEER_LINK, OUR_LINK, settings(2_000, null))
+        assertEquals(2, store.levelsTold)
+
+        database.deviceDao().deleteOwnDevice("d1")
+        pairWith(otherIsMain = true)
+        applier.apply(PEER_LINK, OUR_LINK, settings(3_000, "maximum"))
+        assertEquals(2, store.levelsTold)
     }
 
     @Test
@@ -240,6 +260,32 @@ class SyncApplierTest {
         applier.apply(PEER_LINK, OUR_LINK, body(conv(6, pinned = false)))
 
         assertEquals(listOf(true, false), store.appliedConvs.map { it.pinned })
+    }
+
+    @Test
+    fun `a rev more than a year past our clock is dropped, and one stored up there gives way`() = runTest {
+        pairWith(otherIsMain = false)
+        val ceiling = CLOCK + Revisions.MAX_AHEAD_MS
+        data class Case(val stored: Long, val incoming: Long, val applies: Boolean)
+        val cases = listOf(
+            Case(stored = 5, incoming = 6, applies = true),
+            Case(stored = 0, incoming = ceiling, applies = true),
+            Case(stored = 0, incoming = ceiling + 1, applies = false),
+            Case(stored = 0, incoming = Long.MAX_VALUE, applies = false),
+            Case(stored = Long.MAX_VALUE, incoming = CLOCK, applies = true),
+            Case(stored = ceiling, incoming = CLOCK, applies = false),
+        )
+
+        for ((index, case) in cases.withIndex()) {
+            val scope = "${SyncOutbox.CONV_SCOPE}c$index"
+            database.deviceDao().putRev(SyncRevEntity(scope, case.stored))
+            store.appliedConvs.clear()
+
+            applier.apply(PEER_LINK, OUR_LINK, body(conv(case.incoming).put("conv", "c$index")))
+
+            assertEquals("$case", case.applies, store.appliedConvs.isNotEmpty())
+            assertEquals("$case", if (case.applies) case.incoming else case.stored, database.deviceDao().revOf(scope))
+        }
     }
 
     @Test

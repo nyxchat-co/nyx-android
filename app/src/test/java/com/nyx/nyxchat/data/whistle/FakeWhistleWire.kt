@@ -43,7 +43,7 @@ class FakeWhistleWire : WhistleWire {
         if (comesUpOnWake) up = true
     }
 
-    override suspend fun send(whistleDid: String, to: String, envelope: String, openNavia: Boolean): AckResult {
+    override suspend fun send(whistleDid: String, to: String, envelope: String, openNavia: Boolean, dial: Boolean): AckResult {
         failWith?.let { throw it }
         if (!up) return AckResult.NotConnected
         val frame = Sent(whistleDid, to, envelope, openNavia)

@@ -111,4 +111,37 @@ class DidRebindSchedulerTest {
         verify(minter, times(3)).mintAll()
         scheduler.stop()
     }
+
+    @Test
+    fun `due times a clock set back left far ahead are drawn again`() = runTest {
+        val month = 30L * 24 * 60 * 60 * 1000
+        val ahead = (System.currentTimeMillis() + month).toString()
+        val store = mutableMapOf(DidRebindScheduler.KEY_NEXT_MOVE to ahead, DidRebindScheduler.KEY_NEXT_MINT to ahead)
+        val preferences = object : AutoDownloadPreferences {
+            override fun getString(key: String) = store[key]
+
+            override fun putString(key: String, value: String) {
+                store[key] = value
+            }
+        }
+        val mode = object : MaxAnonymityMode {
+            override fun isOn() = true
+
+            override val isLevelChosen = true
+        }
+        val sender: DidRebindSender = mock()
+        whenever(sender.waiting()).thenReturn(3)
+        whenever(sender.arrivals()).thenReturn(emptyFlow())
+        val minter: com.nyx.nyxchat.domain.devices.DeviceMinter = mock()
+        whenever(minter.pending()).thenReturn(1)
+        val scheduler = DidRebindScheduler(sender, preferences, minter, mode, backgroundScope)
+
+        scheduler.start()
+        runCurrent()
+
+        val latest = System.currentTimeMillis() + 2L * 24 * 60 * 60 * 1000
+        assertTrue(store.getValue(DidRebindScheduler.KEY_NEXT_MOVE).toLong() < latest)
+        assertTrue(store.getValue(DidRebindScheduler.KEY_NEXT_MINT).toLong() < latest)
+        scheduler.stop()
+    }
 }

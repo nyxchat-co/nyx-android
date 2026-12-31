@@ -125,9 +125,16 @@ class SessionOpenHelperRoomTest {
         encryption.attachToLock(database)
     }
 
+    /** Opens a session and gives AppDatabase's `@Database` version, which no run-time read of the annotation has: what Room wrote into the file it made. */
+    private suspend fun openAtSchemaVersion(): Int {
+        factory.openForSession()
+        return database.openHelper.writableDatabase.version
+    }
+
     @Test
     fun `a file of a newer or an unknown older build is refused at the PIN and stays as it was`() = runBlocking {
-        for (version in listOf(1, 36)) {
+        val current = openAtSchemaVersion()
+        for (version in listOf(1, current + 1)) {
             factory.openForSession()
             database.contactDao().insertContact(contact("kept-$version"))
             reopenAfter { it.version = version }
@@ -136,7 +143,7 @@ class SessionOpenHelperRoomTest {
 
             reopenAfter {
                 assertEquals(version, it.version)
-                it.version = 35
+                it.version = current
             }
             assertEquals("name kept-$version", database.contactDao().getContactById("kept-$version")?.displayName)
         }
@@ -144,33 +151,34 @@ class SessionOpenHelperRoomTest {
 
     @Test
     fun `an older file with a migration opens with its rows`() = runBlocking {
-        factory.openForSession()
+        val current = openAtSchemaVersion()
         database.contactDao().insertContact(contact("kept"))
-        val step = object : Migration(34, 35) {
-            override fun migrate(db: SupportSQLiteDatabase) = db.execSQL("DROP TABLE added_in_34")
+        val step = object : Migration(current - 1, current) {
+            override fun migrate(db: SupportSQLiteDatabase) = db.execSQL("DROP TABLE added_before")
         }
         reopenAfter(step) {
-            it.execSQL("CREATE TABLE added_in_34 (id TEXT)")
-            it.version = 34
+            it.execSQL("CREATE TABLE added_before (id TEXT)")
+            it.version = current - 1
         }
 
         factory.openForSession()
 
         assertEquals("name kept", database.contactDao().getContactById("kept")?.displayName)
-        assertEquals(35, database.openHelper.writableDatabase.version)
+        assertEquals(current, database.openHelper.writableDatabase.version)
     }
 
     @Test
     fun `a failed step or an altered schema is not a file of another version, and the file stays as it was`() = runBlocking {
-        val throwing = object : Migration(33, 35) {
+        val current = openAtSchemaVersion()
+        val throwing = object : Migration(current - 2, current) {
             override fun migrate(db: SupportSQLiteDatabase) = error("step")
         }
-        val incomplete = object : Migration(34, 35) {
+        val incomplete = object : Migration(current - 1, current) {
             override fun migrate(db: SupportSQLiteDatabase) = db.execSQL("DROP TABLE contacts")
         }
         val alterations = listOf<(SQLiteDatabase) -> Unit>(
-            { it.version = 33 },
-            { it.version = 34 },
+            { it.version = current - 2 },
+            { it.version = current - 1 },
             { it.execSQL("UPDATE room_master_table SET identity_hash = 'other'") },
         )
         for (alter in alterations) {
@@ -185,7 +193,7 @@ class SessionOpenHelperRoomTest {
             assertThrows(IllegalStateException::class.java) { runBlocking { factory.openForSession() } }
 
             reopenAfter {
-                it.version = 35
+                it.version = current
                 it.execSQL("UPDATE room_master_table SET identity_hash = '$hash'")
             }
             assertEquals("name kept", database.contactDao().getContactById("kept")?.displayName)

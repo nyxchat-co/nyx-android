@@ -3,12 +3,14 @@ package com.nyx.nyxchat.domain.group.usecase
 import com.nyx.nyxchat.domain.control.usecase.FlushControlOutboxUseCase
 import com.nyx.nyxchat.domain.model.GroupFanOutResult
 import com.nyx.nyxchat.domain.repository.ControlFlushSummary
+import com.nyx.nyxchat.domain.repository.FlushCause
 import com.nyx.nyxchat.domain.repository.GroupRepository
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.argThat
 import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
@@ -32,18 +34,19 @@ class LeaveGroupUseCaseTest {
 
         assertTrue(result.isFailure)
         verify(groupRepository, never()).leaveGroup(any(), any(), anyOrNull())
-        verify(flush, never()).invoke()
+        verify(flush, never()).invoke(anyOrNull())
     }
 
     @Test
     fun `should send the deletes still owed before the group closes`() = runTest {
-        whenever(flush.invoke()).thenReturn(ControlFlushSummary(sent = 1, dropped = 0, owed = 0))
+        whenever(flush.invoke(anyOrNull())).thenReturn(ControlFlushSummary(sent = 1, dropped = 0, owed = 0))
         whenever(groupRepository.leaveGroup("group-1")).thenReturn(Result.success(GroupFanOutResult(sent = 1, queued = 0)))
 
         useCase("group-1")
 
         inOrder(flush, groupRepository) {
-            verify(flush).invoke()
+            // The person's own act: the group's link is dialled for what is still queued
+            verify(flush).invoke(argThat { this is FlushCause.Chat && conversationId == "group-1" })
             verify(groupRepository).leaveGroup("group-1")
         }
     }

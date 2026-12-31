@@ -62,7 +62,8 @@ class DidRebindScheduler @Inject constructor(
             val key = if (back) KEY_NEXT_MOVE_BACK else KEY_NEXT_MOVE
             val now = System.currentTimeMillis()
             // Kept across restarts, so closing the app does not start the gap over
-            val due = preferences.getString(key)?.toLongOrNull() ?: (now + if (back) backGapMs(waiting, random.nextDouble()) else gapMs(waiting, random.nextDouble())).also {
+            val longest = if (back) BACK_LONGEST_GAP_MS else LONGEST_GAP_MS
+            val due = stored(key, now, longest) ?: (now + (if (back) backGapMs(waiting, random.nextDouble()) else gapMs(waiting, random.nextDouble())).coerceAtMost(longest)).also {
                 preferences.putString(key, it.toString())
                 preferences.putString(if (back) KEY_NEXT_MOVE else KEY_NEXT_MOVE_BACK, "")
             }
@@ -97,12 +98,15 @@ class DidRebindScheduler @Inject constructor(
 
     private suspend fun mintOnSchedule(waiting: Int) {
         val now = System.currentTimeMillis()
-        val due = preferences.getString(KEY_NEXT_MINT)?.toLongOrNull()
-            ?: (now + gapMs(waiting, random.nextDouble())).also { preferences.putString(KEY_NEXT_MINT, it.toString()) }
+        val due = stored(KEY_NEXT_MINT, now, LONGEST_GAP_MS)
+            ?: (now + gapMs(waiting, random.nextDouble()).coerceAtMost(LONGEST_GAP_MS)).also { preferences.putString(KEY_NEXT_MINT, it.toString()) }
         if (due > now) delay(due - now)
         guarded { minter.mintAll(1) }
         preferences.putString(KEY_NEXT_MINT, "")
     }
+
+    /** The due time kept under [key]; none when it lies further ahead than any gap is, which a clock set back leaves. */
+    private fun stored(key: String, now: Long, longest: Long): Long? = preferences.getString(key)?.toLongOrNull()?.takeIf { it - now <= longest }
 
     private suspend fun guardedCount(count: suspend () -> Int): Int = try {
         count()
@@ -140,6 +144,10 @@ class DidRebindScheduler @Inject constructor(
         const val BACK_SPREAD_MS = 60L * 60 * 1000
         const val BACK_MIN_MEAN_MS = 30L * 1000
         const val BACK_MAX_MEAN_MS = 5L * 60 * 1000
+
+        /** No gap is drawn longer than these, four times the longest mean: what lies further ahead was not drawn by this clock. */
+        const val LONGEST_GAP_MS = 4 * MAX_MEAN_MS
+        const val BACK_LONGEST_GAP_MS = 4 * BACK_MAX_MEAN_MS
 
         /** The mean gap while [waiting] chats are left: the week divided between them, between 30 minutes and 6 hours. */
         fun meanGapMs(waiting: Int): Long = (SPREAD_MS / waiting.coerceAtLeast(1)).coerceIn(MIN_MEAN_MS, MAX_MEAN_MS)

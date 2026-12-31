@@ -4,19 +4,23 @@ import com.nyx.nyxchat.domain.control.ControlWire
 import com.nyx.nyxchat.domain.control.WireResult
 import com.nyx.nyxchat.domain.sync.SyncItem
 import com.nyx.nyxchat.domain.sync.SyncWire
+import com.nyx.nyxchat.domain.whistle.MailboxReach
 import org.json.JSONObject
 
 /** A wire that records what it was asked to send and answers [result]. */
 class RecordingWire(var result: WireResult = WireResult.ACKED) : ControlWire {
-    class Sent(val envelope: String, val from: String, val to: String) {
+    class Sent(val envelope: String, val from: String, val to: String, val dial: Boolean, val reach: MailboxReach? = null) {
         val items: List<SyncItem> get() = SyncWire.parse(JSONObject(envelope).get("body"))
     }
 
     val sent = mutableListOf<Sent>()
 
-    override suspend fun send(envelope: String, from: String, to: String): WireResult {
-        sent += Sent(envelope, from, to)
-        return result
+    /** The recipients whose link is down: a send to one is held. */
+    val held = mutableSetOf<String>()
+
+    override suspend fun send(envelope: String, from: String, to: String, dial: Boolean): WireResult {
+        sent += Sent(envelope, from, to, dial, MailboxReach.current())
+        return if (to in held) WireResult.HELD else result
     }
 }
 
@@ -52,8 +56,14 @@ class RecordingStore : SyncStore {
         settings += item
     }
 
-    override suspend fun rememberMainLevel(level: String, rev: Long) {
+    var levelsTold = 0
+
+    override suspend fun takeMainLevel(level: String, rev: Long) {
         mainLevels += level to rev
+    }
+
+    override suspend fun tellLevel() {
+        levelsTold++
     }
 
     override suspend fun storeSent(conversationId: String, inner: JSONObject): Boolean {

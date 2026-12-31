@@ -27,6 +27,7 @@ import com.nyx.nyxchat.domain.rebind.LeaveRoute
 import com.nyx.nyxchat.domain.repository.NaviaRepository
 import com.nyx.nyxchat.domain.repository.UserRepository
 import com.nyx.nyxchat.domain.repository.WebSocketRepository
+import com.nyx.nyxchat.domain.whistle.MailboxHold
 import com.nyx.nyxchat.domain.whistle.ReceiveDidFactory
 import com.nyx.nyxchat.routed
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -83,6 +84,9 @@ class GroupRepositoryImplRefusedAcceptTest {
             .allowMainThreadQueries()
             .build()
         val connected = MutableStateFlow(true)
+
+        /** Our DIDs that are mailboxes at Maximum, their links down. */
+        val held = mutableSetOf<String>()
         val packed = mutableListOf<Pair<JSONObject, String>>()
         val receiveDids: ReceiveDidFactory = mock()
         val advertiser: MediatorAuthAdvertiser = mock()
@@ -111,6 +115,7 @@ class GroupRepositoryImplRefusedAcceptTest {
             controlOutbox = dagger.Lazy { mock() },
             receiveDids = receiveDids,
             groupMoves = dagger.Lazy { moves },
+            mailboxes = MailboxHold { it in held },
         )
         val handler = IncomingGroupMessageHandler(repository, mock(), mock(), mock())
 
@@ -163,6 +168,22 @@ class GroupRepositoryImplRefusedAcceptTest {
         // And her device closes the group with it, as a 1.0 app does
         invitee.handler.handleMessage(frame.toString())
         assertEquals("CLOSED", invitee.status())
+    }
+
+    @Test
+    fun `a refusal from a held mailbox whose link is down waits for that link, and nothing is dialled`() = runTest {
+        // Given we are Bob, on a mailbox of our own, in a full group Carol created
+        inviter.held += BOB
+        inviter.group(self = BOB, creator = CAROL, others = listOf(CAROL) + (1..98).map { "did:key:zMember$it" })
+        inviter.invite(from = BOB)
+
+        inviter.handler.handleMessage(accept(from = ERIN))
+
+        assertTrue(inviter.packed.isEmpty())
+
+        inviter.repository.resendPendingLeave(GROUP_ID, BOB)
+
+        assertEquals(DidCommTypes.GROUP_REFUSED, inviter.packed.single().first.getString("type"))
     }
 
     @Test

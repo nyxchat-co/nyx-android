@@ -4,8 +4,10 @@ import com.nyx.nyxchat.di.ApplicationScope
 import com.nyx.nyxchat.domain.backup.BackupResult
 import com.nyx.nyxchat.domain.backup.LinkArchive
 import com.nyx.nyxchat.domain.control.WireResult
+import com.nyx.nyxchat.domain.sync.SentSync
 import com.nyx.nyxchat.domain.sync.SyncWire
 import com.nyx.nyxchat.domain.tor.model.PrivacyLevel
+import com.nyx.nyxchat.domain.whistle.MailboxHold
 import com.nyx.nyxchat.utils.logging.Logger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -20,6 +22,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.ByteArrayOutputStream
+import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicReference
 import javax.inject.Inject
@@ -72,7 +75,9 @@ class LinkDeviceUseCase @Inject constructor(
     private val roots: RootChats,
     private val lists: DeviceWithdrawal,
     private val pending: PendingLinkStore,
+    private val sync: SentSync,
     @ApplicationScope private val scope: CoroutineScope,
+    private val mailboxes: MailboxHold = MailboxHold.None,
 ) {
 
     private val _stage = MutableStateFlow(LinkStage.IDLE)
@@ -167,9 +172,10 @@ class LinkDeviceUseCase @Inject constructor(
 
     /**
      * Takes up a link that no watchdog follows any more, since the process ended or its session closed: a device that is on a list is
-     * linked, a snapshot that was not queued whole can never be filed, and any other is watched to its end.
+     * linked, a snapshot that was not queued whole can never be filed, and any other is watched to its end. [up] is what came up, as in
+     * [UnlinkRetry.run]: ending a link writes on its pair, which a mailbox allows on its own link only.
      */
-    suspend fun resume() = beginning.withLock {
+    suspend fun resume(up: String? = null) = beginning.withLock {
         if (watch?.isActive == true) return@withLock
         val mark = pending.get() ?: return@withLock
         val device = devices.ownDeviceById(mark.ownDeviceId)
@@ -177,6 +183,7 @@ class LinkDeviceUseCase @Inject constructor(
             pending.clear()
             return@withLock
         }
+        if (!mailboxes.reaches(device, up)) return@withLock
         current.set(device)
         joinerAtMaximum = mark.atMaximum
         when {
@@ -226,6 +233,8 @@ class LinkDeviceUseCase @Inject constructor(
         if (!devices.nameOwnDevice(device.id, accept.name.ifBlank { accept.platform }, accept.platform)) return Logger.d(TAG, "A link-accept for a pair that is gone dropped")
         if (current.get()?.id != device.id) return
         _stage.compareAndSet(LinkStage.WAITING, LinkStage.PREPARING)
+        // The new device may lower no further than this one, so it is told the level. Queued first: the snapshot's send takes it along
+        sync.settingsChanged(level = env.level().name.lowercase(Locale.ROOT))
         if (!snapshots.send(device.id)) {
             Logger.w(TAG, "The snapshot of a new device could not be made")
             current.get()?.let { fail(it) }
@@ -364,7 +373,7 @@ class SnapshotSender @Inject constructor(
             key.fill(0)
         }
         val chunks = SnapshotChunker.split(UUID.randomUUID().toString(), out.toByteArray())
-        outbox.queueFor(ownDeviceId, chunks.map(LinkItems::snapshot))
+        outbox.queueForPerson(ownDeviceId, chunks.map(LinkItems::snapshot))
         return true
     }
 }

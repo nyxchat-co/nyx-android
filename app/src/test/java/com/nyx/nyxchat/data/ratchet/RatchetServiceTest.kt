@@ -3,7 +3,9 @@ package com.nyx.nyxchat.data.ratchet
 import androidx.room.Room
 import androidx.room.withTransaction
 import com.nyx.nyxchat.constants.AppConstants
+import com.nyx.nyxchat.data.gcall.RatchetPairCipher
 import com.nyx.nyxchat.data.local.database.TestAppDatabase
+import com.nyx.nyxchat.data.local.database.dao.GroupRingKeyDao
 import com.nyx.nyxchat.data.local.database.entity.InboxJournalEntity
 import com.nyx.nyxchat.data.local.database.entity.InboxState
 import com.nyx.nyxchat.data.local.database.entity.RatchetSessionEntity
@@ -20,6 +22,8 @@ import com.nyx.nyxchat.domain.repository.ControlOutboxRepository
 import com.nyx.nyxchat.domain.repository.DeviceListsRepository
 import com.nyx.nyxchat.domain.repository.MessageControlRepository
 import com.nyx.nyxchat.domain.repository.MessageRepository
+import com.nyx.nyxchat.domain.whistle.MailboxHold
+import com.nyx.nyxchat.domain.whistle.MailboxReach
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -27,6 +31,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.json.JSONObject
@@ -103,6 +108,10 @@ class RatchetServiceTest {
         val ownList: ByteArray? = null,
         /** The link DID of our main device, on a linked device: the pair `init` is taken on. */
         val mainLinkPeer: String? = null,
+        /** The DIDs of ours that are mailboxes at Maximum. */
+        val held: Set<String> = emptySet(),
+        /** Those of them whose link is up. */
+        val up: MutableSet<String> = mutableSetOf(),
         /** The chat whose contact moved away from the DID an `init` comes from. */
         val movedBack: RatchetPeerDirectory.MovedPeer? = null,
     ) {
@@ -180,6 +189,7 @@ class RatchetServiceTest {
                 dagger.Lazy { mock() },
                 BackupOutdated.None,
                 PayFunding.None,
+                MailboxHold(linkUp = { it in up }) { it in held },
                 { clock },
             )
         }
@@ -1100,6 +1110,71 @@ class RatchetServiceTest {
     }
 
     @Test
+    fun `a connection serves no pair of a held mailbox, and the mailbox's link serves it`() = runTest {
+        val b = Device("b", setOf(B to A, C to A), held = setOf(B))
+        val toB = Device("a", setOf(A to B)).service.mintBundle(A)
+        val toC = Device("a2", setOf(A to C)).service.mintBundle(A)
+        b.service.acceptInit(B, A, NOW / 1000 + 1, init("new", toB))
+        b.service.acceptInit(C, A, NOW / 1000 + 1, init("new", toC))
+        whenever(b.sender.sendHello(any(), any())).thenReturn(true)
+
+        val job = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { b.sessions.flushUntilCancelled { } }
+        runCurrent()
+
+        verify(b.sender).sendHello(C, A)
+        verify(b.sender, never()).sendHello(B, A)
+
+        b.sessions.serveAccount(B)
+
+        verify(b.sender).sendHello(B, A)
+        job.cancelAndJoin()
+    }
+
+    @Test
+    fun `a session that arrives on a held mailbox is served only while its link is up, and says which pair it was`() = runTest {
+        val b = Device("b", setOf(B to A, B to C), held = setOf(B))
+        val ready = mutableListOf<Pair<String, String>>()
+        val reaches = mutableListOf<String?>()
+        whenever(b.sender.sendHello(any(), any())).doSuspendableAnswer {
+            reaches += MailboxReach.current()?.mailbox
+            true
+        }
+        // The collector of the main connection runs too, and takes none of these
+        val main = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { b.sessions.flushUntilCancelled { pair -> pair?.let { ready += it } } }
+        val job = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { b.sessions.serveHeldSessions { ready += it } }
+        runCurrent()
+
+        b.service.acceptInit(B, A, NOW / 1000 + 1, init("new", Device("a2", setOf(A to B)).service.mintBundle(A)))
+        runCurrent()
+        verify(b.sender, never()).sendHello(B, A)
+
+        b.up += B
+        b.service.acceptInit(B, C, NOW / 1000 + 1, init("new", Device("c", setOf(C to B)).service.mintBundle(C)))
+        runCurrent()
+
+        verify(b.sender).sendHello(B, C)
+        assertEquals(listOf(B to A, B to C), ready)
+        assertEquals(listOf<String?>(B), reaches)
+        job.cancelAndJoin()
+        main.cancelAndJoin()
+    }
+
+    @Test
+    fun `a connection announces no restore out of a held mailbox, and the mailbox's link does`() = runTest {
+        val d = Device("d", setOf(B to "did:peer:2.EzD", C to "did:peer:2.EzE"), held = setOf(B))
+
+        d.sessions.announceRestored()
+
+        verify(d.sender).send(C, "did:peer:2.EzE", InitReason.RESTORED, HAVE_UNTIL)
+        verify(d.sender, never()).send(eq(B), any(), any(), any())
+
+        d.sessions.announceRestored(B)
+
+        verify(d.sender).send(B, "did:peer:2.EzD", InitReason.RESTORED, HAVE_UNTIL)
+        verify(d.sender, times(1)).send(eq(C), any(), any(), any())
+    }
+
+    @Test
     fun `a first frame the mediator did not take stays owed`() = runTest {
         val b = Device("b", setOf(B to A))
         val bundle = Device("a", setOf(A to B)).service.mintBundle(A)
@@ -1365,6 +1440,124 @@ class RatchetServiceTest {
 
         assertTrue(b.service.startOutbound(B, A, a.service.mintBundle(A)))
         assertEquals("key", String(b.service.openLive(B, A, prekey)!!))
+    }
+
+    @Test
+    fun `a session openLive makes for a caller that holds it is announced only when the caller says so`() = runTest {
+        val a = Device("a", setOf(A to B))
+        val b = Device("b", setOf(B to A))
+        pair(a, b)
+        val prekey = a.service.encrypt(A, B, "key".toByteArray())
+        assertTrue(b.service.startOutbound(B, A, a.service.mintBundle(A)))
+        val announced = mutableListOf<SessionReady>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { b.service.sessionReady.collect { announced += it } }
+        val held = mutableListOf<SessionReady>()
+
+        assertEquals("key", String(b.service.openLive(B, A, prekey, held = { held += it })!!))
+
+        assertEquals(emptyList<SessionReady>(), announced)
+        assertEquals(listOf(B to A), held.map { it.ourDid to it.peerDid })
+        b.service.releaseHeld()
+        assertEquals(listOf(Triple(B, A, true)), announced.map { Triple(it.ourDid, it.peerDid, it.wasHeld) })
+    }
+
+    @Test
+    fun `openLive keeps nothing of a message its caller refuses, not even the session it would have made`() = runTest {
+        val a = Device("a", setOf(A to B))
+        val b = Device("b", setOf(B to A))
+        val prekey = preKeyInRoom(a, b)
+        val sessions = b.database.ratchetDao().sessionsOf(B, A).size
+        var held = 0
+
+        assertNull(b.service.openLive(B, A, prekey, accept = { false }, held = { held++ }))
+
+        assertEquals(0, held)
+        assertEquals(sessions, b.database.ratchetDao().sessionsOf(B, A).size)
+        assertFalse(b.service.isHeld(B, A))
+        assertEquals("nothing was spent: the same message still opens", "key", String(b.service.openLive(B, A, prekey, held = { held++ })!!))
+        assertEquals(1, held)
+
+        val next = a.service.encrypt(A, B, "again".toByteArray())
+        assertNull(b.service.openLive(B, A, next, accept = { false }))
+        assertEquals("on a session that was there too", "again", String(b.service.openLive(B, A, next)!!))
+    }
+
+    @Test
+    fun `a reconnect in a call sends nothing to a pair made in its room, and what is owed leaves after the call and its wait`() = runTest {
+        val a = Device("a", setOf(A to B))
+        val b = Device("b", setOf(B to A))
+        val prekey = preKeyInRoom(a, b)
+        whenever(b.messages.pairsAwaitingSession()).thenReturn(listOf(B to A))
+        assertNotNull(b.service.openLive(B, A, prekey, held = {}))
+
+        val inCall = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { b.sessions.flushUntilCancelled { } }
+        b.sessions.serveAccount(B)
+        runCurrent()
+        inCall.cancelAndJoin()
+        b.clock += 3_600_000
+        assertTrue("however long the call lasts", b.service.isHeld(B, A))
+        verify(b.messages, never()).flushAwaitingSession(any(), any())
+
+        val connected = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { b.sessions.flushUntilCancelled { } }
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { b.service.releaseHeld() }
+        // A call that begins before the wait is over holds the pair again
+        advanceTimeBy(29_000)
+        b.clock += 29_000
+        b.service.keepHeld()
+        advanceTimeBy(300_000)
+        b.clock += 300_000
+        runCurrent()
+        verify(b.messages, never()).flushAwaitingSession(any(), any())
+
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { b.service.releaseHeld() }
+        advanceTimeBy(29_999)
+        b.clock += 29_999
+        runCurrent()
+        verify(b.messages, never()).flushAwaitingSession(any(), any())
+        advanceTimeBy(270_002)
+        b.clock += 270_002
+        runCurrent()
+
+        verify(b.messages).flushAwaitingSession(B, A)
+        assertFalse(b.service.isHeld(B, A))
+        connected.cancelAndJoin()
+    }
+
+    @Test
+    fun `a frame from the person releases a pair made in a call's room once the call is over, not while it is on`() = runTest {
+        val a = Device("a", setOf(A to B))
+        val b = Device("b", setOf(B to A))
+        val prekey = preKeyInRoom(a, b)
+        assertNotNull(b.service.openLive(B, A, prekey, held = {}))
+
+        admitted(b.receive(a.send(A, B, "1a1a1a1a-1a1a-4a1a-8a1a-1a1a1a1a1a1a", "in the call")))
+        assertTrue(b.service.isHeld(B, A))
+
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { b.service.releaseHeld() }
+        runCurrent()
+        admitted(b.receive(a.send(A, B, "1b1b1b1b-1b1b-4b1b-8b1b-1b1b1b1b1b1b", "after it")))
+
+        assertFalse(b.service.isHeld(B, A))
+    }
+
+    @Test
+    fun `a session made in the room owes the seat our ring key again, in the same write`() = runTest {
+        val a = Device("a", setOf(A to B))
+        val b = Device("b", setOf(B to A))
+        val prekey = preKeyInRoom(a, b)
+        val ringKeys: GroupRingKeyDao = mock()
+
+        assertNotNull(RatchetPairCipher(b.service, dagger.Lazy { ringKeys }).open(B, A, prekey) { true })
+
+        verify(ringKeys).clearSent(A)
+    }
+
+    /** A pre-key message of [a] that [b], which has the key of [a] pinned, has not seen: what a first contact in a call's room is. */
+    private suspend fun preKeyInRoom(a: Device, b: Device): ByteArray {
+        pair(a, b)
+        val prekey = a.service.encrypt(A, B, "key".toByteArray())
+        assertTrue(b.service.startOutbound(B, A, a.service.mintBundle(A)))
+        return prekey
     }
 
     @Test

@@ -77,6 +77,8 @@
     <string name="tor_offer_body">Nyx kann seit einigen Minuten keine private Verbindung herstellen. Ihre Nachrichten warten und werden gesendet, sobald die Verbindung steht.</string>
     <string name="tor_offer_switch_body">Sie können zu Standard wechseln und sie jetzt senden. Dann können unser Server und Ihr Netzwerk sehen, von wo Sie sich verbinden. Nachrichten bleiben Ende-zu-Ende-verschlüsselt.</string>
     <string name="tor_offer_main_device">Die Datenschutzstufe wird auf Ihrem Hauptgerät festgelegt.</string>
+    <string name="privacy_lower_on_main">Senken Sie die Datenschutzstufe zuerst auf Ihrem Hauptgerät. Danach können Sie sie hier auswählen.</string>
+    <string name="desktop_privacy_lower_on_phone">Senken Sie die Datenschutzstufe zuerst auf Ihrem Telefon. Danach können Sie sie hier auswählen.</string>
     <string name="tor_offer_wait">Weiter warten</string>
     <string name="tor_offer_switch">Zu Standard wechseln</string>
     <string name="tor_offer_privacy_settings">Datenschutzeinstellungen</string>

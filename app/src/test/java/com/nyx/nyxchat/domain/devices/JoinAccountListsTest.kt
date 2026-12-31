@@ -160,7 +160,7 @@ class JoinAccountListsTest {
 
         whenever(transport.send(any(), any(), any(), any())).thenReturn(WireResult.ACKED)
         val book = RoomDeviceBook(dao, InlineTransactionRunner)
-        OwedUnlinks(book, transport).run()
+        OwedUnlinks(book, transport).run(null)
 
         verify(transport, times(2)).send(eq(SyncWire.TYPE), argThat { toString() == LinkItems.leftBody().toString() }, eq("did:peer:l1"), eq("did:peer:main"))
         verify(transport).retire("did:peer:l1", "did:peer:main")

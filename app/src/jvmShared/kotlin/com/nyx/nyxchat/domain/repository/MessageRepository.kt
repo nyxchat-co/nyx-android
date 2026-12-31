@@ -264,6 +264,12 @@ interface MessageRepository {
     suspend fun failStaleSendingMessages(olderThan: Long): Int
 
     /**
+     * [failStaleSendingMessages] behind the link of one mailbox, [link], that came up: its rows only, so that the
+     * waiting messages of other chats do not turn red for it.
+     */
+    suspend fun failStaleSendingMessagesOf(link: String, olderThan: Long): Int
+
+    /**
      * The messages written while the socket was down and left `SENDING` for a connection (a first
      * send that found none), oldest first, that nothing is sending now. They are read from memory:
      * after a process death the rows are only a stale `SENDING`, which the first sweep of the

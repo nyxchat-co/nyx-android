@@ -16,7 +16,11 @@ import org.robolectric.annotation.Config
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 
-/** An archive made by an earlier build of the exporter: the format is fixed, so it still restores and today's export still equals it. */
+/**
+ * Archives made by earlier builds of the exporter. The format is fixed: each still restores, and today's export equals
+ * `golden.nyxbak`. `golden-1.0.2.nyxbak` is 1.0.2's export of the same seed, from before a contact had an own picture.
+ * Both name the schema version of the test database, not the app's.
+ */
 @RunWith(RobolectricTestRunner::class)
 @Config(application = com.nyx.nyxchat.TestNyxChatApplication::class)
 class BackupGoldenArchiveTest {
@@ -48,16 +52,25 @@ class BackupGoldenArchiveTest {
 
     private fun key() = BackupKeySource.Session(ByteArray(32) { 7 })
 
-    private fun golden(): ByteArray = javaClass.getResourceAsStream("/backup/golden.nyxbak")!!.use { it.readBytes() }
+    private fun golden(name: String = "golden"): ByteArray = javaClass.getResourceAsStream("/backup/$name.nyxbak")!!.use { it.readBytes() }
+
+    /** A picture the user gave a contact: what an archive carries since 1.0.2. */
+    private fun ownPicture(kit: BackupKit) = kit.put("contact_pictures", "conversation_id" to "c-direct", "jpeg" to byteArrayOf(-1, -40, 36, -1, -39), "rev" to 3L)
 
     private suspend fun plain(archive: ByteArray, kit: BackupKit): ByteArray = kit.crypto.decryptingStream(ByteArrayInputStream(archive), key()).stream.readBytes()
 
     @Test
-    fun `should restore an archive an earlier build exported`() = runTest {
+    fun `should restore an archive 1_0_2 exported`() = restores(golden("golden-1.0.2")) {}
+
+    @Test
+    fun `should restore an archive an earlier build exported`() = restores(golden(), ::ownPicture)
+
+    private fun restores(archive: ByteArray, added: (BackupKit) -> Unit) = runTest {
         val reference = BackupKit(tmp.newFolder("ref"))
         Seed.populate(reference, whistle = false, inFlight = true)
+        added(reference)
 
-        target.importer().restore(ByteArrayInputStream(golden()), key()) {}
+        target.importer().restore(ByteArrayInputStream(archive), key()) {}
 
         for (table in ExportScope.TABLES.map { it.name }) {
             val expected = reference.dump(table)
@@ -80,6 +93,7 @@ class BackupGoldenArchiveTest {
 
     @Test
     fun `should export the bytes the earlier build exported`() = runTest {
+        ownPicture(source)
         val out = ByteArrayOutputStream()
         source.exporter().export(out, key(), true) {}
 

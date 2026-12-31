@@ -5,7 +5,10 @@ fun interface SyncFrameApplier {
     suspend fun apply(fromDid: String, toDid: String, body: Any?)
 }
 
-/** Looks at a decrypted chat message for a stale or missing `dl` tag (protocol 7.6) and, on the main device, relays it. */
+/**
+ * Looks at a decrypted chat message for a stale or missing `dl` tag (protocol 7.6) and, on the main device, relays it.
+ * `newCall` says that the message started a group call not known here, which is when the sender's list may not wait.
+ */
 fun interface StaleListHandler {
-    suspend fun handleMessage(message: String)
+    suspend fun handleMessage(message: String, newCall: Boolean)
 }

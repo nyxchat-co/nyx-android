@@ -4,6 +4,7 @@ import com.nyx.nyxchat.data.devices.DeviceDirectory
 import com.nyx.nyxchat.data.local.database.dao.DeviceDao
 import com.nyx.nyxchat.data.local.database.entity.OwnDeviceEntity
 import com.nyx.nyxchat.data.local.database.entity.SyncRevEntity
+import com.nyx.nyxchat.domain.control.Revisions
 import com.nyx.nyxchat.domain.devices.MainReplacedGuard
 import com.nyx.nyxchat.domain.model.DidCommTypes
 import com.nyx.nyxchat.domain.sync.SyncFrameApplier
@@ -39,12 +40,13 @@ class SyncApplier internal constructor(
     private val store: SyncStore,
     private val routes: SyncRoutes = SyncRoutes.LinkPair,
     private val mainReplaced: MainReplacedGuard = MainReplacedGuard.None,
+    private val clock: () -> Long = System::currentTimeMillis,
     private val others: suspend (OwnDeviceEntity, SyncItem.Other) -> Unit,
 ) : SyncFrameApplier {
 
     @Inject
     constructor(dao: DeviceDao, directory: DeviceDirectory, store: SyncStore, routes: SyncRoutes, others: dagger.Lazy<OtherSyncItems>, mainReplaced: MainReplacedGuard) :
-        this(dao, directory, store, routes, mainReplaced, { device, item -> others.get().take(device, item) })
+        this(dao, directory, store, routes, mainReplaced, others = { device, item -> others.get().take(device, item) })
 
     /** Applies the items of [body] that [fromDid], the far end of a link pair, sent to [toDid], our end of it. */
     override suspend fun apply(fromDid: String, toDid: String, body: Any?) {
@@ -116,23 +118,32 @@ class SyncApplier internal constructor(
             is SyncItem.Read -> store.markRead(item.conv, item.until)
             is SyncItem.Conv -> applyNewer("${SyncOutbox.CONV_SCOPE}${item.conv}", item.rev) { store.applyConv(item) }
             is SyncItem.LocalDelete -> store.deleteLocal(item.conv, item.ids)
-            is SyncItem.Settings -> {
-                // The main device's level is taken as it comes, lowered too, and ordered apart from the rest: a change made here must not hide it
-                if (device?.main == true) item.level?.let { store.rememberMainLevel(it, item.rev) }
-                applyNewer(SyncOutbox.SETTINGS_SCOPE, item.rev) { store.applySettings(item) }
-            }
+            is SyncItem.Settings -> takeSettings(device, item)
             is SyncItem.Other -> device?.let { others(it, item) }
         }
+    }
+
+    private suspend fun takeSettings(device: OwnDeviceEntity?, item: SyncItem.Settings) {
+        val fromMain = device?.main == true
+        // The main device's level is taken as it comes, lowered too, and ordered apart from the rest: a change made here must not hide it
+        if (fromMain) item.level?.let { store.takeMainLevel(it, item.rev) }
+        applyNewer(SyncOutbox.SETTINGS_SCOPE, item.rev) { store.applySettings(if (fromMain) SyncItem.Settings(item.rev, item.name, null) else item) }
+        // A linked device does not know what became of its raise, and the other linked ones did not hear of it. Only a main device answers
+        if (device?.main == false && item.level != null && directory.isMain()) store.tellLevel()
     }
 
     /** A member list names who may write in a group, so only the main device's is taken. */
     private fun isRoster(item: SyncItem): Boolean = item is SyncItem.Sent && SyncWire.typeOf(item) == DidCommTypes.GROUP_MEMBERS
 
-    /** Runs [apply] when [rev] is above the one held for [scope]. The rev is kept after it, so an apply that failed runs again with the frame. */
+    /**
+     * Runs [apply] when [rev] is above the one held for [scope] and not past the ceiling of [Revisions]. The rev is kept after
+     * it, so an apply that failed runs again with the frame.
+     */
     private suspend fun applyNewer(scope: String, rev: Long, apply: suspend () -> Unit) {
-        if (rev <= (dao.revOf(scope) ?: 0L)) return
+        val now = clock()
+        if (!Revisions.isSound(rev, now) || rev <= Revisions.held(dao.revOf(scope) ?: 0L, now)) return
         apply()
-        if (rev > (dao.revOf(scope) ?: 0L)) dao.putRev(SyncRevEntity(scope, rev))
+        if (rev > Revisions.held(dao.revOf(scope) ?: 0L, now)) dao.putRev(SyncRevEntity(scope, rev))
     }
 
     private companion object {

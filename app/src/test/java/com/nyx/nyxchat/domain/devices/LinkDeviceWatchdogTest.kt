@@ -2,8 +2,10 @@ package com.nyx.nyxchat.domain.devices
 
 import com.nyx.nyxchat.domain.control.WireResult
 import com.nyx.nyxchat.domain.model.InviteKeys
+import com.nyx.nyxchat.domain.sync.SentSync
 import com.nyx.nyxchat.domain.sync.SyncWire
 import com.nyx.nyxchat.domain.tor.model.PrivacyLevel
+import com.nyx.nyxchat.domain.whistle.MailboxHold
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
@@ -24,6 +26,7 @@ import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.eq
+import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.stub
@@ -74,6 +77,7 @@ class LinkDeviceWatchdogTest {
         onBlocking { startSession(any(), any(), any()) } doReturn true
         onBlocking { send(any(), any(), any(), any()) } doReturn WireResult.ACKED
     }
+    private val sync: SentSync = mock()
     private val snapshots: SnapshotSender = mock { onBlocking { send(any()) } doReturn true }
     private val env: LinkEnvironment = mock {
         onBlocking { level() } doReturn PrivacyLevel.STANDARD
@@ -102,11 +106,11 @@ class LinkDeviceWatchdogTest {
     }
     private val roots: RootChats = RootChats { listOf(RootChat("did:peer:root", "conv", emptyList())) }
 
-    private fun TestScope.useCase(): LinkDeviceUseCase {
+    private fun TestScope.useCase(mailboxes: MailboxHold = MailboxHold.None): LinkDeviceUseCase {
         val queue: SyncQueue = object : SyncQueue by outbox {
             override suspend fun owedTo(ownDeviceId: String) = owed
         }
-        return LinkDeviceUseCase(env, transport, book, snapshots, queue, roots, withdrawal, pending, backgroundScope)
+        return LinkDeviceUseCase(env, transport, book, snapshots, queue, roots, withdrawal, pending, sync, backgroundScope, mailboxes)
     }
 
     private suspend fun LinkDeviceUseCase.linkAndAccept() {
@@ -116,6 +120,16 @@ class LinkDeviceWatchdogTest {
 
     private suspend fun TestScope.passSeconds(seconds: Long) {
         advanceTimeBy(seconds * 1000)
+    }
+
+    @Test
+    fun `a linked device is told the account's level, queued ahead of the snapshot that sends it`() = runTest {
+        useCase().linkAndAccept()
+
+        inOrder(sync, snapshots) {
+            verify(sync).settingsChanged(level = "standard")
+            verify(snapshots).send(code.nonce)
+        }
     }
 
     @Test
@@ -312,6 +326,27 @@ class LinkDeviceWatchdogTest {
         assertEquals(listOf(code.nonce), withdrawn)
         assertEquals(LinkStage.FAILED, restarted.stage.value)
         assertNull(pending.link)
+    }
+
+    @Test
+    fun `A link over a mailbox is taken up when its own link comes up, and by nothing else`() = runTest {
+        snapshots.stub { onBlocking { send(any()) } doSuspendableAnswer { awaitCancellation() } }
+        val died = useCase()
+        died.link(code)
+        val ours = book.devices.single().linkOurDid
+        backgroundScope.launch { died.accepted("did:peer:new", LinkFrames.Accept(code.nonce, "Desk", "desktop")) }
+        runCurrent()
+
+        val restarted = useCase(MailboxHold { it == ours || it == "did:mb:other" })
+        restarted.resume(up = null)
+        restarted.resume(up = "did:mb:other")
+        assertEquals(1, book.devices.size)
+        verify(transport, never()).send(eq(SyncWire.TYPE), any(), any(), any())
+
+        restarted.resume(up = ours)
+
+        assertTrue(book.devices.isEmpty())
+        assertEquals(LinkStage.FAILED, restarted.stage.value)
     }
 
     @Test

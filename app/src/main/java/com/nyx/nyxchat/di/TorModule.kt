@@ -59,6 +59,12 @@ abstract class TorModule {
     abstract fun bindMailboxOutbox(useCase: com.nyx.nyxchat.domain.whistle.usecase.FlushMailboxOutboxUseCase): com.nyx.nyxchat.domain.whistle.MailboxOutbox
 
     @Binds
+    abstract fun bindMailboxRetries(useCase: com.nyx.nyxchat.domain.message.usecase.RetryFailedMessagesUseCase): com.nyx.nyxchat.domain.whistle.MailboxRetries
+
+    @Binds
+    abstract fun bindMailboxLinkState(links: com.nyx.nyxchat.data.whistle.MailboxLinks): com.nyx.nyxchat.domain.whistle.MailboxLinkState
+
+    @Binds
     abstract fun bindPowSolver(solver: UniffiPowSolver): PowSolver
 
     companion object {

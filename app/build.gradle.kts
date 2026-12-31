@@ -341,6 +341,50 @@ tasks.matching { it.name == "preBuild" }.configureEach {
     dependsOn(verifyOnionHosts)
 }
 
+// A frame that ends in the magic bytes the media server puts in at the join of a group call is not decrypted. libwebrtc takes
+// such a frame only when it is one of LiveKit's fixed blank frames, which a version bump must not lose
+// (docs/protocols/group-calls.md, "Keys").
+abstract class VerifyWebRtcFrameGuard : DefaultTask() {
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.NAME_ONLY)
+    abstract val aar: ConfigurableFileCollection
+
+    @get:Inject
+    abstract val archives: ArchiveOperations
+
+    @TaskAction
+    fun verify() {
+        val libraries = aar.files.flatMap { archives.zipTree(it).matching { include("jni/*/liblkjingle_peerconnection_so.so") }.files }
+        check(libraries.isNotEmpty()) { "No libwebrtc to check" }
+        val guard = "dropping frame with SIF trailer but unexpected payload"
+        val without = libraries.filterNot { guard in String(it.readBytes(), Charsets.ISO_8859_1) }.map { it.parentFile.name }
+        check(without.isEmpty()) { "libwebrtc without the guard on server frames: $without" }
+    }
+}
+
+val verifyWebRtcFrameGuard =
+    tasks.register<VerifyWebRtcFrameGuard>("verifyWebRtcFrameGuard") {
+        group = "verification"
+        description = "Fails when the shipped libwebrtc would play any frame that ends in the media server's magic bytes."
+    }
+
+tasks.named("check") { dependsOn(verifyWebRtcFrameGuard) }
+
+// The AAR the app really gets, whichever dependency asked for that version
+androidComponents {
+    onVariants { variant ->
+        verifyWebRtcFrameGuard.configure {
+            aar.from(
+                variant.runtimeConfiguration.incoming
+                    .artifactView {
+                        attributes.attribute(Attribute.of("artifactType", String::class.java), "aar")
+                        componentFilter { it is ModuleComponentIdentifier && it.module == "android-prefixed" }
+                    }.files,
+            )
+        }
+    }
+}
+
 // Android matches a request for sr-Latn to values-b+sr+Latn only, as values-sr counts as Cyrillic there. The strings are
 // written once, in values-sr, and copied under the Latin tag.
 @CacheableTask
@@ -671,6 +715,7 @@ dependencies {
     }
     // A track's encryption type is a protobuf enum; LiveKit brings the runtime itself
     compileOnly(libs.protobuf.javalite)
+    testCompileOnly(libs.protobuf.javalite)
     implementation(libs.androidx.core.telecom)
 
     // The release assets carry no POM, so each AAR is requested as an explicit artifact.

@@ -294,7 +294,7 @@ class LinkJoinFlowTest {
 
         assertEquals(JoinStep.STARTING_OVER, progress.step.value)
         assertEquals(listOf<WipeNotice?>(WipeNotice.LinkUnfinished), erased)
-        verifyBlocking(queue) { queueFor(eq(code.nonce), argThat { single().t == LinkItems.LEFT }) }
+        verifyBlocking(queue) { queueForPerson(eq(code.nonce), argThat { single().t == LinkItems.LEFT }) }
     }
 
     @Test
@@ -374,7 +374,7 @@ class LinkJoinFlowTest {
         assertTrue(join.resetBeforeDone())
         advanceTimeBy(1_000)
         assertEquals(listOf<WipeNotice?>(WipeNotice.LinkUnfinished), erased)
-        verifyBlocking(queue, never()) { queueFor(any(), any()) }
+        verifyBlocking(queue, never()) { queueForPerson(any(), any()) }
     }
 
     @Test

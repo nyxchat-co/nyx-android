@@ -399,7 +399,7 @@ class DidRebindSender @Inject constructor(
      * only receives. Frames to a member who has no session on the new DID yet wait for it, as for any member without one. The old DID is
      * closed hours after the move, once nothing is owed from it and every member has a session on the new one, or after [HOLD_OLD_MS].
      */
-    private suspend fun settleGroup(row: MailboxEntity, move: Move, group: Conversation, now: Long, wanted: Boolean) {
+    private suspend fun settleGroup(row: MailboxEntity, move: Move, group: Conversation, now: Long, wanted: Boolean, mayWrite: () -> Boolean) {
         val ours = groupMemberDao.getSelfMember(group.id)
         if (row.confirmedAt == 0L && (ours == null || ours.groupDid != move.old || group.status != ConversationStatus.ACTIVE)) {
             // We left or were removed before the move: the group is no longer ours to move. A leave queued from the new DID goes out first
@@ -414,13 +414,13 @@ class DidRebindSender @Inject constructor(
         when {
             row.rebindSentAt == 0L -> when {
                 !wanted -> undo(move)
-                row.oldCloseAt == 0L -> registry.setCloseAt(move.link, now + LEFTOVER_AGE_MS)
-                now >= row.oldCloseAt -> if (sendGroup(move, members) > 0 || members.isEmpty()) markSent(move, now, group = true)
+                leftoverUnstamped(row, now) -> registry.setCloseAt(move.link, now + LEFTOVER_AGE_MS)
+                now >= row.oldCloseAt -> if (mayWrite() && (sendGroup(move, members) > 0 || members.isEmpty())) markSent(move, now, group = true)
             }
             row.confirmedAt == 0L -> confirmGroup(group, move, now)
             else -> {
                 if (now - row.confirmedAt < HOLD_OLD_MS) {
-                    retryUnanswered(row, move, members, now)
+                    retryUnanswered(row, move, members, now, mayWrite)
                 } else {
                     groupLeaveOutbox.dropQueuedBefore(move.new, now - HOLD_OLD_MS)
                 }
@@ -439,7 +439,9 @@ class DidRebindSender @Inject constructor(
      * those whose session appeared are owed what we sent them from the old DID in between. A member who is only offline picks up the first
      * rebind from the mediator and ignores the later ones.
      */
-    private suspend fun retryUnanswered(row: MailboxEntity, move: Move, members: List<String>, now: Long) {
+    private suspend fun retryUnanswered(row: MailboxEntity, move: Move, members: List<String>, now: Long, mayWrite: () -> Boolean) {
+        // Asked once a move, and only when a member of it is due
+        val turn = lazy { mayWrite() }
         for (member in members) {
             val key = move.new + member
             if (!naviaManager.awaitsRatchetSession(move.new, member)) {
@@ -448,7 +450,7 @@ class DidRebindSender @Inject constructor(
                 continue
             }
             val retry = retries[key]
-            if (now < (retry?.nextAt ?: (row.rebindSentAt + HOUR_MS))) continue
+            if ((retry?.nextAt ?: (row.rebindSentAt + HOUR_MS)) - now in 1..DAY_MS || !turn.value) continue
             val failures = (retry?.failures ?: 0) + 1
             retries[key] = Retry(failures, now + (HOUR_MS shl failures.coerceAtMost(5)).coerceAtMost(DAY_MS))
             send(move, member, devicesToo = true)
@@ -470,7 +472,7 @@ class DidRebindSender @Inject constructor(
      */
     suspend fun onArrival(ourDid: String, peerDid: String) {
         val rows = registry.rebinding()
-        if (rows.any { it.confirmedAt == 0L && it.rebindSentAt != 0L && it.move()?.new == ourDid }) return settle()
+        if (rows.any { it.confirmedAt == 0L && it.rebindSentAt != 0L && it.move()?.new == ourDid }) return settle(onArrival = true)
         val row = rows.firstOrNull { it.move()?.old == ourDid && it.confirmedAt != 0L && it.conversation != null } ?: return
         val move = row.move() ?: return
         val groupId = row.conversation ?: return
@@ -478,7 +480,7 @@ class DidRebindSender @Inject constructor(
         if (now - row.confirmedAt >= HOLD_OLD_MS || peerDid !in groupMemberDao.getOtherMemberDids(groupId)) return
         if (!naviaManager.awaitsRatchetSession(move.new, peerDid)) return
         val last = reissued[ourDid + peerDid]
-        if (last != null && now - last < DAY_MS) return
+        if (last != null && now - last in 0 until DAY_MS) return
         reissued[ourDid + peerDid] = now
         // Minutes after the frame, so a frame that reaches the old DID does not show on the new one at once
         scope.launch {
@@ -538,12 +540,14 @@ class DidRebindSender @Inject constructor(
      * are due, and closes the mailbox of a chat that was deleted a day ago. A move the level no longer asks for is
      * undone while it is unsent and left to its answer once it is sent (see [wanted]).
      */
-    suspend fun settle() = settling.withLock {
+    suspend fun settle(onArrival: Boolean = false) = settling.withLock {
         val now = clock()
         closeOrphans(now)
         val maximum = receiveDids.usesMailboxes()
-        for (row in registry.rebinding()) {
+        // In no order, so one move that cannot be written does not keep the others waiting behind it
+        for (row in registry.rebinding().shuffled(random)) {
             val move = row.move() ?: continue
+            val mayWrite = { takesTurn(now, maximum, onArrival) }
             if (row.did in inFlight) continue
             // A row still being made, or being closed, is not a rebind to act on; one stuck in the making is let go after a day, and a
             // move back whose mailbox closes under it (its chat was deleted) takes its main DID with it
@@ -557,7 +561,7 @@ class DidRebindSender @Inject constructor(
             val conversation = row.conversation?.let { conversationDao.getConversationById(it) }?.let { ConversationMapper.toDomainModel(it) }
             val wanted = move.back != maximum
             if (conversation?.type == ConversationType.GROUP) {
-                settleGroup(row, move, conversation, now, wanted)
+                settleGroup(row, move, conversation, now, wanted, mayWrite)
                 continue
             }
             val peer = conversation?.peerDid()
@@ -571,19 +575,41 @@ class DidRebindSender @Inject constructor(
                 // being sent right now is not sent twice
                 row.rebindSentAt == 0L -> when {
                     !wanted -> undo(move)
-                    row.oldCloseAt == 0L -> registry.setCloseAt(move.link, now + LEFTOVER_AGE_MS)
-                    now >= row.oldCloseAt -> if (sendToContact(conversation.id, move, peer)) markSent(move, now, group = false)
+                    leftoverUnstamped(row, now) -> registry.setCloseAt(move.link, now + LEFTOVER_AGE_MS)
+                    now >= row.oldCloseAt -> if (mayWrite() && sendToContact(conversation.id, move, peer)) markSent(move, now, group = false)
                 }
-                row.confirmedAt == 0L && !naviaManager.awaitsRatchetSession(move.new, peer) -> confirm(conversation, move, now)
-                row.confirmedAt == 0L && wanted && now - row.rebindSentAt >= RESEND_AFTER_MS -> if (sendToContact(conversation.id, move, peer, resend = true)) markSent(move, now, group = false, resend = true)
+                row.confirmedAt == 0L && !naviaManager.awaitsRatchetSession(move.new, peer) -> confirm(conversation, move, now, mayWrite)
+                row.confirmedAt == 0L && wanted && now - row.rebindSentAt !in 0 until RESEND_AFTER_MS -> if (mayWrite() && sendToContact(conversation.id, move, peer, resend = true)) markSent(move, now, group = false, resend = true)
                 row.confirmedAt == 0L && !wanted && now - row.rebindSentAt >= ABANDON_AFTER_MS -> undo(move)
                 // A chat that moved to a mailbox while the level fell is moved back in its turn, so its old DID is not kept open for days
+                // The old DID keeps its sessions until the contact's linked devices heard of the move, for so long
+                row.confirmedAt != 0L && now - row.confirmedAt < HOLD_OLD_MS && registry.owesTell(conversation.id) -> if (mayWrite()) tellOwed(conversation.id, move, peer)
                 row.confirmedAt != 0L && !move.back && !maximum && row.oldCloseAt > now + HASTEN_MAX_MS -> registry.setCloseAt(move.link, now + spreadMs(HASTEN_MIN_MS, HASTEN_MAX_MS))
                 row.confirmedAt != 0L && now >= row.oldCloseAt && !(move.back && owesFrames(move.link)) -> closeOld(move)
             }
         }
         // A normal contact deleted since the last pass may have been the last one the main socket was for
         if (registry.hasAny()) settleMainSocket.get()()
+    }
+
+    /**
+     * Whether a mailbox whose rebind was never sent is still to be given its wait: it has none, or one further ahead than the
+     * wait is long, which a clock set back leaves. Every due time here is judged so, so that such a clock stops nothing.
+     */
+    private fun leftoverUnstamped(row: MailboxEntity, now: Long): Boolean = row.oldCloseAt == 0L || row.oldCloseAt - now > LEFTOVER_AGE_MS
+
+    /** At Maximum, when the next rebind may be written. */
+    private var nextSendAt = 0L
+
+    /**
+     * Whether a settle pass may write a rebind on a mailbox now. At Maximum one mailbox at a time, minutes apart, also when
+     * several resends fall due together, and never as the answer to a frame.
+     */
+    private fun takesTurn(now: Long, maximum: Boolean, onArrival: Boolean): Boolean {
+        if (!maximum) return true
+        if (onArrival || nextSendAt - now in 1..CLOSE_GAP_MAX_MS) return false
+        nextSendAt = now + spreadMs(CLOSE_GAP_MIN_MS, CLOSE_GAP_MAX_MS)
+        return true
     }
 
     /** One pass at a time: the schedule and the arrival of a contact's first frame both settle. */
@@ -625,7 +651,7 @@ class DidRebindSender @Inject constructor(
             }
         }
         val next = due ?: return
-        if (now < nextCloseAt) return
+        if (nextCloseAt - now in 1..CLOSE_GAP_MAX_MS) return
         nextCloseAt = now + spreadMs(CLOSE_GAP_MIN_MS, CLOSE_GAP_MAX_MS)
         // One that cannot be closed (its link never authenticates) must not stand in front of the others
         if (!receiveDids.close(next.did)) registry.setCloseAt(next.did, now + spreadMs(RETRY_MIN_MS, RETRY_MAX_MS))
@@ -644,7 +670,7 @@ class DidRebindSender @Inject constructor(
     }
 
     /** Whether a frame is still owed from [did]: a chat delete, a group leave or a group remove must leave on its link first. */
-    private suspend fun owesFrames(did: String): Boolean = chatDeleteOutbox.hasQueuedFrom(did) || groupLeaveOutbox.hasQueuedFrom(did) || groupRemoveOutbox.hasQueuedFrom(did)
+    private suspend fun owesFrames(did: String): Boolean = chatDeleteOutbox.hasQueuedFrom(did) || groupLeaveOutbox.hasQueuedFrom(did) || groupRemoveOutbox.hasQueuedFrom(did) || registry.owesSync(did)
 
     /** A rebind mailbox that stayed unfinished for a day is no rebind: its chat stays on the old DID and the mailbox is closed. */
     private suspend fun letGoWhenStuck(row: MailboxEntity, now: Long) {
@@ -658,7 +684,14 @@ class DidRebindSender @Inject constructor(
         }
     }
 
-    private suspend fun confirm(conversation: Conversation, move: Move, now: Long) {
+    /** Sends the contact's linked devices the rebind [confirm] put off. */
+    private suspend fun tellOwed(conversationId: String, move: Move, peer: String) {
+        val envelope = rebindEnvelope(move.old, peer, move.new) ?: return
+        tellDevices(move, peer, envelope)
+        registry.setOwedTell(conversationId, false)
+    }
+
+    private suspend fun confirm(conversation: Conversation, move: Move, now: Long, mayWrite: () -> Boolean) {
         val (old, new) = move.old to move.new
         val peer = conversation.peerDid() ?: return
         // Built before the lists move on, so the copies carry the list of this move
@@ -673,8 +706,11 @@ class DidRebindSender @Inject constructor(
         pay.moveMarks(peer, old, if (move.back) null else new)
         // What we sent from the old DID after the contact moved was dropped there; the new session carries it again
         naviaRepository.oweRatchetResend(new, peer)
-        // The move can no longer be given up, so the contact's linked devices follow it now, while the old DID still has its sessions
-        envelope?.let { tellDevices(move, peer, it) }
+        // The move can no longer be given up, so the contact's linked devices follow it now, while the old DID still has its sessions.
+        // At Maximum that writes a mailbox, so it takes a turn: several chats answered at once would be written in one beat
+        if (devices.linkedOf(peer).isNotEmpty()) {
+            if (mayWrite()) envelope?.let { tellDevices(move, peer, it) } else registry.setOwedTell(conversation.id, true)
+        }
         settleMainSocket.get()()
         Logger.i(TAG, if (move.back) "A chat moved back to the main account" else "A chat moved to its mailbox")
     }
@@ -693,7 +729,7 @@ class DidRebindSender @Inject constructor(
         }
         val old = move.old
         val retry = closeRetries[old]
-        if (retry != null && clock() < retry.nextAt) return
+        if (retry != null && retry.nextAt - clock() in 1..CLOSE_RETRY_MAX_MS) return
         if (advertiser.advertiseClosing(old) is Result.Error) {
             val failures = (retry?.failures ?: 0) + 1
             val pause = (CLOSE_RETRY_MIN_MS shl (failures - 1).coerceAtMost(20)).coerceAtMost(CLOSE_RETRY_MAX_MS)

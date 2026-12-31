@@ -17,6 +17,7 @@ import com.nyx.nyxchat.domain.control.ProfileAvatar
 import com.nyx.nyxchat.domain.control.ProfileCodec
 import com.nyx.nyxchat.domain.control.ProfileName
 import com.nyx.nyxchat.domain.control.ReactionFrame
+import com.nyx.nyxchat.domain.control.Revisions
 import com.nyx.nyxchat.domain.control.SystemLineCodec
 import com.nyx.nyxchat.domain.model.ConversationType
 import com.nyx.nyxchat.domain.model.MessageStatus
@@ -62,7 +63,7 @@ class MessageControlRepositoryImpl internal constructor(
         val conversation = conversationDao.getConversationById(conversationId)?.takeIf { it.type == ConversationType.DIRECT.name } ?: return@transaction false
         val was = ConversationMapper.toDomainModel(conversation).participants.firstOrNull { it.userId == peerDid && !it.isCurrentUser }?.displayName
             ?: return@transaction false
-        if (!ProfileCodec.supersedes(name.rev, conversation.nameRev)) return@transaction false
+        if (!replaces(name.rev, conversation.nameRev)) return@transaction false
 
         conversationDao.setNameRev(conversationId, name.rev)
         contactDao.setDisplayName(conversationId, name.value)
@@ -80,7 +81,7 @@ class MessageControlRepositoryImpl internal constructor(
 
     override suspend fun applyMemberName(groupId: String, memberDid: String, name: ProfileName): Boolean = transaction {
         val member = groupMemberDao.getMember(groupId, memberDid)?.takeIf { !it.isSelf && it.leftAt == null } ?: return@transaction false
-        if (!ProfileCodec.supersedes(name.rev, member.nameRev)) return@transaction false
+        if (!replaces(name.rev, member.nameRev)) return@transaction false
 
         groupMemberDao.setMemberName(groupId, memberDid, name.value, name.rev)
         conversationDao.getConversationById(groupId)?.let { MessageControlOps.renameParticipant(conversationDao, it, memberDid, name.value) }
@@ -89,7 +90,7 @@ class MessageControlRepositoryImpl internal constructor(
 
     override suspend fun applyGroupName(groupId: String, byDid: String, name: ProfileName, receivedAt: Long?): Boolean = transaction {
         val conversation = conversationDao.getConversationById(groupId)?.takeIf { it.type == ConversationType.GROUP.name } ?: return@transaction false
-        if (groupMemberDao.getAdminDid(groupId) != byDid || !ProfileCodec.supersedes(name.rev, conversation.nameRev)) return@transaction false
+        if (groupMemberDao.getAdminDid(groupId) != byDid || !replaces(name.rev, conversation.nameRev)) return@transaction false
 
         conversationDao.setGroupName(groupId, name.value, name.rev)
         if (conversation.displayName != name.value) {
@@ -102,7 +103,7 @@ class MessageControlRepositoryImpl internal constructor(
 
     override suspend fun applyPeerAvatar(conversationId: String, avatar: ProfileAvatar): Boolean = transaction {
         val conversation = conversationDao.getConversationById(conversationId)?.takeIf { it.type == ConversationType.DIRECT.name } ?: return@transaction false
-        if (!ProfileCodec.supersedes(avatar.rev, conversation.avatarRev)) return@transaction false
+        if (!replaces(avatar.rev, conversation.avatarRev)) return@transaction false
 
         storeAvatar(conversationId, avatar)
         true
@@ -110,7 +111,7 @@ class MessageControlRepositoryImpl internal constructor(
 
     override suspend fun applyGroupAvatar(groupId: String, byDid: String, avatar: ProfileAvatar, receivedAt: Long?): Boolean = transaction {
         val conversation = conversationDao.getConversationById(groupId)?.takeIf { it.type == ConversationType.GROUP.name } ?: return@transaction false
-        if (groupMemberDao.getAdminDid(groupId) != byDid || !ProfileCodec.supersedes(avatar.rev, conversation.avatarRev)) return@transaction false
+        if (groupMemberDao.getAdminDid(groupId) != byDid || !replaces(avatar.rev, conversation.avatarRev)) return@transaction false
 
         storeAvatar(groupId, avatar)
         messageDao.insertNewMessage(MessageControlOps.systemLine(groupId, SystemLineCodec.groupPictureContent(byDid), receivedAt ?: clock()))
@@ -197,5 +198,11 @@ class MessageControlRepositoryImpl internal constructor(
         if (messageDao.isTombstoned(targetSenderDid, targetWireId, now)) return ControlOutcome.IGNORED
         val parked = MessageControlOps.park(messageDao, conversationId, targetSenderDid, targetWireId, kind, actorDid, payload, at, now)
         return if (parked) ControlOutcome.PARKED else ControlOutcome.IGNORED
+    }
+
+    /** Whether a peer's [rev] replaces the [stored] one; one past the ceiling of [Revisions] replaces nothing. */
+    private fun replaces(rev: Long, stored: Long): Boolean {
+        val now = clock()
+        return Revisions.isSound(rev, now) && ProfileCodec.supersedes(rev, Revisions.held(stored, now))
     }
 }

@@ -77,6 +77,8 @@
     <string name="tor_offer_body">Nyx lleva unos minutos sin poder conectarse de forma privada. Tus mensajes están esperando y se enviarán cuando se conecte.</string>
     <string name="tor_offer_switch_body">Puedes cambiar a Estándar y enviarlos ahora. Entonces nuestro servidor y tu red podrán ver desde dónde te conectas. Los mensajes siguen cifrados de extremo a extremo.</string>
     <string name="tor_offer_main_device">El nivel de privacidad se configura en tu dispositivo principal.</string>
+    <string name="privacy_lower_on_main">Baja primero el nivel de privacidad en tu dispositivo principal. Después podrás elegirlo aquí.</string>
+    <string name="desktop_privacy_lower_on_phone">Baja primero el nivel de privacidad en tu teléfono. Después podrás elegirlo aquí.</string>
     <string name="tor_offer_wait">Seguir esperando</string>
     <string name="tor_offer_switch">Cambiar a Estándar</string>
     <string name="tor_offer_privacy_settings">Ajustes de privacidad</string>
