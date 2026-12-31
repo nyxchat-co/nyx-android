@@ -142,7 +142,7 @@ class MessageDeletionRepositoryImplTest {
         ),
     )
 
-    private fun repository(devices: PeerDevices = PeerDevices.None) = MessageDeletionRepositoryImpl(
+    private fun repository(devices: PeerDevices = PeerDevices.None, mailboxChats: Set<String> = emptySet()) = MessageDeletionRepositoryImpl(
         database.messageDao(),
         database.attachmentDao(),
         database.conversationDao(),
@@ -157,6 +157,7 @@ class MessageDeletionRepositoryImplTest {
         deleteBlobs = { blobDelete(it) },
         deleteWhistleBlobs = { conversationId, blobIds -> deletedWhistleBlobs += conversationId to blobIds },
         clearNotifications = { clearedKinds += it },
+        isMailboxChat = { it in mailboxChats },
         devices = devices,
     )
 
@@ -785,6 +786,17 @@ class MessageDeletionRepositoryImplTest {
         // Then - the direct blob went by the main account, the whistle's by its own lane
         assertEquals(listOf("blob-d1"), deletedBlobs)
         assertEquals(listOf(WHISTLE to listOf("blob-w1")), deletedWhistleBlobs)
+    }
+
+    @Test
+    fun `should delete the blobs of a chat on a mailbox by that mailbox's lane and never by the main account's`() = runTest {
+        store("d1")
+        item("d1")
+
+        repository(mailboxChats = setOf(DIRECT)).applyDelete(DIRECT, OUR, listOf("d1"))
+
+        assertTrue(deletedBlobs.isEmpty())
+        assertEquals(listOf(DIRECT to listOf("blob-d1")), deletedWhistleBlobs)
     }
 
     @Test

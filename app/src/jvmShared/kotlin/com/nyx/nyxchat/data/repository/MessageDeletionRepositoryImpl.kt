@@ -145,6 +145,7 @@ class MessageDeletionRepositoryImpl internal constructor(
                     else -> if (erase(row, now, gone)) erased++
                 }
             }
+            MessageControlOps.removeSyncCopies(messageDao, gone.copies)
         }
         afterCommit(gone)
         if (erased > 0 || tombstoned > 0) Logger.d(TAG, "Delete from a peer: erased=$erased tombstoned=$tombstoned")
@@ -168,6 +169,7 @@ class MessageDeletionRepositoryImpl internal constructor(
 
         val gone = Gone()
         transaction {
+            val found = ArrayList<MessageEntity>()
             for (stale in removable) {
                 // Gone already: cancelled just now, or removed by another path
                 val row = messageDao.getMessageById(stale.id) ?: continue
@@ -176,9 +178,10 @@ class MessageDeletionRepositoryImpl internal constructor(
                 gone.files += items.flatMap(TransferStore::filesOf)
                 gone.packed += row.id
                 if (!isOurs(row) && row.status != MessageStatus.READ.name) gone.unreadIn += row.conversationId
-                MessageControlOps.removeRow(messageDao, row, now)
+                found += row
                 removed++
             }
+            MessageControlOps.removeRows(messageDao, found, now)
             messageDao.clampUnreadCount(conversationId)
         }
         afterCommit(gone)
@@ -225,7 +228,7 @@ class MessageDeletionRepositoryImpl internal constructor(
                 val cancelledFor = cancelled[row.id]
                 if (cancelledFor != null) {
                     messageDao.deleteControlOutboxFor(row.wireSenderId, row.wireId)
-                    messageDao.deleteSyncCopiesOf(row.conversationId, row.wireId)
+                    gone.copies += row
                     gone.packed += row.id
                     for (recipient in cancelledFor) queue(conversationId, row, recipient, now)
                     deleted++
@@ -237,6 +240,7 @@ class MessageDeletionRepositoryImpl internal constructor(
                 for (recipient in owed) queue(conversationId, row, recipient, now)
                 deleted++
             }
+            MessageControlOps.removeSyncCopies(messageDao, gone.copies)
         }
         afterCommit(gone)
         deleted
@@ -274,6 +278,9 @@ class MessageDeletionRepositoryImpl internal constructor(
         val whistleBlobIds = LinkedHashMap<String, MutableList<String>>()
         val packed = ArrayList<String>()
 
+        /** The removed rows whose queued copies go before the commit, read once for them all. */
+        val copies = ArrayList<MessageEntity>()
+
         /** The conversations that lost a received message nobody had read: a notification may still announce it. */
         val unreadIn = LinkedHashSet<String>()
         var hadItems = false
@@ -299,7 +306,7 @@ class MessageDeletionRepositoryImpl internal constructor(
         MessageControlOps.writeTombstone(messageDao, row.conversationId, row.wireSenderId, row.wireId, now)
         messageDao.deletePendingOpsFor(row.wireSenderId, row.wireId)
         messageDao.deleteControlOutboxFor(row.wireSenderId, row.wireId)
-        messageDao.deleteSyncCopiesOf(row.conversationId, row.wireId)
+        gone.copies += row
         MessageControlOps.rewriteQuotes(messageDao, row, null)
         conversationDao.touch(row.conversationId)
         if (!isOurs(row) && row.status != MessageStatus.READ.name) {

@@ -1,5 +1,10 @@
 package com.nyx.nyxchat.data.repository
 
+import com.nyx.nyxchat.domain.sync.SyncWire
+import com.nyx.nyxchat.domain.sync.SyncItem
+import com.nyx.nyxchat.data.local.database.entity.SyncOutboxEntity
+import com.nyx.nyxchat.data.local.database.entity.OwnDeviceEntity
+import org.json.JSONObject
 import androidx.room.Room
 import com.nyx.nyxchat.data.attachments.transfer.InlineTransactionRunner
 import com.nyx.nyxchat.data.local.database.TestAppDatabase
@@ -594,6 +599,19 @@ class MessageLifetimeRepositoryImplTest {
         assertEquals(NOW, kept.viewedAt)
         assertTrue(kept.viewOnce)
         assertEquals(ViewOnceOpen.REFUSED, repo.openViewOnce("v1"))
+    }
+
+    @Test
+    fun `should keep no queued copy of a view once that was used up, for any other device`() = runTest {
+        database.deviceDao().putOwnDevice(OwnDeviceEntity("d1", "Laptop", "desktop", main = false, linkOurDid = "did:peer:ours", linkPeerDid = "did:peer:theirs"))
+        store("v1", received = false, viewOnce = true, type = MessageType.IMAGE, content = "")
+        item("v1", TransferState.AVAILABLE)
+        val inner = JSONObject().put("id", "v1").put("type", "https://didcomm.org/basicmessage/2.0/message").put("body", "{}").toString()
+        database.deviceDao().enqueueSync(SyncOutboxEntity(ownDeviceId = "d1", item = SyncWire.encode(SyncItem.Sent(DIRECT, inner)).toString(), queuedAt = NOW))
+
+        repo.consumeViewOnce("v1")
+
+        assertTrue(database.deviceDao().syncItemsOf("d1").isEmpty())
     }
 
     @Test

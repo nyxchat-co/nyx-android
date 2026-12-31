@@ -1,5 +1,7 @@
 package com.nyx.nyxchat.data.sync
 
+import org.junit.Assert.assertTrue
+import com.nyx.nyxchat.domain.control.MessageEditFrame
 import androidx.room.Room
 import com.nyx.nyxchat.data.devices.DeviceDirectory
 import com.nyx.nyxchat.data.local.database.TestAppDatabase
@@ -97,6 +99,18 @@ class SyncCopyPurgeTest {
     }
 
     @Test
+    fun `messages removed together take their copies together`() = runTest {
+        database.conversationDao().insertConversation(ConversationEntity(id = "c1", displayName = null, participants = "[]", timestamp = 0, type = ConversationType.DIRECT.name, status = ConversationStatus.ACTIVE.name))
+        val rows = listOf("w1", "w2").map { MessageEntity(id = it, wireId = it, conversationId = "c1", senderId = "did:peer:me", content = "hello", timestamp = NOW, status = MessageStatus.SENT.name, type = MessageType.TEXT.name, wireSenderId = "did:peer:me") }
+        rows.forEach { database.messageDao().insertNewMessage(it) }
+        queueChat()
+
+        MessageControlOps.removeRows(database.messageDao(), rows, NOW)
+
+        assertEquals(listOf("delete relay", "chat delete", "group leave", "local delete", "other chat"), owed())
+    }
+
+    @Test
     fun `a deleted chat takes its queued copies and leaves what asks for a delete`() = runTest {
         queueChat()
 
@@ -106,8 +120,43 @@ class SyncCopyPurgeTest {
     }
 
     @Test
+    fun `an edit leaves the old text in no queued copy of its message`() = runTest {
+        database.conversationDao().insertConversation(ConversationEntity(id = "c1", displayName = null, participants = "[]", timestamp = 0, type = ConversationType.DIRECT.name, status = ConversationStatus.ACTIVE.name))
+        val row = MessageEntity(id = "w1", wireId = "w1", conversationId = "c1", senderId = "did:peer:me", content = "before", timestamp = NOW, status = MessageStatus.SENT.name, type = MessageType.TEXT.name, wireSenderId = "did:peer:me")
+        database.messageDao().insertNewMessage(row)
+        queue("plain", SyncItem.Sent("c1", inner("w1", TEXT, "before")))
+        queue("reply", SyncItem.Recv("c1", "did:peer:peer", NOW, inner("w1", TEXT, JSONObject().put("text", "before").put("reply_to", JSONObject().put("id", "w0")).toString())))
+        queue("earlier edit", SyncItem.Sent("c1", inner("e1", EDIT, JSONObject().put("id", "w1").put("text", "before").toString())))
+        queue("reaction", SyncItem.Sent("c1", inner("r1", REACTION, JSONObject().put("id", "w1").toString())))
+
+        assertTrue(MessageControlOps.applyEdit(database.messageDao(), row, "did:peer:me", MessageEditFrame(id = "w1", at = NOW + 1, text = "after", linkPreview = null)))
+
+        val items = database.deviceDao().syncItemsOf("d1").map { it.item }
+        assertEquals(4, items.size)
+        assertTrue(items.none { "before" in it })
+        assertEquals(3, items.count { "after" in it })
+    }
+
+    @Test
+    fun `the state of a chat that is gone waits thirty days and no longer`() = runTest {
+        database.conversationDao().insertConversation(ConversationEntity(id = "c1", displayName = null, participants = "[]", timestamp = 0, type = ConversationType.DIRECT.name, status = ConversationStatus.ACTIVE.name))
+        val old = NOW - 30 * DAY - 1
+        queue("read of a chat", SyncItem.Read("c1", 5L), old)
+        queue("read of a gone chat", SyncItem.Read("c9", 5L), old)
+        queue("mute of a gone chat", SyncItem.Conv("c9", 2L, 0L, false, false, false, null), old)
+        queue("delete in a gone chat", SyncItem.LocalDelete("c9", listOf("w9")), old)
+        queue("young read of a gone chat", SyncItem.Read("c8", 5L), NOW - 30 * DAY)
+        val wire = RecordingWire().apply { held += "did:peer:theirs" }
+
+        SyncOutbox(database.deviceDao(), DeviceDirectory(database.deviceDao()), RecordingStore(), wire) { NOW }.flush()
+
+        assertEquals(listOf("read of a chat", "young read of a gone chat"), owed())
+    }
+
+    @Test
     fun `a copy queued thirty days ago is dropped by the next pass, and a delete still owed is not`() = runTest {
         val old = NOW - 30 * DAY - 1
+        database.conversationDao().insertConversation(ConversationEntity(id = "c1", displayName = null, participants = "[]", timestamp = 0, type = ConversationType.DIRECT.name, status = ConversationStatus.ACTIVE.name))
         queue("old message", SyncItem.Sent("c1", inner("w1", TEXT)), old)
         queue("old delete", SyncItem.LocalDelete("c1", listOf("w9")), old)
         queue("young message", SyncItem.Sent("c1", inner("w2", TEXT)), NOW - 30 * DAY)

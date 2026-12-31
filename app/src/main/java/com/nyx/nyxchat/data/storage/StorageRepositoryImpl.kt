@@ -157,7 +157,7 @@ class StorageRepositoryImpl @Inject constructor(
             val rows = messageDao.getClearableMessages(conversationId, now)
             MessageControlOps.tombstoneReceived(messageDao, rows, now)
             MessageControlOps.rewriteQuotesOfRemoved(messageDao, rows)
-            rows.forEach { messageDao.deleteSyncCopiesOf(it.conversationId, it.wireId) }
+            MessageControlOps.removeSyncCopies(messageDao, rows)
             // Only our own message has a packed copy, under the id it travels under
             packed += rows.filter { it.wireId == it.id }.map { it.id }
             names += messageDao.getClearableItems(conversationId, now).flatMap(TransferStore::filesOf)
@@ -181,7 +181,7 @@ class StorageRepositoryImpl @Inject constructor(
             val rows = messageDao.getAutoDeletableMessages(olderThan, now)
             MessageControlOps.tombstoneReceived(messageDao, rows, now)
             MessageControlOps.rewriteQuotesOfRemoved(messageDao, rows)
-            rows.forEach { messageDao.deleteSyncCopiesOf(it.conversationId, it.wireId) }
+            MessageControlOps.removeSyncCopies(messageDao, rows)
             // Only our own message has a packed copy, under the id it travels under
             packed += rows.filter { it.wireId == it.id }.map { it.id }
             names += messageDao.getAutoDeletableItems(olderThan, now).flatMap(TransferStore::filesOf)

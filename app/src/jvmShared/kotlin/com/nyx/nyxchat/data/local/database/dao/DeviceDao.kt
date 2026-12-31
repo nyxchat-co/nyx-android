@@ -1,5 +1,6 @@
 package com.nyx.nyxchat.data.local.database.dao
 
+import com.nyx.nyxchat.domain.model.Conversation
 import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
@@ -102,6 +103,13 @@ abstract class DeviceDao {
     /** A copy that has waited since before [before] is not kept any longer ([SYNC_COPY]). */
     @Query("DELETE FROM sync_outbox WHERE $SYNC_COPY AND queued_at < :before")
     abstract suspend fun removeSyncCopiesBefore(before: Long): Int
+
+    /** The state of a chat that is gone here is given up as a copy is, after the same wait. */
+    @Query(
+        "DELETE FROM sync_outbox WHERE queued_at < :before AND json_extract(item, '$.t') IN ('conv', 'read', 'local-delete') " +
+            "AND json_extract(item, '$.conv') <> '${Conversation.NOTE_TO_SELF_SYNC_ID}' AND json_extract(item, '$.conv') NOT IN (SELECT id FROM conversations)",
+    )
+    abstract suspend fun removeSyncStateOfGoneChatsBefore(before: Long): Int
 
     @Query("SELECT * FROM sync_outbox WHERE own_device_id = :ownDeviceId ORDER BY id")
     abstract suspend fun syncItemsOf(ownDeviceId: String): List<SyncOutboxEntity>
