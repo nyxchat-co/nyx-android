@@ -42,6 +42,7 @@ import com.nyx.nyxchat.domain.repository.IncomingStore
 import com.nyx.nyxchat.domain.repository.MessageRepository
 import com.nyx.nyxchat.domain.search.SearchText
 import com.nyx.nyxchat.domain.sync.SentSync
+import com.nyx.nyxchat.domain.whistle.MailboxHold
 import com.nyx.nyxchat.domain.whistle.ReceiveDidFactory
 import com.nyx.nyxchat.utils.logging.Logger
 import kotlinx.coroutines.CancellationException
@@ -113,6 +114,7 @@ class MessageRepositoryImpl internal constructor(
     internal val sync: dagger.Lazy<SentSync> = dagger.Lazy { SentSync.None },
     internal val devices: PeerDevices = PeerDevices.None,
     internal val inFlight: SendsInFlight = SendsInFlight(),
+    internal val mailboxes: MailboxHold = MailboxHold.None,
 ) : MessageRepository,
     AttachmentDispatch,
     ScheduledMessageRepository {
@@ -140,10 +142,11 @@ class MessageRepositoryImpl internal constructor(
         sync: dagger.Lazy<SentSync> = dagger.Lazy { SentSync.None },
         devices: PeerDevices = PeerDevices.None,
         inFlight: SendsInFlight = SendsInFlight(),
+        mailboxes: MailboxHold = MailboxHold.None,
     ) : this(
         messageDao, conversationDao, groupMemberDao, groupInviteDao, groupRosterOutboxDao, contactDao, naviaManager,
         webSocketRepository, groupRepository, transaction, mediatorAuthAdvertiser, outgoingAttachments, whistleWire, chatDeleteOutboxDao, { System.currentTimeMillis() }, pay, receiveDids, receipts,
-        followers, sync, devices, inFlight,
+        followers, sync, devices, inFlight, mailboxes,
     )
 
     companion object {
@@ -575,13 +578,18 @@ class MessageRepositoryImpl internal constructor(
      * transfer layer's and is skipped, except one with a `PREPARING` item whose source grant is
      * gone: it fails with its items (`docs/protocols/attachments.md`, "On the device").
      */
-    override suspend fun failStaleSendingMessages(olderThan: Long): Int {
+    override suspend fun failStaleSendingMessages(olderThan: Long): Int = failStale(olderThan, link = null)
+
+    override suspend fun failStaleSendingMessagesOf(link: String, olderThan: Long): Int = failStale(olderThan, link)
+
+    private suspend fun failStale(olderThan: Long, link: String?): Int {
         // While the mediator refuses this build nothing could be sent, so a SENDING row is queued,
         // not stranded: it waits for the update, and the sweep that follows it settles the rest
         if (webSocketRepository.updateRequired.value != null) return 0
         val stranded = messageDao.getStaleSendingMessages(olderThan)
         var settled = 0
         for (entity in stranded) {
+            if (link != null && !mailboxes.takes(entity.senderId, link)) continue
             // Checked as each row comes up rather than once for all: a transfer's descriptor
             // dispatch takes a row that was SENDING already, so it can start while this runs
             if (inFlight.holds(entity.id)) continue
@@ -595,14 +603,20 @@ class MessageRepositoryImpl internal constructor(
             settled += when (outgoingAttachments.staleState(entity.id)) {
                 StaleAttachments.IN_TRANSFER -> 0
                 StaleAttachments.SOURCE_LOST -> if (outgoingAttachments.failForLostSource(entity.id)) 1 else 0
-                StaleAttachments.NONE -> messageDao.transitionStatus(entity.id, SETTLE_FROM, MessageStatus.FAILED.name).also { moved ->
-                    if (moved > 0) messageDao.failSendingRecipients(entity.id, clock())
+                // From a held mailbox it is queued for that mailbox's link, not stranded
+                StaleAttachments.NONE -> if (mailboxes.holds(entity.senderId)) {
+                    0
+                } else {
+                    messageDao.transitionStatus(entity.id, SETTLE_FROM, MessageStatus.FAILED.name).also { moved ->
+                        if (moved > 0) messageDao.failSendingRecipients(entity.id, clock())
+                    }
                 }
             }
         }
         for (messageId in messageDao.getMessagesWithStaleSendingRecipients(olderThan)) {
             // A row claimed since the query is newer than the bound, so the statement leaves it
             if (inFlight.holds(messageId)) continue
+            if (link != null && messageDao.getMessageById(messageId)?.let { mailboxes.takes(it.senderId, link) } != true) continue
             messageDao.failStaleSendingRecipients(messageId, before = olderThan, now = clock())
         }
         if (settled > 0) {

@@ -12,9 +12,14 @@ class FlushMailboxOutboxUseCase @Inject constructor(
     private val groupFrames: RetryPendingGroupFramesUseCase,
     private val controlFrames: FlushControlOutboxUseCase,
 ) : MailboxOutbox {
-    override suspend fun flush(did: String) {
+    override suspend fun flush(did: String, queuedBy: Long) {
         accepts.fromMailbox(did)
         groupFrames.fromMailbox(did)
-        controlFrames.fromMailbox(did)
+        controlFrames.fromMailbox(did, queuedBy)
+    }
+
+    override suspend fun sessionArrived(ourDid: String, peerDid: String) {
+        groupFrames.sessionArrived(ourDid)
+        controlFrames.sessionOnMailbox(ourDid to peerDid)
     }
 }

@@ -248,7 +248,7 @@ private fun CallContent(state: GroupCallState, title: String?, viewModel: GroupC
                     ScreenTile(sharer, video, modifier = Modifier.weight(1f).fillMaxWidth())
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(Dimensions.spacingSmall), modifier = Modifier.fillMaxWidth()) {
                         items(tiles.take(TILES_PER_PAGE), key = { it.key }) { tile ->
-                            ParticipantTile(tile, video, showVideo = true, modifier = Modifier.size(StripTile))
+                            ParticipantTile(tile, video, showVideo = true, modifier = Modifier.size(StripTile), inStrip = true)
                         }
                     }
                 }
@@ -257,7 +257,7 @@ private fun CallContent(state: GroupCallState, title: String?, viewModel: GroupC
                     ParticipantTile(focused, video, showVideo = true, modifier = Modifier.weight(1f).fillMaxWidth())
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(Dimensions.spacingSmall), modifier = Modifier.fillMaxWidth()) {
                         items(tiles.filter { it !== focused }.take(TILES_PER_PAGE), key = { it.key }) { tile ->
-                            ParticipantTile(tile, video, showVideo = true, modifier = Modifier.size(StripTile), onClick = { focusedKey = tile.key })
+                            ParticipantTile(tile, video, showVideo = true, modifier = Modifier.size(StripTile), inStrip = true, onClick = { focusedKey = tile.key })
                         }
                     }
                 }
@@ -390,7 +390,7 @@ private fun PeopleSheet(tiles: List<TileModel>, onDismiss: () -> Unit) {
                 horizontalArrangement = Arrangement.spacedBy(Dimensions.spacingMedium),
             ) {
                 AvatarImage(name = tile.name, seed = tile.seed, avatar = tile.avatar, size = 40.dp, cornerRadius = 20.dp, contentDescription = null)
-                TileLabel(tile, MaterialTheme.typography.bodyLarge, Modifier.weight(1f))
+                NameLine(tile.label, tile.name, MaterialTheme.typography.bodyLarge, Modifier.weight(1f))
                 if (tile.muted) NyxIcon(glyph = NyxIcons.MicrophoneOffFilled, contentDescription = stringResource(R.string.gcall_muted), modifier = Modifier.size(20.dp), tint = NyxTheme.colors.content)
             }
         }

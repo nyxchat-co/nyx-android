@@ -1,5 +1,6 @@
 package com.nyx.nyxchat.domain.attachment.usecase
 
+import com.nyx.nyxchat.constants.AppConstants
 import com.nyx.nyxchat.domain.attachment.model.AttachmentKind
 import com.nyx.nyxchat.domain.attachment.model.AttachmentRefusal
 import com.nyx.nyxchat.domain.attachment.model.OutgoingAttachment
@@ -18,10 +19,15 @@ import com.nyx.nyxchat.domain.model.MessageStatus
 import com.nyx.nyxchat.domain.model.MessageType
 import com.nyx.nyxchat.domain.notification.usecase.RequestNotificationPermissionUseCase
 import com.nyx.nyxchat.domain.repository.MessageRepository
+import com.nyx.nyxchat.domain.whistle.ChatSpacing
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -40,6 +46,7 @@ import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
+import kotlin.random.Random
 
 /**
  * [SendAttachmentsUseCase] (`docs/protocols/attachments.md`, "On the device" step 1): the rows go in through one repository
@@ -71,6 +78,8 @@ class SendAttachmentsUseCaseTest {
         whistleAttachments = whistles,
         transfers = transfers,
         requestNotificationPermission = requestNotificationPermission,
+        spacing = ChatSpacing.None,
+        scope = CoroutineScope(Dispatchers.Unconfined),
     )
 
     @Before
@@ -125,6 +134,26 @@ class SendAttachmentsUseCaseTest {
     }
 
     @Test
+    fun `should hand the messages of several chats over one gap apart at the maximum level, each held until its turn`() = runTest {
+        whenever(outgoing.createMessages(any(), any(), any())).thenAnswer { it.getArgument<List<Message>>(0) }
+        val app = CoroutineScope(UnconfinedTestDispatcher(testScheduler))
+        val spaced = SendAttachmentsUseCase(messageRepository, outgoing, whistles, transfers, requestNotificationPermission, ChatSpacing({ true }, Random(1)), app)
+
+        val sent = spaced.toSeveral(listOf(params(), params().copy(conversationId = "other")))
+
+        inOrder(transfers, outgoing) {
+            sent.forEach { verify(transfers).holdSend(it.id) }
+            verify(outgoing).createMessages(any(), any(), any())
+            verify(transfers).enqueueSend(sent.first().id)
+        }
+        advanceTimeBy(AppConstants.Mailbox.CATCH_UP_GAP_MIN_MS - 1)
+        verify(transfers, never()).enqueueSend(sent.last().id)
+        advanceTimeBy(AppConstants.Mailbox.CATCH_UP_GAP_MAX_MS)
+        runCurrent()
+        verify(transfers).enqueueSend(sent.last().id)
+    }
+
+    @Test
     fun `should hand a note-to-self message over without a permission request`() = runTest {
         // Given
         whenever(messageRepository.getConversationById(any())).thenReturn(Conversation.noteToSelf(id = CONVERSATION_ID))
@@ -168,7 +197,7 @@ class SendAttachmentsUseCaseTest {
 
             override suspend fun createVoiceMessage(message: Message, draft: VoiceNoteDraft): Message = error("not a voice note")
         }
-        val slowUseCase = SendAttachmentsUseCase(messageRepository, slow, whistles, transfers, requestNotificationPermission)
+        val slowUseCase = SendAttachmentsUseCase(messageRepository, slow, whistles, transfers, requestNotificationPermission, ChatSpacing.None, this)
         val caller = launch { slowUseCase(params(caption = null)) }
         runCurrent()
         assertTrue(started.isCompleted)
@@ -457,7 +486,7 @@ class SendAttachmentsUseCaseTest {
                 return message
             }
         }
-        val slowUseCase = SendAttachmentsUseCase(messageRepository, slow, whistles, transfers, requestNotificationPermission)
+        val slowUseCase = SendAttachmentsUseCase(messageRepository, slow, whistles, transfers, requestNotificationPermission, ChatSpacing.None, this)
         val caller = launch { slowUseCase(voiceParams(FakeVoiceNote())) }
         runCurrent()
         assertTrue(started.isCompleted)

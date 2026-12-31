@@ -10,13 +10,16 @@ import com.nyx.nyxchat.data.local.database.entity.ControlOutboxKind
 import com.nyx.nyxchat.data.local.database.entity.ConversationEntity
 import com.nyx.nyxchat.data.local.database.entity.DeviceEntity
 import com.nyx.nyxchat.data.local.database.entity.GroupMemberEntity
+import com.nyx.nyxchat.data.local.database.entity.MailboxEntity
 import com.nyx.nyxchat.data.local.database.entity.MessageControlOutboxEntity
 import com.nyx.nyxchat.data.local.database.entity.MessageEntity
 import com.nyx.nyxchat.data.local.database.entity.MessagePendingOpEntity
 import com.nyx.nyxchat.data.local.database.entity.MessageReactionEntity
 import com.nyx.nyxchat.data.local.database.entity.MessageRecipientEntity
 import com.nyx.nyxchat.data.local.database.entity.MessageRecipientStatus
+import com.nyx.nyxchat.data.local.database.entity.OwnDeviceEntity
 import com.nyx.nyxchat.data.local.database.entity.PendingOpKind
+import com.nyx.nyxchat.data.local.database.entity.SyncOutboxEntity
 import com.nyx.nyxchat.data.local.database.mapper.ConversationMapper
 import com.nyx.nyxchat.domain.attachment.model.TransferState
 import com.nyx.nyxchat.domain.devices.PeerDevices
@@ -31,6 +34,7 @@ import com.nyx.nyxchat.domain.model.ReplyKind
 import com.nyx.nyxchat.domain.model.ReplyTo
 import com.nyx.nyxchat.domain.model.ReplyToCodec
 import com.nyx.nyxchat.domain.notification.model.NotificationKind
+import com.nyx.nyxchat.domain.repository.ConversationLeftovers
 import com.nyx.nyxchat.domain.repository.DeleteForMeResult
 import com.nyx.nyxchat.domain.repository.RemoteDeleteResult
 import com.nyx.nyxchat.domain.storage.StorageClock
@@ -140,7 +144,9 @@ class MessageDeletionRepositoryImplTest {
         ),
     )
 
-    private fun repository(devices: PeerDevices = PeerDevices.None) = MessageDeletionRepositoryImpl(
+    private val deletedMailboxBlobs = mutableListOf<Pair<String, List<String>>>()
+
+    private fun repository(devices: PeerDevices = PeerDevices.None, mailboxChats: Set<String> = emptySet()) = MessageDeletionRepositoryImpl(
         database.messageDao(),
         database.attachmentDao(),
         database.conversationDao(),
@@ -154,7 +160,9 @@ class MessageDeletionRepositoryImplTest {
         removePacked = { removedPacked += it },
         deleteBlobs = { blobDelete(it) },
         deleteWhistleBlobs = { conversationId, blobIds -> deletedWhistleBlobs += conversationId to blobIds },
+        deleteMailboxBlobs = { did, blobIds -> deletedMailboxBlobs += did to blobIds },
         clearNotifications = { clearedKinds += it },
+        mailboxDidOf = { if (it in mailboxChats) "did:mb:$it" else null },
         devices = devices,
     )
 
@@ -411,6 +419,18 @@ class MessageDeletionRepositoryImplTest {
         assertTrue(database.messageDao().isTombstoned(PEER, "wire-m1", NOW))
         assertEquals(listOf("file-m1.nyx"), removedFiles)
         assertEquals(listOf("m1"), removedPacked)
+    }
+
+    @Test
+    fun `should take the copy queued for our other devices with a message deleted here`() = runTest {
+        database.deviceDao().putOwnDevice(OwnDeviceEntity("d1", "Laptop", "desktop", main = false, linkOurDid = "did:peer:ours", linkPeerDid = "did:peer:theirs"))
+        val copy = "{\"t\":\"sent\",\"conv\":\"$DIRECT\",\"inner\":{\"id\":\"m1\",\"type\":\"text\",\"body\":{}}}"
+        database.deviceDao().enqueueSync(SyncOutboxEntity(ownDeviceId = "d1", item = copy, queuedAt = NOW))
+        store("m1")
+
+        repo.deleteForMe(DIRECT, listOf("m1"))
+
+        assertTrue(database.deviceDao().syncItemsOf("d1").isEmpty())
     }
 
     @Test
@@ -774,6 +794,17 @@ class MessageDeletionRepositoryImplTest {
     }
 
     @Test
+    fun `should delete the blobs of a chat on a mailbox by that mailbox's lane and never by the main account's`() = runTest {
+        store("d1")
+        item("d1")
+
+        repository(mailboxChats = setOf(DIRECT)).applyDelete(DIRECT, OUR, listOf("d1"))
+
+        assertTrue(deletedBlobs.isEmpty())
+        assertEquals(listOf(DIRECT to listOf("blob-d1")), deletedWhistleBlobs)
+    }
+
+    @Test
     fun `should not touch the blobs of a message deleted for me`() = runTest {
         store("m1")
         item("m1")
@@ -914,5 +945,50 @@ class MessageDeletionRepositoryImplTest {
         whistleItem("m1")
 
         assertEquals(DeleteForMeResult(removed = 1, kept = 0), repo.deleteForMe(DIRECT, listOf("m1")))
+    }
+
+    @Test
+    fun `the blobs of a mailbox chat that is gone go by its mailbox, and a chat nobody can name deletes none`() = runTest {
+        store("m1")
+        whistleItem("m1")
+        val repo = repository(mailboxChats = setOf(DIRECT))
+
+        val leftovers = repo.leftoversOf(DIRECT)
+        database.openHelper.writableDatabase.execSQL("DELETE FROM conversations WHERE id = '$DIRECT'")
+        repository().clearLeftovers(DIRECT, leftovers)
+        repository().clearLeftovers(DIRECT, ConversationLeftovers(listOf("blob-unknown"), hadUnread = false))
+
+        assertEquals(emptyList<Any>(), deletedBlobs.toList())
+        assertEquals(listOf("did:mb:$DIRECT" to listOf("blob-m1")), deletedMailboxBlobs)
+    }
+
+    @Test
+    fun `a blob uploaded before the chat moved is left to expire`() = runTest {
+        store("m1", timestamp = NOW - 1_000)
+        whistleItem("m1")
+        store("m2", timestamp = NOW + 1_000)
+        whistleItem("m2")
+        database.mailboxDao().insert(MailboxEntity(did = "did:mb:one", conversation = DIRECT, wakeKey = "k", state = "ACTIVE"))
+
+        database.mailboxDao().markRebindConfirmed("did:mb:one", NOW, 0L)
+
+        assertEquals(listOf("blob-m2"), repo.leftoversOf(DIRECT).blobIds)
+    }
+
+    @Test
+    fun `an upload the former account began is begun again, and a move back leaves what was there before the mailbox`() = runTest {
+        store("m1", timestamp = NOW - 1_000)
+        whistleItem("m1")
+        store("m2", timestamp = NOW + 1_000)
+        whistleItem("m2")
+        database.openHelper.writableDatabase.execSQL("UPDATE attachments SET uploaded_at = NULL, upload_url = 'http://old/1', transfer_state = 'UPLOADING', transferred_bytes = 5 WHERE message_id = 'm2'")
+        database.mailboxDao().insert(MailboxEntity(did = "did:mb:one", conversation = DIRECT, wakeKey = "k", state = "ACTIVE", confirmedAt = NOW))
+
+        database.mailboxDao().startMoveBack("did:mb:one", "did:peer:main")
+
+        assertEquals(listOf("blob-m2"), repo.leftoversOf(DIRECT).blobIds)
+        database.mailboxDao().markRebindConfirmed("did:mb:one", NOW + 2_000, 0L)
+        val item = database.attachmentDao().getAttachmentsForMessage("m2").single()
+        assertEquals(listOf(null, null, "ENCRYPTED", "0"), listOf(item.blobId, item.uploadUrl, item.transferState, item.transferredBytes.toString()))
     }
 }

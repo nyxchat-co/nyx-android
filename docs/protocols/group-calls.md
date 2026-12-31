@@ -380,6 +380,9 @@ the pid and the pair session are the seat's. A member can be in the call on two 
 - **Heard only when proven.** Nothing is subscribed by itself. A remote track is subscribed only when it is published with GCM
   encryption and its pid holds a key, which only a proof sets; a track published with no encryption is never subscribed, since the
   SDKs play it as it comes. A camera is subscribed only while it is shown.
+- **Held to it on the device.** The apps switch off a track that arrives outside this rule, give it back and do not draw it.
+  Android also checks the audio it receives against the tracks of the call: it mutes the call for audio that belongs to none
+  of them, and leaves when that stays.
 - **Sessions.** The SDKs key participants by identity, so a second session under a pid in use can replace the first in place. The
   participant sid is followed per pid: a new sid is a leave and a join, and the leave of a session already replaced is no leave.
 
@@ -401,7 +404,7 @@ The key provider is given the raw key bytes (not hex), per-participant keys (`sh
 (both livekit-android 2.32.0 and the Swift SDK 2.21.0 offer it), 256-bit keys, ratchet window 16, key ring 16, frames dropped
 while a cryptor is not ready, and `NYX-GCALL` as the clear magic bytes. The media server replaces `NYX-GCALL` with its own trailer
 at the join; a frame with that trailer passes only when it is one of LiveKit's fixed blank frames (silence or a black picture), so
-the server can add blanks under any name and nothing else.
+the server can add blanks under any name and nothing else. The Android build fails when its libwebrtc no longer checks this.
 
 - **Before a proof.** Our key, in whatever message, is sealed only for a pid that is proven. A pid of a member gets one `need` when it
   appears, whether it was in the room when we connected or came later: it proves us to that pid and asks for its key. At most eight of

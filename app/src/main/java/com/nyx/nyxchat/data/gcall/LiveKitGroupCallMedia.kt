@@ -3,6 +3,7 @@ package com.nyx.nyxchat.data.gcall
 import android.content.Context
 import android.view.View
 import com.nyx.nyxchat.data.call.webrtc.GroupCallWebRtc
+import com.nyx.nyxchat.data.call.webrtc.StatsMapper
 import com.nyx.nyxchat.data.call.webrtc.WebRtcRuntime
 import com.nyx.nyxchat.domain.gcall.GroupCallFailure
 import com.nyx.nyxchat.domain.gcall.GroupCallFrameKeys
@@ -32,6 +33,7 @@ import io.livekit.android.room.track.RemoteTrackPublication
 import io.livekit.android.room.track.Track
 import io.livekit.android.room.track.TrackPublication
 import io.livekit.android.room.track.VideoQuality
+import io.livekit.android.room.track.VideoTrack
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -39,6 +41,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -49,6 +52,7 @@ import livekit.LivekitModels
 import java.security.SecureRandom
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.coroutines.CoroutineContext
 
 /**
  * The room of a group call over the LiveKit Android SDK, the one place that library is known (`docs/protocols/group-calls.md`, "Media").
@@ -61,9 +65,13 @@ import javax.inject.Singleton
  *   [GroupCallKeys]; keys are set by pseudonym at index 0 and replaced in place, and the latest of each is replayed into every provider a
  *   reconnect makes. A dropped key is overwritten at every index of the ring. The key provider derives with HKDF and
  *   ratchets under the call id. Data packets are not encrypted by the SDK: the keys travel inside the pair ratchet.
+ *   The media server replaces the magic bytes with its own at the join; libwebrtc takes a frame ending in those only when it
+ *   is one of LiveKit's fixed blank frames, which the build checks (`verifyWebRtcFrameGuard`).
  * - **Heard only when proven.** Nothing is subscribed by itself: a remote track is taken only when it is published GCM-encrypted and
  *   its pseudonym holds a key, which only a proof sets; a camera only while it is shown. The SDK plays a track published with no
- *   encryption as it comes, so such a track is never subscribed.
+ *   encryption as it comes, so such a track is never subscribed. A track outside this rule that arrives all the same is switched
+ *   off on this phone, given back and not drawn.
+ * - **Streams.** Audio that arrives outside the tracks of the call mutes the room, and ends the call when it stays (`watch`).
  * - **Sessions.** The SDK keys participants by identity, so a second session under the same pseudonym can replace the first in
  *   place. The participant sid is followed per pseudonym, and a new sid is a leave and a join.
  * - **No identity.** The pseudonym is the SDK identity; no name, no metadata and no attributes are sent.
@@ -72,13 +80,14 @@ import javax.inject.Singleton
 @Singleton
 class LiveKitGroupCallMedia internal constructor(
     private val runtime: WebRtcRuntime,
+    private val watchContext: CoroutineContext = Dispatchers.Default,
     private val makeRoom: (ratchetSalt: ByteArray, confirmed: () -> Boolean) -> KeyedRoom,
 ) : GroupCallMediaPort,
     GroupCallVideo {
     @Inject
     constructor(@ApplicationContext context: Context, runtime: WebRtcRuntime, http: GroupCallHttpClient) : this(
         runtime,
-        { ratchetSalt, confirmed -> liveKitRoom(context, runtime, http, ratchetSalt, confirmed) },
+        makeRoom = { ratchetSalt, confirmed -> liveKitRoom(context, runtime, http, ratchetSalt, confirmed) },
     )
 
     /** A room that is not connected yet, and the provider its frame cryptors take their keys from. */
@@ -128,7 +137,15 @@ class LiveKitGroupCallMedia internal constructor(
     private val facing = CameraFacing()
     private var localPid: String? = null
 
+    /** How often the room began to reconnect: a reading of the statistics from before one confirms nothing after it. */
+    @Volatile
+    private var reconnects = 0
+
     // Touched on the main thread, where the room's events arrive
+    private val drawn = HashMap<SurfaceViewRenderer, VideoTrack>()
+
+    /** The tracks a publication held when its subscription was taken back: see [settle]. */
+    private val givenBack = HashSet<Track>()
     private val sids = HashMap<String, String>()
     private var shown: Set<String> = emptySet()
     private var focused: String? = null
@@ -197,7 +214,10 @@ class LiveKitGroupCallMedia internal constructor(
         }
         localPid = pid
         room = made.room
-        job = scope.launch { listen(made.room) }
+        job = scope.launch {
+            launch(watchContext) { watch(made.room) }
+            listen(made.room)
+        }
         return true
     }
 
@@ -222,7 +242,10 @@ class LiveKitGroupCallMedia internal constructor(
         synchronized(keyProviderLock) { keyProvider = null }
         localPid = null
         // Also for an attempt that is given up here: the next room would take the sessions of this one for its own
-        withContext(NonCancellable + Dispatchers.Main.immediate) { sids.clear() }
+        withContext(NonCancellable + Dispatchers.Main.immediate) {
+            sids.clear()
+            givenBack.clear()
+        }
     }
 
     override fun setMicrophone(enabled: Boolean) {
@@ -263,89 +286,161 @@ class LiveKitGroupCallMedia internal constructor(
         room?.remoteParticipants?.values?.firstOrNull { it.identity?.value == pid }?.let(::subscribe)
     }
 
+    /** The rule of "Heard only when proven": what may be received, played and drawn. */
+    private fun wanted(publication: RemoteTrackPublication, pid: String): Boolean = isKeyed(pid) && publication.encryptionType == LivekitModels.Encryption.Type.GCM && (publication.source != Track.Source.CAMERA || pid in shown)
+
     /** Takes the tracks of [participant] that may be played and leaves the others: see "Heard only when proven". */
     private fun subscribe(participant: RemoteParticipant) {
         val pid = participant.identity?.value ?: return
-        val proven = isKeyed(pid)
-        participant.trackPublications.values.forEach { published ->
-            val publication = published as? RemoteTrackPublication ?: return@forEach
-            val camera = publication.source == Track.Source.CAMERA
-            val wanted = proven && publication.encryptionType == LivekitModels.Encryption.Type.GCM && (!camera || pid in shown)
-            if (publication.subscribed != wanted) publication.setSubscribed(wanted)
-            if (wanted && camera) publication.setVideoQuality(if (pid == focused) VideoQuality.HIGH else VideoQuality.LOW)
+        participant.trackPublications.values.forEach { published -> (published as? RemoteTrackPublication)?.let { settle(participant, pid, it, arrived = false) } }
+        rewire()
+    }
+
+    /**
+     * Brings one publication in line with the rule. A track that may not be received is switched off on this phone before the
+     * server is asked for anything. [arrived] says the track has just come, so one that is not wanted is given back even if it
+     * was never asked for.
+     *
+     * A publication keeps its track after its subscription is taken back, while the server hands the transceiver to the next
+     * track of the kind, whoever publishes it: the two tracks then share one switch and one picture. So a publication switches its track
+     * off only while it holds a subscription or as the track arrives, and on only as it takes a subscription or as the track
+     * arrives, and a track kept from a subscription taken back is not drawn.
+     */
+    private fun settle(participant: RemoteParticipant, pid: String, publication: RemoteTrackPublication, arrived: Boolean) {
+        // A pass goes over the publications there were: one that is gone by now is as one outside the rule
+        fun allowed() = participant.trackPublications[publication.sid] === publication && wanted(publication, pid)
+        val had = publication.subscribed
+        val track = publication.track
+        val wanted = allowed()
+        if (!wanted && track != null && (had || arrived)) {
+            track.enabled = false
+            givenBack.add(track)
+        }
+        // What the server does not take changes nothing here
+        if (had != wanted || (arrived && !wanted)) runCatching { publication.setSubscribed(wanted) }
+        if (!wanted) return
+        if (publication.source == Track.Source.CAMERA) runCatching { publication.setVideoQuality(if (pid == focused) VideoQuality.HIGH else VideoQuality.LOW) }
+        if (track == null || (had && !arrived)) return
+        if (arrived) givenBack.remove(track)
+        track.enabled = true
+        // A proof or a publication can be withdrawn off this thread after the rule was read
+        if (!allowed()) track.enabled = false
+    }
+
+    /**
+     * Reads what the connection receives, every [WATCH_MS]. Audio that is no track of ours mutes the room in the reading that
+     * finds it, until a reading finds none; the call ends when the same stream is still received [CONFIRM_READINGS] readings
+     * later, which is longer than the SDK takes to give a track that is just arriving its publication. See [StreamWatch].
+     * Nothing ends the call across a reconnect.
+     */
+    private suspend fun watch(room: Room) {
+        val streams = StreamWatch(CONFIRM_READINGS, QUIET_READINGS)
+        // The tracks read lately, with how many readings ago: the stream of one that has left can outlast it
+        val known = HashMap<String, Int>()
+        var reconnectsSeen = reconnects
+        var muted = false
+        while (true) {
+            delay(WATCH_MS)
+            val report = GroupCallWebRtc.report { room.getSubscriberRTCStats(it) } ?: continue
+            val present = withContext(Dispatchers.Main.immediate) { trackIds(room) }
+            known.replaceAll { _, age -> age + 1 }
+            present.forEach { known[it] = 0 }
+            known.values.removeAll { it > GONE_READINGS }
+            if (room.state != Room.State.CONNECTED || reconnectsSeen != reconnects) streams.forget()
+            reconnectsSeen = reconnects
+            when (streams.read(audioStreams(StatsMapper.map(report)), present, known.keys)) {
+                StreamVerdict.CLEAR -> if (muted) {
+                    room.setSpeakerMute(false)
+                    muted = false
+                }
+                StreamVerdict.MUTE -> if (!muted) {
+                    room.setSpeakerMute(true)
+                    muted = true
+                }
+                StreamVerdict.END -> {
+                    Logger.w(TAG, "Group call dropped: an audio stream of no known track")
+                    mutableEvents.tryEmit(GroupCallMediaEvent.Dropped(GroupCallFailure.MEDIA))
+                    return
+                }
+            }
         }
     }
+
+    private fun trackIds(room: Room): Set<String> = room.remoteParticipants.values
+        .flatMap { it.trackPublications.values }
+        // A track disposed meanwhile has no id to read
+        .mapNotNullTo(HashSet()) { publication -> runCatching { publication.track?.rtcTrack?.id() }.getOrNull() }
 
     @Synchronized
     override fun createView(context: Context, pid: String?): View {
         val view = SurfaceViewRenderer(context)
-        view.init(runtime.eglBase.eglBaseContext, null)
+        runtime.prepare(view)
         GroupCallWebRtc.fill(view)
         view.setEnableHardwareScaler(false)
         // Only the drawing is mirrored, never what is sent
         view.setMirror(facing.mirrors(pid))
         views[view] = pid
-        attach(view, pid)
+        draw(view, trackOf(pid))
         return view
     }
 
     @Synchronized
     override fun release(view: View) {
         val renderer = view as? SurfaceViewRenderer ?: return
-        val sharer = screens.remove(renderer)
-        if (sharer != null) {
-            screenTrackOf(sharer)?.removeRenderer(renderer)
-        } else {
-            detach(renderer, views.remove(renderer))
-        }
+        screens.remove(renderer)
+        views.remove(renderer)
+        draw(renderer, null)
         renderer.release()
     }
 
     @Synchronized
     override fun createScreenView(context: Context, pid: String): View {
         val view = SurfaceViewRenderer(context)
-        view.init(runtime.eglBase.eglBaseContext, null)
+        runtime.prepare(view)
         GroupCallWebRtc.fit(view)
         view.setEnableHardwareScaler(false)
         screens[view] = pid
-        screenTrackOf(pid)?.addRenderer(view)
+        draw(view, screenTrackOf(pid))
         return view
     }
 
-    private fun trackOf(pid: String?): io.livekit.android.room.track.VideoTrack? {
-        val current = room ?: return null
-        val publication = if (pid == null) current.localParticipant.getTrackPublication(Track.Source.CAMERA) else current.remoteParticipants.values.firstOrNull { it.identity?.value == pid }?.getTrackPublication(Track.Source.CAMERA)
-        return publication?.track as? io.livekit.android.room.track.VideoTrack
+    private fun trackOf(pid: String?): VideoTrack? {
+        if (pid != null) return remoteVideo(pid, Track.Source.CAMERA)
+        return room?.localParticipant?.getTrackPublication(Track.Source.CAMERA)?.track as? VideoTrack
     }
 
-    private fun screenTrackOf(pid: String): io.livekit.android.room.track.VideoTrack? = room?.remoteParticipants?.values?.firstOrNull { it.identity?.value == pid }?.getTrackPublication(Track.Source.SCREEN_SHARE)?.track as? io.livekit.android.room.track.VideoTrack
+    private fun screenTrackOf(pid: String): VideoTrack? = remoteVideo(pid, Track.Source.SCREEN_SHARE)
 
-    private fun attach(view: SurfaceViewRenderer, pid: String?) {
-        trackOf(pid)?.addRenderer(view)
+    /** The picture of [source] a tile of [pid] may draw: only that of a publication inside the rule. */
+    private fun remoteVideo(pid: String, source: Track.Source): VideoTrack? {
+        val participant = room?.remoteParticipants?.values?.firstOrNull { it.identity?.value == pid } ?: return null
+        val publications = participant.trackPublications.values.filterIsInstance<RemoteTrackPublication>()
+        val publication = publications.firstOrNull { it.source == source && wanted(it, pid) } ?: return null
+        return publication.track?.takeIf { it !in givenBack } as? VideoTrack
     }
 
-    private fun detach(view: SurfaceViewRenderer, pid: String?) {
-        trackOf(pid)?.removeRenderer(view)
+    /** Puts [track] in [view] in place of what it drew, which may no longer be found by its publication. */
+    private fun draw(view: SurfaceViewRenderer, track: VideoTrack?) {
+        if (drawn[view] === track) return
+        drawn.remove(view)?.removeRenderer(view)
+        if (track == null) return
+        track.addRenderer(view)
+        drawn[view] = track
     }
 
     @Synchronized
     private fun rewire() {
-        views.forEach { (view, pid) ->
-            detach(view, pid)
-            attach(view, pid)
-        }
-        screens.forEach { (view, pid) ->
-            screenTrackOf(pid)?.run {
-                removeRenderer(view)
-                addRenderer(view)
-            }
-        }
+        views.forEach { (view, pid) -> draw(view, trackOf(pid)) }
+        screens.forEach { (view, pid) -> draw(view, screenTrackOf(pid)) }
     }
 
     private suspend fun listen(room: Room) {
         room.events.collect { event ->
             when (event) {
-                is RoomEvent.Reconnecting -> mutableEvents.tryEmit(GroupCallMediaEvent.Reconnecting)
+                is RoomEvent.Reconnecting -> {
+                    reconnects++
+                    mutableEvents.tryEmit(GroupCallMediaEvent.Reconnecting)
+                }
                 is RoomEvent.Reconnected -> {
                     if (relayOnly(room)) mutableEvents.tryEmit(GroupCallMediaEvent.Reconnected) else mutableEvents.tryEmit(GroupCallMediaEvent.Dropped(GroupCallFailure.MEDIA))
                 }
@@ -375,7 +470,15 @@ class LiveKitGroupCallMedia internal constructor(
                     trackState(event.participant, event.publication, muted = event.publication.muted)
                 }
                 is RoomEvent.TrackUnpublished -> trackState(event.participant, event.publication, muted = true)
-                is RoomEvent.TrackSubscribed, is RoomEvent.TrackUnsubscribed, is RoomEvent.LocalTrackSubscribed -> rewire()
+                is RoomEvent.TrackSubscribed -> {
+                    val pid = event.participant.identity?.value
+                    val publication = event.publication as? RemoteTrackPublication
+                    // A track the publication does not hold plays for nobody; this goes first, as the two can share a switch
+                    if (pid == null || publication == null || event.track !== publication.track) event.track.enabled = false
+                    if (pid != null && publication != null) settle(event.participant, pid, publication, arrived = true)
+                    rewire()
+                }
+                is RoomEvent.TrackUnsubscribed, is RoomEvent.LocalTrackSubscribed -> rewire()
                 is RoomEvent.TrackE2EEStateEvent -> event.participant.identity?.value?.let {
                     mutableEvents.tryEmit(GroupCallMediaEvent.FrameFailure(it, failing = event.state !in HEALTHY))
                 }
@@ -434,6 +537,10 @@ class LiveKitGroupCallMedia internal constructor(
         const val RATCHET_WINDOW = 16
         const val GUARD_LOOKS = 15
         const val GUARD_WAIT_MS = 1_000L
+        const val WATCH_MS = 250L
+        const val CONFIRM_READINGS = 16
+        const val QUIET_READINGS = 4
+        const val GONE_READINGS = 16
 
         fun liveKitRoom(context: Context, runtime: WebRtcRuntime, http: GroupCallHttpClient, ratchetSalt: ByteArray, confirmed: () -> Boolean): KeyedRoom {
             // The key provider is native too: a group call that is the first call of the process loads the library first

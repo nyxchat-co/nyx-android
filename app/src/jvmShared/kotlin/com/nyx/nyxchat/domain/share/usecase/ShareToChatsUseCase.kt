@@ -17,6 +17,7 @@ import com.nyx.nyxchat.domain.repository.GroupRepository
 import com.nyx.nyxchat.domain.repository.MessageRepository
 import com.nyx.nyxchat.domain.share.PendingShareStore
 import com.nyx.nyxchat.domain.share.model.SharedContent
+import com.nyx.nyxchat.domain.whistle.ChatSpacing
 import com.nyx.nyxchat.utils.logging.Logger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -57,7 +58,8 @@ data class ShareToChatsResult(
  * The messages of all the chats are stored in one step before the first is sent ([SendAttachmentsUseCase.toSeveral],
  * [MessageRepository.storeForSending]), so a closed or locked app loses none of them, and each item is read and
  * prepared once while every chat gets a file and a key of its own. The chats and their number are those a forward takes
- * ([ForwardRules]); no link preview is fetched.
+ * ([ForwardRules]); no link preview is fetched. At Maximum the chats take turns a gap apart, as a forward's do
+ * ([ChatSpacing.inTurn]); below it they are sent at once.
  *
  * Everything is checked before anything is sent, and a refusal is an [AppError.ValidationError] whose `field` says what was
  * refused; so is a failure to read, or to store the messages, and after any of them the share still waits in
@@ -75,6 +77,7 @@ class ShareToChatsUseCase @Inject constructor(
     private val sendAttachments: SendAttachmentsUseCase,
     private val pendingShare: PendingShareStore,
     @ApplicationScope private val scope: CoroutineScope,
+    private val spacing: ChatSpacing,
 ) : UseCase<ShareToChatsParams, ShareToChatsResult?> {
 
     companion object {
@@ -143,13 +146,17 @@ class ShareToChatsUseCase @Inject constructor(
         return items
     }
 
-    /** Stores [text] as a message of every chat of [targets], then sends each on its own, so a chat that waits holds up no other. */
+    /**
+     * Stores [text] as a message of every chat of [targets], then sends them: below Maximum each on its own, so a chat that
+     * waits holds up no other, and at Maximum in turns.
+     */
     private suspend fun sendText(targets: List<Pair<String, String>>, text: String) {
         val stored = messageRepository.storeForSending(targets.map { (conversationId, ourDid) -> Message.createTextMessage(conversationId, ourDid, text) })
         scope.launch {
-            for (message in stored) {
-                // The wait between one chat and the next at Maximum goes here
-                launch { send(message.id) }
+            if (spacing.isMaximum) {
+                spacing.inTurn(stored, { it.senderId }) { send(it.id) }
+            } else {
+                stored.forEach { launch { send(it.id) } }
             }
         }
     }

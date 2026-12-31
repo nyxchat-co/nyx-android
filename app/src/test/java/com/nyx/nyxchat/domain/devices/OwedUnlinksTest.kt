@@ -2,6 +2,7 @@ package com.nyx.nyxchat.domain.devices
 
 import com.nyx.nyxchat.domain.control.WireResult
 import com.nyx.nyxchat.domain.sync.SyncWire
+import com.nyx.nyxchat.domain.whistle.MailboxHold
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -90,15 +91,35 @@ class OwedUnlinksTest {
         val owed = OwedUnlinks(book, transport)
 
         whenever(transport.send(any(), any(), any(), any())).thenReturn(WireResult.NO_SESSION, WireResult.UNCONFIRMED, WireResult.ACKED)
-        owed.run()
-        owed.run()
+        owed.run(null)
+        owed.run(null)
         assertEquals(1, book.debts.size)
         verify(transport, never()).retire(any(), any())
 
-        owed.run()
+        owed.run(null)
 
         assertTrue(book.debts.isEmpty())
         verify(transport).retire(device.linkOurDid, device.linkPeerDid)
         verify(transport, org.mockito.kotlin.times(3)).send(eq(SyncWire.TYPE), any(), eq(device.linkOurDid), eq(device.linkPeerDid))
+    }
+
+    @Test
+    fun `a pair that is a mailbox is told on its own link only, and never by the main connection or another pair's link`() = runTest {
+        val first = OwnDevice("d1", "Desk", "desktop", main = false, linkOurDid = "did:mb:one", linkPeerDid = "did:peer:desk")
+        val second = OwnDevice("d2", "Laptop", "desktop", main = false, linkOurDid = "did:mb:two", linkPeerDid = "did:peer:lap")
+        val normal = OwnDevice("d3", "Old", "desktop", main = false, linkOurDid = "did:peer:ours-old", linkPeerDid = "did:peer:old")
+        for (owedDevice in listOf(first, second, normal)) book.oweUnlink(owedDevice)
+        val owed = OwedUnlinks(book, transport, MailboxHold { it.startsWith("did:mb:") })
+
+        owed.run("did:mb:one")
+
+        verify(transport).send(eq(SyncWire.TYPE), any(), eq("did:mb:one"), eq("did:peer:desk"))
+        verify(transport, org.mockito.kotlin.times(1)).send(any(), any(), any(), any())
+
+        owed.run(null)
+
+        verify(transport).send(eq(SyncWire.TYPE), any(), eq("did:peer:ours-old"), eq("did:peer:old"))
+        verify(transport, org.mockito.kotlin.times(2)).send(any(), any(), any(), any())
+        assertEquals(listOf(second), book.debts.values.toList())
     }
 }

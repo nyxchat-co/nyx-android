@@ -1,5 +1,6 @@
 package com.nyx.nyxchat.domain.gcall
 
+import com.nyx.nyxchat.data.gcall.GroupCallKeys
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -240,7 +241,21 @@ class GroupCallManagerTest {
 
     @Test
     fun `should print no DID for the events that name a member`() {
-        listOf(GroupCallEvent.Proven("pid-bob", bob, "did:peer:2.bob-desktop"), GroupCallEvent.Asked("pid-bob", bob)).forEach {
+        listOf(
+            GroupCallEvent.Proven("pid-bob", bob, "did:peer:2.bob-desktop"),
+            GroupCallEvent.Asked("pid-bob", bob),
+            GroupCallEvent.Start(start, ourDid, roster),
+            GroupCallEvent.Join(liveCall(callId), ourDid, roster, GroupCallOrigin.STRIP),
+            GroupCallEvent.Roster(roster),
+            GroupCallEffect.OpenRoom(1, ourDid, callId),
+            GroupCallKeys.Result.Proven("pid-bob", bob, "did:peer:2.bob-desktop"),
+            GroupCallKeys.Result.Needed("pid-bob", bob),
+            GroupCallKeyPlan.Event.PeerPresent("pid-bob", bob, 0),
+            GroupCallKeyPlan.Event.PeerJoined("pid-bob", bob, 0),
+            GroupCallKeyPlan.Event.Mapped("pid-bob", bob, 0),
+            GroupCallKeyPlan.Event.KeyReceived("pid-bob", bob, 0),
+            GroupCallKeyPlan.Event.NeedReceived("pid-bob", bob, 0),
+        ).forEach {
             assertFalse("$it", "did:" in it.toString())
         }
     }

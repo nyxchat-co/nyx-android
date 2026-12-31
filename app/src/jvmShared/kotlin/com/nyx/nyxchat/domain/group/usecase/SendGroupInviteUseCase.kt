@@ -27,6 +27,14 @@ class SendGroupInviteUseCase @Inject constructor(
     private val requireConnection: RequireConnectionUseCase,
     private val roots: RootAccess,
 ) {
+    /**
+     * Stores the round [invites], contact DID and name, before the first is sent ([GroupRepository.queueGroupInvites]).
+     * A linked device stores nothing: the main device sends its invites.
+     */
+    suspend fun queue(groupId: String, invites: List<Pair<String, String>>) {
+        if (roots.isMain()) groupRepository.queueGroupInvites(groupId, invites)
+    }
+
     suspend operator fun invoke(
         groupId: String,
         contactPairwiseDid: String,

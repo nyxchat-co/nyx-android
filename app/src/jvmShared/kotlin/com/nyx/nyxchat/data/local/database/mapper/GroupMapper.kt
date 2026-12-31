@@ -27,7 +27,8 @@ object GroupMapper {
         nonce = entity.nonce,
         contactName = entity.contactName,
         createdAt = entity.createdAt,
-        status = GroupInviteStatus.valueOf(entity.status),
+        // A status a later version added reads as one that no longer counts
+        status = GroupInviteStatus.entries.firstOrNull { it.name == entity.status } ?: GroupInviteStatus.EXPIRED,
     )
 
     fun toEntity(invite: GroupInvite): GroupInviteEntity = GroupInviteEntity(

@@ -2,6 +2,9 @@ package com.nyx.nyxchat.data.wake
 
 import com.nyx.nyxchat.constants.AppConstants
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.currentTime
@@ -21,6 +24,18 @@ class MailboxSchedulerTest {
         val hangUps = mutableListOf<String>()
         var clock: () -> Long = { 0L }
         var fails = emptySet<String>()
+        val torUp = MutableStateFlow(true)
+        val givenUp = mutableListOf<String>()
+
+        override fun ready() = torUp.value
+
+        override suspend fun awaitReady() {
+            torUp.first { it }
+        }
+
+        override fun giveUp(did: String) {
+            givenUp += did
+        }
 
         override suspend fun mailboxes() = boxes
 
@@ -196,6 +211,38 @@ class MailboxSchedulerTest {
         assertTrue("mean ${gaps.average()}", gaps.average() in 6_000.0..11_000.0)
     }
 
+    // Tor
+
+    @Test
+    fun `no turn is taken while Tor is down, and a catch-up waits for it`() = runTest {
+        val dialer = FakeDialer(boxes = listOf(MailboxActivity("a", -10 * 86_400_000L, -10 * 86_400_000L)))
+        dialer.torUp.value = false
+        val scheduler = scheduler(dialer)
+
+        assertNull(scheduler.sweepOnce())
+        val caughtUp = launch { scheduler.catchUp(setOf("a")) }
+        advanceTimeBy(AppConstants.Mailbox.CATCH_UP_GAP_MAX_MS * 2)
+        assertTrue(dialer.dials.isEmpty())
+
+        dialer.torUp.value = true
+        advanceTimeBy(AppConstants.Mailbox.CATCH_UP_FIRST_MAX_MS + 1)
+        runCurrent()
+        assertEquals(listOf("a"), dialer.dials.map { it.first })
+        caughtUp.cancel()
+    }
+
+    @Test
+    fun `a dial that did not come up is given up`() = runTest {
+        val dialer = FakeDialer()
+        dialer.fails = setOf("a")
+        val scheduler = scheduler(dialer)
+
+        scheduler.send("a")
+        scheduler.send("b")
+
+        assertEquals(listOf("a"), dialer.givenUp)
+    }
+
     // the sweep
 
     private val day = 86_400_000L
@@ -233,6 +280,15 @@ class MailboxSchedulerTest {
     }
 
     @Test
+    fun `a mailbox that owes something the person did is swept first, however recent, and then waits its turn`() {
+        val boxes = listOf(box("old", 9 * day, day), box("owing", 1L, day).copy(owes = true))
+
+        assertEquals("owing", MailboxScheduler.nextSweep(boxes, emptySet(), now, Random(1)))
+        assertEquals("old", MailboxScheduler.nextSweep(boxes, emptySet(), now, Random(1), tried = setOf("owing")))
+        assertNull(MailboxScheduler.nextSweep(boxes.drop(1), setOf("owing"), now, Random(1)))
+    }
+
+    @Test
     fun `the sweep dials one mailbox at a time with a gap of 30 to 90 seconds`() = runTest {
         val dialer = FakeDialer(boxes = (1..3).map { MailboxActivity("m$it", -10 * day, -10 * day) })
         val scheduler = scheduler(dialer)
@@ -247,5 +303,27 @@ class MailboxSchedulerTest {
             val gap = b.second - a.second
             assertTrue("gap $gap", gap in AppConstants.Mailbox.SWEEP_GAP_MIN_MS..AppConstants.Mailbox.SWEEP_GAP_MAX_MS)
         }
+    }
+
+    @Test
+    fun `a mailbox that owes and was tried a moment ago is left alone until its ordinary period`() {
+        val now = 30L * 24 * 60 * 60 * 1000
+        val box = MailboxActivity("a", now, now, owes = true)
+
+        assertNull(MailboxScheduler.nextSweep(listOf(box), emptySet(), now, Random(1), setOf("a")))
+    }
+
+    @Test
+    fun `mailboxes that owe do not keep the sweep from the others`() = runTest {
+        val dialer = FakeDialer()
+        val scheduler = scheduler(dialer)
+        advanceTimeBy(30L * 24 * 60 * 60 * 1000)
+        val now = currentTime
+        dialer.boxes = (1..3).map { MailboxActivity("owes$it", now, now, owes = true) } + MailboxActivity("idle", 0L, 0L)
+
+        scheduler.sweepOnce()
+        scheduler.sweepOnce()
+
+        assertTrue("idle" in dialer.dials.map { it.first })
     }
 }

@@ -4,6 +4,7 @@ import com.nyx.nyxchat.data.local.database.entity.ChatDeleteOutboxEntity
 import com.nyx.nyxchat.data.local.database.entity.ConversationEntity
 import com.nyx.nyxchat.data.local.database.mapper.ConversationMapper
 import com.nyx.nyxchat.data.navia.NaviaClosedException
+import com.nyx.nyxchat.data.navia.advertiseLaterWithin
 import com.nyx.nyxchat.domain.model.Conversation
 import com.nyx.nyxchat.domain.model.ConversationStatus
 import com.nyx.nyxchat.domain.model.ConversationType
@@ -94,6 +95,7 @@ internal suspend fun MessageRepositoryImpl.eraseConversation(conversationId: Str
         // The `messages` foreign key already cascades. Deleting explicitly as well keeps the
         // behaviour from depending on whether foreign-key enforcement is on for this connection.
         messageDao.deleteMessagesForConversation(conversationId)
+        messageDao.deleteSyncCopiesIn(conversationId)
 
         // The contact is a projection of this conversation and is filed under its id.
         // Leaving it behind puts a row in the Contacts tab that opens a chat that is gone.
@@ -171,7 +173,7 @@ internal suspend fun MessageRepositoryImpl.mergePendingDirect(conversationId: St
         ConversationMapper.toDomainModel(entity).participants.firstOrNull { it.isCurrentUser }?.userId.orEmpty()
     } ?: return false
     // The removed row counts as deleted: its DID gets the closing advertise (`docs/protocols/push.md`, "Advertise attributes and hints")
-    mediatorAuthAdvertiser.advertiseLater(removedDid)
+    mediatorAuthAdvertiser.advertiseLaterWithin(removedDid)
     return true
 }
 
@@ -280,7 +282,7 @@ private suspend fun MessageRepositoryImpl.advertiseChanged(did: String, endsWhis
         return
     }
     when {
-        !whistle -> mediatorAuthAdvertiser.advertiseLater(did)
+        !whistle -> mediatorAuthAdvertiser.advertiseLaterWithin(did)
         endsWhistleLink -> whistleWire.retire(did)
     }
 }

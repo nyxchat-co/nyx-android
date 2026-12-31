@@ -5,6 +5,7 @@ import androidx.room.Room
 import com.nyx.nyxchat.data.devices.DeviceDirectory
 import com.nyx.nyxchat.data.local.database.TestAppDatabase
 import com.nyx.nyxchat.data.local.database.entity.OwnDeviceEntity
+import com.nyx.nyxchat.data.local.database.entity.SyncRevEntity
 import com.nyx.nyxchat.domain.control.ChatDeleteCodec
 import com.nyx.nyxchat.domain.control.WireResult
 import com.nyx.nyxchat.domain.devices.ContactRow
@@ -242,6 +243,19 @@ class SyncOutboxTest {
         assertTrue(items[1].rev > items[0].rev)
         assertEquals(Long.MAX_VALUE, items[0].muteUntil)
         assertEquals("Ana", items[0].nickname)
+    }
+
+    @Test
+    fun `a rev stored past our clock is not built on`() = runTest {
+        pairWith(otherIsMain = false)
+        database.deviceDao().putRev(SyncRevEntity("${SyncOutbox.CONV_SCOPE}$CONV", Long.MAX_VALUE - 1))
+        store.convs[CONV] = SyncItem.Conv(CONV, 0, 0, pinned = true, archived = false, blocked = false, nickname = null)
+
+        outbox.conversationsChanged(listOf(CONV))
+        outbox.flush()
+
+        val rev = wire.sent.flatMap { it.items }.filterIsInstance<SyncItem.Conv>().single().rev
+        assertTrue("$rev", rev in 1..now)
     }
 
     @Test

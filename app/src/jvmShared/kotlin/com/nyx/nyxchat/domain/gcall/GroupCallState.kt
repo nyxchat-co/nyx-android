@@ -72,10 +72,15 @@ data class GroupCallState(
 /** What happens to a group call. */
 sealed interface GroupCallEvent {
     /** The person starts [start] in a group where [ourDid] is our DID; [roster] maps each member's DID to what the screen shows. It may take the place of the call [replaces]. */
-    data class Start(val start: GroupCallStart, val ourDid: String, val roster: Map<String, RosterEntry>, val replaces: String? = null) : GroupCallEvent
+    data class Start(val start: GroupCallStart, val ourDid: String, val roster: Map<String, RosterEntry>, val replaces: String? = null) : GroupCallEvent {
+        // The DIDs name a person
+        override fun toString(): String = "Start"
+    }
 
     /** The person joins [call], as [GroupCallJoin] says. It may take the place of the call [replaces]. */
-    data class Join(val call: GroupCall, val ourDid: String, val roster: Map<String, RosterEntry>, val origin: GroupCallOrigin, val video: Boolean = false, val replaces: String? = null) : GroupCallEvent
+    data class Join(val call: GroupCall, val ourDid: String, val roster: Map<String, RosterEntry>, val origin: GroupCallOrigin, val video: Boolean = false, val replaces: String? = null) : GroupCallEvent {
+        override fun toString(): String = "Join"
+    }
 
     /** Nothing took the place of the call [callId]. */
     data class NotReplaced(val callId: String) : GroupCallEvent
@@ -130,7 +135,9 @@ sealed interface GroupCallEvent {
         override fun toString(): String = "Asked"
     }
 
-    data class Roster(val roster: Map<String, RosterEntry>) : GroupCallEvent
+    data class Roster(val roster: Map<String, RosterEntry>) : GroupCallEvent {
+        override fun toString(): String = "Roster"
+    }
 
     /** A lower call id of the same group was seen while this call is ours. */
     data class LowerCallSeen(val call: GroupCall, val seenAtMs: Long) : GroupCallEvent
@@ -166,7 +173,9 @@ data class RosterEntry(val name: String, val avatar: AvatarRef?, val chatId: Str
 /** What the runtime carries out for the manager; the answers come back as events. */
 sealed interface GroupCallEffect {
     /** Opens the room with the mediator. */
-    data class OpenRoom(val token: Int, val ourDid: String, val callId: String) : GroupCallEffect
+    data class OpenRoom(val token: Int, val ourDid: String, val callId: String) : GroupCallEffect {
+        override fun toString(): String = "OpenRoom"
+    }
 
     /** Tells the group the call began: queues the `gcall-start`. */
     data class AnnounceStart(val start: GroupCallStart) : GroupCallEffect

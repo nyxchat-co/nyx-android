@@ -37,6 +37,7 @@ import com.nyx.nyxchat.domain.gcall.GroupCallStatus
 import com.nyx.nyxchat.domain.model.GroupMember
 import com.nyx.nyxchat.domain.repository.ControlFlushSummary
 import com.nyx.nyxchat.domain.repository.ControlOutboxRepository
+import com.nyx.nyxchat.domain.repository.FlushCause
 import com.nyx.nyxchat.domain.repository.GroupRepository
 import com.nyx.nyxchat.domain.websocket.model.MediatorFeature
 import kotlinx.coroutines.CompletableDeferred
@@ -116,7 +117,7 @@ class GroupCallRuntimeTest {
             asked += "end"
         }
 
-        override suspend fun flush(): ControlFlushSummary {
+        override suspend fun flush(cause: FlushCause?): ControlFlushSummary {
             asked += "flush"
             flushing?.await()
             return ControlFlushSummary(sent = 0, dropped = 0, owed = 0)
@@ -1308,6 +1309,35 @@ class GroupCallRuntimeTest {
 
                 assertEquals(case.name, case.line, call.runtime.state.value.needsUpdate?.name)
                 assertEquals(case.name, case.line != null, call.runtime.state.value.phase == GroupCallPhase.ACTIVE)
+                call.runtime.hangUp()
+                runCurrent()
+            }
+        }
+    }
+
+    @Test
+    fun `a member who was asked and then left the group or has a new key is no longer named as having to update`() {
+        class Case(val name: String, val change: (MutableStateFlow<List<GroupMember>>, Seats) -> Unit)
+        listOf(
+            Case("left the group") { members, _ -> members.value = members.value.filterNot { it.groupDid == MEMBER_DID } },
+            Case("a new identity key, so asked anew") { _, seats -> seats.keys.value = mapOf(MEMBER_DID to "after") },
+        ).forEach { case ->
+            runTest {
+                val members = MutableStateFlow(listOf(GroupMember("Member", MEMBER_DID), GroupMember("Us", OUR_GROUP_DID)))
+                whenever(groups.getGroupMembers(any())).thenReturn(members)
+                val seats = Seats(own = OUR_DEVICE).apply {
+                    devices.value = mapOf(OUR_DEVICE to OUR_GROUP_DID)
+                    keys.value = mapOf(MEMBER_DID to "before")
+                }
+                val call = Joined(this, seats, main = false).join()
+                call.appears(MEMBER_DID)
+                call.pass(GroupCallRules.OUTDATED_AFTER_MS + 1_000)
+                assertEquals(case.name, "Member", call.runtime.state.value.needsUpdate?.name)
+
+                case.change(members, seats)
+                call.pass(GroupCallKeyPlan.LEAVE_BATCH_MS + 1_000)
+
+                assertNull(case.name, call.runtime.state.value.needsUpdate)
                 call.runtime.hangUp()
                 runCurrent()
             }

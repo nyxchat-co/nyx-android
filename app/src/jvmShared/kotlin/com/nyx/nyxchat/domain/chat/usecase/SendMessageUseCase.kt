@@ -69,6 +69,23 @@ class SendMessageUseCase @Inject constructor(
      *   over its limit, before anything is stored or sent
      */
     override suspend operator fun invoke(params: SendMessageParams): Message {
+        val message = messageOf(params)
+        return scope.async { messageRepository.sendMessage(message) }.await()
+    }
+
+    /** The first half of a send in an act on several chats: the message is stored as on its way, for [send]. */
+    suspend fun store(params: SendMessageParams): Message {
+        val message = messageOf(params)
+        return scope.async { messageRepository.storeForSending(listOf(message)).single() }.await()
+    }
+
+    /** Sends a message [store] stored. */
+    suspend fun send(messageId: String) {
+        scope.async { messageRepository.sendStored(messageId) }.await()
+    }
+
+    /** The message [params] ask for, once it passed the limits. */
+    private suspend fun messageOf(params: SendMessageParams): Message {
         if (MessageText.isOverChatBudget(params.content)) {
             throw AppError.ValidationError("Message is too long")
         }
@@ -81,12 +98,10 @@ class SendMessageUseCase @Inject constructor(
             throw AppError.ValidationError("Whistle message is too long")
         }
 
-        val message = Message.createTextMessage(
+        return Message.createTextMessage(
             conversationId = params.conversationId,
             senderId = params.senderId,
             content = params.content,
         ).copy(replyTo = params.replyTo, linkPreview = params.linkPreview.takeUnless { isWhistle }, mentions = params.mentions.takeIf { kind == ConversationType.GROUP }.orEmpty())
-
-        return scope.async { messageRepository.sendMessage(message) }.await()
     }
 }

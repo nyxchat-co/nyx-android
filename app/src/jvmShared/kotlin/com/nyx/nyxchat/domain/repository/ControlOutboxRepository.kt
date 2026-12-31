@@ -193,12 +193,35 @@ interface ControlOutboxRepository : PeerFrameFollower {
     /**
      * Sends what is owed. One pass at a time: a call while another runs returns at once. A row that
      * fails does not end the pass; a connection that is gone, a rate limit or a locked app does.
+     *
+     * A row of a chat whose DID of ours is held ([com.nyx.nyxchat.domain.whistle.MailboxHold]) is left out, unless [cause] names
+     * that chat or a frame of the chat has just gone ([com.nyx.nyxchat.domain.control.PeerFrameFollower]).
      */
-    suspend fun flush(): ControlFlushSummary
+    suspend fun flush(cause: FlushCause? = null): ControlFlushSummary
 
-    /** Sends what is owed from the mailbox [ourDid], whose link has just come up, and nothing of a chat that speaks from another DID. */
-    suspend fun flushFrom(ourDid: String): ControlFlushSummary
+    /**
+     * Sends what was owed from the mailbox [ourDid] by [queuedBy], when its link came up, and nothing of a chat that speaks
+     * from another DID. The link is not dialled.
+     */
+    suspend fun flushFrom(ourDid: String, queuedBy: Long): ControlFlushSummary
+
+    /**
+     * A ratchet session with [peerDid] arrived on [ourDid]. From a held mailbox, what waited for it goes on that mailbox's
+     * link while the link is up; nothing is dialled and no other chat is written.
+     */
+    suspend fun flushSession(ourDid: String, peerDid: String): ControlFlushSummary
 
     /** The `devices` row owed to [recipient] in [conversationId] is sent at once, not behind the next frame to it. */
     suspend fun releaseDevices(conversationId: String, recipient: String)
+}
+
+/** Something the person did in one chat, whose frames may leave at once and dial that chat's link; no other held chat's do. */
+sealed interface FlushCause {
+    class Chat(val conversationId: String) : FlushCause
+
+    /** In the chat of the message [messageId], a local id. */
+    class Message(val messageId: String) : FlushCause
+
+    /** A chat that is gone was deleted for everyone: its `chat-delete` is owed from [ourDid]. */
+    class ChatDeleted(val ourDid: String) : FlushCause
 }

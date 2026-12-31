@@ -3,6 +3,7 @@ package com.nyx.nyxchat.domain.user.usecase
 import com.nyx.nyxchat.di.ApplicationScope
 import com.nyx.nyxchat.domain.control.usecase.FlushControlOutboxUseCase
 import com.nyx.nyxchat.domain.repository.ControlOutboxRepository
+import com.nyx.nyxchat.domain.repository.FlushCause
 import com.nyx.nyxchat.domain.user.ProfilePictureRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -19,7 +20,7 @@ class SetGroupPictureUseCase @Inject constructor(
     suspend operator fun invoke(groupId: String, uri: String?): Boolean {
         val jpeg = if (uri == null) null else pictures.makeFrom(uri) ?: return false
         if (!controlOutbox.setGroupAvatar(groupId, jpeg)) return false
-        scope.launch { flush() }
+        scope.launch { flush(FlushCause.Chat(groupId)) }
         return true
     }
 }

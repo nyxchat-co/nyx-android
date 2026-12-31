@@ -8,14 +8,19 @@ import com.nyx.nyxchat.domain.model.ConversationStatus
 import com.nyx.nyxchat.domain.model.ConversationType
 import com.nyx.nyxchat.domain.model.GroupFanOutResult
 import com.nyx.nyxchat.domain.repository.ConversationLeftovers
+import com.nyx.nyxchat.domain.repository.FlushCause
 import com.nyx.nyxchat.domain.repository.GroupRepository
 import com.nyx.nyxchat.domain.repository.MessageDeletionRepository
 import com.nyx.nyxchat.domain.repository.MessageRepository
+import com.nyx.nyxchat.domain.sync.SentSync
 import com.nyx.nyxchat.domain.whistle.repository.WhistleRepository
 import com.nyx.nyxchat.util.MainDispatcherRule
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -24,6 +29,8 @@ import org.junit.Rule
 import org.junit.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.argThat
+import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
@@ -101,9 +108,10 @@ class DeleteConversationUseCaseTest {
         // When
         val result = useCase("group-1")
 
-        // Then - The leave, with its outbox, goes first, and only then the local delete
+        // Then - What is queued goes, then the leave with its outbox, and only then the local delete
         assertTrue(result is DeleteConversationUseCase.Result.Success)
-        inOrder(groupRepository, messageRepository) {
+        inOrder(flush, groupRepository, messageRepository) {
+            verify(flush).invoke(argThat { this is FlushCause.Chat && conversationId == "group-1" })
             verify(groupRepository).leaveGroup("group-1")
             verify(messageRepository).deleteConversation("group-1")
         }
@@ -187,6 +195,22 @@ class DeleteConversationUseCaseTest {
     }
 
     // For everyone
+
+    @Test
+    fun `should tell our other devices of a delete for everyone before the chat's rows go`() = runTest {
+        val sync: SentSync = mock()
+        val telling = DeleteConversationUseCase(messageRepository, groupRepository, whistleRepository, messageDeletion, flush, TestScope(UnconfinedTestDispatcher()), sync = dagger.Lazy { sync })
+        whenever(messageRepository.getConversationById("direct-1")).thenReturn(conversation("direct-1", ConversationType.DIRECT, ConversationStatus.ACTIVE))
+        whenever(messageDeletion.leftoversOf("direct-1")).thenReturn(leftovers)
+
+        telling("direct-1", forEveryone = true)
+
+        inOrder(sync, messageRepository) {
+            verify(sync).chatDeleting("direct-1")
+            verify(messageRepository).deleteConversation("direct-1", true)
+            verify(sync).chatDeleted("direct-1")
+        }
+    }
 
     @Test
     fun `should queue the peer's delete with an active direct chat's delete and flush the outbox`() = runTest {
@@ -279,4 +303,20 @@ class DeleteConversationUseCaseTest {
         status = status,
         avatarUrl = null,
     )
+
+    @Test
+    fun `should still delete the blobs and tell the peer when the screen is left while our devices are told`() = runTest {
+        val sync: SentSync = mock { onBlocking { chatDeleted("direct-1") } doSuspendableAnswer { awaitCancellation() } }
+        val telling = DeleteConversationUseCase(messageRepository, groupRepository, whistleRepository, messageDeletion, flush, TestScope(UnconfinedTestDispatcher(testScheduler)), sync = dagger.Lazy { sync })
+        whenever(messageRepository.getConversationById("direct-1")).thenReturn(conversation("direct-1", ConversationType.DIRECT, ConversationStatus.ACTIVE))
+        whenever(messageDeletion.leftoversOf("direct-1")).thenReturn(leftovers)
+
+        val screen = launch { telling("direct-1", forEveryone = true) }
+        runCurrent()
+        screen.cancel()
+        runCurrent()
+
+        verify(messageDeletion).clearLeftovers("direct-1", leftovers)
+        verify(flush).invoke()
+    }
 }
