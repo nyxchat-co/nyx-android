@@ -15,6 +15,10 @@ import kotlinx.coroutines.flow.Flow
 /** Matches the conversations that are not muted now: no mute, or one that has run out. */
 internal const val SQL_NOT_MUTED = "(conversations.muted_until IS NULL OR conversations.muted_until <= $SQL_NOW_MS)"
 
+/** How many messages of `:conversationId` somebody other than `:currentUserId` sent and nobody read. */
+private const val UNREAD_OF_OTHERS =
+    "(SELECT COUNT(*) FROM messages WHERE conversation_id = :conversationId AND status <> 'READ' AND sender_id <> :currentUserId)"
+
 /**
  * Data Access Object for Conversation operations in the encrypted local database.
  *
@@ -77,14 +81,12 @@ interface ConversationDao {
      * Sets [conversationId]'s unread count to the messages it holds that are not read and not ours
      * ([currentUserId]), counted and written in one statement so an increment from an arriving
      * message cannot fall between the two. Read status is local-only, and never sent back to the sender.
-     * The mention mark goes with the last unread message.
+     * The mention mark goes with the last unread message. A row that is right already is not written, so an open chat may
+     * ask on every emission without causing the next one.
      */
     @Query(
-        "UPDATE conversations SET unread_count = " +
-            "(SELECT COUNT(*) FROM messages WHERE conversation_id = :conversationId AND status <> 'READ' AND sender_id <> :currentUserId), " +
-            "unread_mention = unread_mention AND EXISTS " +
-            "(SELECT 1 FROM messages WHERE conversation_id = :conversationId AND status <> 'READ' AND sender_id <> :currentUserId) " +
-            "WHERE id = :conversationId",
+        "UPDATE conversations SET unread_count = $UNREAD_OF_OTHERS, unread_mention = unread_mention AND $UNREAD_OF_OTHERS > 0 " +
+            "WHERE id = :conversationId AND (unread_count <> $UNREAD_OF_OTHERS OR unread_mention > $UNREAD_OF_OTHERS)",
     )
     suspend fun recountUnread(conversationId: String, currentUserId: String)
 
