@@ -85,6 +85,9 @@ class RootRequests @Inject constructor(
     /** The asks of [askOnce] that have no answer yet, by what they ask for. */
     private val unanswered = ConcurrentHashMap<String, Sent>()
 
+    /** The ask of [askForHistory] while it is being sent: its answer can be here before the send has returned. */
+    @Volatile private var leaving: String? = null
+
     /** The answers for [historyAnswer]: one that nobody waits for is kept for the next that does. */
     private val historyAnswers = Channel<Answer>(HISTORY_ANSWERS_KEPT, BufferOverflow.DROP_OLDEST)
 
@@ -133,12 +136,17 @@ class RootRequests @Inject constructor(
         }
         val ask = HistoryAsk(UUID.randomUUID().toString(), nowMs)
         val item = LinkItems.ask(Ask(ask.id, LinkItems.OP_HISTORY, JSONObject()))
-        when {
-            byPerson -> outbox.queueForPerson(main.id, listOf(item))
-            atMaximum() -> outbox.queueQuiet(item)
-            else -> outbox.queueFor(main.id, listOf(item))
+        leaving = ask.id
+        try {
+            when {
+                byPerson -> outbox.queueForPerson(main.id, listOf(item))
+                atMaximum() -> outbox.queueQuiet(item)
+                else -> outbox.queueFor(main.id, listOf(item))
+            }
+            arrival.ask = ask
+        } finally {
+            leaving = null
         }
-        arrival.ask = ask
         return true
     }
 
@@ -203,7 +211,7 @@ class RootRequests @Inject constructor(
         val asked = waiting[answer.id]
         if (asked != null) {
             asked.complete(answer)
-        } else if (answer.id == arrival.ask?.id || (answer.ok && answer.result.has(FIELD_QR))) {
+        } else if (answer.id == leaving || answer.id == arrival.ask?.id || (answer.ok && answer.result.has(FIELD_QR))) {
             historyAnswers.trySend(answer)
         }
     }
