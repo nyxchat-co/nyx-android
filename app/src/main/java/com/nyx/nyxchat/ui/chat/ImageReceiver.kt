@@ -6,11 +6,13 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.content.MediaType
 import androidx.compose.foundation.content.ReceiveContentListener
 import androidx.compose.foundation.content.consume
+import androidx.compose.foundation.content.contentReceiver
 import androidx.compose.foundation.content.hasMediaType
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Modifier
 import com.nyx.nyxchat.domain.attachment.FeaturesLimits
 import com.nyx.nyxchat.utils.rememberPlatformContext
 import java.io.ByteArrayOutputStream
@@ -19,20 +21,21 @@ import java.io.IOException
 /** Takes an image pasted into the composer or inserted by its keyboard and hands it on as a read to run while the sender's grant lives. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-internal fun rememberImageReceiver(onImagesReceived: ((() -> List<ReceivedImage?>) -> Unit)?): ReceiveContentListener {
+internal fun Modifier.receivesImages(onImagesReceived: (() -> List<ReceivedImage?>) -> Unit): Modifier {
     val latest by rememberUpdatedState(onImagesReceived)
     val resolver = rememberPlatformContext().contentResolver
-    return remember {
+    val receiver = remember {
         ReceiveContentListener { content ->
             if (!content.hasMediaType(MediaType.Image)) return@ReceiveContentListener content
             val uris = mutableListOf<Uri>()
             val rest = content.consume { item ->
                 item.uri?.let(uris::add) != null
             }
-            if (uris.isNotEmpty()) latest?.invoke { uris.map(resolver::readReceivedImage) }
+            if (uris.isNotEmpty()) latest { uris.map(resolver::readReceivedImage) }
             rest
         }
     }
+    return contentReceiver(receiver)
 }
 
 /**
