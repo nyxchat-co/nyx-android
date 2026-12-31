@@ -75,21 +75,33 @@ class DidRebindScheduler @Inject constructor(
         }
     }
 
-    /** A linked device at Maximum makes the mailbox of each chat one at a time, on the same exponential gaps as the chat moves. */
+    /**
+     * Makes the DIDs a linked device still has to make. At Maximum that is the mailbox of one chat at a time, on the same exponential gaps
+     * as the chat moves. Below it the join left them only when it could not make them all, or the mediator refused more that day: they are
+     * made at once, and a pass that got nowhere waits longer each time.
+     */
     private suspend fun mintDeviceDids() {
+        var wait = SETTLE_EVERY_MS
         while (currentCoroutineContext().isActive) {
-            val waiting = if (mode.isLevelChosen && mode.isOn()) guardedCount { minter.pending() } else 0
-            if (waiting == 0) {
-                delay(SETTLE_EVERY_MS)
-                continue
+            val waiting = if (mode.isLevelChosen) guardedCount { minter.pending() } else 0
+            when {
+                waiting == 0 -> delay(SETTLE_EVERY_MS)
+                mode.isOn() -> mintOnSchedule(waiting)
+                else -> {
+                    wait = if (guardedCount { minter.mintAll() } > 0) SETTLE_EVERY_MS else (wait * 2).coerceAtMost(MAX_MINT_WAIT_MS)
+                    delay(wait)
+                }
             }
-            val now = System.currentTimeMillis()
-            val due = preferences.getString(KEY_NEXT_MINT)?.toLongOrNull()
-                ?: (now + gapMs(waiting, random.nextDouble())).also { preferences.putString(KEY_NEXT_MINT, it.toString()) }
-            if (due > now) delay(due - now)
-            guarded { minter.mintAll(1) }
-            preferences.putString(KEY_NEXT_MINT, "")
         }
+    }
+
+    private suspend fun mintOnSchedule(waiting: Int) {
+        val now = System.currentTimeMillis()
+        val due = preferences.getString(KEY_NEXT_MINT)?.toLongOrNull()
+            ?: (now + gapMs(waiting, random.nextDouble())).also { preferences.putString(KEY_NEXT_MINT, it.toString()) }
+        if (due > now) delay(due - now)
+        guarded { minter.mintAll(1) }
+        preferences.putString(KEY_NEXT_MINT, "")
     }
 
     private suspend fun guardedCount(count: suspend () -> Int): Int = try {
@@ -121,6 +133,7 @@ class DidRebindScheduler @Inject constructor(
         const val KEY_NEXT_MOVE_BACK = "rebind_next_move_back_at"
         const val KEY_NEXT_MINT = "device_next_mint_at"
         const val SETTLE_EVERY_MS = 15_000L
+        const val MAX_MINT_WAIT_MS = 60L * 60 * 1000
         const val SPREAD_MS = 7L * 24 * 60 * 60 * 1000
         const val MIN_MEAN_MS = 30L * 60 * 1000
         const val MAX_MEAN_MS = 6L * 60 * 60 * 1000

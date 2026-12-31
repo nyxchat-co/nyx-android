@@ -1,6 +1,7 @@
 package com.nyx.nyxchat.data.repository
 
 import com.nyx.nyxchat.data.local.preferences.AutoDownloadPreferences
+import com.nyx.nyxchat.domain.devices.DeviceMinter
 import com.nyx.nyxchat.domain.tor.MaxAnonymityMode
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.emptyFlow
@@ -12,6 +13,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
+import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 
@@ -78,6 +80,35 @@ class DidRebindSchedulerTest {
         assertTrue(store.getValue(DidRebindScheduler.KEY_NEXT_MOVE).toLong() > 0L)
         assertEquals("", store[DidRebindScheduler.KEY_NEXT_MOVE_BACK])
         verify(sender, never()).moveNext()
+        scheduler.stop()
+    }
+
+    @Test
+    fun `a linked device below Maximum goes on making the DIDs its join left, and waits longer while none can be made`() = runTest {
+        val mode = object : MaxAnonymityMode {
+            override fun isOn() = false
+
+            override val isLevelChosen = true
+        }
+        val sender: DidRebindSender = mock()
+        whenever(sender.arrivals()).thenReturn(emptyFlow())
+        val minter: DeviceMinter = mock()
+        whenever(minter.pending()).thenReturn(3)
+        val scheduler = DidRebindScheduler(sender, mock(), minter, mode, backgroundScope)
+
+        scheduler.start()
+        runCurrent()
+        verify(minter).mintAll()
+        testScheduler.advanceTimeBy(DidRebindScheduler.SETTLE_EVERY_MS * 2 + 1)
+        verify(minter, times(2)).mintAll()
+        testScheduler.advanceTimeBy(DidRebindScheduler.SETTLE_EVERY_MS * 2)
+        verify(minter, times(2)).mintAll()
+        testScheduler.advanceTimeBy(DidRebindScheduler.SETTLE_EVERY_MS * 2)
+        verify(minter, times(3)).mintAll()
+
+        whenever(minter.pending()).thenReturn(0)
+        testScheduler.advanceTimeBy(24L * 60 * 60 * 1000)
+        verify(minter, times(3)).mintAll()
         scheduler.stop()
     }
 }
