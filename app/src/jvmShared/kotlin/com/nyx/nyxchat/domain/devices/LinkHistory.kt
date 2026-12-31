@@ -1,6 +1,7 @@
 package com.nyx.nyxchat.domain.devices
 
 import com.nyx.nyxchat.di.ApplicationScope
+import com.nyx.nyxchat.domain.backup.BackupFailure
 import com.nyx.nyxchat.domain.backup.BackupResult
 import com.nyx.nyxchat.domain.backup.LinkArchive
 import com.nyx.nyxchat.domain.repository.MessageControlRepository
@@ -24,8 +25,6 @@ import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlin.time.Duration.Companion.seconds
-import kotlin.time.TimeMark
 import kotlin.time.TimeSource
 
 /**
@@ -54,18 +53,22 @@ class HistoryServer @Inject constructor(
             sender.cancel()
             return null
         }
+        Logger.i(TAG, "History: listening for the linked device")
         scope.launch { serve(sender) }
         return qr
     }
 
     private suspend fun serve(sender: TransferSender) {
+        val begun = TimeSource.Monotonic.markNow()
         try {
             val link = sender.awaitChannel()
+            Logger.i(TAG, "History: the linked device connected after ${begun.elapsedNow().inWholeMilliseconds} ms")
             try {
                 link.stream.use { archive.createHistory(it, link.key) }
             } finally {
                 link.key.fill(0)
             }
+            Logger.i(TAG, "History: written after ${begun.elapsedNow().inWholeMilliseconds} ms")
             sender.awaitImported(TransferTiming.IMPORT_ACK_MILLIS)
         } catch (e: CancellationException) {
             throw e
@@ -95,6 +98,7 @@ class FetchHistoryUseCase @Inject constructor(
     private val archive: LinkArchive,
     private val messages: MessageControlRepository,
     private val arrival: HistoryArrival,
+    private val elapsed: LinkClock,
 ) {
     private val running = AtomicInteger()
 
@@ -103,18 +107,16 @@ class FetchHistoryUseCase @Inject constructor(
 
     internal var clock: () -> Long = System::currentTimeMillis
 
-    internal var time: TimeSource = TimeSource.Monotonic
-
     /** The code of a main device that could not be reached. It listens under it until the code runs out, so it is dialled again before another is asked for. */
     private var held: Code? = null
 
     /** An ask is made or hurried by one caller at a time, or the wish of the person would send a second one. */
     private val asking = Mutex()
 
-    private class Code(val qr: String, val since: TimeMark) {
-        /** By the time that passed here: the clocks of the two devices may differ, and a code that is read is taken for long after nobody listens under it. */
-        fun isLive(): Boolean = since.elapsedNow() < TransferTiming.QR_TTL_SECONDS.seconds
-    }
+    private class Code(val qr: String, val cameAtMs: Long)
+
+    /** By the time that passed here: the clocks of the two devices may differ, and a code that is read is taken for long after nobody listens under it. */
+    private fun Code.isLive(): Boolean = elapsed.elapsedMs() - cameAtMs < TransferTiming.QR_TTL_SECONDS * 1_000L
 
     enum class Outcome {
         Done,
@@ -122,34 +124,59 @@ class FetchHistoryUseCase @Inject constructor(
         /** This device has no main device to ask. */
         NoMainDevice,
 
-        /** The main device has not answered yet. The ask stands, and the next call waits for its answer. */
+        /** The main device has not answered yet, or not in time to be dialled. The ask stands, and the next call waits for its answer. */
         MainAway,
 
-        /** The main device could not listen, or this device could not reach it: not on the same network. */
+        /** The main device could not listen, or this device is on no local network. */
         NotOnNetwork,
+
+        /** The main device listens and could not be reached: not on the same network. The next call dials it again and asks for nothing. */
+        Unreachable,
+
+        /** As [Unreachable], and it was the system of this device that let no connection out. */
+        Blocked,
+
+        /** Nobody listens under the code any more: the main device closed the session it opened for this one. */
+        Refused,
 
         /** The transfer broke off, or what came could not be filed. */
         Failed,
+
+        /** This device has no room for the history. */
+        NoSpace,
     }
 
     /**
      * One try, which waits up to [answerWithinMs] for the main device to answer; [onReceiving] is called once the history is on its way. It is
-     * [byPerson] while a person waits for it. A device that is on no local network could not dial, and asks for nothing.
+     * [byPerson] while a person waits for it. A device that is on no local network could not dial, and asks for nothing. Nothing is
+     * dialled once [mayDial] is false, and a code that came too late for it is kept for the next call.
      */
-    suspend operator fun invoke(answerWithinMs: Long, byPerson: Boolean, onReceiving: () -> Unit = {}): Outcome {
+    suspend operator fun invoke(answerWithinMs: Long, byPerson: Boolean, mayDial: () -> Boolean = { true }, onReceiving: () -> Unit = {}): Outcome {
         if (!sessions.hasLocalNetwork()) return Outcome.NotOnNetwork
-        held?.takeIf { it.isLive() }?.let { return dial(it, onReceiving) }
-        if (!ask(byPerson)) return Outcome.NoMainDevice
-        val reply = requests.historyAnswer(answerWithinMs)
-        if (reply != RootRequests.Reply.TimedOut) arrival.ask = null
-        return when (reply) {
-            is RootRequests.Reply.Done -> {
-                val qr = reply.result.optString(RootRequests.FIELD_QR).takeIf { it.isNotBlank() } ?: return Outcome.Failed
-                dial(Code(qr, time.markNow()), onReceiving)
+        val outcome = attempt(answerWithinMs, byPerson, mayDial, onReceiving)
+        // Once: a main device that keeps answering with dead codes is left alone like one that cannot listen
+        return if (outcome == Outcome.Refused) attempt(answerWithinMs, byPerson, mayDial, onReceiving) else outcome
+    }
+
+    private suspend fun attempt(answerWithinMs: Long, byPerson: Boolean, mayDial: () -> Boolean, onReceiving: () -> Unit): Outcome {
+        held?.takeIf { it.isLive() }?.let { return dial(it, mayDial, onReceiving) }
+        while (true) {
+            val begun = elapsed.elapsedMs()
+            if (!ask(byPerson)) return Outcome.NoMainDevice
+            val reply = requests.historyAnswer(answerWithinMs)
+            log("the wait for the answer ended with ${reply.javaClass.simpleName}", begun)
+            if (reply != RootRequests.Reply.TimedOut) arrival.ask = null
+            when (reply) {
+                is RootRequests.Reply.Done -> {
+                    val qr = reply.result.optString(RootRequests.FIELD_QR).takeIf { it.isNotBlank() } ?: return Outcome.Failed
+                    // One that lay here past its life is no answer to this try
+                    val code = Code(qr, reply.atMs)
+                    if (code.isLive()) return dial(code, mayDial, onReceiving)
+                }
+                RootRequests.Reply.NoMainDevice -> return Outcome.NoMainDevice
+                RootRequests.Reply.TimedOut -> return Outcome.MainAway
+                is RootRequests.Reply.Failed -> return Outcome.NotOnNetwork
             }
-            RootRequests.Reply.NoMainDevice -> Outcome.NoMainDevice
-            RootRequests.Reply.TimedOut -> Outcome.MainAway
-            is RootRequests.Reply.Failed -> Outcome.NotOnNetwork
         }
     }
 
@@ -167,15 +194,20 @@ class FetchHistoryUseCase @Inject constructor(
 
     private fun isAsked(): Boolean = arrival.ask?.let { clock() - it.atMs in 0..ASK_STANDS_MS } == true
 
-    private suspend fun dial(code: Code, onReceiving: () -> Unit): Outcome {
+    private suspend fun dial(code: Code, mayDial: () -> Boolean, onReceiving: () -> Unit): Outcome {
+        if (!mayDial()) return Outcome.MainAway.also { held = code }
         held = null
         running.incrementAndGet()
+        val begun = elapsed.elapsedMs()
         return try {
             receive(sessions.newReceiver(skipSas = true), code.qr, onReceiving)
         } catch (e: TransferException) {
+            log("the transfer ended with ${e.failure}", begun)
             when (e.failure) {
                 TransferFailure.InvalidQr -> Outcome.NotOnNetwork
-                TransferFailure.Unreachable -> Outcome.NotOnNetwork.also { held = code }
+                TransferFailure.Unreachable -> Outcome.Unreachable.also { held = code }
+                TransferFailure.Blocked -> Outcome.Blocked.also { held = code }
+                TransferFailure.Refused -> Outcome.Refused
                 else -> Outcome.Failed
             }
         } finally {
@@ -192,9 +224,11 @@ class FetchHistoryUseCase @Inject constructor(
                 receiver.cancel()
             }
         }
+        val begun = elapsed.elapsedMs()
         try {
             receiver.connect(qr)
             val link = receiver.awaitChannel()
+            log("connected", begun)
             onReceiving()
             val filed = try {
                 // The main device can serve again while this one files what it gave
@@ -202,16 +236,21 @@ class FetchHistoryUseCase @Inject constructor(
             } finally {
                 link.key.fill(0)
             }
-            if (filed !is BackupResult.Success) return@coroutineScope Outcome.Failed
+            if (filed is BackupResult.Failed) return@coroutineScope if (filed.failure == BackupFailure.NoSpace) Outcome.NoSpace else Outcome.Failed
             messages.applyParked()
             arrival.markArrived()
+            log("received and filed", begun)
             Outcome.Done
         } finally {
             connection.cancel()
         }
     }
 
+    private fun log(step: String, begunMs: Long) = Logger.i(TAG, "History: $step after ${elapsed.elapsedMs() - begunMs} ms")
+
     private companion object {
+        const val TAG = "DEVICE_LINK"
+
         /**
          * How long an ask with no answer stands before another goes, across restarts too. Each one is a frame on the link pair, at
          * Maximum as well, and the main device finds all of them when it is opened, and for the first listens on the network for two minutes.

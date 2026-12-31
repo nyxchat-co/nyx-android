@@ -78,9 +78,12 @@ chat waits here too.
 A chat that ends before the other person answered has no mailbox to a linked device, so the `chat-delete` for it goes on the link
 pair, at that pair's turns too.
 
-A linked device asks its main device for the message history by itself until it has it. At Maximum that ask only waits in the queue
-for the pair's own turn, and none follows an unlock or a change of the network. It dials only while the person waits for the history
-on the setup screen, or taps the strip above the chats.
+A linked device at Standard asks its main device for the message history by itself until it has it. With all chats over Tor it neither
+asks nor opens a connection on the local network by itself, where the transfer would show that the two devices belong together: a try
+starts only when the setup screen that waits for the history comes to the front, or when the person asks for it over the chats. A
+device that 1.0 linked never asks: it gets the history by being unlinked and linked again. Each act is good for one try: it waits 20
+seconds for the answer, dials only within the two minutes a code lives, time asleep counted, and ends when this device moves to
+another network. A raise of the level ends a try that runs.
 
 ### The price
 

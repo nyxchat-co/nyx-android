@@ -75,7 +75,6 @@ class PushStateStoreTest {
             approvedDistributorCert = "ab12",
             quietUntilMs = 1_700_000_000_000,
             soleChat = "chat-1",
-            dismissHeld = true,
         )
 
         // When
@@ -83,21 +82,6 @@ class PushStateStoreTest {
 
         // Then - a store of a later process reads it all back
         assertEquals(written, store().read())
-    }
-
-    @Test
-    fun `should read a state written before the ring dismiss as one the mediator was not told of`() {
-        store().update { it.copy(token = "fcm-token", dismissHeld = true) }
-        val file = File(noBackupDir, "push/state")
-        val aad = "nyx-push-state/1".toByteArray(Charsets.US_ASCII)
-        val json = JSONObject(String(keystore.openState(file.readBytes(), aad), Charsets.UTF_8))
-        json.remove("dismiss_held")
-        file.writeBytes(keystore.sealState(json.toString().toByteArray(Charsets.UTF_8), aad))
-
-        val read = store().read()
-
-        assertEquals("fcm-token", read.token)
-        assertFalse(read.dismissHeld)
     }
 
     @Test
@@ -111,6 +95,26 @@ class PushStateStoreTest {
         val bytes = files.single().readBytes()
         assertFalse("the token is on disk in clear", String(bytes, Charsets.ISO_8859_1).contains("fcm-token-in-clear"))
         assertFalse("the state is on disk in clear", String(bytes, Charsets.ISO_8859_1).contains("pending"))
+    }
+
+    @Test
+    fun `a state that says the registration takes a ring dismiss asks for it once more, and keeps an unregister owed`() {
+        // Given - the file of a build that asked for one
+        store().update { PushState(token = "fcm-token", registeredDay = 20_366, registerRequests = 1, pendingUnregister = true) }
+        val file = File(noBackupDir, "push/state")
+        val aad = "nyx-push-state/1".toByteArray()
+        val json = JSONObject(String(keystore.openState(file.readBytes(), aad))).put("dismiss_held", true)
+        file.writeBytes(keystore.sealState(json.toString().toByteArray(), aad))
+
+        // When
+        val read = store().read()
+
+        // Then
+        assertEquals(true to 2, read.pendingRegister to read.registerRequests)
+        assertTrue(read.pendingUnregister)
+        // A state written since says nothing of it any more
+        store().update { it.copy(pendingRegister = false) }
+        assertFalse(store().read().pendingRegister)
     }
 
     @Test

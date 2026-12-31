@@ -1,7 +1,12 @@
 package com.nyx.nyxchat.domain.devices
 
 import com.nyx.nyxchat.domain.tor.MaxAnonymityMode
+import com.nyx.nyxchat.domain.tor.model.PrivacyLevel
+import com.nyx.nyxchat.domain.tor.repository.MediatorRouteRepository
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.emptyFlow
+import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 
 /** The maximum anonymity mode, chosen and [on] or not. */
@@ -10,6 +15,9 @@ fun maximumMode(on: () -> Boolean = { false }) = object : MaxAnonymityMode {
 
     override val isLevelChosen = true
 }
+
+/** The routes at [level]. */
+fun routesAt(level: StateFlow<PrivacyLevel> = MutableStateFlow(PrivacyLevel.STANDARD)): MediatorRouteRepository = mock { on { privacyLevel } doReturn level }
 
 /** A [RootAccess] for a use case test: [main] says which role this device has, [mints] whether its platform may hold a root key, and [requests] answers what a linked device asks. */
 fun rootAccess(main: Boolean = true, mints: Boolean = true, requests: RootRequests = mock()): RootAccess {

@@ -181,7 +181,7 @@ class GroupRingTakeoverTest {
         suspend fun decline() = oneToOne.handle(CallEvent.Decline)
 
         /** The Decline of the group call's own ring. */
-        fun declinesGroupRing(id: String = callId) = announcer.stopRing(id)
+        fun declinesGroupRing(id: String = callId) = announcer.declineRing(id)
 
         /** The person joined the call that rang here, and leaves it. */
         fun joinsAndLeaves() {

@@ -41,7 +41,8 @@ fun interface Interruptions {
  *
  * A start that sat [GroupCallRules.PEEK_MIN_AGE_MS] or more in the queue is looked at first: its room is peeked once, for
  * [CallConstants.QUEUED_OFFER_HOLD_MS] at most, and an empty room is the plain notification, not a ring. A live start rings at once. A ring that goes on is watched ([watchRing]) and stops when the room is found empty. The watch
- * stops with the ring: on Join, on Decline ([stopRing]), when the call ends and when the app locks.
+ * stops with the ring: on Join, when the call ends and when the app locks. On Decline ([declineRing]) the ring goes quiet and its watch
+ * goes on as that of a ring nobody answered, and says nothing when it ends.
  *
  * A ring that stops in any way but Join and Decline is one missed call ([GroupCallRinger.missed]). The entry of [watches] stands for it:
  * whoever takes it out is the one to say so. A start that did not ring has its plain notification and is never a missed call as well.
@@ -77,6 +78,9 @@ class GroupCallAnnouncerImpl internal constructor(
 
     private val watches = ConcurrentHashMap<String, Job>()
 
+    /** The watches of declined rings. Out of [watches], so none of them ends in a missed call. */
+    private val declined = ConcurrentHashMap<String, Job>()
+
     /** The calls whose room is being looked at before they ring; a stop of one takes it out, and it does not ring then. */
     private val checking = ConcurrentHashMap.newKeySet<String>()
 
@@ -100,17 +104,29 @@ class GroupCallAnnouncerImpl internal constructor(
         takeover.settled(callId)
         checking.remove(callId)
         watches.remove(callId)?.cancel()
+        declined.remove(callId)?.cancel()
+        ringer.stop(callId)
+    }
+
+    override fun declineRing(callId: String) {
+        takeover.settled(callId)
+        checking.remove(callId)
+        watches.remove(callId)?.let { watch ->
+            declined[callId] = watch
+            watch.invokeOnCompletion { declined.remove(callId, watch) }
+        }
         ringer.stop(callId)
     }
 
     override fun callEnded(callId: String) {
         checking.remove(callId)
+        declined.remove(callId)?.cancel()
         val watch = watches.remove(callId) ?: return ringer.ended(callId)
         watch.cancel()
         ringer.missed(callId)
     }
 
-    override fun missRinging() = watches.keys.toList().forEach(::callEnded)
+    override fun missRinging() = (watches.keys + declined.keys).forEach(::callEnded)
 
     /** The Join of a ring would need the session. */
     override suspend fun onLocked() {

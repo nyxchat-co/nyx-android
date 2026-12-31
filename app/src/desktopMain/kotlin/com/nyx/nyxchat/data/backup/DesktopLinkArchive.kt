@@ -13,7 +13,6 @@ import com.nyx.nyxchat.domain.backup.RestoreRecovery
 import com.nyx.nyxchat.domain.repository.DeviceEpochRepository
 import com.nyx.nyxchat.domain.repository.OnboardingRepository
 import com.nyx.nyxchat.domain.repository.UserRepository
-import com.nyx.nyxchat.domain.sync.PrivacyLevelFollower
 import dagger.Lazy
 import kotlinx.coroutines.CoroutineDispatcher
 import java.io.File
@@ -35,7 +34,6 @@ class DesktopLinkArchive private constructor(private val archive: BackupArchiveI
         preferences: UserPreferences,
         accountDao: AccountDao,
         routes: MediatorRouteStore,
-        privacy: dagger.Lazy<PrivacyLevelFollower>,
         userRepository: UserRepository,
         onboarding: OnboardingRepository,
         deviceEpoch: DeviceEpochRepository,
@@ -44,7 +42,7 @@ class DesktopLinkArchive private constructor(private val archive: BackupArchiveI
         dirs: AppDirs,
         @IoDispatcher ioDispatcher: CoroutineDispatcher,
     ) : this(
-        archiveOf(database, navia, fileStore, UserBackupPrefsStore(preferences, accountDao, routes, privacy), userRepository, onboarding, deviceEpoch, marker, history, dirs, ioDispatcher),
+        archiveOf(database, navia, fileStore, UserBackupPrefsStore(preferences, accountDao, routes), userRepository, onboarding, deviceEpoch, marker, history, dirs, ioDispatcher),
     )
 }
 
