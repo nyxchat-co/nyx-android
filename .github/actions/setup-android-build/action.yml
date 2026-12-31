@@ -109,6 +109,13 @@ runs:
           gradle-main-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties', 'gradle/libs.versions.toml', '**/gradle.properties') }}-
           gradle-main-${{ runner.os }}-${{ runner.arch }}-
 
+    # GitHub keeps 10 GB of caches per repository. Restored and saved again on every push, the build outputs of
+    # older commits piled up past that, and the cache was evicted as soon as it was saved. The dependencies stay.
+    - name: Leave the build outputs of older commits out of the cache
+      if: inputs.cache-mode == 'write'
+      shell: bash
+      run: rm -rf ~/.gradle/caches/build-cache-1 ~/.gradle/caches/*/transforms
+
     - name: Create local.properties
       shell: bash
       run: |
