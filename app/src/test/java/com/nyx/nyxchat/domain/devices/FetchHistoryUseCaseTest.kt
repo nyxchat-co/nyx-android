@@ -1,5 +1,8 @@
 package com.nyx.nyxchat.domain.devices
 
+import com.nyx.nyxchat.data.transfer.AddressPolicy
+import com.nyx.nyxchat.data.transfer.TransferEndpoint
+import com.nyx.nyxchat.data.transfer.TransferQrPayload
 import com.nyx.nyxchat.domain.backup.BackupFailure
 import com.nyx.nyxchat.domain.backup.BackupResult
 import com.nyx.nyxchat.domain.backup.BackupSummary
@@ -32,6 +35,10 @@ import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.net.Inet4Address
+import java.net.InetAddress
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TestTimeSource
 
 /** The linked device's side of the history transfer: ask the main device, dial its code, file what arrives, say so. */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -44,10 +51,32 @@ class FetchHistoryUseCaseTest {
     private val receiver = FakeReceiver()
     private val messages: MessageControlRepository = mock()
     private val arrival = FakeHistoryArrival()
-    private var now = 1_000_000L
-    private val useCase = FetchHistoryUseCase(requests, FakeSessions(receiver = receiver), archive, messages, arrival).apply { clock = { now } }
+    private var now = 1_800_000_000_000L
+    private val time = TestTimeSource()
+    private val useCase = FetchHistoryUseCase(requests, FakeSessions(receiver = receiver), archive, messages, arrival).apply {
+        clock = { now }
+        time = this@FetchHistoryUseCaseTest.time
+    }
+
+    init {
+        receiver.reads = { TransferQrPayload.parse(it, now, AddressPolicy.PrivateLan) != null }
+    }
 
     private suspend fun fetch() = useCase(100)
+
+    private fun pass(seconds: Int) {
+        now += seconds * 1_000L
+        time += seconds.seconds
+    }
+
+    /** What a main device that opened the transfer now shows; [n] tells two of them apart. */
+    private fun qrText(n: Byte) = TransferQrPayload(
+        addrs = listOf(TransferEndpoint(InetAddress.getByAddress(byteArrayOf(192.toByte(), 168.toByte(), 1, 2)) as Inet4Address, 4000)),
+        pk = ByteArray(32) { n },
+        sid = ByteArray(16),
+        psk = ByteArray(16),
+        expMillis = now + TransferQrPayload.TTL_MILLIS,
+    ).encode()
 
     private suspend fun mainAnswers(vararg replies: RootRequests.Reply) {
         whenever(requests.askForHistory()).thenReturn(true)
@@ -60,20 +89,20 @@ class FetchHistoryUseCaseTest {
 
     @Test
     fun `the code the main device answers is dialled and the history filed`() = runTest {
-        mainAnswers(code("the-qr"))
+        mainAnswers(code(qrText(1)))
         whenever(archive.restoreHistory(any(), any(), any(), any())).thenReturn(filed())
         receiver.confirm()
 
         assertEquals(Outcome.Done, fetch())
 
-        assertEquals("the-qr", receiver.scanned)
+        assertEquals(qrText(1), receiver.scanned)
         assertTrue(arrival.arrived)
         verify(messages).applyParked()
     }
 
     @Test
     fun `the connection is closed once all of the history is here, before it is filed`() = runTest {
-        mainAnswers(code("the-qr"))
+        mainAnswers(code(qrText(1)))
         var closedWhenFiled = false
         whenever(archive.restoreHistory(any(), any(), any(), any())).doSuspendableAnswer {
             assertFalse(receiver.cancelled)
@@ -103,19 +132,34 @@ class FetchHistoryUseCaseTest {
     }
 
     @Test
-    fun `a main device out of reach is dialled again under the same code, and asked for another only once that has run out`() = runTest {
-        mainAnswers(code("first"), code("second"))
+    fun `a main device out of reach is dialled under the same code for as long as it listens, and then asked for another`() = runTest {
+        val first = qrText(1)
+        val second = qrText(2)
+        mainAnswers(code(first), code(second))
         receiver.connectError = TransferException(TransferFailure.Unreachable)
         fetch()
+        pass(119)
         fetch()
         verify(requests, times(1)).askForHistory()
-        assertEquals("first", receiver.scanned)
+        assertEquals(first, receiver.scanned)
 
-        receiver.connectError = TransferException(TransferFailure.InvalidQr)
+        pass(1)
         fetch()
 
         verify(requests, times(2)).askForHistory()
-        assertEquals("second", receiver.scanned)
+        assertEquals(second, receiver.scanned)
+    }
+
+    @Test
+    fun `an answer that is older than its code asks for another at the next try`() = runTest {
+        val old = qrText(1)
+        pass(24 * 60 * 60)
+        mainAnswers(code(old))
+        assertEquals(Outcome.NotOnNetwork, fetch())
+
+        fetch()
+
+        verify(requests, times(2)).askForHistory()
     }
 
     @Test
@@ -127,7 +171,7 @@ class FetchHistoryUseCaseTest {
         runCurrent()
         assertFalse(useCase.underway)
 
-        answer.complete(code("the-qr"))
+        answer.complete(code(qrText(1)))
         runCurrent()
         assertTrue(useCase.underway)
         assertFalse(receiver.cancelled)
@@ -156,7 +200,7 @@ class FetchHistoryUseCaseTest {
 
     @Test
     fun `a main device that cannot be dialled on this network is reported as not on the network`() = runTest {
-        mainAnswers(code("the-qr"))
+        mainAnswers(code(qrText(1)))
         receiver.connectError = TransferException(TransferFailure.Unreachable)
 
         assertEquals(Outcome.NotOnNetwork, fetch())
@@ -166,7 +210,7 @@ class FetchHistoryUseCaseTest {
 
     @Test
     fun `a history that cannot be filed has not arrived`() = runTest {
-        mainAnswers(code("the-qr"))
+        mainAnswers(code(qrText(1)))
         whenever(archive.restoreHistory(any(), any(), any(), any())).thenReturn(BackupResult.Failed(BackupFailure.Corrupt))
         receiver.confirm()
 

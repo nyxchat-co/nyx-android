@@ -65,7 +65,7 @@ class HistoryFilingTest {
         assertEquals(1, linked.count("message_reactions"))
         assertEquals(setOf("r2.nyxb"), linked.attachmentFiles().keys)
 
-        // A cleared chat leaves no tombstone, so only the other messages tell that this history was here
+        // With no tombstone for them, only the other messages tell that this history was here
         linked.raw().execSQL("DELETE FROM messages WHERE wire_id IN ('r1', 's1')")
         linked.received("r3", "live", at = 4)
         main.received("r3", "live", at = 4)

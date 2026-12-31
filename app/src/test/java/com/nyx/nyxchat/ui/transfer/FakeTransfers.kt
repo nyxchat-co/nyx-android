@@ -98,6 +98,9 @@ class FakeReceiver : TransferReceiver {
     override val state: StateFlow<TransferState> = mutableState
 
     var scanned: String? = null
+
+    /** Whether a code reads as one that may still be dialled; the real one takes a code for ten minutes longer than the main device listens. */
+    var reads: (String) -> Boolean = { true }
     var connectError: TransferException? = null
     var importedError: TransferException? = null
     val channel = CompletableDeferred<TransferLink<InputStream>>()
@@ -110,6 +113,7 @@ class FakeReceiver : TransferReceiver {
 
     override suspend fun connect(qr: String) {
         scanned = qr
+        if (!reads(qr)) throw TransferException(TransferFailure.InvalidQr)
         connectError?.let { throw it }
         mutableState.value = TransferState.Paired("654321")
     }
