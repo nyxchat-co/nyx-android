@@ -99,6 +99,8 @@ fun LogInScreen(
                     viewModel.rearmBiometricPrompt()
                     leftForBackground = true
                 }
+                // Another window's pad, as a call's, may have been in front meanwhile
+                Lifecycle.Event.ON_RESUME -> viewModel.onPadInFront()
                 Lifecycle.Event.ON_START -> if (leftForBackground) {
                     leftForBackground = false
                     viewModel.loadUserData()

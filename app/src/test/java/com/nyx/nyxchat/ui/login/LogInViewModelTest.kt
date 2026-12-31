@@ -126,6 +126,7 @@ class LogInViewModelTest {
     private val databaseLock: DatabaseLock = mock()
     private val vault = FakeBiometricVault(keyGate)
     private val phone = FakePhoneLock()
+    private val pinPads = PinPads()
     private val manager = AuthenticationStateManager(
         naviaInitializer = naviaInitializer,
         disconnectWebSocketUseCase = Provider { disconnectWebSocketUseCase },
@@ -827,6 +828,130 @@ class LogInViewModelTest {
         assertEquals(1, vault.prepareUnlockCalls)
         assertFalse(viewModel.uiState.value.showBiometricPrompt)
         assertTrue(viewModel.uiState.value.showPinInput)
+    }
+
+    // the login screen's pad and a call's, alive at once
+
+    @Test
+    fun `only the pad in front raises a prompt nobody tapped for`() = runTest {
+        val login = refusedAtLoad()
+        val call = callPad()
+
+        vault.prepared = null
+        advanceUntilIdle()
+
+        assertFalse(login.uiState.value.showBiometricPrompt)
+        assertTrue(call.uiState.value.showBiometricPrompt)
+    }
+
+    @Test
+    fun `a pad that comes back to the front takes the prompt with it`() = runTest {
+        val login = refusedAtLoad()
+        val call = callPad()
+        login.onPadInFront()
+
+        vault.prepared = null
+        advanceUntilIdle()
+
+        assertTrue(login.uiState.value.showBiometricPrompt)
+        assertFalse(call.uiState.value.showBiometricPrompt)
+    }
+
+    @Test
+    fun `a pad that goes gives the front back`() = runTest {
+        val login = refusedAtLoad()
+        val call = callPad()
+        call.forgetTypedPin()
+
+        vault.prepared = null
+        advanceUntilIdle()
+
+        assertTrue(login.uiState.value.showBiometricPrompt)
+    }
+
+    @Test
+    fun `no prompt by itself over digits typed on the other pad`() = runTest {
+        val call = callPad()
+        call.onBiometricCancelled()
+        call.onPinChange("12")
+
+        val login = viewModel(profileWithBiometrics(enabled = true))
+        login.loadUserData()
+        advanceUntilIdle()
+
+        assertFalse(login.uiState.value.showBiometricPrompt)
+        assertTrue(login.uiState.value.offersFingerprint)
+    }
+
+    @Test
+    fun `no prompt by itself while the other pad's PIN is checked`() = runTest {
+        val check = CompletableDeferred<ValidatePinUseCase.Result>()
+        whenever(validatePinUseCase.invoke(any())).doSuspendableAnswer { check.await() }
+        val call = viewModel()
+        call.loadUserData(onCallPad = true)
+        call.onPinChange(PIN)
+        runCurrent()
+
+        val login = viewModel(profileWithBiometrics(enabled = true))
+        login.loadUserData()
+        runCurrent()
+
+        assertFalse(login.uiState.value.showBiometricPrompt)
+        check.complete(ValidatePinUseCase.Result.InvalidPin)
+        advanceUntilIdle()
+    }
+
+    @Test
+    fun `no prompt by itself while the other pad's fingerprint opens the session`() = runTest {
+        val call = callPad()
+        val opening = CompletableDeferred<Unit>()
+        vault.held = opening
+        call.onBiometricSuccess(vault.cipher)
+        runCurrent()
+        vault.held = null
+
+        val login = viewModel(profileWithBiometrics(enabled = true))
+        login.loadUserData()
+        runCurrent()
+
+        assertFalse(login.uiState.value.showBiometricPrompt)
+        opening.complete(Unit)
+        advanceUntilIdle()
+    }
+
+    @Test
+    fun `no prompt by itself over an open session, where a tap still gets one`() = runTest {
+        val login = refusedAtLoad()
+        manager.setSetupCompletedState(true)
+        keyGate.load(testKeys())
+        manager.onLoginSuccess()
+
+        vault.prepared = null
+        advanceUntilIdle()
+        assertFalse(login.uiState.value.showBiometricPrompt)
+
+        login.requestBiometricAuthentication()
+        advanceUntilIdle()
+        assertTrue(login.uiState.value.showBiometricPrompt)
+    }
+
+    @Test
+    fun `no prompt by itself over a modal`() = runTest {
+        whenever(databaseLock.openForSession(any())).thenThrow(ChatsUnreadableException(IllegalStateException()))
+        val viewModel = viewModel(profileWithBiometrics(enabled = true))
+        viewModel.onPinChange(PIN)
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.chatsUnreadable)
+
+        viewModel.loadUserData()
+        advanceUntilIdle()
+
+        assertFalse(viewModel.uiState.value.showBiometricPrompt)
+    }
+
+    private suspend fun TestScope.callPad(): LogInViewModel = viewModel(profileWithBiometrics(enabled = true)).also {
+        it.loadUserData(onCallPad = true)
+        runCurrent()
     }
 
     // the PIN before the fingerprint
@@ -1774,6 +1899,7 @@ class LogInViewModelTest {
         setBiometricsEnabled = setBiometricsEnabled,
         repairSetupFlag = repairSetupFlag,
         deviceLockState = phone,
+        pinPads = pinPads,
     ).also { it.globalErrorHandler = errorHandler }
 
     private class FakePhoneLock : DeviceLockState {

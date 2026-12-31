@@ -56,6 +56,11 @@ class LogInPinFirstUiTest {
     }
 
     @Test
+    fun `the login screen says when its pad is in front`() = pad(pinFirst = false) { _, viewModel ->
+        verify(viewModel).onPadInFront()
+    }
+
+    @Test
     fun `the pad has no line and no fingerprint key otherwise`() = pad(pinFirst = false) { host, _ ->
         assertTrue(host.hasText(text(R.string.login_enter_passcode_instruction)))
         assertFalse(host.hasText(text(R.string.login_pin_first)))
