@@ -3,6 +3,7 @@ package com.nyx.nyxchat.domain.conversation.usecase
 import com.nyx.nyxchat.di.ApplicationScope
 import com.nyx.nyxchat.domain.control.usecase.FlushControlOutboxUseCase
 import com.nyx.nyxchat.domain.conversation.DeleteReach
+import com.nyx.nyxchat.domain.devices.ChatSetups
 import com.nyx.nyxchat.domain.model.Conversation
 import com.nyx.nyxchat.domain.model.ConversationStatus
 import com.nyx.nyxchat.domain.model.ConversationType
@@ -15,6 +16,8 @@ import com.nyx.nyxchat.domain.whistle.MailboxReach
 import com.nyx.nyxchat.domain.whistle.repository.WhistleRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -32,6 +35,8 @@ import com.nyx.nyxchat.domain.model.Result as DomainResult
  * as it is, history included. A CLOSED group is deleted as any other conversation. The repository
  * tells the mediator, on a connection that lists `push/1`, that our DID in the conversation wakes
  * nothing any more.
+ *
+ * A chat not set up on this linked device ([ChatSetups]) is deleted here alone, a group included: nothing sent from it would arrive.
  *
  * ## For everyone
  * Offered where [DeleteReach.offeredFor] says so, and a request, never a promise:
@@ -52,6 +57,7 @@ class DeleteConversationUseCase @Inject constructor(
     private val flush: FlushControlOutboxUseCase,
     @ApplicationScope private val scope: CoroutineScope,
     private val sync: dagger.Lazy<SentSync> = dagger.Lazy { SentSync.None },
+    private val setups: dagger.Lazy<ChatSetups> = dagger.Lazy { ChatSetups { flowOf(null) } },
 ) {
     /**
      * Outcome of the delete. [Error.errorType] names the failure for the log: the failure's type
@@ -107,6 +113,11 @@ class DeleteConversationUseCase @Inject constructor(
         }
 
         return try {
+            // A chat not set up on this linked device reaches nobody from here: its copy goes, and no leave is queued
+            if (setups.get().observe(conversationId).first() != null) {
+                messageRepository.deleteConversation(conversationId)
+                return Result.Success
+            }
             val conversation = messageRepository.getConversationById(conversationId)
             if (forEveryone && conversation != null && DeleteReach.offeredFor(conversation)) {
                 return deleteForEveryone(conversation, later)

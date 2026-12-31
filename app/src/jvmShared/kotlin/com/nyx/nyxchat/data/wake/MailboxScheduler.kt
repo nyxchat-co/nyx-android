@@ -142,10 +142,10 @@ class MailboxScheduler(
         val next = nextSweep(boxes, hot().toSet(), now, random, sweptOwing.keys, ordinaryFirst = owedLast) ?: return null
         owedLast = boxes.any { it.did == next && it.owes && !sweptOwing.containsKey(next) }
         if (owedLast) sweptOwing[next] = now
-        return next.takeIf { bringUp(it) }
+        return next.takeIf { bringUp(it, forSweep = true) }
     }
 
-    private suspend fun bringUp(did: String, forHit: Boolean = false): Boolean {
+    private suspend fun bringUp(did: String, forHit: Boolean = false, forSweep: Boolean = false): Boolean {
         lock.withLock {
             if (did in synchronized(lastFrameAt) { lastFrameAt.keys }) {
                 if (dialer.isUp(did)) {
@@ -157,7 +157,12 @@ class MailboxScheduler(
             }
             makeRoom()
         }
-        if (!(if (forHit) dialer.dialForHit(did) else dialer.dial(did))) {
+        val up = when {
+            forHit -> dialer.dialForHit(did)
+            forSweep -> dialer.dialForSweep(did)
+            else -> dialer.dial(did)
+        }
+        if (!up) {
             dialer.giveUp(did)
             return false
         }

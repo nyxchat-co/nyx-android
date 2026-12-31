@@ -1,6 +1,8 @@
 package com.nyx.nyxchat.domain.conversation.usecase
 
 import com.nyx.nyxchat.domain.control.usecase.FlushControlOutboxUseCase
+import com.nyx.nyxchat.domain.devices.ChatSetup
+import com.nyx.nyxchat.domain.devices.ChatSetups
 import com.nyx.nyxchat.domain.group.GroupFailure
 import com.nyx.nyxchat.domain.model.AppError
 import com.nyx.nyxchat.domain.model.Conversation
@@ -17,6 +19,7 @@ import com.nyx.nyxchat.domain.whistle.repository.WhistleRepository
 import com.nyx.nyxchat.util.MainDispatcherRule
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -94,6 +97,28 @@ class DeleteConversationUseCaseTest {
         assertEquals(DeleteConversationUseCase.Result.Error(errorType = "IllegalStateException"), result)
         assertFalse(result.toString().contains("did:"))
         assertFalse(result.toString().contains("no conversation"))
+    }
+
+    @Test
+    fun `a chat that is not set up on this device goes from here alone, a group without leaving it`() = runTest {
+        whenever(messageRepository.getConversationById("group-1")).thenReturn(group(ConversationStatus.ACTIVE))
+        whenever(groupRepository.getOurGroupDid("group-1")).thenReturn("did:key:zOurs")
+        val here = DeleteConversationUseCase(
+            messageRepository,
+            groupRepository,
+            whistleRepository,
+            messageDeletion,
+            flush,
+            TestScope(UnconfinedTestDispatcher()),
+            setups = dagger.Lazy { ChatSetups { flowOf(ChatSetup.NOT_SET_UP) } },
+        )
+
+        assertTrue(here("group-1", true) is DeleteConversationUseCase.Result.Success)
+
+        verify(messageRepository).deleteConversation("group-1")
+        verify(groupRepository, never()).leaveGroup(any(), any(), anyOrNull())
+        verifyNoInteractions(messageDeletion)
+        verifyNoInteractions(flush)
     }
 
     // Groups (docs/protocols/groups.md, "Leaving and removal")

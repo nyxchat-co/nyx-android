@@ -48,6 +48,7 @@ import com.nyx.nyxchat.data.devices.OutboxSyncQueue
 import com.nyx.nyxchat.data.devices.OwnDeviceLists
 import com.nyx.nyxchat.data.devices.OwnRootChats
 import com.nyx.nyxchat.data.devices.RatchetSpareSessions
+import com.nyx.nyxchat.data.devices.NewMailboxWait
 import com.nyx.nyxchat.data.devices.RoomDeviceBook
 import com.nyx.nyxchat.data.devices.RoomDeviceReceiveDids
 import com.nyx.nyxchat.data.devices.RoomChatSetups
@@ -173,6 +174,7 @@ import com.nyx.nyxchat.domain.devices.LeftNotice
 import com.nyx.nyxchat.domain.devices.AccountLinkEnvironment
 import com.nyx.nyxchat.domain.devices.AccountRootOps
 import com.nyx.nyxchat.domain.devices.DeviceBook
+import com.nyx.nyxchat.domain.devices.MailboxWaits
 import com.nyx.nyxchat.domain.devices.DeviceLeaver
 import com.nyx.nyxchat.domain.devices.LinkPairUpkeep
 import com.nyx.nyxchat.data.devices.PreferencePendingLink
@@ -378,6 +380,8 @@ interface SharedBindingsModule {
     @Binds fun callLogRepository(impl: CallLogRepositoryImpl): CallLogRepository
 
     @Binds fun deviceBook(impl: RoomDeviceBook): DeviceBook
+
+    @Binds fun mailboxWaits(impl: NewMailboxWait): MailboxWaits
 
     @Binds fun linkedDevices(impl: RoomLinkedDevices): LinkedDevices
 

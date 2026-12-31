@@ -1,6 +1,7 @@
 package com.nyx.nyxchat.data.ratchet
 
 import com.nyx.nyxchat.data.devices.DeviceDirectory
+import com.nyx.nyxchat.data.devices.NewMailboxWait
 import com.nyx.nyxchat.data.local.database.dao.DeviceDao
 import com.nyx.nyxchat.data.local.database.entity.DeviceEntity
 import com.nyx.nyxchat.data.local.database.entity.DeviceListEntity
@@ -20,6 +21,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
@@ -47,6 +49,24 @@ class RatchetSealerTest {
             assertSame(bare, sealer.seal(bare, "did:a", "did:b"))
         }
         verify(service, never()).encrypt(any(), any(), any())
+    }
+
+    @Test
+    fun `nothing leaves a new mailbox that may not write yet, the bare init included`() = runTest {
+        val waits: NewMailboxWait = mock { onBlocking { holdsSealing("did:a") } doReturn true }
+        val silent = RatchetSealer(dagger.Lazy { service }, DeviceDirectory(dao), dagger.Lazy { waits })
+
+        for (type in RatchetWire.BARE_SEND_TYPES + DidCommTypes.INVITE) {
+            try {
+                silent.seal(message(type), "did:a", "did:b")
+                fail(type)
+            } catch (e: RatchetNoSessionException) {
+                // Kept queued, and nothing is asked of the peer
+            }
+        }
+        assertTrue(silent.awaits("did:a", "did:b"))
+        verify(service, never()).encrypt(any(), any(), any())
+        verify(service, never()).requestReset(any(), any(), any(), anyOrNull())
     }
 
     @Test

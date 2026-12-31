@@ -518,7 +518,9 @@ class ChatViewModel @Inject constructor(
     fun onCameraVideoRecorded(sourceUri: String) = attachments.onCameraVideoRecorded(sourceUri)
     fun onCameraVideoDiscarded(sourceUri: String) = attachments.onCameraVideoDiscarded(sourceUri)
     fun onPhotosPicked(uris: List<String>) = attachments.onPhotosPicked(uris)
-    fun onImagesReceived(read: () -> List<ReceivedImage?>) = attachments.onImagesReceived(read)
+
+    /** Images pasted, or dropped on the window as image data, which a chat this linked device cannot write in yet takes none of. */
+    fun onImagesReceived(read: () -> List<ReceivedImage?>) = whenSetUp({ attachments.onImagesReceived(read) })
     fun onDocumentsPicked(uris: List<String>) = attachments.onDocumentsPicked(uris)
     fun onSharedIn(content: SharedContent) = onShareClaimed(content, handBack = {})
 
@@ -526,11 +528,13 @@ class ChatViewModel @Inject constructor(
      * A share for this chat, picked for it or dropped on its window. A chat this linked device cannot write in yet takes none of it, so
      * no stored draft is touched: [handBack] leaves the share to be placed elsewhere, and the person is told why.
      */
-    fun onShareClaimed(content: SharedContent, handBack: () -> Unit) {
+    fun onShareClaimed(content: SharedContent, handBack: () -> Unit) = whenSetUp({ attachments.onSharedIn(content) }, handBack)
+
+    private fun whenSetUp(take: () -> Unit, otherwise: () -> Unit = {}) {
         launchWithErrorHandling {
             val setup = observeChatSetupUseCase(conversationId).first()
-            if (setup == null) return@launchWithErrorHandling attachments.onSharedIn(content)
-            handBack()
+            if (setup == null) return@launchWithErrorHandling take()
+            otherwise()
             chat.showMessage(setup.line)
         }
     }

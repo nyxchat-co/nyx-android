@@ -101,6 +101,7 @@ class SyncOutbox internal constructor(
     private val joining: () -> Boolean = { false },
     private val mailboxes: MailboxHold = MailboxHold.None,
     private val spacing: ChatSpacing = ChatSpacing.None,
+    private val dials: PairDials = PairDials(),
     private val random: Random = SecureRandom().asKotlinRandom(),
     private val clock: () -> Long,
 ) : SentSync {
@@ -119,7 +120,8 @@ class SyncOutbox internal constructor(
         clock: StorageClock,
         mailboxes: MailboxHold,
         spacing: ChatSpacing,
-    ) : this(dao, directory, store, wire, routes, mainReplaced, contacts, scope, { progress.step.value.underway }, mailboxes, spacing, clock = clock::nowMillis)
+        dials: PairDials,
+    ) : this(dao, directory, store, wire, routes, mainReplaced, contacts, scope, { progress.step.value.underway }, mailboxes, spacing, dials, clock = clock::nowMillis)
 
     private val passLock = Mutex()
     private val revLock = Mutex()
@@ -321,8 +323,10 @@ class SyncOutbox internal constructor(
     /** How many items are still owed to [ownDeviceId] over the link pair. */
     suspend fun owedTo(ownDeviceId: String): Int = owedOnPair(ownDeviceId).size
 
-    /** At Maximum a chat's items wait for that chat's mailbox, which a new device may not have yet: they are no sign the link pair is stuck. */
-    /** What a sign-out or a level change still waits for. Not a report that keeps the rules: it has hours to wait. */
+    /**
+     * What a sign-out or a level change still waits for. At Maximum a chat's items wait for that chat's mailbox, which a new device may
+     * not have yet: they are no sign the link pair is stuck. Nor is a report that keeps the rules, which has hours to wait.
+     */
     private suspend fun owedOnPair(ownDeviceId: String): List<SyncOutboxEntity> {
         val perChat = routes.perConversation()
         val rows = if (!perChat) dao.syncItemsOf(ownDeviceId) else dao.syncItemsOfNoChat(ownDeviceId) + dao.syncItemsIn(ownDeviceId, Conversation.NOTE_TO_SELF_SYNC_ID)
@@ -366,8 +370,8 @@ class SyncOutbox internal constructor(
         if (!routes.perConversation()) flush()
     }
 
-    override suspend fun fromMailbox(did: String, queuedBy: Long, byWake: Boolean) = guarded {
-        pass(Trigger.LinkUp(did, queuedBy, mayReport = authenticated(did, queuedBy, byWake)))
+    override suspend fun fromMailbox(did: String, queuedBy: Long, reports: Boolean) = guarded {
+        pass(Trigger.LinkUp(did, queuedBy, mayReport = reports))
     }
 
     override suspend fun sessionReady(ourDid: String, peerDid: String) = guarded {
@@ -438,7 +442,7 @@ class SyncOutbox internal constructor(
 
         /**
          * The link of our mailbox [did] came up: what was queued by [queuedBy] and goes out from it, and with [mayReport] a report of this
-         * device's keys as well ([authenticated]).
+         * device's keys as well ([PairDials]).
          */
         class LinkUp(val did: String, val queuedBy: Long, val mayReport: Boolean) : Trigger {
             override fun takes(conversation: String?) = false
@@ -494,6 +498,7 @@ class SyncOutbox internal constructor(
                 dao.removeSyncStateOfGoneChatsBefore(clock() - COPY_MAX_AGE_MS)
                 dao.removeMarksOfGoneChats()
                 dao.removeMovedRootsOfGoneChats()
+                dao.removeMailboxWaitsOfGoneDids()
                 for (device in dao.ownDevices()) {
                     if (only != null && device.id != only) continue
                     if (!deliver(device, taken, from = reach?.mailbox)) break
@@ -563,9 +568,10 @@ class SyncOutbox internal constructor(
             if (!held && (from != null || !trigger.takes(conversation))) continue
             val dial = if (held) heldDial(trigger, device, conversation, pair.first) ?: continue else true
             // A note to self dials the pair too, which is the person's doing as much as an ask of linking
-            if (held && dial) dialledForPerson[pair.first] = clock()
+            if (held && dial) dials.forPerson(pair.first)
             var rows = (waiting.rows ?: dao.syncItemsIn(device.id, checkNotNull(conversation))).filterNot { it.id in reports.waiting }
-            if (held && trigger is Trigger.LinkUp) rows = rows.filter { it.queuedAt <= trigger.queuedBy }
+            // A report whose own time has come goes also when the clock was set back since it was queued
+            if (held && trigger is Trigger.LinkUp) rows = rows.filter { it.queuedAt <= trigger.queuedBy || it.id == reports.leaving }
             // A held mailbox that is down holds its own items only
             if (!sendRows(rows, pair.first, pair.second, dial, reports.leaving) && !held) return false
         }
@@ -598,27 +604,43 @@ class SyncOutbox internal constructor(
      * [device] waits some hours. One that keeps no rules is left to the pass as any other item.
      */
     private suspend fun reportsOf(device: OwnDeviceEntity, trigger: Trigger, queued: List<SyncOutboxEntity>): Reports {
-        val ruled = queued.filter(::isKeysReport).mapNotNull { row -> releaseOf(row)?.let { row.id to it } }
+        val ruled = queued.filter(::isKeysReport).mapNotNull { row -> stampOf(row)?.let { row.id to it } }
         if (ruled.isEmpty()) return Reports(null, emptySet())
         val now = (trigger as? Trigger.LinkUp)?.queuedBy ?: clock()
-        val leaving = if (carriesReports(trigger) && pairIsFree(device.linkOurDid, now)) ruled.filter { it.second <= now }.randomOrNull(random)?.first else null
+        val leaving = if (mayReportTo(device) && pairIsFree(device.linkOurDid, now)) {
+            // Days late is counted from when the report could go: its own time, or the end of the gap after the last one
+            val freed = dao.revOf("$REPORT_GAP_SCOPE${device.linkOurDid}") ?: 0L
+            ruled.filter { (_, stamp) -> stamp.release <= now && carriesReports(trigger, late = maxOf(stamp.release, freed) + stamp.days <= now) }.randomOrNull(random)?.first
+        } else {
+            null
+        }
         return Reports(leaving, ruled.mapTo(HashSet()) { it.first }.apply { remove(leaving) })
     }
 
+    /** When a report under the rules may leave, and for how long after it could go it waits for a link-up of the sweep. */
+    private class Stamp(val release: Long, val days: Long)
+
     /**
-     * When the report [row] may leave, drawn once and kept with it: from 3 to 24 hours after it was queued. Null for one that keeps no
-     * rules, a report queued below Maximum while the level is still below it.
+     * The times of the report [row], drawn once and kept with it: it may leave from 3 to 24 hours after it was queued, and is late 3 to 5
+     * days after it could first go. Null for one that keeps no rules, a report queued below Maximum while the level is still below it.
      */
-    private suspend fun releaseOf(row: SyncOutboxEntity): Long? {
+    private suspend fun stampOf(row: SyncOutboxEntity): Stamp? {
         val item = JSONObject(row.item)
         val kept = item.optLong(NOT_BEFORE)
         // Further ahead than any draw: the clock was ahead when it was drawn
-        if (kept != 0L && kept - clock() <= REPORT_AFTER_MS + REPORT_SPREAD_MS) return kept
+        val stands = kept != 0L && kept - clock() <= REPORT_AFTER_MS + REPORT_SPREAD_MS
+        if (stands && item.has(LATE_AFTER)) return Stamp(kept, item.getLong(LATE_AFTER))
         if (kept == 0L && !routes.perConversation()) return null
-        val release = releaseFor(if (kept == 0L) row.queuedAt else clock())
-        dao.rewriteSyncItem(row.id, item.put(NOT_BEFORE, release).toString())
-        return release
+        val release = if (stands) kept else releaseFor(if (kept == 0L) row.queuedAt else clock())
+        val stamped = stamped(item, release)
+        dao.rewriteSyncItem(row.id, stamped.toString())
+        return Stamp(release, stamped.getLong(LATE_AFTER))
     }
+
+    private fun stamped(item: JSONObject, release: Long): JSONObject = item.put(NOT_BEFORE, release).put(LATE_AFTER, REPORT_LATE_MIN_MS + random.nextLong(REPORT_LATE_SPREAD_MS))
+
+    /** At Maximum a report goes only on a link pair that is a mailbox: on any other it would go on the main connection. */
+    private suspend fun mayReportTo(device: OwnDeviceEntity): Boolean = !routes.perConversation() || mailboxes.isMailbox(device.linkOurDid)
 
     private fun releaseFor(queuedAt: Long): Long = queuedAt + REPORT_AFTER_MS + random.nextLong(REPORT_SPREAD_MS)
 
@@ -636,31 +658,24 @@ class SyncOutbox internal constructor(
     private suspend fun holdReports(ourDid: String) = dao.putRev(SyncRevEntity("$REPORT_GAP_SCOPE$ourDid", clock() + REPORT_GAP_MIN_MS + random.nextLong(REPORT_GAP_SPREAD_MS)))
 
     /**
-     * Whether a pass of [trigger] may take a report at all: it goes when the link of the pair comes up by itself, and not when the person
-     * or a wake had it dialled.
+     * Whether a pass of [trigger] may take a report at all: it goes on a link-up the sweep dialled (on any link-up once it is [late]), or
+     * with what a connection sends, and not with the items of linking a person's action or a request sends.
      */
-    private fun carriesReports(trigger: Trigger): Boolean = when (trigger) {
-        is Trigger.Owed -> true
-        is Trigger.LinkUp -> trigger.mayReport
+    private fun carriesReports(trigger: Trigger, late: Boolean): Boolean = when (trigger) {
+        is Trigger.Owed -> !trigger.linkingOnly
+        is Trigger.LinkUp -> trigger.mayReport || late
         is Trigger.Frame, is Trigger.Caused, is Trigger.Person -> false
     }
 
-    /**
-     * Notes that the link of our [did] authenticated at [at]; true when that link-up may carry a report. The first one since the process
-     * started may not, nor one that a wake caused, nor the first after the person had the link dialled.
-     */
-    private fun authenticated(did: String, at: Long, byWake: Boolean): Boolean {
-        val dialled = dialledForPerson.remove(did)
-        // A clock set back leaves the dial ahead of now, which holds it too
-        val forPerson = dialled != null && clock() - dialled < PERSON_DIAL_CAP_MS
-        return authentications.put(did, at) != null && !byWake && !forPerson
+    /** Whether a report of this device's keys has had its time and no other went to its pair too recently. */
+    suspend fun reportDue(): Boolean = passLock.withLock {
+        val now = clock()
+        dao.ownDevices().any { device ->
+            mayReportTo(device) &&
+                pairIsFree(device.linkOurDid, now) &&
+                dao.syncItemsOfNoChat(device.id).filter(::isKeysReport).any { row -> stampOf(row)?.let { it.release <= now } == true }
+        }
     }
-
-    /** The last authentication of each link of ours since the process started, by our DID. */
-    private val authentications = java.util.concurrent.ConcurrentHashMap<String, Long>()
-
-    /** When the mailbox of a link pair was last dialled for the person, by our DID, until it authenticates. */
-    private val dialledForPerson = java.util.concurrent.ConcurrentHashMap<String, Long>()
 
     /** [report] is the row of the report among [rows] that keeps the rules, if there is one. */
     private suspend fun sendRows(rows: List<SyncOutboxEntity>, ourDid: String, peerDid: String, dial: Boolean = true, report: Long? = null): Boolean {
@@ -686,7 +701,8 @@ class SyncOutbox internal constructor(
         return if (filled) LinkItems.filled(item) else item
     }
 
-    private fun isKeysReport(row: SyncOutboxEntity): Boolean = (SyncWire.parseItem(row.item) as? SyncItem.Other)?.t == LinkItems.DEVICE_KEYS
+    /** Every pass asks this of each row, so only a row that can be a report is parsed. */
+    private fun isKeysReport(row: SyncOutboxEntity): Boolean = LinkItems.DEVICE_KEYS in row.item && (SyncWire.parseItem(row.item) as? SyncItem.Other)?.t == LinkItems.DEVICE_KEYS
 
     /** The root an item of linking is about: at Maximum one frame carries the items of one root. */
     private fun rootOf(row: SyncOutboxEntity): String? = try {
@@ -745,7 +761,7 @@ class SyncOutbox internal constructor(
     /** Writes the row of [item] for one device, at Maximum with the chat's queue capped; false for the copy of a message that is gone here. */
     private suspend fun insert(ownDeviceId: String, item: SyncItem, json: String): Boolean {
         val queuedAt = clock()
-        val kept = if (keepsRules(item)) JSONObject(json).put(NOT_BEFORE, releaseFor(queuedAt)).toString() else json
+        val kept = if (keepsRules(item)) stamped(JSONObject(json), releaseFor(queuedAt)).toString() else json
         val row = SyncOutboxEntity(ownDeviceId = ownDeviceId, item = kept, queuedAt = queuedAt)
         val capped = conversationOf(item)?.takeIf { routes.perConversation() }
         return dao.enqueueSyncUnless(row, capped, MAX_CHAT_ITEMS, MAX_CHAT_BYTES) { item is SyncItem.Recv && isOfGoneMessage(item) }
@@ -840,16 +856,13 @@ class SyncOutbox internal constructor(
     }
 
     companion object {
-        /** How long a dial of the person's waits for the link to come up, at most; over Tor that takes a while. */
-        const val PERSON_DIAL_CAP_MS = 60L * 60 * 1000
-
         /** Kept with a queued row and never sent: the mailboxes it leaves between, once its chat is gone. */
         private const val VIA = "via"
 
         /** Kept with a relayed delete that removed something here, and never sent: the cap drops it last. */
         private const val HELD = "held"
 
-        private val LOCAL_KEYS = listOf(VIA, HELD, NOT_BEFORE)
+        private val LOCAL_KEYS = listOf(VIA, HELD, NOT_BEFORE, LATE_AFTER)
 
         /** At Maximum, how many items of one chat wait for one device, and how many bytes of them. */
         const val MAX_CHAT_ITEMS = 1_000
@@ -870,12 +883,16 @@ class SyncOutbox internal constructor(
         const val REPORT_SPREAD_MS = 21L * 60 * 60 * 1000
 
         /** How long the next report of a pair waits after one left: at least this, and up to the spread more. */
+        /** How long past its time a report takes a link-up of any cause: 3 to 5 days. */
+        const val REPORT_LATE_MIN_MS = 3L * 24 * 60 * 60 * 1000
+        const val REPORT_LATE_SPREAD_MS = 2L * 24 * 60 * 60 * 1000
         const val REPORT_GAP_MIN_MS = 6L * 60 * 60 * 1000
         const val REPORT_GAP_SPREAD_MS = 12L * 60 * 60 * 1000
         private const val REPORT_GAP_SCOPE = "report-gap:"
 
         /** Kept with a queued report and never sent: when it may leave. */
         private const val NOT_BEFORE = "kept_report_at"
+        private const val LATE_AFTER = "kept_report_late"
 
         /** The results after which a frame has left, or may have. */
         private val MAY_HAVE_LEFT = setOf(WireResult.ACKED, WireResult.REFUSED, WireResult.UNCONFIRMED)

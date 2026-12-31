@@ -12,6 +12,7 @@ import com.nyx.nyxchat.data.devices.MonotonicLinkClock
 import com.nyx.nyxchat.data.devices.NaviaLinkTransport
 import com.nyx.nyxchat.data.devices.NaviaListSigner
 import com.nyx.nyxchat.data.devices.NewContactRingsImpl
+import com.nyx.nyxchat.data.devices.NewMailboxWait
 import com.nyx.nyxchat.data.devices.OutboxSyncQueue
 import com.nyx.nyxchat.data.devices.OwnDeviceLists
 import com.nyx.nyxchat.data.devices.OwnRootChats
@@ -51,6 +52,7 @@ import com.nyx.nyxchat.domain.devices.LinkTransport
 import com.nyx.nyxchat.domain.devices.LinkedDevices
 import com.nyx.nyxchat.domain.devices.LinkedRootMover
 import com.nyx.nyxchat.domain.devices.ListSigner
+import com.nyx.nyxchat.domain.devices.MailboxWaits
 import com.nyx.nyxchat.domain.devices.MainDeviceLevel
 import com.nyx.nyxchat.domain.devices.MainReplacedGuard
 import com.nyx.nyxchat.domain.devices.NetworkChanges
@@ -183,6 +185,9 @@ abstract class DeviceLinkModule {
     @Binds
     @Singleton
     abstract fun bindDeviceBook(impl: RoomDeviceBook): DeviceBook
+
+    @Binds
+    abstract fun bindMailboxWaits(impl: NewMailboxWait): MailboxWaits
 
     @Binds
     @Singleton

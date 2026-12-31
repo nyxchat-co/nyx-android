@@ -1,7 +1,9 @@
 package com.nyx.nyxchat.data.whistle
 
+import com.nyx.nyxchat.data.devices.NewMailboxWait
 import com.nyx.nyxchat.data.local.database.dao.AccountDao
 import com.nyx.nyxchat.data.local.database.dao.MailboxWakeRow
+import com.nyx.nyxchat.data.sync.PairDials
 import com.nyx.nyxchat.data.wake.DailyMainDial
 import com.nyx.nyxchat.data.wake.MailboxScheduler
 import com.nyx.nyxchat.data.wake.WakeKey
@@ -74,6 +76,8 @@ class MailboxSessionWiring @Inject internal constructor(
     private val retries: dagger.Lazy<MailboxRetries>,
     private val ratchet: dagger.Lazy<RatchetSessions>,
     private val clock: StorageClock,
+    private val dials: PairDials = PairDials(),
+    private val waits: dagger.Lazy<NewMailboxWait>? = null,
 ) {
     private var jobs: List<Job> = emptyList()
 
@@ -85,10 +89,14 @@ class MailboxSessionWiring @Inject internal constructor(
                 val queue = Mutex()
                 links.authentications.collect { did ->
                     val at = clock.nowMillis()
+                    // Read as the link comes up: a dial made after this is not the one it answers
+                    val swept = dials.take(did)
+                    val opened = dials.opened(did)
                     launch {
                         val byWake = settleHit(did)
+                        if (holds(did, asked = (opened || swept) && !byWake)) return@launch
                         queue.withLock { flushQueue(did) }
-                        flushOutbox(did, at, byWake)
+                        flushOutbox(did, at, reports = swept && !byWake)
                     }
                 }
             },
@@ -113,6 +121,8 @@ class MailboxSessionWiring @Inject internal constructor(
         val ended = jobs
         jobs = emptyList()
         ended.forEach { it.cancelAndJoin() }
+        // A dial of a session that is over marks no link-up of the next one
+        dials.forget()
         withContext(io) { store.forgetKeys() }
     }
 
@@ -141,10 +151,11 @@ class MailboxSessionWiring @Inject internal constructor(
      */
     private suspend fun settleHit(did: String): Boolean = try {
         val key = registry.wakeKeyOf(did)
-        key != null && withContext(io) {
-            val slot = WakeSlot.id(key)
-            (slot in store.read().pending).also { store.settle(slot) }
-        }
+        key != null &&
+            withContext(io) {
+                val slot = WakeSlot.id(key)
+                (slot in store.read().pending).also { store.settle(slot) }
+            }
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
@@ -187,9 +198,19 @@ class MailboxSessionWiring @Inject internal constructor(
         }
     }
 
-    private suspend fun flushOutbox(did: String, queuedBy: Long, byWake: Boolean) {
+    /** Whether a mailbox just made writes nothing yet ([NewMailboxWait]); it writes nothing either when that cannot be read. */
+    private suspend fun holds(did: String, asked: Boolean): Boolean = try {
+        waits?.get()?.holds(did, asked) == true
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Logger.w(TAG, "The wait of a new mailbox could not be read (${e.javaClass.simpleName})")
+        true
+    }
+
+    private suspend fun flushOutbox(did: String, queuedBy: Long, reports: Boolean) {
         try {
-            outbox.get().flush(did, queuedBy, byWake)
+            outbox.get().flush(did, queuedBy, reports)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

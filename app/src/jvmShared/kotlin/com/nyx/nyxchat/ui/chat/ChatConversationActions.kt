@@ -107,8 +107,8 @@ internal class ChatConversationActions(
         chat.scope.launch {
             observeChatSetupUseCase(chat.conversationId)
                 .catch { throwable ->
+                    // What was last read stays: the source itself answers a failed read with a closed composer
                     Logger.w(TAG, "Chat setup stream failed: ${throwable.javaClass.simpleName}")
-                    emit(null)
                 }
                 .collect { setup ->
                     chat.state.update { it.copy(chatSetup = setup) }

@@ -474,7 +474,8 @@ class ConversationSelection internal constructor(
                 actions = ConversationActions.available(rows, inHiddenList),
                 fromSheet = fromSheet,
                 soleType = rows.singleOrNull()?.type,
-                soleStatus = rows.singleOrNull()?.status,
+                // A group not set up here is not left by a delete, so nothing is said of a leave
+                soleStatus = rows.singleOrNull()?.takeIf { it.id !in unready }?.status,
                 soleName = rows.singleOrNull()?.displayName,
                 deleteReachesOtherSide = rows.any(::reaches),
             )

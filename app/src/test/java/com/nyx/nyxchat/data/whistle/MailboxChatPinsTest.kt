@@ -1,10 +1,13 @@
 package com.nyx.nyxchat.data.whistle
 
 import com.nyx.nyxchat.data.local.database.entity.MailboxEntity
+import com.nyx.nyxchat.data.sync.PairDials
 import com.nyx.nyxchat.data.wake.MailboxScheduler
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.mockito.InOrder
 import org.mockito.kotlin.inOrder
@@ -50,5 +53,42 @@ class MailboxChatPinsTest {
     private companion object {
         const val BOX = "did:peer:2.EzMailboxA"
         const val CONVERSATION = "conversation-1"
+    }
+
+    @Test
+    fun `opening a chat marks the link-up of a link that was down, and of no other`() = runTest {
+        whenever(registry.forConversation(CONVERSATION)).thenReturn(MailboxEntity(did = BOX, conversation = CONVERSATION, wakeKey = "k", state = "ACTIVE"))
+        val dials = PairDials()
+        val pins = MailboxChatPins(registry, links, scheduler, backgroundScope, dials)
+        var up = false
+        whenever(links.isUp(BOX)).thenAnswer { up }
+        // The dial of the opening brings the link up
+        whenever(scheduler.pin(BOX)).then { up = true }
+
+        pins.pin(CONVERSATION)
+        runCurrent()
+        assertTrue(dials.opened(BOX))
+
+        pins.pin(CONVERSATION)
+        runCurrent()
+        assertFalse("the link on screen is up: a cut socket brings no marked link-up", dials.opened(BOX))
+
+        up = false
+        pins.pin(CONVERSATION)
+        pins.unpin(CONVERSATION)
+        runCurrent()
+        assertFalse("the chat has left the screen", dials.opened(BOX))
+    }
+
+    @Test
+    fun `a dial of the opening that does not come up marks no later link-up`() = runTest {
+        whenever(registry.forConversation(CONVERSATION)).thenReturn(MailboxEntity(did = BOX, conversation = CONVERSATION, wakeKey = "k", state = "ACTIVE"))
+        val dials = PairDials()
+        val pins = MailboxChatPins(registry, links, scheduler, backgroundScope, dials)
+
+        pins.pin(CONVERSATION)
+        runCurrent()
+
+        assertFalse(dials.opened(BOX))
     }
 }

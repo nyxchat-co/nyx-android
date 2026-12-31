@@ -1,5 +1,8 @@
 package com.nyx.nyxchat.data.whistle
 
+import com.nyx.nyxchat.data.devices.NewMailboxWait
+import com.nyx.nyxchat.data.sync.PairDials
+import com.nyx.nyxchat.data.sync.PairPacing
 import com.nyx.nyxchat.data.wake.MailboxActivity
 import com.nyx.nyxchat.data.wake.MailboxDialer
 import com.nyx.nyxchat.data.wake.WakeSlot
@@ -15,20 +18,46 @@ class MailboxLinkDialer @Inject internal constructor(
     private val registry: MailboxRegistry,
     private val clock: StorageClock,
     private val wake: WakeTagStore,
+    private val dials: PairDials = PairDials(),
+    private val pacing: dagger.Lazy<PairPacing>? = null,
+    private val waits: dagger.Lazy<NewMailboxWait>? = null,
 ) : MailboxDialer {
 
     override suspend fun mailboxes(): List<MailboxActivity> {
         val owing = registry.owing(clock.nowMillis())
         // A hit whose link has not come up since is owed too: the sweep tries it again, also after a new start
         val hit = wake.read().pending
-        return registry.all().map { MailboxActivity(it.did, it.lastAuthAt, it.lastTrafficAt, owes = it.did in owing || (hit.isNotEmpty() && WakeSlot.id(it.wakeKey) in hit)) }
+        val pacing = pacing?.get()
+        val pairs = pacing?.pairs().orEmpty()
+        val held = pacing?.holdsDial() == true
+        // A new mailbox whose wait is over writes on a link-up of the sweep's
+        val unwritten = waits?.get()?.over().orEmpty()
+        return registry.all().filterNot { held && it.did in pairs }.map {
+            val owes = it.did in owing ||
+                it.did in unwritten ||
+                (hit.isNotEmpty() && WakeSlot.id(it.wakeKey) in hit) ||
+                (it.did in pairs && pacing?.owesReport(it.lastAuthAt) == true)
+            MailboxActivity(it.did, it.lastAuthAt, it.lastTrafficAt, owes)
+        }
     }
 
     override suspend fun mailboxOf(wakeKey: String): String? = registry.byWakeKey(wakeKey)?.did
 
     override suspend fun dial(did: String): Boolean = links.dial(did)
 
-    override suspend fun dialForHit(did: String): Boolean = links.dial(did, forHit = true)
+    /** Marked before the dial, and only for a link that is down: one that is up brings no link-up the mark could answer. */
+    override suspend fun dialForSweep(did: String): Boolean {
+        if (links.isUp(did)) return true
+        dials.sweeping(did)
+        return links.dial(did).also { if (!it) dials.sweepFailed(did) }
+    }
+
+    /** A hit of a link pair waits while the app leaves the pairs alone ([PairPacing]). */
+    override suspend fun dialForHit(did: String): Boolean {
+        val pacing = pacing?.get()
+        if (pacing?.holdsDial() == true && did in pacing.pairs()) return false
+        return links.dial(did, forHit = true)
+    }
 
     override fun isUp(did: String): Boolean = links.isUp(did)
 

@@ -13,7 +13,8 @@ import javax.inject.Singleton
  *
  * At Maximum each DID is a mailbox, and mailboxes made in a burst, or one for every chat the account has, would tie the
  * chats of the account together for the mediator. There only a chat made after the link gets one ([RootChat.isNew]), one
- * a pass, on the schedule of the chat moves; the chats the link brought get none by themselves.
+ * a pass, on the schedule of the chat moves; the chats the link brought get none by themselves. A device whose link pair is no mailbox
+ * makes none there at all ([MainPair]).
  */
 @Singleton
 class DeviceMinter @Inject constructor(
@@ -22,6 +23,7 @@ class DeviceMinter @Inject constructor(
     private val devices: DeviceBook,
     private val outbox: SyncQueue,
     private val mode: MaxAnonymityMode,
+    private val mainPair: dagger.Lazy<MainPair>? = null,
 ) {
 
     /** How many of our roots a linked device has no DID of its own under yet; none on the main device. */
@@ -30,11 +32,13 @@ class DeviceMinter @Inject constructor(
         return waiting(devices.thisDeviceRoots()).size
     }
 
-    private fun atMaximum() = mode.isLevelChosen && mode.isOn()
+    /** A level not chosen yet counts as Maximum: nothing is made in a burst before the person said which it is. */
+    private fun atMaximum() = !mode.isLevelChosen || mode.isOn()
 
     /** The chats this device still makes a DID for, of those not in [done]. */
     private suspend fun waiting(done: Set<String>): List<RootChat> {
         val onlyNew = atMaximum()
+        if (onlyNew && mainPair?.get()?.isMailbox() == false) return emptyList()
         return roots.all().filter { it.root !in done && (!onlyNew || it.isNew) }
     }
 
@@ -56,7 +60,9 @@ class DeviceMinter @Inject constructor(
             val ik = (bundles.firstOrNull()?.second ?: transport.mintBundle(did))?.ik ?: continue
             val parts = bundles.chunked(LinkItems.MAX_BUNDLES).ifEmpty { listOf(emptyList()) }
             // A DID kept without its report would be passed over by every later pass, and never reach the main device
+            val isMailbox = atMaximum()
             devices.putThisDevice(did, chat.root, ik) {
+                if (isMailbox) devices.holdNewMailbox(did)
                 for (part in parts) {
                     val items = part.map { (peer, bundle) -> DeviceKeyBundle(did, peer, bundle.otk, bundle.kem, bundle.caps) }
                     outbox.queueQuiet(LinkItems.deviceKeys(DeviceKeys(chat.root, did, ik, items)))

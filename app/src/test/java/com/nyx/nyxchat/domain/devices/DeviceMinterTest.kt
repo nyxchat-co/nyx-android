@@ -48,7 +48,7 @@ class DeviceMinterTest {
     @Test
     fun `at Maximum only a chat made after the link gets a mailbox by itself, below it every chat does`() = runTest {
         // level chosen and Maximum, level not stored yet, below Maximum
-        for ((maximum, chosen, expected) in listOf(Triple(true, true, listOf("new")), Triple(true, false, listOf("old", "new")), Triple(false, true, listOf("old", "new")))) {
+        for ((maximum, chosen, expected) in listOf(Triple(true, true, listOf("new")), Triple(true, false, listOf("new")), Triple(false, true, listOf("old", "new")))) {
             val made = mutableListOf<String>()
             val devices: DeviceBook = mock {
                 onBlocking { isMain() } doReturn false
@@ -69,6 +69,60 @@ class DeviceMinterTest {
             assertEquals("maximum=$maximum chosen=$chosen", expected.size, minter.pending())
             assertEquals("maximum=$maximum chosen=$chosen", expected.size, minter.mintAll())
             assertEquals("maximum=$maximum chosen=$chosen", expected, made)
+        }
+    }
+
+    @Test
+    fun `a new mailbox waits from before anything can name it, and one that is none does not`() = runTest {
+        for (maximum in listOf(true, false)) {
+            val order = mutableListOf<String>()
+            val devices: DeviceBook = mock {
+                onBlocking { isMain() } doReturn false
+                onBlocking { thisDeviceRoots() } doReturn emptySet()
+                onBlocking { putThisDevice(any(), any(), anyOrNull(), any()) } doSuspendableAnswer { call -> call.getArgument<suspend () -> Unit>(3).invoke() }
+                onBlocking { holdNewMailbox(any()) } doAnswer { order += "waits" }
+            }
+            val transport: LinkTransport = mock {
+                onBlocking { mintDeviceDid(any()) } doReturn "did:peer:mine"
+                onBlocking { mintBundle(any()) } doReturn TEST_PEER_BUNDLE
+            }
+            val outbox: SyncQueue = mock {
+                onBlocking { queueQuiet(any()) } doAnswer { order += "named" }
+                onBlocking { queue(any()) } doAnswer { order += "named" }
+            }
+            val mode = object : MaxAnonymityMode {
+                override fun isOn() = maximum
+
+                override val isLevelChosen = true
+            }
+
+            DeviceMinter({ listOf(RootChat("did:peer:root", "c1", emptyList(), isNew = true)) }, transport, devices, outbox, mode).mintAll()
+
+            assertEquals("maximum=$maximum", if (maximum) listOf("waits", "named") else listOf("named"), order)
+        }
+    }
+
+    @Test
+    fun `at Maximum a device whose link pair is no mailbox makes none`() = runTest {
+        for ((maximum, mailbox, expected) in listOf(Triple(true, true, 1), Triple(true, false, 0), Triple(false, false, 1))) {
+            val devices: DeviceBook = mock {
+                onBlocking { isMain() } doReturn false
+                onBlocking { thisDeviceRoots() } doReturn emptySet()
+            }
+            val transport: LinkTransport = mock {
+                onBlocking { mintDeviceDid(any()) } doReturn "did:peer:mine"
+                onBlocking { mintBundle(any()) } doReturn TEST_PEER_BUNDLE
+            }
+            val mode = object : MaxAnonymityMode {
+                override fun isOn() = maximum
+
+                override val isLevelChosen = true
+            }
+            val pair: MainPair = mock { onBlocking { isMailbox() } doReturn mailbox }
+            val minter = DeviceMinter({ listOf(RootChat("did:peer:root", "c1", emptyList(), isNew = true)) }, transport, devices, mock(), mode, dagger.Lazy { pair })
+
+            assertEquals("maximum=$maximum mailbox=$mailbox", expected, minter.pending())
+            assertEquals("maximum=$maximum mailbox=$mailbox", expected, minter.mintAll())
         }
     }
 

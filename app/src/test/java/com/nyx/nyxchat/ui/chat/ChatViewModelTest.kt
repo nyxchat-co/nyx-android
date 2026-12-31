@@ -89,6 +89,7 @@ import com.nyx.nyxchat.domain.websocket.model.UpdateRequired
 import com.nyx.nyxchat.domain.websocket.usecase.ObserveUpdateRequiredUseCase
 import com.nyx.nyxchat.domain.whistle.usecase.CloseWhistleUseCase
 import com.nyx.nyxchat.ui.Destinations
+import com.nyx.nyxchat.ui.chat.components.line
 import com.nyx.nyxchat.ui.error.ErrorHandler
 import com.nyx.nyxchat.ui.modal.GlobalModalManager
 import com.nyx.nyxchat.ui.navigation.NavigationHandler
@@ -1201,6 +1202,21 @@ class ChatViewModelTest {
 
         verify(keepCapturedPhotoUseCase, never()).stage(any(), anyOrNull())
         assertTrue(vm.uiState.value.pendingAttachments.isEmpty())
+    }
+
+    @Test
+    fun `a chat that is not set up on this device takes no received image, and says why`() = runTest {
+        chatSetup.value = ChatSetup.NOT_SET_UP
+        val vm = replyViewModel()
+        val told = mutableListOf<Int>()
+        val collector = launch(UnconfinedTestDispatcher(testScheduler)) { vm.transientMessages.collect { told += it } }
+
+        vm.onImagesReceived { listOf(ReceivedImage(byteArrayOf(1), "image/png")) }
+        advanceUntilIdle()
+
+        verify(keepCapturedPhotoUseCase, never()).stage(any(), anyOrNull())
+        assertEquals(listOf(ChatSetup.NOT_SET_UP.line), told)
+        collector.cancel()
     }
 
     // Replies

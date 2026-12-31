@@ -255,7 +255,7 @@ class JoinKillTest(private val kill: Kill, private val found: Found) {
             erased.complete(notice)
         }
 
-        private val minter = DeviceMinter(roots, transport, book, queue, mock<MaxAnonymityMode>())
+        private val minter = DeviceMinter(roots, transport, book, queue, mock<MaxAnonymityMode> { on { isLevelChosen } doReturn true })
         private val confirmation = JoinConfirmation(env, book, roots, minter, queue)
         val join = JoinAccountUseCase(
             env, transport, book, snapshots, minter, signer, mock(), progress, mock(), marker,

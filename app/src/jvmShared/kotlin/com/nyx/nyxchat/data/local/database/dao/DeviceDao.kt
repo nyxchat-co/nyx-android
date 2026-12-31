@@ -27,15 +27,25 @@ data class WaitingChat(val conv: String, val oldest: Long)
 /** What one queued item counts for under the caps; [sender] is who wrote a relayed delete. */
 data class QueuedSize(val id: Long, val sender: String?, val bytes: Long)
 
+/** One chat of [DeviceDao.observeChatSetups]; [did] is null when this device has none there. */
+class ChatSetupRow(val conversationId: String, val did: String?, val list: ByteArray?, val wait: Long?, val isNew: Boolean) {
+    override fun toString() = "ChatSetupRow"
+}
+
 /** DAO of the multi-device tables: device lists, devices, spare bundles, own devices and the sync outbox. */
 /**
  * The scope prefix in `sync_revs` under which the main device keeps where a root of ours moved: `moved-root:<old DID> <new DID>`, never
  * exported or sent. A linked device that had no DID under the old root reports one for it still.
  */
 const val MOVED_ROOT_SCOPE = "moved-root:"
+const val MOVED_ROOT_SCOPE_END = "moved-root;"
 
 /** The scope prefix in `sync_revs` that marks a chat a linked device learned of after the link: `new-chat:<conversation id>`. */
 const val NEW_CHAT_SCOPE = "new-chat:"
+
+/** The scope of the wait of a mailbox a linked device has just made, before its DID (`NewMailboxWait`), and the first scope after them. */
+const val NEW_MAILBOX_SCOPE = "mailbox-wait:"
+const val NEW_MAILBOX_SCOPE_END = "mailbox-wait;"
 
 @Dao
 abstract class DeviceDao {
@@ -293,6 +303,10 @@ abstract class DeviceDao {
     @Query("SELECT rev FROM sync_revs WHERE scope = :scope")
     abstract suspend fun revOf(scope: String): Long?
 
+    /** What is noted under a prefix, from [from] up to [before]. */
+    @Query("SELECT * FROM sync_revs WHERE scope >= :from AND scope < :before")
+    abstract suspend fun revsBetween(from: String, before: String): List<SyncRevEntity>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     abstract suspend fun putRev(rev: SyncRevEntity)
 
@@ -305,16 +319,39 @@ abstract class DeviceDao {
     @Query("SELECT * FROM devices WHERE this_device = 1")
     abstract suspend fun thisDevices(): List<DeviceEntity>
 
-    @Query("SELECT root_did FROM devices WHERE this_device = 1")
-    abstract fun observeThisDeviceRoots(): kotlinx.coroutines.flow.Flow<List<String>>
+    /** Whether another device of the account is the main one: this device is then a linked one. */
+    @Query("SELECT COUNT(*) > 0 FROM own_devices WHERE main = 1")
+    abstract fun observeIsLinked(): kotlinx.coroutines.flow.Flow<Boolean>
 
     /** The chats this device learned of after the link ([NEW_CHAT_SCOPE]). */
     @Query("SELECT id FROM conversations WHERE '$NEW_CHAT_SCOPE' || id IN (SELECT scope FROM sync_revs)")
     abstract suspend fun newChats(): List<String>
 
-    /** Whether [conversationId] is one of [newChats], null when there is no such chat. It emits anew at every change of the chat and of its mark. */
-    @Query("SELECT EXISTS(SELECT 1 FROM sync_revs WHERE scope = '$NEW_CHAT_SCOPE' || :conversationId) FROM conversations WHERE id = :conversationId")
-    abstract fun observeIsNewChat(conversationId: String): kotlinx.coroutines.flow.Flow<Boolean?>
+    /**
+     * Every active direct chat with a peer and every group we are in, with what says whether it works on this linked device: our DID
+     * there, the list the main device signed for that root, the wait of a new mailbox and the mark of a new chat. It emits anew at every
+     * change of any of them. Gson writes an `=` of a DID escaped in the participants.
+     */
+    @Query(
+        "SELECT c.id AS conversationId, d.device_did AS did, l.blob AS list, w.rev AS wait, " +
+            "EXISTS(SELECT 1 FROM sync_revs n WHERE n.scope = '$NEW_CHAT_SCOPE' || c.id) AS isNew " +
+            "FROM conversations c " +
+            "LEFT JOIN devices d ON d.this_device = 1 AND (" +
+            "(c.type = 'DIRECT' AND instr(replace(c.participants, '\\u003d', '='), '\"' || d.root_did || '\"') > 0) OR " +
+            "(c.type = 'GROUP' AND d.root_did IN (SELECT m.group_did FROM group_members m WHERE m.group_id = c.id AND m.is_self = 1))) " +
+            "LEFT JOIN device_lists l ON l.root_did = d.root_did AND l.own = 1 " +
+            "LEFT JOIN sync_revs w ON w.scope = '$NEW_MAILBOX_SCOPE' || d.device_did " +
+            "WHERE (c.type = 'DIRECT' AND c.status = 'ACTIVE' AND instr(c.participants, '\"isCurrentUser\":false') > 0) OR " +
+            "(c.type = 'GROUP' AND EXISTS(SELECT 1 FROM group_members m WHERE m.group_id = c.id AND m.is_self = 1))",
+    )
+    abstract fun observeChatSetups(): kotlinx.coroutines.flow.Flow<List<ChatSetupRow>>
+
+    /** Deletes the waits of mailboxes this device has no more. */
+    @Query(
+        "DELETE FROM sync_revs WHERE scope >= '$NEW_MAILBOX_SCOPE' AND scope < '$NEW_MAILBOX_SCOPE_END' AND " +
+            "substr(scope, length('$NEW_MAILBOX_SCOPE') + 1) NOT IN (SELECT device_did FROM devices WHERE this_device = 1)",
+    )
+    abstract suspend fun removeMailboxWaitsOfGoneDids()
 
     @Query("SELECT root_did FROM devices WHERE device_did = :deviceDid AND this_device = 1")
     abstract suspend fun thisDeviceRootOf(deviceDid: String): String?

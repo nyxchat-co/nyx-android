@@ -1,6 +1,7 @@
 package com.nyx.nyxchat.data.ratchet
 
 import com.nyx.nyxchat.data.devices.DeviceDirectory
+import com.nyx.nyxchat.data.devices.NewMailboxWait
 import com.nyx.nyxchat.domain.model.PeerBundle
 import uniffi.navia_core.DidCommMessage
 import java.util.UUID
@@ -24,12 +25,14 @@ import kotlin.coroutines.coroutineContext
  *
  * A pack that finds no session throws [RatchetNoSessionException] after asking the peer for one
  * ([RatchetService.requestReset], rate-limited): the caller keeps the copy queued, it does not
- * fail it. A pair held since a group call ([RatchetService.isHeld]) throws it too, and asks for nothing.
+ * fail it. A pair held since a group call ([RatchetService.isHeld]) throws it too, and asks for nothing; so does any frame from a new
+ * mailbox of a linked device that may not write yet ([NewMailboxWait]).
  */
 @Singleton
 class RatchetSealer @Inject constructor(
     private val service: dagger.Lazy<RatchetService>,
     private val devices: DeviceDirectory,
+    private val waits: dagger.Lazy<NewMailboxWait>? = null,
 ) {
 
     /**
@@ -41,6 +44,8 @@ class RatchetSealer @Inject constructor(
      * @throws RatchetCryptoException when the engine refuses
      */
     suspend fun seal(message: DidCommMessage, from: String, to: String, sentAt: Long? = null): DidCommMessage {
+        // Before the bare types: nothing at all leaves a new mailbox of a linked device yet
+        if (silent(from)) throw RatchetNoSessionException()
         if (message.msgType in RatchetWire.BARE_SEND_TYPES) return message
         val ratchet = service.get()
         // Kept queued like a message with no session, and nothing is asked of the peer: the pair has one
@@ -79,7 +84,9 @@ class RatchetSealer @Inject constructor(
     suspend fun speakingAs(root: String): String = devices.ourDeviceDid(root)
 
     /** Whether a message from [from] to [to] has to wait because the pair has no session, or is held. */
-    suspend fun awaits(from: String, to: String): Boolean = service.get().let { !it.hasSession(from, to) || it.isHeld(from, to) }
+    suspend fun awaits(from: String, to: String): Boolean = silent(from) || service.get().let { !it.hasSession(from, to) || it.isHeld(from, to) }
+
+    private suspend fun silent(from: String): Boolean = waits?.get()?.holdsSealing(from) == true
 
     /** Owes [peerDid] a resend of [ourDid]'s undelivered messages; see [RatchetService.oweResend]. */
     suspend fun oweResend(ourDid: String, peerDid: String) = service.get().oweResend(ourDid, peerDid)

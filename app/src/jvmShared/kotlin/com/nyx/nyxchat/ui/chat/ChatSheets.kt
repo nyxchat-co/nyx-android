@@ -303,7 +303,8 @@ internal fun ChatSheets(
         val conversation = uiState.conversation
         DeleteConfirmationModal(
             isVisible = true,
-            itemType = getDeleteConfirmationType(conversation?.type, conversation?.status),
+            // A group not set up here is not left by this delete, so nothing is said of a leave
+            itemType = getDeleteConfirmationType(conversation?.type, conversation?.status.takeIf { uiState.chatSetup == null }),
             onDeleteConfirmed = viewModel::onDeleteConfirmed,
             onDismiss = viewModel::onDeleteConfirmationDismissed,
             hazeState = hazeState,

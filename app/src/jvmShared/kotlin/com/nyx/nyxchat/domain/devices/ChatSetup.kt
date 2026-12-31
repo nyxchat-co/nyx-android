@@ -6,10 +6,10 @@ import javax.inject.Inject
 
 /** Why a chat takes no message on this linked device yet. */
 enum class ChatSetup {
-    /** A chat the link brought: it is written in on the main device. */
+    /** A chat the link brought, with no DID of this device: it is written in on the main device. */
     NOT_SET_UP,
 
-    /** A chat made after the link, which waits its turn for a mailbox here. */
+    /** A chat that waits: for its turn for a mailbox here, for the main device's list to name it, or for the mailbox's first hours. */
     BEING_SET_UP,
 }
 
@@ -17,7 +17,7 @@ fun interface ChatSetups {
 
     /**
      * What keeps the person from writing in [conversationId] on this device, anew at each change: null on the main device, below Maximum, and
-     * from the moment the chat has a DID of this device.
+     * once the chat works here, its DID named by the main device and a new mailbox's wait over.
      */
     fun observe(conversationId: String): Flow<ChatSetup?>
 

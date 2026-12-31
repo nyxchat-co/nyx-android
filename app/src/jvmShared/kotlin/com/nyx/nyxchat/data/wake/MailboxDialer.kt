@@ -20,6 +20,9 @@ interface MailboxDialer {
     /** Brings the link of [did] up, if it is not, and returns once it is authenticated; false when it could not be. */
     suspend fun dial(did: String): Boolean
 
+    /** As [dial], for the sweep: only the link-up it brings carries a report of this device's keys. */
+    suspend fun dialForSweep(did: String): Boolean = dial(did)
+
     /** As [dial], for a wake-log hit: it may dial in the background while the stay-connected service runs. */
     suspend fun dialForHit(did: String): Boolean = dial(did)
 

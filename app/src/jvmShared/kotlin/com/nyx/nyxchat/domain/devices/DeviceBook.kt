@@ -67,6 +67,9 @@ interface DeviceBook {
     /** Records the DID [did] this device made under [root], with its identity key, in one write with [report], which tells the main device of it. */
     suspend fun putThisDevice(did: String, root: String, ik: ByteArray?, report: suspend () -> Unit = {})
 
+    /** The DID [did] this device just made is a mailbox: it writes nothing until its wait is over ([MailboxWaits]). */
+    suspend fun holdNewMailbox(did: String) = Unit
+
     /** Drops the mark that [conversationId] is new to this device, once its DID is stored. */
     suspend fun forgetNew(conversationId: String) = Unit
 
@@ -128,4 +131,20 @@ fun interface DeviceWithdrawal {
 /** Starts the outbound session of a spare bundle a peer parked for one of our DIDs. */
 fun interface SpareSessions {
     suspend fun start(ourDid: String, peerDid: String, bundle: PeerBundle)
+}
+
+/** The wait of a mailbox a linked device has just made before it writes anything (`docs/protocols/mailboxes.md`). */
+interface MailboxWaits {
+
+    /** The mailbox [did] was just made. */
+    suspend fun made(did: String)
+
+    /** A list of the main device names [did]: its wait starts, once. */
+    suspend fun listed(did: String)
+
+    object None : MailboxWaits {
+        override suspend fun made(did: String) = Unit
+
+        override suspend fun listed(did: String) = Unit
+    }
 }
