@@ -12,6 +12,8 @@ import com.nyx.nyxchat.data.local.database.transaction.DatabaseTransactionRunner
 import com.nyx.nyxchat.domain.attachment.model.TransferState
 import com.nyx.nyxchat.domain.model.ConversationType
 import com.nyx.nyxchat.domain.model.MessageStatus
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -30,6 +32,26 @@ class TransferStore @Inject constructor(
     private val mailboxChats: MailboxChats = NoMailboxChats,
     private val linked: LinkedAccount = NoLinkedAccount,
 ) {
+    private class HeldSource {
+        val mutex = Mutex()
+        var holders = 0
+    }
+
+    /** The picked sources that preparations of this process hold or wait for; a source leaves with its last one. */
+    private val heldSources = mutableMapOf<String, HeldSource>()
+
+    /** Whether a preparation holds [source] or waits for it. */
+    internal fun isHoldingSource(source: String): Boolean = synchronized(heldSources) { source in heldSources }
+
+    /** Runs [block] once no other preparation holds the picked source [source]. */
+    suspend fun <T> holdingSource(source: String, block: suspend () -> T): T {
+        val held = synchronized(heldSources) { heldSources.getOrPut(source) { HeldSource() }.also { it.holders++ } }
+        try {
+            return held.mutex.withLock { block() }
+        } finally {
+            synchronized(heldSources) { if (--held.holders == 0) heldSources.remove(source) }
+        }
+    }
 
     /**
      * What is left to do for the `SENDING` messages, from [unfinished]. The note to self is counted
@@ -192,8 +214,7 @@ class TransferStore @Inject constructor(
 
     /**
      * @property stored whether the item itself moved to `ENCRYPTED`
-     * @property unused the files no row names now: copies no item took, and a copy the item was given while it was
-     *   read from its source
+     * @property unused the files no row names now: copies no item took
      */
     class Encrypted(val stored: Boolean, val unused: List<String>)
 
@@ -205,7 +226,6 @@ class TransferStore @Inject constructor(
      * cancelled or deleted while it was prepared takes nothing from the others.
      */
     suspend fun encrypted(item: AttachmentEntity, source: String?, preview: AttachmentPreviewEntity?, copies: Map<String, String>): Encrypted = transaction {
-        val given = attachmentDao.getAttachment(item.id)?.sourceUri?.takeIf { it != source && AttachmentFileStore.isLocalFileName(it) }
         val stored = write(item, from = TransferState.PREPARING.name, preview = preview)
         val unused = copies.filterNot { (id, copy) ->
             val row = attachmentDao.getAttachment(id)?.takeIf { it.sourceUri == source } ?: return@filterNot false
@@ -221,7 +241,7 @@ class TransferStore @Inject constructor(
             )
             write(pointed, from = TransferState.PREPARING.name, preview = preview?.copy(attachmentId = id))
         }.values
-        Encrypted(stored, unused.toList() + listOfNotNull(given.takeIf { stored }))
+        Encrypted(stored, unused.toList())
     }
 
     /**
