@@ -59,6 +59,6 @@ private fun archiveOf(
     val crypto = BackupCrypto(store, lowRam = { false }, random = SecureRandom())
     return BackupArchiveImpl(
         BackupExporter(database, store, DiagLogBackup, crypto, fileStore::fileFor, prefs, deviceEpoch, BuildConfig.VERSION_CODE, System::currentTimeMillis, ioDispatcher),
-        BackupImporter(database, store, DiagLogBackup, crypto, fileStore::fileFor, prefs, userRepository, onboarding, deviceEpoch, marker, history, { File(dirs.noBackupFiles, "restore-staging") }, System::currentTimeMillis, ioDispatcher),
+        BackupImporter(database, store, DiagLogBackup, crypto, fileStore::fileFor, prefs, userRepository, onboarding, deviceEpoch, marker, history, { File(dirs.noBackupFiles, "restore-staging") }, System::currentTimeMillis, ioDispatcher, fileStore::hold, fileStore::release),
     )
 }

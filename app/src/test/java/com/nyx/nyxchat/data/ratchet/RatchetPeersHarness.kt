@@ -310,7 +310,7 @@ class RatchetNetwork(private val scope: TestScope) {
         val fresh = peer(name, *dids, pickleKey = pickleKey)
         BackupImporter(
             RoomBackupDatabase(fresh.database), kit.navia, DiagLogBackup, kit.crypto, kit.fileStore::fileFor, kit.prefs, kit.userRepository, kit.onboarding, kit.epoch, kit.marker, fresh.history,
-            { File(kit.noBackupDir, "restore-staging") }, { clock.nowMs }, Dispatchers.IO,
+            { File(kit.noBackupDir, "restore-staging") }, { clock.nowMs }, Dispatchers.IO, kit.fileStore::hold, kit.fileStore::release,
         ).restore(ByteArrayInputStream(archive), BackupKit.passphrase()) {}
         kit.close()
         return fresh
