@@ -262,14 +262,21 @@ class OwedHistoryTest {
     }
 
     @Test
-    fun `a main device owes itself nothing`() = runTest {
-        others = listOf(phone.copy(main = false))
+    fun `a main device, and one that 1_0 linked, owe nothing and ask for nothing, in the setup and for a tap either`() {
+        for ((main, owes) in listOf(false to true, true to false)) {
+            others = listOf(phone.copy(main = main))
+            arrival.owed = owes
 
-        val owed = owed()
-        runCurrent()
+            runTest {
+                val owed = owed()
+                owed.awaited = true
+                owed.tryNow()
+                advanceTimeBy(24 * 60 * 60_000L)
 
-        assertEquals(HistoryState.SETTLED, owed.state.value)
-        assertTrue(tries.isEmpty())
+                assertEquals(HistoryState.SETTLED, owed.state.value)
+                assertTrue(tries.isEmpty())
+            }
+        }
     }
 
     @Test
@@ -312,14 +319,9 @@ class OwedHistoryTest {
     }
 
     @Test
-    fun `with all chats over Tor, and on a device 1_0 linked, nothing is tried by itself and a tap makes one try`() {
-        for ((at, byItself, rest) in listOf(
-            Triple(PrivacyLevel.TOR, true, HistoryState.ON_TAP),
-            Triple(PrivacyLevel.MAXIMUM, true, HistoryState.ON_TAP),
-            Triple(PrivacyLevel.STANDARD, false, HistoryState.UNSURE),
-        )) {
+    fun `with all chats over Tor nothing is tried by itself and a tap makes one try`() {
+        for (at in listOf(PrivacyLevel.TOR, PrivacyLevel.MAXIMUM)) {
             level.value = at
-            arrival.comesByItself = byItself
             outcome = {
                 delay(waits.last() * 1_000)
                 Outcome.MainAway
@@ -333,13 +335,13 @@ class OwedHistoryTest {
                 moved.emit(Unit)
                 advanceTimeBy(60_000)
                 assertTrue("$at", tries.isEmpty())
-                assertEquals(rest, owed.state.value)
+                assertEquals(HistoryState.ON_TAP, owed.state.value)
 
                 owed.tryNow()
                 runCurrent()
                 assertEquals(HistoryState.ASKING, owed.state.value)
                 advanceTimeBy(20_001)
-                assertEquals("$at", rest, owed.state.value)
+                assertEquals("$at", HistoryState.ON_TAP, owed.state.value)
                 advanceTimeBy(24 * 60 * 60_000L)
                 assertEquals("$at", listOf(true), byPerson)
             }

@@ -26,7 +26,6 @@ class DesktopHistoryLinesTest {
                 HistoryState.WAITING to waiting,
                 HistoryState.ASKING to waiting,
                 HistoryState.ON_TAP to stillThere,
-                HistoryState.UNSURE to stillThere,
                 HistoryState.FAILED to DesktopHistoryLines(R.string.linked_history_failed, R.string.desktop_history_open),
                 HistoryState.NO_SPACE to DesktopHistoryLines(R.string.linked_history_failed, R.string.desktop_setup_no_space),
                 HistoryState.UNREACHABLE to unreachable,

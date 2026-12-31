@@ -143,8 +143,6 @@ class JoinKillTest(private val kill: Kill, private val found: Found) {
         val store = RuntimeEnvironment.getApplication().getSharedPreferences("join-kill", Context.MODE_PRIVATE).asKeyValueStore()
         store.edit().clear().commit()
         preferences = UserPreferences(store)
-        // An account this install had before
-        StoredHistoryArrival(preferences).markArrived()
     }
 
     @After
@@ -365,9 +363,9 @@ class JoinKillTest(private val kill: Kill, private val found: Found) {
                 assertEquals(MAIN_LINK, restarted.book.ownDevices().single().linkPeerDid)
                 assertEquals(2L, disk.count("conversations"))
                 assertEquals("what came ahead of the account stands", PrivacyLevel.STANDARD, restarted.mainLevel.level)
-                assertFalse("the history is still owed", StoredHistoryArrival(preferences).arrived)
+                assertTrue(StoredHistoryArrival(preferences).owed)
                 restarted.bringHistory()
-                assertTrue(StoredHistoryArrival(preferences).arrived)
+                assertFalse(StoredHistoryArrival(preferences).owed)
                 return@withTimeout
             }
             assertEquals("no chat of the account is left", 0L, disk.count("conversations"))

@@ -104,7 +104,7 @@ class FetchHistoryUseCaseTest {
         assertEquals(Outcome.Done, fetch())
 
         assertEquals(qrText(1), receiver.scanned)
-        assertTrue(arrival.arrived)
+        assertFalse(arrival.owed)
         verify(messages).applyParked()
     }
 
@@ -202,7 +202,7 @@ class FetchHistoryUseCaseTest {
         run.cancelAndJoin()
         assertFalse(useCase.underway)
         assertTrue(receiver.cancelled)
-        assertFalse(arrival.arrived)
+        assertTrue(arrival.owed)
     }
 
     @Test
@@ -306,7 +306,7 @@ class FetchHistoryUseCaseTest {
             assertEquals(outcome, fetch())
         }
 
-        assertFalse(arrival.arrived)
+        assertTrue(arrival.owed)
         assertTrue(receiver.cancelled)
         verify(archive, never()).createHistory(any(), any(), any())
     }

@@ -66,9 +66,6 @@ enum class HistoryState {
     /** It is not tried by itself, and the person has to ask for it. */
     ON_TAP,
 
-    /** As [ON_TAP], on a device that an app of 1.0 linked: the person may have fetched it there, which left no trace, so nothing may say that it is missing. */
-    UNSURE,
-
     /** The person asked for it where it is not tried by itself, and the main device has not answered yet. */
     ASKING,
 
@@ -76,7 +73,7 @@ enum class HistoryState {
     ;
 
     /** Nothing follows until the person asks for it. */
-    val isLeftToPerson: Boolean get() = this == NO_SPACE || this == ON_TAP || this == UNSURE
+    val isLeftToPerson: Boolean get() = this == NO_SPACE || this == ON_TAP
 
     /** Nothing is on its way, and the person can do something about it. */
     val stalled: Boolean get() = isLeftToPerson || this == WAITING || this == UNREACHABLE || this == BLOCKED || this == FAILED
@@ -89,8 +86,8 @@ enum class HistoryState {
  *
  * With all chats over Tor only an act of the person starts a try, [tryNow] or a setup that begins to wait ([awaited]): whoever watches
  * the local network sees in a transfer that the two devices belong together. The act is for the network this device is on and for the
- * life of one code: nothing is dialled after either has ended, the hours a computer slept counted. The same goes at every level for a
- * device that an app of 1.0 linked ([HistoryArrival.comesByItself]). A change of the level ends the try at hand, a raise as soon as it is under way.
+ * life of one code: nothing is dialled after either has ended, the hours a computer slept counted. A change of the level
+ * ends the try at hand, a raise as soon as it is under way.
  */
 @Singleton
 class OwedHistory @Inject constructor(
@@ -165,7 +162,7 @@ class OwedHistory @Inject constructor(
             var alone = true
             val outcome = try {
                 val owed = isOwed()
-                alone = !level.torForAll && arrival.get().comesByItself
+                alone = !level.torForAll
                 if (!owed) {
                     Outcome.Done
                 } else if (wish != null || alone && !full) {
@@ -212,11 +209,7 @@ class OwedHistory @Inject constructor(
         Outcome.NoSpace -> HistoryState.NO_SPACE
     }
 
-    private fun resting() = when {
-        full -> HistoryState.NO_SPACE
-        arrival.get().comesByItself -> HistoryState.ON_TAP
-        else -> HistoryState.UNSURE
-    }
+    private fun resting() = if (full) HistoryState.NO_SPACE else HistoryState.ON_TAP
 
     /**
      * One try, [alone] or for the [wish] of the person. Null when it ended because [level] no longer holds, or because what the person asked
@@ -268,7 +261,7 @@ class OwedHistory @Inject constructor(
         }
     }
 
-    override suspend fun isOwed(): Boolean = !arrival.get().arrived &&
+    override suspend fun isOwed(): Boolean = arrival.get().owed &&
         users.get().isSetupComplete() &&
         devices.get().ownDevices().any { it.main && it.linkPeerDid.isNotEmpty() }
 

@@ -39,7 +39,7 @@ fun HistoryBanner(viewModel: HistoryBannerViewModel, waiting: Int, onTap: Int, a
         HistoryState.ON_TAP -> onTap
         HistoryState.ASKING -> asking
         HistoryState.NO_SPACE -> noSpace
-        HistoryState.SETTLED, HistoryState.UNSURE, null -> return
+        HistoryState.SETTLED, null -> return
     }
     val tries = state != HistoryState.RECEIVING && state != HistoryState.ASKING
     WhistleBanner(

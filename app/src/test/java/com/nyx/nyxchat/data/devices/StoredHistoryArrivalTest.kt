@@ -16,36 +16,27 @@ class StoredHistoryArrivalTest {
     private fun afterRestart() = StoredHistoryArrival(preferences)
 
     @Test
-    fun `a device with no record owes the history, until it arrived or the next account joins`() {
-        assertFalse(afterRestart().arrived)
-
+    fun `only a join this app completed owes the history, until it arrived`() {
+        assertFalse(afterRestart().owed)
         afterRestart().ask = HistoryAsk("ask-1", atMs = 5)
         assertEquals(HistoryAsk("ask-1", atMs = 5), afterRestart().ask)
-        afterRestart().markArrived()
-        assertTrue(afterRestart().arrived)
 
-        PreferenceJoinMarker(preferences).finish()
-        assertFalse(afterRestart().arrived)
-        assertNull(afterRestart().ask)
+        repeat(2) {
+            PreferenceJoinMarker(preferences).finish()
+            assertTrue(afterRestart().owed)
+            assertNull(afterRestart().ask)
+
+            afterRestart().markArrived()
+            assertFalse(afterRestart().owed)
+        }
     }
 
     @Test
-    fun `it comes by itself only to a device whose join this app completed, until a sign-out`() {
-        assertFalse(afterRestart().comesByItself)
-
+    fun `a sign-out forgets that it is owed`() {
         PreferenceJoinMarker(preferences).finish()
-        assertTrue(afterRestart().comesByItself)
-
-        preferences.clearUserData()
-        assertFalse(afterRestart().comesByItself)
-    }
-
-    @Test
-    fun `a sign-out forgets that it arrived`() {
-        afterRestart().markArrived()
 
         preferences.clearUserData()
 
-        assertFalse(afterRestart().arrived)
+        assertFalse(afterRestart().owed)
     }
 }

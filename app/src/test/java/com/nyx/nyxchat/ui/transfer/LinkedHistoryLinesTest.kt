@@ -19,7 +19,6 @@ class LinkedHistoryLinesTest {
             HistoryState.WAITING to waiting,
             HistoryState.ASKING to waiting,
             HistoryState.ON_TAP to stillThere,
-            HistoryState.UNSURE to stillThere,
             HistoryState.FAILED to HistoryLines(R.string.linked_history_failed, R.string.linked_history_open),
             HistoryState.NO_SPACE to HistoryLines(R.string.linked_history_failed, R.string.backup_error_no_space),
             HistoryState.UNREACHABLE to unreachable,

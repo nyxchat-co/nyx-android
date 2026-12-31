@@ -184,7 +184,7 @@ internal fun desktopHistoryLines(history: HistoryState?, onMac: Boolean = isMac)
     null, HistoryState.TRYING, HistoryState.ASKING, HistoryState.WAITING -> DesktopHistoryLines(R.string.desktop_history_waiting, R.string.desktop_history_open)
     HistoryState.BLOCKED if onMac -> DesktopHistoryLines(R.string.desktop_history_blocked, R.string.desktop_history_blocked_hint)
     HistoryState.UNREACHABLE, HistoryState.BLOCKED -> DesktopHistoryLines(R.string.desktop_history_unreachable, networkHint(onMac))
-    HistoryState.ON_TAP, HistoryState.UNSURE -> DesktopHistoryLines(R.string.desktop_history_still_there, networkHint(onMac))
+    HistoryState.ON_TAP -> DesktopHistoryLines(R.string.desktop_history_still_there, networkHint(onMac))
     HistoryState.FAILED -> DesktopHistoryLines(R.string.linked_history_failed, R.string.desktop_history_open)
     HistoryState.NO_SPACE -> DesktopHistoryLines(R.string.linked_history_failed, R.string.desktop_setup_no_space)
     HistoryState.RECEIVING, HistoryState.SETTLED -> Arriving

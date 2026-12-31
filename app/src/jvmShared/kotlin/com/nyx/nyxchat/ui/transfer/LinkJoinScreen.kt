@@ -167,7 +167,7 @@ internal data class HistoryLines(val stage: Int, val hint: Int?)
 internal fun linkedHistoryLines(history: HistoryState?): HistoryLines = when (history) {
     null, HistoryState.TRYING, HistoryState.ASKING, HistoryState.WAITING -> HistoryLines(R.string.linked_history_waiting, R.string.linked_history_open)
     HistoryState.UNREACHABLE, HistoryState.BLOCKED -> HistoryLines(R.string.linked_history_unreachable, R.string.linked_history_hint)
-    HistoryState.ON_TAP, HistoryState.UNSURE -> HistoryLines(R.string.linked_history_still_there, R.string.linked_history_hint)
+    HistoryState.ON_TAP -> HistoryLines(R.string.linked_history_still_there, R.string.linked_history_hint)
     HistoryState.FAILED -> HistoryLines(R.string.linked_history_failed, R.string.linked_history_open)
     HistoryState.NO_SPACE -> HistoryLines(R.string.linked_history_failed, R.string.backup_error_no_space)
     HistoryState.RECEIVING, HistoryState.SETTLED -> HistoryLines(R.string.linked_history_receiving, null)
