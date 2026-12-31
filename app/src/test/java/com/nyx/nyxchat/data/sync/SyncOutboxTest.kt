@@ -94,7 +94,7 @@ class SyncOutboxTest {
         val outbox = SyncOutbox(dao, DeviceDirectory(dao), store, wire) { NOW }
         val item = SyncItem.LocalDelete(CONV, listOf("w1"))
         val calls = listOf<Pair<Boolean, suspend () -> Unit>>(
-            true to { outbox.relay(CONV, "did:peer:them", NOW, JSONObject().put("id", "m1").toString()) },
+            true to { outbox.relay(CONV, "did:peer:them", NOW, JSONObject().put("id", "m1").toString(), database.deviceDao().ownDevices()) },
             true to { outbox.queueQuiet(item) },
             true to { outbox.queueQuietFor("d1", listOf(item)) },
             false to { outbox.queue(item) },
@@ -262,12 +262,12 @@ class SyncOutboxTest {
     fun `a linked device queues no item the main device alone sends, and the main device does`() = runTest {
         pairWith(otherIsMain = true)
 
-        outbox.relay(CONV, "did:peer:peer", NOW, """{"id":"5f0b1c52-6a39-4f5e-9d0b-7c2d4a1e8b11","type":"t","body":"b"}""")
+        outbox.relay(CONV, "did:peer:peer", NOW, """{"id":"5f0b1c52-6a39-4f5e-9d0b-7c2d4a1e8b11","type":"t","body":"b"}""", database.deviceDao().ownDevices())
         assertTrue(wire.sent.isEmpty())
         assertTrue(owed().isEmpty())
 
         database.deviceDao().putOwnDevice(OwnDeviceEntity("d1", "Phone", "android", main = false, linkOurDid = OUR_LINK, linkPeerDid = PEER_LINK))
-        outbox.relay(CONV, "did:peer:peer", NOW, """{"id":"5f0b1c52-6a39-4f5e-9d0b-7c2d4a1e8b11","type":"t","body":"b"}""")
+        outbox.relay(CONV, "did:peer:peer", NOW, """{"id":"5f0b1c52-6a39-4f5e-9d0b-7c2d4a1e8b11","type":"t","body":"b"}""", database.deviceDao().ownDevices())
         outbox.flush()
 
         assertEquals(listOf("recv"), wire.sent.single().items.map { it.t })
@@ -416,7 +416,7 @@ class SyncOutboxTest {
     fun `a relayed message waits behind the inbound frame that brought it`() = runTest {
         database.deviceDao().putOwnDevice(OwnDeviceEntity("d1", "Phone", "android", main = false, linkOurDid = OUR_LINK, linkPeerDid = PEER_LINK))
 
-        outbox.relay(CONV, "did:peer:peer", NOW, """{"id":"5f0b1c52-6a39-4f5e-9d0b-7c2d4a1e8b11","type":"t","body":"b"}""")
+        outbox.relay(CONV, "did:peer:peer", NOW, """{"id":"5f0b1c52-6a39-4f5e-9d0b-7c2d4a1e8b11","type":"t","body":"b"}""", database.deviceDao().ownDevices())
 
         assertTrue(wire.sent.isEmpty())
         assertEquals(listOf("recv"), owed())

@@ -238,6 +238,31 @@ class SyncApplierTest {
     }
 
     @Test
+    fun `behind a frame, the chats that got a message late are told of together, and none when none did`() = runTest {
+        pairWith(otherIsMain = true)
+        fun recv(conv: String, id: String) = JSONObject().put("t", "recv").put("conv", conv).put("from", "did:peer:p").put("received_at", 5)
+            .put("inner", JSONObject().put("id", id).put("type", "t").put("body", "b"))
+
+        applier.apply(PEER_LINK, OUR_LINK, body(recv("c1", "fresh")))
+        assertTrue(store.toldOfLate.isEmpty())
+
+        store.late += listOf("late-1", "late-2")
+        applier.apply(PEER_LINK, OUR_LINK, body(recv("c1", "late-1"), recv("c2", "late-2"), recv("c1", "late-1")))
+
+        assertEquals(listOf(setOf("c1", "c2")), store.toldOfLate)
+
+        // At Maximum the frame arrives on the chat's own mailboxes
+        store.toldOfLate.clear()
+        val mailboxes = object : SyncRoutes by SyncRoutes.LinkPair {
+            override suspend fun conversationOf(from: String, to: String) = "c1"
+        }
+        SyncApplier(database.deviceDao(), DeviceDirectory(database.deviceDao()), store, mailboxes, guard, clock = { CLOCK }) { _, _ -> }
+            .apply("did:mb:theirs", "did:mb:ours", body(recv("c1", "late-1")))
+
+        assertEquals(listOf(setOf("c1")), store.toldOfLate)
+    }
+
+    @Test
     fun `a linked device's ask and device keys reach the main device only`() = runTest {
         pairWith(otherIsMain = false)
         applier.apply(PEER_LINK, OUR_LINK, body(item("ask"), item("device-keys")))

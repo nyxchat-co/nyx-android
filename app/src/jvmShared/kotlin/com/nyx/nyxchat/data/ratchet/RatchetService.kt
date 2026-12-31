@@ -370,6 +370,16 @@ class RatchetService internal constructor(
         heldUntil.remove(ourDid to peerDid)
     }
 
+    /** Drops every session and peer record with [peerDid], a device DID of ours that was removed from the account. */
+    suspend fun forgetDevice(peerDid: String) {
+        transaction {
+            dao.deleteSessionsWith(peerDid)
+            dao.deletePeersWith(peerDid)
+        }
+        initTakenAt.keys.removeAll { it.second == peerDid }
+        heldUntil.keys.removeAll { it.second == peerDid }
+    }
+
     // receive
 
     /**

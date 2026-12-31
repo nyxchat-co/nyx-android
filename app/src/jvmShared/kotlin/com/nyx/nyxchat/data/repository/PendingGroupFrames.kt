@@ -10,6 +10,7 @@ import com.nyx.nyxchat.domain.control.handler.IncomingGroupInfoHandler
 import com.nyx.nyxchat.domain.group.PendingGroupFrameBuffer
 import com.nyx.nyxchat.domain.model.DidCommTypes
 import com.nyx.nyxchat.domain.repository.MessageRepository
+import com.nyx.nyxchat.domain.sync.StaleListHandler
 import com.nyx.nyxchat.utils.isStoreFailure
 import com.nyx.nyxchat.utils.logging.Logger
 import kotlinx.coroutines.CancellationException
@@ -46,6 +47,7 @@ class PendingGroupFrames internal constructor(
     private val chatHandler: Provider<IncomingChatMessageHandler>,
     private val attachmentHandler: Provider<IncomingAttachmentMessageHandler>,
     private val groupInfoHandler: Provider<IncomingGroupInfoHandler>,
+    private val staleList: Provider<StaleListHandler>,
     private val clock: () -> Long,
 ) : PendingGroupFrameBuffer {
     @Inject
@@ -56,7 +58,8 @@ class PendingGroupFrames internal constructor(
         chatHandler: Provider<IncomingChatMessageHandler>,
         attachmentHandler: Provider<IncomingAttachmentMessageHandler>,
         groupInfoHandler: Provider<IncomingGroupInfoHandler>,
-    ) : this(frameDao, memberDao, messageRepository, chatHandler, attachmentHandler, groupInfoHandler, System::currentTimeMillis)
+        staleList: Provider<StaleListHandler>,
+    ) : this(frameDao, memberDao, messageRepository, chatHandler, attachmentHandler, groupInfoHandler, staleList, System::currentTimeMillis)
 
     override suspend fun hold(frame: JSONObject, from: String, wireId: String): Boolean {
         val groupId = groupAddressedBy(frame)
@@ -83,7 +86,7 @@ class PendingGroupFrames internal constructor(
     }
 
     /**
-     * Deletes each frame once its handler returns. A frame whose handler throws stays, as does one
+     * Deletes each frame once its handler returns and it has been looked at for a relay. A frame whose handler or relay throws stays, as does one
      * the handler held again, for the next roster; the others are still handed back, and a failure
      * is thrown at the end so the roster that triggered this is not ACKed and runs again, which
      * applying a roster allows.
@@ -100,7 +103,13 @@ class PendingGroupFrames internal constructor(
                     DidCommTypes.ATTACHMENT -> attachmentHandler.get().handleMessage(row.frame)
                     DidCommTypes.GROUP_INFO -> groupInfoHandler.get().handleMessage(row.frame)
                 }
-                if (heldAgain.get()) Logger.d(TAG, "Frame held again on release stays") else frameDao.delete(row.id)
+                if (heldAgain.get()) {
+                    Logger.d(TAG, "Frame held again on release stays")
+                } else {
+                    // Only now does the frame have a chat, which a linked device may have to be told of too
+                    staleList.get().handleMessage(row.frame, newCall = false, tookAway = false)
+                    frameDao.delete(row.id)
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

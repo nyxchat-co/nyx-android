@@ -22,6 +22,9 @@ interface SentSync {
     /** The link of our mailbox [did] came up: the items that go out from it and were queued by [queuedBy] leave on it, and nothing dials. */
     suspend fun fromMailbox(did: String, queuedBy: Long)
 
+    /** A session arrived between our held mailbox [ourDid] and [peerDid]: what waits for a device of ours that [peerDid] is leaves on it. */
+    suspend fun sessionReady(ourDid: String, peerDid: String) = Unit
+
     /** [conversationId] was read up to [until]. The item waits for a frame to leave behind. */
     suspend fun read(conversationId: String, until: Long)
 

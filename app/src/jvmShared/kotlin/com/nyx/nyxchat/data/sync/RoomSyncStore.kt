@@ -23,7 +23,9 @@ import com.nyx.nyxchat.domain.model.ConversationType
 import com.nyx.nyxchat.domain.model.DidCommTypes
 import com.nyx.nyxchat.domain.model.InboundChannel
 import com.nyx.nyxchat.domain.notification.IncomingNotificationsClearer
+import com.nyx.nyxchat.domain.notification.IncomingNotifier
 import com.nyx.nyxchat.domain.notification.model.NotificationKind
+import com.nyx.nyxchat.domain.notification.notificationKindOf
 import com.nyx.nyxchat.domain.repository.ContactRepository
 import com.nyx.nyxchat.domain.repository.MessageDeletionRepository
 import com.nyx.nyxchat.domain.repository.MessageRepository
@@ -33,6 +35,7 @@ import com.nyx.nyxchat.domain.sync.SyncItem
 import com.nyx.nyxchat.domain.tor.model.PrivacyLevel
 import dagger.Lazy
 import org.json.JSONObject
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -54,7 +57,11 @@ class RoomSyncStore @Inject constructor(
     private val controlHandler: Lazy<IncomingControlFrameHandler>,
     private val clock: StorageClock,
     private val mainLevel: MainDeviceLevel,
+    private val notifier: IncomingNotifier,
 ) : SyncStore {
+
+    /** When each chat was last told of its late messages. Memory only. */
+    private val toldOfLateAt = ConcurrentHashMap<String, Long>()
 
     override suspend fun conversationState(conversationId: String): SyncItem.Conv? {
         val row = conversationDao.getConversationById(conversationId) ?: return null
@@ -129,10 +136,32 @@ class RoomSyncStore @Inject constructor(
         return true
     }
 
-    override suspend fun deliverReceived(conversationId: String, from: String, receivedAt: Long, inner: JSONObject) {
+    override suspend fun deliverReceived(conversationId: String, from: String, receivedAt: Long, inner: JSONObject): String? {
         val type = inner.optString("type")
-        if (type !in RELAYED_TYPES) return
-        dispatch(type, documentOf(inner, from, receivedAt))
+        if (type !in RELAYED_TYPES) return null
+        val late = receivedAt < clock.nowMillis() - InboundSync.LATE_AFTER_MS
+        // A call that started long ago is not one to join
+        if (late && type == DidCommTypes.GCALL_START) return null
+        val document = documentOf(inner, from, receivedAt)
+        if (late) InboundSync.markLate(document)
+        val id = inner.optString("id")
+        val isNews = late && (type == DidCommTypes.CHAT_MESSAGE || type == DidCommTypes.ATTACHMENT) && messageDao.findBySenderAndWireId(from, id) == null
+        dispatch(type, document)
+        return if (isNews) messageDao.findBySenderAndWireId(from, id)?.conversationId else null
+    }
+
+    override suspend fun tellOfLate(conversations: Set<String>) {
+        val now = clock.nowMillis()
+        val kinds = LinkedHashSet<NotificationKind>()
+        for (id in conversations) {
+            val chat = conversationDao.getConversationById(id)?.let(ConversationMapper::toDomainModel) ?: continue
+            if (chat.unreadCount <= 0 || chat.isMuted || chat.isHidden) continue
+            val told = toldOfLateAt[id]
+            if (told != null && now - told in 0 until LATE_NOTICE_SPACING_MS) continue
+            toldOfLateAt[id] = now
+            kinds += notificationKindOf(chat.type, isHidden = false)
+        }
+        kinds.forEach(notifier::notifyLate)
     }
 
     private fun documentOf(inner: JSONObject, from: String, receivedAt: Long): JSONObject {
@@ -168,6 +197,7 @@ class RoomSyncStore @Inject constructor(
 
     companion object {
         private const val CHUNK = 500
+        private const val LATE_NOTICE_SPACING_MS = 5L * 60 * 1000
 
         private val GROUP_TYPES = setOf(
             DidCommTypes.GROUP_INVITE,

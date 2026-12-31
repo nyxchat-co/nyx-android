@@ -615,6 +615,25 @@ class MessageLifetimeRepositoryImplTest {
     }
 
     @Test
+    fun `a received message that expires or is used up takes the copy that waits for a linked device`() = runTest {
+        database.deviceDao().putOwnDevice(OwnDeviceEntity("d1", "Laptop", "desktop", main = false, linkOurDid = "did:peer:ours", linkPeerDid = "did:peer:theirs"))
+        store("due", expiresAt = NOW - 1)
+        store("once", viewOnce = true, type = MessageType.IMAGE, content = "")
+        item("once", TransferState.AVAILABLE)
+        store("stays")
+        for (wireId in listOf("wire-due", "wire-once", "wire-stays")) {
+            val inner = JSONObject().put("id", wireId).put("type", "https://didcomm.org/basicmessage/2.0/message").put("body", "{}").toString()
+            database.deviceDao().enqueueSync(SyncOutboxEntity(ownDeviceId = "d1", item = SyncWire.encode(SyncItem.Recv(DIRECT, PEER, NOW, inner)).toString(), queuedAt = NOW))
+        }
+
+        repo.expireDue()
+        repo.openViewOnce("once")
+        repo.consumeViewOnce("once")
+
+        assertEquals(listOf("wire-stays"), database.deviceDao().syncItemsOf("d1").map { JSONObject(it.item).getJSONObject("inner").getString("id") })
+    }
+
+    @Test
     fun `should consume twice as once`() = runTest {
         store("v1", viewOnce = true, type = MessageType.IMAGE, content = "")
         item("v1", TransferState.AVAILABLE)

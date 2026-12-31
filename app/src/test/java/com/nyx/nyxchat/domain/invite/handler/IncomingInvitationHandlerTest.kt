@@ -289,6 +289,8 @@ class IncomingInvitationHandlerTest {
         override fun notifyIncoming(kind: NotificationKind) {
             kinds += kind
         }
+
+        override fun notifyLate(kind: NotificationKind) = Unit
     }
 
     private companion object {

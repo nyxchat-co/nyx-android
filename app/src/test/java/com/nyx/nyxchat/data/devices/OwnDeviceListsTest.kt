@@ -11,6 +11,7 @@ import com.nyx.nyxchat.data.local.database.mapper.ConversationMapper
 import com.nyx.nyxchat.data.sync.RecordingStore
 import com.nyx.nyxchat.data.sync.RecordingWire
 import com.nyx.nyxchat.data.sync.SyncOutbox
+import com.nyx.nyxchat.data.sync.deviceListBlob
 import com.nyx.nyxchat.domain.devices.DeviceFrames
 import com.nyx.nyxchat.domain.devices.DeviceKeyBundle
 import com.nyx.nyxchat.domain.devices.DeviceKeys
@@ -39,7 +40,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
-import java.nio.ByteBuffer
 import java.util.concurrent.Executor
 
 /** The main device's side of linking: what it does with the DID a linked device minted (protocol 7.7, `device-keys`). */
@@ -62,14 +62,16 @@ class OwnDeviceListsTest {
     private val released = mutableListOf<String>()
     private val peerDevices = mutableListOf<String>()
     private var ringTokensFail = false
+    private var signFails = false
+    private val forgotten = mutableListOf<Pair<String, Boolean>>()
     private val signedVersions = mutableListOf<Long>()
     private val linkedRow = OwnDeviceEntity("d1", "Tablet", "android", main = false, linkOurDid = "did:peer:l1", linkPeerDid = "did:peer:l2")
 
     private val signer = object : ListSigner {
         override suspend fun sign(root: String, version: Long, devices: List<Pair<String, ByteArray>>): SignedList {
             signedVersions += version
-            val blob = ByteBuffer.allocate(9 + devices.size).put("NYXD".toByteArray()).put(1).putInt(version.toInt()).apply { devices.forEach { _ -> put(7) } }.array()
-            return SignedList(blob, "tag-$version")
+            if (signFails) throw IllegalStateException("not signed")
+            return SignedList(deviceListBlob(root, devices.map { it.first }, version.toInt()), "tag-$version")
         }
 
         override suspend fun tag(blob: ByteArray): String = "tag"
@@ -109,6 +111,8 @@ class OwnDeviceListsTest {
             devicesOf = { peer -> listOf(peer) + peerDevices },
             release = { _, recipient -> released += recipient },
             transaction = database.transactionRunner(),
+            // With whether the row was still live when its sessions went
+            forgetDevice = { did -> forgotten += did to (database.deviceDao().getDevice(did)?.retiredAt == null) },
         )
     }
 
@@ -132,6 +136,32 @@ class OwnDeviceListsTest {
         val stored = database.deviceDao().getList(ROOT)!!
         assertTrue(stored.own)
         assertEquals(signedVersions.single(), ListVersions.of(stored.blob))
+    }
+
+    @Test
+    fun `a DID filed while the list could not be signed is signed when it is reported again`() = runTest {
+        database.deviceDao().putDevice(DeviceEntity(DEVICE, ROOT, ByteArray(32) { 9 }, ownerDeviceId = "d1"))
+
+        lists.takeKeys(linkedRow, keys())
+
+        assertEquals(listOf(DEVICE), DeviceListBlob.devicesOf(database.deviceDao().getList(ROOT)!!.blob))
+        assertEquals(1, wire.sent.size)
+
+        // Named now: the next report signs and sends nothing more
+        lists.takeKeys(linkedRow, keys())
+
+        assertEquals(1, signedVersions.size)
+        assertEquals(1, wire.sent.size)
+    }
+
+    @Test
+    fun `removing a device forgets the sessions of each of its DIDs before the row is retired`() = runTest {
+        lists.takeKeys(linkedRow, keys())
+        database.deviceDao().putDevice(DeviceEntity(OTHER_DEVICE, ROOT, ByteArray(32) { 9 }, ownerDeviceId = "d2"))
+
+        lists.withdraw("d1")
+
+        assertEquals(listOf(DEVICE to true), forgotten)
     }
 
     @Test

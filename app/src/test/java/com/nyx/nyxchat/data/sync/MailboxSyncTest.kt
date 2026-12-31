@@ -337,15 +337,16 @@ class MailboxSyncTest {
     }
 
     @Test
-    fun `an item of a chat with no mailbox pair yet waits, and a relayed message is dropped`() = runTest {
-        pairWith(otherIsMain = true)
+    fun `an item of a chat with no mailbox pair yet waits, a relayed message too`() = runTest {
+        pairWith(otherIsMain = false)
         val outbox = outbox(Routes(emptyMap()))
 
         outbox.sent("c1", ENVELOPE, 1L)
-        outbox.relay("c1", "did:peer:from", 2L, ENVELOPE)
+        outbox.relay("c1", "did:peer:from", 2L, ENVELOPE, database.deviceDao().ownDevices())
+        outbox.flush()
 
         assertTrue(wire.sent.isEmpty())
-        assertEquals(listOf("sent"), database.deviceDao().syncItemsOf("d1").map { JSONObject(it.item).getString("t") })
+        assertEquals(listOf("sent", "recv"), database.deviceDao().syncItemsOf("d1").map { JSONObject(it.item).getString("t") })
     }
 
     @Test

@@ -178,7 +178,8 @@ interface MailboxDao {
             "(o.queued_at > m.last_auth_at OR o.queued_at <= :now - $OWED_AGE_MS) AND o.queued_at <= :now) " +
             "OR EXISTS (SELECT 1 FROM messages x WHERE x.conversation_id = m.conversation AND x.wire_id = x.id AND x.status IN ('SENDING', 'FAILED') AND x.deleted_at IS NULL AND " +
             "(x.timestamp > m.last_auth_at OR x.timestamp <= :now - $OWED_AGE_MS) AND x.timestamp <= :now) " +
-            "OR EXISTS (SELECT 1 FROM sync_outbox s WHERE json_extract(s.item, '$.via[0]') = m.did AND " +
+            // Only what was written here keeps a mailbox to leave from: asked first, as a relayed message's row is long to read
+            "OR EXISTS (SELECT 1 FROM sync_outbox s WHERE json_extract(s.item, '$.t') = 'sent' AND json_extract(s.item, '$.via[0]') = m.did AND " +
             "(s.queued_at > m.last_auth_at OR s.queued_at <= :now - $OWED_AGE_MS) AND s.queued_at <= :now) " +
             // An invite waiting for its turn goes from our DID in the invitee's chat, whose participants Gson writes with an escaped '='
             "OR EXISTS (SELECT 1 FROM group_invites i JOIN conversations c ON c.id = m.conversation AND c.type = 'DIRECT' " +
@@ -188,7 +189,7 @@ interface MailboxDao {
     suspend fun owing(now: Long): List<String>
 
     /** Whether a queued row for another device of ours leaves from [did] and from no other mailbox, its chat being gone. */
-    @Query("SELECT COUNT(*) > 0 FROM sync_outbox WHERE json_extract(item, '$.via[0]') = :did")
+    @Query("SELECT COUNT(*) > 0 FROM sync_outbox WHERE json_extract(item, '$.t') = 'sent' AND json_extract(item, '$.via[0]') = :did")
     suspend fun owesSync(did: String): Boolean
 
     /** The linked devices of the contact of [conversation] still have to hear of its move. A row of `sync_revs`, as [markQuietMove] is. */

@@ -76,6 +76,7 @@ class RatchetServiceTest {
         const val B = "did:peer:2.EzB"
         const val C = "did:peer:2.EzC"
         const val NOW = 1_800_000_000_000L
+        const val DAY = 24L * 60 * 60 * 1000
         const val HAVE_UNTIL = NOW - 5_000L
     }
 
@@ -114,6 +115,8 @@ class RatchetServiceTest {
         val up: MutableSet<String> = mutableSetOf(),
         /** The chat whose contact moved away from the DID an `init` comes from. */
         val movedBack: RatchetPeerDirectory.MovedPeer? = null,
+        /** Our root, by each DID of ours that root's own list names: on a linked device. */
+        val namedBy: Map<String, String> = emptyMap(),
     ) {
         val chatLines: MessageControlRepository = mock()
         val database: TestAppDatabase
@@ -178,6 +181,8 @@ class RatchetServiceTest {
                 override suspend fun linkedOf(root: String): List<String> = linked[root].orEmpty()
 
                 override suspend fun rootOf(did: String): String = linked.entries.firstOrNull { did in it.value }?.key ?: did
+
+                override suspend fun rootNaming(did: String): String? = namedBy[did]
             }
             sessions = RatchetSessionsImpl(
                 dagger.Lazy { service }, dagger.Lazy { messages }, directory, dagger.Lazy { sender }, dagger.Lazy { control }, dagger.Lazy { chatLines }, peerDevices, dagger.Lazy { lists }, guard,
@@ -1090,6 +1095,46 @@ class RatchetServiceTest {
 
         verify(b.messages, times(1)).resendUndelivered(B, A, null)
         assertTrue("the link was down at the end, so some of it may not have left", b.service.owedOf(B, A)!!.resend)
+    }
+
+    @Test
+    fun `a linked device asks its root for a session once the root's list names its DID, and once a day`() = runTest {
+        // B is this device's DID of a chat, A our root; C is a DID no list names yet
+        val device = Device("b", emptySet(), namedBy = mapOf(B to A))
+        device.main = false
+        doSuspendableAnswer {
+            device.service.buildInit(B, A, InitReason.NEW)
+            Unit
+        }.whenever(device.sender).send(any(), any(), any(), anyOrNull())
+
+        device.sessions.serveAccount(C)
+        verify(device.sender, never()).send(any(), any(), any(), anyOrNull())
+
+        device.sessions.serveAccount(B)
+        device.clock += DAY - 1
+        device.sessions.serveAccount(B)
+        verify(device.sender, times(1)).send(B, A, InitReason.NEW, null)
+
+        device.clock += 1
+        device.sessions.serveAccount(B)
+        verify(device.sender, times(2)).send(B, A, InitReason.NEW, null)
+    }
+
+    @Test
+    fun `a removed device's sessions are forgotten under every DID of ours, and no other peer's`() = runTest {
+        val device = "did:peer:removed-device"
+        val main = Device("b", setOf(B to device, C to device, B to A))
+        for ((our, peer) in listOf(B to device, C to device, B to A)) {
+            val bundle = Device("p-$our-$peer", setOf(peer to our)).service.mintBundle(peer)
+            main.service.acceptInit(our, peer, NOW / 1000 + 1, init("new", bundle))
+        }
+        assertTrue(main.service.hasSession(B, device) && main.service.hasSession(C, device) && main.service.hasSession(B, A))
+
+        main.service.forgetDevice(device)
+
+        assertEquals(listOf(false, false, true), listOf(main.service.hasSession(B, device), main.service.hasSession(C, device), main.service.hasSession(B, A)))
+        assertEquals(listOf(null, null), listOf(main.database.ratchetDao().getPeer(B, device), main.database.ratchetDao().getPeer(C, device)))
+        assertNotNull(main.database.ratchetDao().getPeer(B, A))
     }
 
     @Test

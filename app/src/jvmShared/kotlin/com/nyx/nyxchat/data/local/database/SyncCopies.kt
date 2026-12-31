@@ -10,3 +10,12 @@ import com.nyx.nyxchat.domain.model.DidCommTypes
  */
 internal const val SYNC_COPY = "json_extract(item, '$.t') IN ('sent', 'recv') AND IFNULL(json_extract(item, '$.inner.type'), '') NOT IN " +
     "('${MessageDeleteCodec.TYPE_MESSAGE_DELETE}', '${ChatDeleteCodec.TYPE_CHAT_DELETE}', '${DidCommTypes.GROUP_LEAVE}', '${DidCommTypes.GROUP_REMOVE}')"
+
+/**
+ * What a chat that goes, or thirty days, takes: [SYNC_COPY], and every item of a message received, so also a peer's
+ * delete relayed to a linked device. Only what this account asks for itself stays owed however long it takes.
+ */
+internal const val SYNC_PASSING = "(($SYNC_COPY) OR json_extract(item, '$.t') = 'recv')"
+
+/** A peer's delete relayed to a linked device: it outlives the message it takes away, so it is capped on its own. */
+internal const val SYNC_RELAYED_DELETE = "json_extract(item, '$.t') = 'recv' AND json_extract(item, '$.inner.type') = '${MessageDeleteCodec.TYPE_MESSAGE_DELETE}'"

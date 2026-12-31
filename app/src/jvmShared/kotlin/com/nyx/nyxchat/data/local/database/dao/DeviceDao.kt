@@ -6,6 +6,8 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
 import com.nyx.nyxchat.data.local.database.SYNC_COPY
+import com.nyx.nyxchat.data.local.database.SYNC_PASSING
+import com.nyx.nyxchat.data.local.database.SYNC_RELAYED_DELETE
 import com.nyx.nyxchat.data.local.database.entity.DeviceEntity
 import com.nyx.nyxchat.data.local.database.entity.DeviceListEntity
 import com.nyx.nyxchat.data.local.database.entity.OwnDeviceEntity
@@ -15,6 +17,12 @@ import com.nyx.nyxchat.data.local.database.entity.SpareOutEntity
 import com.nyx.nyxchat.data.local.database.entity.SyncOutboxEntity
 import com.nyx.nyxchat.data.local.database.entity.SyncRevEntity
 import com.nyx.nyxchat.domain.model.Conversation
+
+/** A chat that has items queued for a device, and the id of the oldest of them. */
+data class WaitingChat(val conv: String, val oldest: Long)
+
+/** What one queued item counts for under the caps; [sender] is who wrote a relayed delete. */
+data class QueuedSize(val id: Long, val sender: String?, val bytes: Long)
 
 /** DAO of the multi-device tables: device lists, devices, spare bundles, own devices and the sync outbox. */
 @Dao
@@ -104,8 +112,40 @@ abstract class DeviceDao {
     @Insert
     abstract suspend fun enqueueSync(item: SyncOutboxEntity): Long
 
-    /** A copy that has waited since before [before] is not kept any longer ([SYNC_COPY]). */
-    @Query("DELETE FROM sync_outbox WHERE $SYNC_COPY AND queued_at < :before")
+    /**
+     * [enqueueSync] of an item of the chat [conversationId] that, in the same write, drops the oldest past [maxItems] or
+     * [maxBytes]: our copies of the chat together, the relayed deletes for each sender alone. A relayed delete that took
+     * something away here goes last. What this account asks for itself is neither counted nor dropped.
+     */
+    @Transaction
+    open suspend fun enqueueSyncCapped(row: SyncOutboxEntity, conversationId: String, maxItems: Int, maxBytes: Long) {
+        enqueueSync(row)
+        val deletes = relayedDeleteSizes(row.ownDeviceId, conversationId).groupBy { it.sender }.values
+        for (newestFirst in listOf(copySizes(row.ownDeviceId, conversationId)) + deletes) {
+            var bytes = 0L
+            val kept = newestFirst.takeWhile {
+                bytes += it.bytes
+                bytes <= maxBytes
+            }.take(maxItems).size
+            newestFirst.drop(kept).forEach { removeSyncItem(it.id) }
+        }
+    }
+
+    @Query(
+        "SELECT id, NULL AS sender, LENGTH(CAST(item AS BLOB)) AS bytes FROM sync_outbox " +
+            "WHERE own_device_id = :ownDeviceId AND $SYNC_COPY AND json_extract(item, '$.conv') = :conversationId ORDER BY id DESC",
+    )
+    abstract suspend fun copySizes(ownDeviceId: String, conversationId: String): List<QueuedSize>
+
+    @Query(
+        "SELECT id, json_extract(item, '$.from') AS sender, LENGTH(CAST(item AS BLOB)) AS bytes FROM sync_outbox " +
+            "WHERE own_device_id = :ownDeviceId AND $SYNC_RELAYED_DELETE AND json_extract(item, '$.conv') = :conversationId " +
+            "ORDER BY json_extract(item, '$.held') IS NULL, id DESC",
+    )
+    abstract suspend fun relayedDeleteSizes(ownDeviceId: String, conversationId: String): List<QueuedSize>
+
+    /** A copy, or a relayed delete, that has waited since before [before] is not kept any longer ([SYNC_PASSING]). */
+    @Query("DELETE FROM sync_outbox WHERE $SYNC_PASSING AND queued_at < :before")
     abstract suspend fun removeSyncCopiesBefore(before: Long): Int
 
     /** The state of a chat that is gone here is given up as a copy is, after the same wait. */
@@ -120,6 +160,45 @@ abstract class DeviceDao {
 
     @Query("DELETE FROM sync_outbox WHERE id = :id")
     abstract suspend fun removeSyncItem(id: Long): Int
+
+    /** The chats [ownDeviceId] has items queued for, without the items: a chat that waits for its mailbox may hold many. */
+    @Query(
+        "SELECT json_extract(item, '$.conv') AS conv, MIN(id) AS oldest FROM sync_outbox " +
+            "WHERE own_device_id = :ownDeviceId AND json_extract(item, '$.conv') IS NOT NULL GROUP BY json_extract(item, '$.conv')",
+    )
+    abstract suspend fun waitingChats(ownDeviceId: String): List<WaitingChat>
+
+    @Query("SELECT * FROM sync_outbox WHERE own_device_id = :ownDeviceId AND json_extract(item, '$.conv') = :conversationId ORDER BY id")
+    abstract suspend fun syncItemsIn(ownDeviceId: String, conversationId: String): List<SyncOutboxEntity>
+
+    @Query("SELECT * FROM sync_outbox WHERE own_device_id = :ownDeviceId AND json_extract(item, '$.conv') IS NULL ORDER BY id")
+    abstract suspend fun syncItemsOfNoChat(ownDeviceId: String): List<SyncOutboxEntity>
+
+    @Query("DELETE FROM sync_outbox WHERE own_device_id = :ownDeviceId AND json_extract(item, '$.conv') = :conversationId")
+    abstract suspend fun removeSyncItemsIn(ownDeviceId: String, conversationId: String): Int
+
+    /** Of each chat that has one, the first row of ours that keeps the mailboxes it goes on once its chat is gone. */
+    @Query(
+        "SELECT * FROM sync_outbox WHERE id IN (SELECT MIN(id) FROM sync_outbox WHERE own_device_id = :ownDeviceId " +
+            "AND json_extract(item, '$.t') = 'sent' AND json_extract(item, '$.via') IS NOT NULL GROUP BY json_extract(item, '$.conv'))",
+    )
+    abstract suspend fun keptRouteRows(ownDeviceId: String): List<SyncOutboxEntity>
+
+    /** The oldest queued item of type [type] for [conversationId], empty for an item of no chat. */
+    @Query(
+        "SELECT * FROM sync_outbox WHERE own_device_id = :ownDeviceId AND json_extract(item, '$.t') = :type " +
+            "AND IFNULL(json_extract(item, '$.conv'), '') = :conversationId ORDER BY id LIMIT 1",
+    )
+    abstract suspend fun waitingSyncItem(ownDeviceId: String, type: String, conversationId: String): SyncOutboxEntity?
+
+    /** Whether the message ([senderDid], [wireId]) of [conversationId] is gone here: deleted, expired, or looked at once. */
+    @Query(
+        "SELECT EXISTS (SELECT 1 FROM message_tombstones WHERE sender_did = :senderDid AND message_id = :wireId " +
+            "AND conversation_id = :conversationId AND (purge_at IS NULL OR purge_at > :now)) " +
+            "OR EXISTS (SELECT 1 FROM messages WHERE wire_sender_id = :senderDid AND wire_id = :wireId " +
+            "AND conversation_id = :conversationId AND (deleted_at IS NOT NULL OR (view_once = 1 AND viewed_at IS NOT NULL)))",
+    )
+    abstract suspend fun isGoneMessage(conversationId: String, senderDid: String, wireId: String, now: Long): Boolean
 
     @Query("SELECT * FROM own_devices WHERE link_peer_did = :linkPeerDid")
     abstract suspend fun ownDeviceByPeerLink(linkPeerDid: String): OwnDeviceEntity?
