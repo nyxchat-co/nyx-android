@@ -7,6 +7,7 @@ import com.nyx.nyxchat.data.local.database.dao.AttachmentDao
 import com.nyx.nyxchat.data.local.database.dao.AvatarDao
 import com.nyx.nyxchat.data.local.database.dao.ChatDeleteOutboxDao
 import com.nyx.nyxchat.data.local.database.dao.ContactDao
+import com.nyx.nyxchat.data.local.database.dao.ContactPictureDao
 import com.nyx.nyxchat.data.local.database.dao.ConversationDao
 import com.nyx.nyxchat.data.local.database.dao.EndedGroupMembershipDao
 import com.nyx.nyxchat.data.local.database.dao.GroupInviteAnswerOutboxDao
@@ -32,6 +33,7 @@ import com.nyx.nyxchat.data.local.database.entity.CallEntity
 import com.nyx.nyxchat.data.local.database.entity.CallSeenEntity
 import com.nyx.nyxchat.data.local.database.entity.ChatDeleteOutboxEntity
 import com.nyx.nyxchat.data.local.database.entity.ContactEntity
+import com.nyx.nyxchat.data.local.database.entity.ContactPictureEntity
 import com.nyx.nyxchat.data.local.database.entity.ConversationAvatarEntity
 import com.nyx.nyxchat.data.local.database.entity.ConversationEntity
 import com.nyx.nyxchat.data.local.database.entity.EndedGroupMembershipEntity
@@ -73,6 +75,7 @@ import com.nyx.nyxchat.data.local.database.entity.WhistleFeaturesEntity
         MessageTombstoneEntity::class,
         ConversationEntity::class,
         ConversationAvatarEntity::class,
+        ContactPictureEntity::class,
         ContactEntity::class,
         GroupInviteEntity::class,
         IncomingGroupInviteEntity::class,
@@ -149,6 +152,7 @@ abstract class TestAppDatabase : RoomDatabase() {
     abstract fun accountDao(): AccountDao
 
     abstract fun avatarDao(): AvatarDao
+    abstract fun contactPictureDao(): ContactPictureDao
     abstract fun callDao(): com.nyx.nyxchat.data.local.database.dao.CallDao
 
     abstract fun groupCallDao(): com.nyx.nyxchat.data.local.database.dao.GroupCallDao

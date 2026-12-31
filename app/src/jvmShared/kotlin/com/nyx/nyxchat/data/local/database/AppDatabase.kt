@@ -10,6 +10,7 @@ import com.nyx.nyxchat.data.local.database.dao.AvatarDao
 import com.nyx.nyxchat.data.local.database.dao.CallDao
 import com.nyx.nyxchat.data.local.database.dao.ChatDeleteOutboxDao
 import com.nyx.nyxchat.data.local.database.dao.ContactDao
+import com.nyx.nyxchat.data.local.database.dao.ContactPictureDao
 import com.nyx.nyxchat.data.local.database.dao.ConversationDao
 import com.nyx.nyxchat.data.local.database.dao.DeviceDao
 import com.nyx.nyxchat.data.local.database.dao.EndedGroupMembershipDao
@@ -40,6 +41,7 @@ import com.nyx.nyxchat.data.local.database.entity.CallEntity
 import com.nyx.nyxchat.data.local.database.entity.CallSeenEntity
 import com.nyx.nyxchat.data.local.database.entity.ChatDeleteOutboxEntity
 import com.nyx.nyxchat.data.local.database.entity.ContactEntity
+import com.nyx.nyxchat.data.local.database.entity.ContactPictureEntity
 import com.nyx.nyxchat.data.local.database.entity.ConversationAvatarEntity
 import com.nyx.nyxchat.data.local.database.entity.ConversationEntity
 import com.nyx.nyxchat.data.local.database.entity.DeviceEntity
@@ -164,6 +166,7 @@ import com.nyx.nyxchat.data.local.database.entity.WhistleFeaturesEntity
         ConversationEntity::class,
         ConversationAvatarEntity::class,
         ContactEntity::class,
+        ContactPictureEntity::class,
         InboxJournalEntity::class,
         PendingInvitationEntity::class,
         GroupInviteEntity::class,
@@ -206,7 +209,7 @@ import com.nyx.nyxchat.data.local.database.entity.WhistleFeaturesEntity
         SyncRevEntity::class,
         DiagEventEntity::class,
     ],
-    version = 35,
+    version = 36,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -337,6 +340,11 @@ abstract class AppDatabase : RoomDatabase() {
      * Provides access to the profile pictures.
      */
     abstract fun avatarDao(): AvatarDao
+
+    /**
+     * Provides access to the pictures the user gave contacts.
+     */
+    abstract fun contactPictureDao(): ContactPictureDao
 
     /**
      * Provides access to the call log and the `call_seen` dedupe set.

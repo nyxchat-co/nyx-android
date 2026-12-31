@@ -49,3 +49,33 @@ class ConversationAvatarEntity(
 ) {
     override fun toString(): String = "ConversationAvatarEntity()"
 }
+
+/**
+ * The picture the user gave a contact, as the raw JPEG (at most 32 768 bytes), keyed by the chat and gone with it. It is the user's
+ * word for a person: the fetcher, its repository and the archive read it, and nothing that writes a frame does, so the contact is
+ * never sent it nor told of it. [rev] is only the image's cache identity.
+ */
+@Entity(
+    tableName = "contact_pictures",
+    foreignKeys = [
+        ForeignKey(
+            entity = ConversationEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["conversation_id"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+)
+class ContactPictureEntity(
+    @PrimaryKey
+    @ColumnInfo(name = "conversation_id")
+    val conversationId: String,
+
+    @ColumnInfo(name = "jpeg")
+    val jpeg: ByteArray,
+
+    @ColumnInfo(name = "rev")
+    val rev: Long,
+) {
+    override fun toString(): String = "ContactPictureEntity()"
+}
