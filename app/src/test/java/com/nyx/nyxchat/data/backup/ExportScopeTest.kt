@@ -169,6 +169,18 @@ class ExportScopeTest {
         assertEquals(listOf("g-pending"), rowsKept("incoming_group_invites").map { it["group_id"] })
     }
 
+    @Test
+    fun `should leave out an invite that still waits for its turn, which an app that does not know the state cannot read`() {
+        for (status in listOf("PENDING", "QUEUED")) {
+            kit.put(
+                "group_invites", "id" to "i-$status", "group_id" to "c-group", "invitee_pairwise_did" to "did:peer:$status", "inviter_group_did" to "did:peer:us",
+                "nonce" to "n-$status", "contact_name" to "x", "created_at" to 1L, "status" to status,
+            )
+        }
+
+        assertEquals(listOf("i-PENDING"), rowsKept("group_invites").map { it["id"] })
+    }
+
     private fun putMessage(id: String, ttl: Long? = null, viewOnce: Boolean = false, conversation: String = "c-direct", status: String = "DELIVERED") = kit.put(
         "messages", "id" to id, "wire_id" to id, "conversation_id" to conversation, "sender_id" to BOB, "wire_sender_id" to BOB,
         "content" to "text", "timestamp" to 9L, "status" to status, "type" to "TEXT", "ttl_secs" to ttl, "view_once" to viewOnce,

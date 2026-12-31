@@ -141,7 +141,8 @@ internal class ExportScope private constructor(
             TableSpec("device_lists", null),
             TableSpec("devices", null),
             TableSpec("own_devices", null),
-            TableSpec("group_invites", NOT_WHISTLE_GROUP),
+            // One that waits for its turn stays with the device that queued it: 1.0.2 cannot read the state, and another device would send it again
+            TableSpec("group_invites", "$NOT_WHISTLE_GROUP AND status != 'QUEUED'"),
             TableSpec("incoming_group_invites", NOT_WHISTLE_GROUP),
             TableSpec("group_members", NOT_WHISTLE_GROUP),
             TableSpec("group_roster_outbox", NOT_WHISTLE_GROUP),
