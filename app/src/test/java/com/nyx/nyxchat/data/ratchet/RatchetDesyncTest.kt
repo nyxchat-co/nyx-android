@@ -2,9 +2,15 @@ package com.nyx.nyxchat.data.ratchet
 
 import com.nyx.nyxchat.constants.AppConstants
 import com.nyx.nyxchat.data.local.database.entity.ContactEntity
+import com.nyx.nyxchat.data.local.database.entity.DeviceEntity
+import com.nyx.nyxchat.data.local.database.entity.DeviceListEntity
+import com.nyx.nyxchat.data.local.database.entity.GroupMemberEntity
 import com.nyx.nyxchat.data.local.database.entity.IncomingGroupInviteEntity
+import com.nyx.nyxchat.data.local.database.entity.MessageRecipientEntity
+import com.nyx.nyxchat.data.local.database.entity.MessageRecipientStatus
 import com.nyx.nyxchat.data.local.database.mapper.ConversationMapper
 import com.nyx.nyxchat.data.receipts.DeliveredReceiptBatcher
+import com.nyx.nyxchat.domain.control.SystemLineCodec
 import com.nyx.nyxchat.domain.model.PeerBundle
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
@@ -12,6 +18,7 @@ import kotlinx.coroutines.test.runTest
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -40,6 +47,7 @@ class RatchetDesyncTest {
         const val CAROL = "did:peer:2.EzCarol"
         const val MOVED = "did:peer:2.EzMoved"
         const val MOVED_AGAIN = "did:peer:2.EzMovedAgain"
+        const val ALICE_LAPTOP = "did:peer:2.EzAliceLaptop"
         const val BOB_ELSEWHERE = "did:peer:2.EzBobElsewhere"
         const val MINUTE_MS = 60_000L
         const val HOUR_MS = 60 * MINUTE_MS
@@ -146,7 +154,7 @@ class RatchetDesyncTest {
     private suspend fun RatchetPeer.contactOf(conversationId: String) = ConversationMapper.toDomainModel(database.conversationDao().getConversationById(conversationId)!!).participants.single { !it.isCurrentUser }
 
     @Test
-    fun `a device restored from before its chat moved to another DID is taken back on the old one, with what it missed, in a hidden chat too`() = runTest {
+    fun `a device restored from before its chat moved to another DID is taken back on the old one and owed no history, in a hidden chat too`() = runTest {
         for (hidden in listOf(false, true)) {
             val net = network()
             val chat = net.chatting()
@@ -158,22 +166,28 @@ class RatchetDesyncTest {
             bobDb.openHelper.writableDatabase.execSQL("UPDATE conversations SET is_hidden = ${if (hidden) 1 else 0}")
             bobDb.groupInviteDao().insertIncomingInvite(IncomingGroupInviteEntity("i-1", "g-1", "did:group:alice", MOVED, "Alice", nonce = "n-1", receivedAt = 1, status = "ACCEPTED"))
             bobDb.contactDao().insertContact(ContactEntity(id = chat.chatB, displayName = "Alice", did = MOVED))
-            chat.bob.send(chat.chatB, BOB, "missed")
+            val missed = chat.bob.send(chat.chatB, BOB, "missed")
+            // A mark, and a copy still waiting for a session with the DID left behind
+            bobDb.openHelper.writableDatabase.execSQL("UPDATE conversations SET verified_via = 'SCAN', verified_at = 1 WHERE id = '${chat.chatB}'")
+            bobDb.messageDao().insertRecipients(listOf(MessageRecipientEntity(missed.id, MOVED, MessageRecipientStatus.AWAITING_SESSION.name, updatedAt = 1)))
             chat.alice.online = false
             chat.alice.disconnect()
 
             val alice2 = net.restoredFrom(archive, "alice2", ALICE)
+            val sentBefore = net.mediator.posted.size
             alice2.connect()
             alice2.send(chat.chatA, ALICE, "after the restore")
             net.settle()
 
             assertEquals(net.trace(), listOf("hi", "after the restore"), chat.bob.textsFrom(chat.chatB, ALICE))
-            assertEquals(listOf("missed"), alice2.textsFrom(chat.chatA, BOB))
+            assertEquals(emptyList<String>(), alice2.textsFrom(chat.chatA, BOB))
+            assertEquals("nothing goes to the DID left behind", emptyList<String>(), net.mediator.posted.drop(sentBefore).filter { it.to == MOVED }.map { it.type })
             assertEquals(chat.bob.participant(ALICE, false), chat.bob.contactOf(chat.chatB))
             assertEquals(ALICE, bobDb.contactDao().getContactById(chat.chatB)?.did)
             assertEquals("the group member stays tied to the contact", ALICE, bobDb.groupInviteDao().getIncomingInviteById("i-1")?.inviterPairwiseDid)
             assertEquals(0, chat.bob.sessionCount(BOB, MOVED))
-            verify(chat.bob.chatLines).applyDeviceRestored(chat.chatB)
+            assertNull(bobDb.conversationDao().getConversationById(chat.chatB)!!.verifiedVia)
+            assertEquals(1, chat.bob.messagesOf(chat.chatB).count { it.content == SystemLineCodec.restoredContent() })
             // Once for the move and once for the way back
             verify(chat.bob.advertiser, times(2)).advertiseLater(BOB)
             assertEquals("the backup is marked out of date with the move, not after it", listOf(true), chat.bob.backupMarkedInTransaction)
@@ -189,6 +203,78 @@ class RatchetDesyncTest {
     }
 
     private suspend fun restoredInit(from: RatchetPeer, did: String, reason: String = "restored") = from.service.mintBundle(did).encoded().put("reason", reason)
+
+    /** Bob's chat with Alice after she moved it and then restored the archive taken before; [meanwhile] runs on Bob between the two. */
+    private suspend fun TestScope.movedAndRestored(meanwhile: suspend (RatchetPeer) -> Unit = {}): RatchetPeer {
+        val net = network()
+        val chat = net.chatting()
+        val archive = net.backupOf(chat.alice)
+        chat.bob.handleMoves()
+        aliceMoves(net, chat.alice)
+        net.settle()
+        meanwhile(chat.bob)
+        chat.alice.online = false
+        chat.alice.disconnect()
+        net.restoredFrom(archive, "alice2", ALICE).connect()
+        net.settle()
+        assertEquals(net.trace(), ALICE, chat.bob.contactOf(chat.chatB).userId)
+        return chat.bob
+    }
+
+    @Test
+    fun `the contact's linked devices follow the chat back`() = runTest {
+        val bob = movedAndRestored {
+            it.database.deviceDao().putDevice(DeviceEntity(ALICE_LAPTOP, MOVED, ik = null))
+            it.database.deviceDao().putList(DeviceListEntity(MOVED, own = false, version = 1, tag = "tag", blob = byteArrayOf(2)))
+        }
+
+        assertEquals(ALICE, bob.database.deviceDao().getDevice(ALICE_LAPTOP)?.rootDid)
+        assertNull(bob.database.deviceDao().getList(MOVED))
+    }
+
+    @Test
+    fun `the payment mark of the DID the contact leaves on the way back is forgotten once the move is committed`() = runTest {
+        assertEquals(listOf(listOf(MOVED) to false), movedAndRestored().marksForgotten)
+    }
+
+    @Test
+    fun `a session left under the former DID does not keep the chat from going back, and what it owed is dropped`() = runTest {
+        val net = network()
+        val chat = net.chatting()
+        chat.bob.handleMoves()
+        aliceMoves(net, chat.alice)
+        net.settle()
+        // A send that held the former DID across the move starts the pair again
+        chat.bob.service.startOutbound(BOB, ALICE, chat.alice.service.mintBundle(ALICE))
+        chat.bob.service.oweResend(BOB, ALICE)
+
+        net.clock.advance(MINUTE_MS)
+        assertEquals(InitOutcome.ACCEPTED_FORMER_DID, chat.bob.service.acceptInit(BOB, ALICE, net.clock.seconds, restoredInit(chat.alice, ALICE)))
+
+        assertEquals(ALICE, chat.bob.contactOf(chat.chatB).userId)
+        assertEquals(1, chat.bob.sessionCount(BOB, ALICE))
+        assertEquals(false, chat.bob.service.owedOf(BOB, ALICE)?.resend)
+    }
+
+    @Test
+    fun `a former DID that another chat or a group member holds takes nothing back`() = runTest {
+        val holders = listOf<suspend (RatchetPeer) -> Unit>(
+            { it.seedDirect(BOB_ELSEWHERE, ALICE) },
+            { it.database.groupMemberDao().insertMember(GroupMemberEntity(groupId = "g-2", groupDid = ALICE, displayName = "Member", addedAt = 1)) },
+        )
+        for (holder in holders) {
+            val net = network()
+            val chat = net.chatting()
+            chat.bob.handleMoves()
+            aliceMoves(net, chat.alice)
+            net.settle()
+            holder(chat.bob)
+
+            assertEquals(InitOutcome.REFUSED_UNKNOWN_PEER, chat.bob.service.acceptInit(BOB, ALICE, net.clock.seconds, restoredInit(chat.alice, ALICE)))
+            assertEquals(MOVED, chat.bob.contactOf(chat.chatB).userId)
+            assertEquals(1, chat.bob.sessionCount(BOB, MOVED))
+        }
+    }
 
     @Test
     fun `an init from the DID a contact moved away from changes nothing unless a restore of that chat sent it after the move`() = runTest {

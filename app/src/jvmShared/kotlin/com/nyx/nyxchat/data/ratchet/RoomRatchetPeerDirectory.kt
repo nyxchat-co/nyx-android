@@ -72,12 +72,16 @@ class RoomRatchetPeerDirectory @Inject constructor(
     }
 
     override suspend fun movedFrom(ourDid: String, formerDid: String): RatchetPeerDirectory.MovedPeer? {
+        // Messages route by the sender's DID: one that a group member or a second chat holds is not this chat's to take back
+        if (groupMemberDao.findAllRowsByGroupDid(formerDid).isNotEmpty()) return null
         val ourRoot = devices.rootOf(ourDid)
-        for (entity in conversationDao.findAnyConversationCandidates(formerDid)) {
+        val candidates = conversationDao.findAnyConversationCandidates(formerDid)
+        for (entity in candidates) {
             if (entity.type != ConversationType.DIRECT.name || entity.status != ConversationStatus.ACTIVE.name) continue
             val participants = ConversationMapper.toDomainModel(entity).participants
             val peer = participants.firstOrNull { !it.isCurrentUser && it.formerDid == formerDid } ?: continue
             if (participants.none { it.isCurrentUser && it.userId == ourRoot }) continue
+            if (candidates.any { it.id != entity.id && ConversationMapper.claimsDid(it, formerDid) }) return null
             return RatchetPeerDirectory.MovedPeer(entity.id, peer.userId, peer.formerUntil ?: continue)
         }
         return null

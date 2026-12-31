@@ -13,8 +13,12 @@ import com.nyx.nyxchat.domain.devices.AccountDevice
 import com.nyx.nyxchat.domain.devices.LinkedDevices
 import com.nyx.nyxchat.domain.devices.MainReplacedGuard
 import com.nyx.nyxchat.domain.devices.PeerDevices
+import com.nyx.nyxchat.domain.model.Conversation
+import com.nyx.nyxchat.domain.model.ConversationType
+import com.nyx.nyxchat.domain.pay.PayFunding
 import com.nyx.nyxchat.domain.repository.ControlOutboxRepository
 import com.nyx.nyxchat.domain.repository.DeviceListsRepository
+import com.nyx.nyxchat.domain.repository.MessageControlRepository
 import com.nyx.nyxchat.domain.repository.MessageRepository
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancelAndJoin
@@ -99,7 +103,10 @@ class RatchetServiceTest {
         val ownList: ByteArray? = null,
         /** The link DID of our main device, on a linked device: the pair `init` is taken on. */
         val mainLinkPeer: String? = null,
+        /** The chat whose contact moved away from the DID an `init` comes from. */
+        val movedBack: RatchetPeerDirectory.MovedPeer? = null,
     ) {
+        val chatLines: MessageControlRepository = mock()
         val database: TestAppDatabase
         val crypto = FakeRatchetCrypto(name)
         val sender: RatchetInitSender = mock()
@@ -126,6 +133,8 @@ class RatchetServiceTest {
             open += database
             directory = object : RatchetPeerDirectory {
                 override suspend fun isKnownPeer(ourDid: String, peerDid: String) = (ourDid to peerDid) in known
+
+                override suspend fun movedFrom(ourDid: String, formerDid: String) = movedBack
 
                 override suspend fun isOurGroupDid(did: String) = did in ours
 
@@ -162,7 +171,7 @@ class RatchetServiceTest {
                 override suspend fun rootOf(did: String): String = linked.entries.firstOrNull { did in it.value }?.key ?: did
             }
             sessions = RatchetSessionsImpl(
-                dagger.Lazy { service }, dagger.Lazy { messages }, directory, dagger.Lazy { sender }, dagger.Lazy { control }, dagger.Lazy { mock() }, peerDevices, dagger.Lazy { lists }, guard,
+                dagger.Lazy { service }, dagger.Lazy { messages }, directory, dagger.Lazy { sender }, dagger.Lazy { control }, dagger.Lazy { chatLines }, peerDevices, dagger.Lazy { lists }, guard,
                 object : LinkedDevices {
                     override fun observe() = kotlinx.coroutines.flow.emptyFlow<List<AccountDevice>>()
 
@@ -170,6 +179,7 @@ class RatchetServiceTest {
                 },
                 dagger.Lazy { mock() },
                 BackupOutdated.None,
+                PayFunding.None,
                 { clock },
             )
         }
@@ -439,7 +449,7 @@ class RatchetServiceTest {
         val bundle = Device("a2", setOf(A to B)).service.mintBundle(A)
         var hooked = 0
 
-        val outcome = b.service.acceptInit(B, A, NOW / 1000 + 1, init("failed", bundle, haveUntil = 0)) { hooked++ }
+        val outcome = b.service.acceptInit(B, A, NOW / 1000 + 1, init("failed", bundle, haveUntil = 0)) { _, _ -> hooked++ }
 
         assertEquals(InitOutcome.ACCEPTED_NEW_DEVICE, outcome)
         assertEquals(1, hooked)
@@ -457,6 +467,21 @@ class RatchetServiceTest {
         .put("created_time", NOW / 1000 + 1)
         .put("body", body)
         .toString()
+
+    @Test
+    fun `the restored line of a chat that moved back goes to that chat, whatever chat the sender's DID names`() = runTest {
+        val b = Device("b", emptySet(), movedBack = RatchetPeerDirectory.MovedPeer("chat-moved", "did:peer:2.EzMoved", NOW - 1_000))
+        val other: Conversation = mock {
+            on { id }.thenReturn("chat-other")
+            on { type }.thenReturn(ConversationType.DIRECT)
+        }
+        whenever(b.messages.findConversationByParticipantDid(A)).thenReturn(other)
+
+        b.sessions.handleInit(initMessage(A, B, init("restored", Device("a2", setOf(A to B)).service.mintBundle(A))))
+
+        verify(b.chatLines).applyDeviceRestored("chat-moved")
+        verify(b.chatLines, never()).applyDeviceRestored("chat-other")
+    }
 
     private val list = ByteArray(40) { it.toByte() }
 
@@ -590,7 +615,7 @@ class RatchetServiceTest {
         val bundle = a.service.mintBundle(A)
         var hooked = 0
 
-        val outcome = b.service.acceptInit(B, A, NOW / 1000 + 1, init("failed", bundle)) { hooked++ }
+        val outcome = b.service.acceptInit(B, A, NOW / 1000 + 1, init("failed", bundle)) { _, _ -> hooked++ }
 
         assertEquals(InitOutcome.ACCEPTED, outcome)
         assertEquals(0, hooked)

@@ -722,15 +722,17 @@ class RatchetService internal constructor(
      * One sender that is not a peer is let in: the DID the contact of a direct chat had before its last move, with reason
      * `restored` and a `created_time` after that move. Its device came back from a backup older than the move. The pair
      * and the chat go back to that DID in the same transaction ([InitOutcome.ACCEPTED_FORMER_DID]), and it counts as a new
-     * device whatever its key. [onMovedBack] runs in that transaction.
+     * device whatever its key: it is owed the first frame and no history. It stays refused while another chat or a group
+     * member holds that DID.
+     *
+     * [onNewDevice] runs in that transaction, with the move that is taken back when one is.
      */
     suspend fun acceptInit(
         ourDid: String,
         peerDid: String,
         createdTimeSeconds: Long?,
         body: JSONObject?,
-        onMovedBack: () -> Unit = {},
-        onNewDevice: suspend (devices: ByteArray?) -> Unit = {},
+        onNewDevice: suspend (devices: ByteArray?, movedBack: RatchetPeerDirectory.MovedPeer?) -> Unit = { _, _ -> },
     ): InitOutcome {
         if (createdTimeSeconds == null || body == null) return InitOutcome.REFUSED_MALFORMED
         val bundle = PeerBundle.decode(body) ?: return InitOutcome.REFUSED_MALFORMED
@@ -738,7 +740,9 @@ class RatchetService internal constructor(
         val t = now()
         if (createdTimeSeconds * MILLIS < t - AppConstants.Ratchet.INIT_MAX_AGE_MS) return InitOutcome.REFUSED_STALE
 
-        val known = isKnownPeer(ourDid, peerDid)
+        // A `restored` is judged by the chats and groups alone: a send that held the former DID across the contact's move
+        // leaves a row under it, which would pass for a peer
+        val known = if (reason == InitReason.RESTORED) directory.isKnownPeer(ourDid, peerDid) else isKnownPeer(ourDid, peerDid)
         val moved = if (known || reason != InitReason.RESTORED) null else directory.movedFrom(ourDid, peerDid)
         if (!known && moved == null) {
             if (directory.isOurGroupDid(ourDid)) {
@@ -764,22 +768,25 @@ class RatchetService internal constructor(
                 // Whatever the reason: a key that differs from the pinned one is another device
                 newDevice = moved != null || peer?.peerIk?.contentEquals(bundle.ik) == false
                 if (moved != null) {
-                    dao.deleteSessionsOf(ourDid, moved.peerDid)
-                    dao.deletePeer(ourDid, moved.peerDid)
+                    // What is left under the former DID goes as well, so nothing it owed reaches the new device
+                    for (did in listOf(moved.peerDid, peerDid)) {
+                        dao.deleteSessionsOf(ourDid, did)
+                        dao.deletePeer(ourDid, did)
+                    }
                     directory.moveBack(moved, peerDid)
                 }
                 noteReturn(ourDid, peerDid, dao.sessionsOf(ourDid, peerDid))
                 // Owed from the moment the session exists: a first frame, so the sender of the init has a
                 // session even when we have nothing to send it. The resend, and the cut-off the sender names,
-                // only for an init that cannot be a stranger's: `restored`, or `failed` on the key we hold
+                // only for an init that cannot be a stranger's: `restored`, or `failed` on the key we hold. A chat
+                // that moved back is owed none: it is another device
                 val owed = Owed(
                     hello = true,
-                    resend = reason == InitReason.RESTORED || (reason == InitReason.FAILED && !newDevice),
+                    resend = moved == null && (reason == InitReason.RESTORED || (reason == InitReason.FAILED && !newDevice)),
                     haveUntil = if (reason == InitReason.RESTORED && body.has("have_until")) body.optLong("have_until") else null,
                 )
                 makeOutbound(ourDid, peerDid, bundle, replace = true, lastInitTime = createdTimeSeconds, owed = owed)
-                if (newDevice) onNewDevice(RatchetWire.devicesOfInit(body))
-                if (moved != null) onMovedBack()
+                if (newDevice) onNewDevice(RatchetWire.devicesOfInit(body), moved)
                 true
             }
         } catch (e: RatchetCryptoException) {

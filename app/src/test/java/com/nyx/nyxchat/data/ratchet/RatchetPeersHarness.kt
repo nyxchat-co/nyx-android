@@ -23,6 +23,7 @@ import com.nyx.nyxchat.data.navia.NaviaManager
 import com.nyx.nyxchat.data.receipts.DeliveredReceiptBatcher
 import com.nyx.nyxchat.data.receipts.testReceiptBatcher
 import com.nyx.nyxchat.data.repository.DidRebindReceiver
+import com.nyx.nyxchat.data.repository.MessageControlRepositoryImpl
 import com.nyx.nyxchat.data.repository.MessageRepositoryImpl
 import com.nyx.nyxchat.data.repository.RosterLock
 import com.nyx.nyxchat.data.repository.WhistleRepositoryImpl
@@ -53,12 +54,12 @@ import com.nyx.nyxchat.domain.model.PeerBundle
 import com.nyx.nyxchat.domain.model.Result
 import com.nyx.nyxchat.domain.model.RoutedFrame
 import com.nyx.nyxchat.domain.notification.IncomingNotifier
+import com.nyx.nyxchat.domain.pay.PayFunding
 import com.nyx.nyxchat.domain.rebind.ChatMoves
 import com.nyx.nyxchat.domain.rebind.GroupMoveLeave
 import com.nyx.nyxchat.domain.repository.ControlOutboxRepository
 import com.nyx.nyxchat.domain.repository.GroupRepository
 import com.nyx.nyxchat.domain.repository.MediatorDidRepository
-import com.nyx.nyxchat.domain.repository.MessageControlRepository
 import com.nyx.nyxchat.domain.repository.NaviaRepository
 import com.nyx.nyxchat.domain.repository.WebSocketRepository
 import com.nyx.nyxchat.domain.storage.StorageClock
@@ -440,12 +441,20 @@ class RatchetPeer internal constructor(
         { clock.nowMs },
     )
     val sealer = RatchetSealer(dagger.Lazy { service }, DeviceDirectory(database.deviceDao()))
-    val chatLines: MessageControlRepository = mock()
+    private val chatLines = MessageControlRepositoryImpl(database.messageDao(), database.conversationDao(), database.contactDao(), database.groupMemberDao(), database.avatarDao(), transaction) { clock.nowMs }
     val advertiser: MediatorAuthAdvertiser = mock()
 
     /** For each time the backup was marked as out of date, whether that was inside a database transaction. */
     val backupMarkedInTransaction = mutableListOf<Boolean>()
     private val backup = BackupOutdated { backupMarkedInTransaction += database.openHelper.writableDatabase.inTransaction() }
+
+    /** For each time marks were forgotten: of which DIDs, and whether that was inside a database transaction. */
+    val marksForgotten = mutableListOf<Pair<List<String>, Boolean>>()
+    private val pay = object : PayFunding by PayFunding.None {
+        override suspend fun forget(dids: Collection<String>) {
+            marksForgotten += dids.toList() to database.openHelper.writableDatabase.inTransaction()
+        }
+    }
     val sessions = RatchetSessionsImpl(
         dagger.Lazy { service }, dagger.Lazy { messages }, directory, dagger.Lazy { initSender }, dagger.Lazy { controlOutbox }, dagger.Lazy { chatLines }, PeerDevices.None, dagger.Lazy { mock() }, MainReplacedGuard.None,
         object : com.nyx.nyxchat.domain.devices.LinkedDevices {
@@ -455,6 +464,7 @@ class RatchetPeer internal constructor(
         },
         dagger.Lazy { advertiser },
         backup,
+        pay,
         { clock.nowMs },
     )
 

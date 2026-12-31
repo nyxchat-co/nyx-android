@@ -181,7 +181,9 @@ contact wrote: the `created_time` of the frame that carried the rebind and that 
 takes an `init` with reason `restored` from that DID when it was made after that time. The frame is authcrypted with the key
 of that DID, which only the contact's phone and its backups from before the move hold. The chat goes back to that DID as
 after any restore: the "restored on a new phone" line is always written and the verification mark always cleared, a blocked
-chat stays blocked, the contact's devices follow, and what was sent meanwhile goes out again. Every other frame from that DID
+chat stays blocked and the contact's devices follow. Nothing sent meanwhile goes out again: the device brings a new key,
+and a new key is owed no history. It is refused while another chat or a group member holds that DID, and a DID kept this
+way counts as held wherever a DID a peer chose has to be free. Every other frame from that DID
 is dropped. Each device of an account decides for itself: one on a version that keeps no former DID, or one that the restored
 backup did not list, stays on the DID the contact had moved to, and only a new invite brings it back.
 
