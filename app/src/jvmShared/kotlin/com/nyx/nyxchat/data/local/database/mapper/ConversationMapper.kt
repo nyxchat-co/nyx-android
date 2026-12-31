@@ -10,6 +10,7 @@ import com.nyx.nyxchat.data.local.database.entity.ConversationEntity
 import com.nyx.nyxchat.domain.call.model.CallDirection
 import com.nyx.nyxchat.domain.call.model.CallMedia
 import com.nyx.nyxchat.domain.call.model.CallOutcome
+import com.nyx.nyxchat.domain.model.ContactLocal
 import com.nyx.nyxchat.domain.model.Conversation
 import com.nyx.nyxchat.domain.model.ConversationCall
 import com.nyx.nyxchat.domain.model.ConversationReaction
@@ -38,7 +39,7 @@ object ConversationMapper {
      * Note: lastMessage is not stored in the entity and should be fetched separately
      * via MessageDao queries for better performance.
      */
-    fun toDomainModel(entity: ConversationEntity, lastMessage: Message? = null, nickname: String? = null): Conversation {
+    fun toDomainModel(entity: ConversationEntity, lastMessage: Message? = null, local: ContactLocal? = null): Conversation {
         val participants = deserializeParticipants(entity.participants)
 
         return Conversation(
@@ -74,7 +75,8 @@ object ConversationMapper {
             draftText = entity.draftText,
             draftReplyToId = entity.draftReplyToId,
             draftAt = entity.draftAt,
-            nickname = nickname,
+            nickname = local?.nickname,
+            localPictureRev = local?.pictureRev,
         )
     }
 
@@ -184,10 +186,10 @@ object ConversationMapper {
         entities: List<ConversationEntity>,
         lastMessages: Map<String, Message> = emptyMap(),
         lastReactions: Map<String, ConversationReaction> = emptyMap(),
-        nicknames: Map<String, String> = emptyMap(),
+        locals: Map<String, ContactLocal> = emptyMap(),
         lastCalls: Map<String, ConversationCall> = emptyMap(),
     ): List<Conversation> = entities.map { entity ->
-        toDomainModel(entity, lastMessages[entity.id], nicknames[entity.id]).copy(lastReaction = lastReactions[entity.id], lastCall = lastCalls[entity.id])
+        toDomainModel(entity, lastMessages[entity.id], locals[entity.id]).copy(lastReaction = lastReactions[entity.id], lastCall = lastCalls[entity.id])
     }
 
     /** A call-log row as the list previews it, or null for a row written by a newer build with a value this one does not know. */

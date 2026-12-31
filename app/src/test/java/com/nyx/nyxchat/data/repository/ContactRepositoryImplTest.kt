@@ -172,7 +172,7 @@ class ContactRepositoryImplTest {
                 ),
             ),
         )
-        faces = listOf(ContactFace("1", "[]", hasAvatar = true, avatarRev = 4, nickname = "Bobby"), ContactFace("2", "[]", hasAvatar = false, avatarRev = 0, nickname = null))
+        faces = listOf(ContactFace("1", "[]", hasAvatar = true, avatarRev = 4, nickname = "Bobby", localRev = null), ContactFace("2", "[]", hasAvatar = false, avatarRev = 0, nickname = null, localRev = null))
 
         assertEquals(listOf("Bobby" to AvatarRef("1", 4), "Carol" to null), repository().searchContacts("").map { it.displayName to it.avatar })
         assertEquals(listOf("1"), repository().searchContacts("bobby").map { it.id })
