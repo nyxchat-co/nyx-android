@@ -12,6 +12,7 @@
     <string name="linked_devices_link">关联设备</string>
     <string name="linked_devices_pending_name">新设备</string>
     <string name="linked_devices_pending">等待设备回应</string>
+    <string name="linked_devices_platform_computer">电脑</string>
     <string name="linked_devices_remove">移除</string>
     <string name="linked_devices_remove_title">移除此设备？</string>
     <string name="linked_devices_remove_message">%1$s 将从你的账号中移除并被清除。它已持有的消息无法收回。</string>

@@ -60,6 +60,7 @@ import com.nyx.nyxchat.ui.media.TabBody
 import com.nyx.nyxchat.ui.media.formatDate
 import com.nyx.nyxchat.ui.platform.currentLocale
 import com.nyx.nyxchat.ui.platform.formatFileSize
+import com.nyx.nyxchat.ui.platform.monthYearPattern
 import com.nyx.nyxchat.ui.theme.BricolageGrotesque
 import com.nyx.nyxchat.ui.theme.Inter
 import com.nyx.nyxchat.ui.theme.NyxTheme
@@ -134,7 +135,7 @@ private fun <T> byMonth(entries: List<T>, timestamp: (T) -> Long): List<Pair<Yea
 private fun Month(month: YearMonth) {
     val locale = currentLocale()
     val text = remember(month, locale) {
-        val pattern = if (month.year == YearMonth.now().year) "LLLL" else "LLLL yyyy"
+        val pattern = if (month.year == YearMonth.now().year) "LLLL" else monthYearPattern(locale)
         DateTimeFormatter.ofPattern(pattern, locale).format(month).replaceFirstChar { it.titlecase(locale) }
     }
     Text(

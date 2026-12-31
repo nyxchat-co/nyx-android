@@ -56,6 +56,7 @@ import com.nyx.nyxchat.ui.components.UnreadMark
 import com.nyx.nyxchat.ui.components.conversationTitle
 import com.nyx.nyxchat.ui.components.formatSearchResultTimestamp
 import com.nyx.nyxchat.ui.components.shownTime
+import com.nyx.nyxchat.ui.platform.currentLocale
 import com.nyx.nyxchat.ui.platform.onMenuKey
 import com.nyx.nyxchat.ui.platform.onSecondaryClickAt
 import com.nyx.nyxchat.ui.theme.BricolageGrotesque
@@ -98,7 +99,7 @@ internal fun ChatListRow(
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 RowTitle(conversationTitle(conversation), Modifier.weight(1f), searchQuery)
                 ConversationMarks(conversation)
-                conversation.shownTime()?.let { Text(formatSearchResultTimestamp(it), style = TimeStyle, color = colors.contentHint, maxLines = 1) }
+                conversation.shownTime()?.let { Text(formatSearchResultTimestamp(it, currentLocale()), style = TimeStyle, color = colors.contentHint, maxLines = 1) }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f)) {
@@ -146,7 +147,7 @@ internal fun FoundMessageRow(result: MessageSearchResult, searchQuery: String, o
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 RowTitle(if (isNote) stringResource(R.string.note_to_self_title) else result.conversationName, Modifier.weight(1f))
-                Text(formatSearchResultTimestamp(result.timestamp), style = TimeStyle, color = colors.contentHint, maxLines = 1)
+                Text(formatSearchResultTimestamp(result.timestamp, currentLocale()), style = TimeStyle, color = colors.contentHint, maxLines = 1)
             }
             Text(foundText(result, searchQuery), style = SnippetStyle, color = colors.contentSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }

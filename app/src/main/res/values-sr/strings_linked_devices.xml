@@ -12,6 +12,7 @@
     <string name="linked_devices_link">Poveži uređaj</string>
     <string name="linked_devices_pending_name">Novi uređaj</string>
     <string name="linked_devices_pending">Čeka se odgovor uređaja</string>
+    <string name="linked_devices_platform_computer">Računar</string>
     <string name="linked_devices_remove">Ukloni</string>
     <string name="linked_devices_remove_title">Ukloniti ovaj uređaj?</string>
     <string name="linked_devices_remove_message">%1$s će biti uklonjen sa naloga i obrisan. Poruke koje već ima ne mogu se povući.</string>

@@ -87,7 +87,11 @@ fun LinkedDevicesScreen(
                     if (index > 0) SettingsSectionDivider()
                     SettingsRow(
                         label = row.name.ifBlank { stringResource(R.string.linked_devices_pending_name) },
-                        supportingText = if (row.pending) stringResource(R.string.linked_devices_pending) else row.platform,
+                        supportingText = if (row.pending) {
+                            stringResource(R.string.linked_devices_pending)
+                        } else {
+                            platformName(row.platform, stringResource(R.string.linked_devices_platform_computer))
+                        },
                         onClick = { viewModel.onRemoveClicked(row) },
                         onClickLabel = stringResource(R.string.linked_devices_remove),
                     )
@@ -114,6 +118,20 @@ fun LinkedDevicesScreen(
             onDismiss = viewModel::onRemoveDismissed,
         )
     }
+}
+
+/**
+ * What the list says under a device for the platform code of its link: the product's name, the same in every
+ * language, and [computer] for a desktop, whose code names no system. A code not known here is shown as it is.
+ */
+internal fun platformName(code: String, computer: String): String = when (code) {
+    "android" -> "Android"
+    "ios" -> "iOS"
+    "macos" -> "macOS"
+    "windows" -> "Windows"
+    "linux" -> "Linux"
+    "desktop" -> computer
+    else -> code
 }
 
 internal fun LinkRefusal.messageRes(): Int = when (this) {

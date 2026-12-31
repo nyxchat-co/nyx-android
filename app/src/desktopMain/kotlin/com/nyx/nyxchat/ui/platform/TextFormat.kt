@@ -7,7 +7,9 @@ import java.text.DateFormat
 import java.text.NumberFormat
 import java.time.Instant
 import java.time.ZoneId
+import java.time.chrono.IsoChronology
 import java.time.format.DateTimeFormatter
+import java.time.format.DateTimeFormatterBuilder
 import java.time.format.FormatStyle
 import java.util.Date
 import java.util.Locale
@@ -60,6 +62,26 @@ fun formatRelativeMinutes(millis: Long, nowMillis: Long): String = DateFormat.ge
 fun formatShortDateTime(context: PlatformContext, millis: Long): String = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, formatLocale()).format(Date(millis))
 
 fun formatShortDateWithYear(context: PlatformContext, millis: Long): String = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(formatLocale()).format(Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()))
+
+/** The pattern of a day and month, with the year when [withYear], in the order and punctuation of [locale]. */
+fun dayMonthPattern(locale: Locale, withYear: Boolean): String {
+    // This JDK makes no pattern from a list of fields: the long date of the language holds the order and the punctuation
+    val pattern = longDatePattern(locale).replace("MMMM", "MMM").replace("dd", "d")
+    if (withYear) return pattern
+    val fields = pattern.replace(quoted) { "_".repeat(it.value.length) }
+    val dayAndMonth = fields.indexOfFirst { it in "dML" }..fields.indexOfLast { it in "dML" }
+    return if (fields.indexOf('y') > dayAndMonth.last) pattern.substring(0, dayAndMonth.last + 1) else pattern.substring(dayAndMonth.first)
+}
+
+/** The pattern of a month with its year, the month named as it stands alone, in the order of [locale]. */
+fun monthYearPattern(locale: Locale): String = longDatePattern(locale).replace(dayField, "").replace("MMMM", "LLLL").trim()
+
+private fun longDatePattern(locale: Locale): String = DateTimeFormatterBuilder.getLocalizedDateTimePattern(FormatStyle.LONG, null, IsoChronology.INSTANCE, locale)
+
+private val quoted = Regex("'[^']*'")
+
+/** The day and what follows it up to the next field. */
+private val dayField = Regex("d+(?:'[^']*'|[^yML'])*")
 
 fun formatTimeOfDay(context: PlatformContext, millis: Long): String = DateFormat.getTimeInstance(DateFormat.SHORT, formatLocale()).format(Date(millis))
 

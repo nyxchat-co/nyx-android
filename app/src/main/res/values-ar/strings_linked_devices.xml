@@ -12,6 +12,7 @@
     <string name="linked_devices_link">ربط جهاز</string>
     <string name="linked_devices_pending_name">جهاز جديد</string>
     <string name="linked_devices_pending">في انتظار رد الجهاز</string>
+    <string name="linked_devices_platform_computer">كمبيوتر</string>
     <string name="linked_devices_remove">إزالة</string>
     <string name="linked_devices_remove_title">إزالة هذا الجهاز؟</string>
     <string name="linked_devices_remove_message">ستتم إزالة %1$s من حسابك ومسحه. الرسائل التي يحملها بالفعل لا يمكن استردادها.</string>
