@@ -1,6 +1,7 @@
 package com.nyx.nyxchat.di
 
 import com.nyx.nyxchat.data.devices.AccountDeleteSync
+import com.nyx.nyxchat.data.devices.DefaultNetworkChanges
 import com.nyx.nyxchat.data.devices.LeaveAccount
 import com.nyx.nyxchat.data.devices.LeftSync
 import com.nyx.nyxchat.data.devices.LinkFrameTaker
@@ -17,6 +18,7 @@ import com.nyx.nyxchat.data.devices.RatchetSpareSessions
 import com.nyx.nyxchat.data.devices.RoomDeviceBook
 import com.nyx.nyxchat.data.devices.RoomDeviceReceiveDids
 import com.nyx.nyxchat.data.devices.RoomLinkedDevices
+import com.nyx.nyxchat.data.devices.StoredHistoryArrival
 import com.nyx.nyxchat.data.devices.StoredMainDeviceLevel
 import com.nyx.nyxchat.data.devices.UserMainReplacedGuard
 import com.nyx.nyxchat.data.sync.MailboxSyncRoutes
@@ -32,6 +34,7 @@ import com.nyx.nyxchat.domain.devices.DeviceBook
 import com.nyx.nyxchat.domain.devices.DeviceLeaver
 import com.nyx.nyxchat.domain.devices.DeviceReceiveDids
 import com.nyx.nyxchat.domain.devices.DeviceWithdrawal
+import com.nyx.nyxchat.domain.devices.HistoryArrival
 import com.nyx.nyxchat.domain.devices.LeftNotice
 import com.nyx.nyxchat.domain.devices.LinkDevice
 import com.nyx.nyxchat.domain.devices.LinkEnvironment
@@ -42,6 +45,7 @@ import com.nyx.nyxchat.domain.devices.LinkedRootMover
 import com.nyx.nyxchat.domain.devices.ListSigner
 import com.nyx.nyxchat.domain.devices.MainDeviceLevel
 import com.nyx.nyxchat.domain.devices.MainReplacedGuard
+import com.nyx.nyxchat.domain.devices.NetworkChanges
 import com.nyx.nyxchat.domain.devices.NewContactRings
 import com.nyx.nyxchat.domain.devices.OwedUnlinks
 import com.nyx.nyxchat.domain.devices.RootChats
@@ -103,6 +107,13 @@ abstract class DeviceLinkModule {
     @Binds
     @Singleton
     abstract fun bindRootOps(impl: AccountRootOps): RootOps
+
+    @Binds
+    @Singleton
+    abstract fun bindHistoryArrival(impl: StoredHistoryArrival): HistoryArrival
+
+    @Binds
+    abstract fun bindNetworkChanges(impl: DefaultNetworkChanges): NetworkChanges
 
     @Binds
     @Singleton

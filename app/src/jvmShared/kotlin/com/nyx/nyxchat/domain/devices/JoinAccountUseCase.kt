@@ -132,6 +132,7 @@ class JoinAccountUseCase @Inject constructor(
     private val spares: SpareSessions,
     private val progress: JoinProgress,
     private val rootMover: LinkedRootMover,
+    private val history: HistoryArrival,
 ) {
 
     /** When the code on show was made. Null after a restart: a code the screen no longer shows has lapsed. */
@@ -231,6 +232,7 @@ class JoinAccountUseCase @Inject constructor(
         }
         if (!progress.set(JoinStep.MINTING)) return
         mintNew()
+        history.owe()
         progress.set(JoinStep.DONE)
     }
 

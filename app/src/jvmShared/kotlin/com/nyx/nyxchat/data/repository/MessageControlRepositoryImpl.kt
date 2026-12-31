@@ -171,6 +171,14 @@ class MessageControlRepositoryImpl internal constructor(
         }
     }
 
+    override suspend fun applyParked() = transaction {
+        val now = clock()
+        for (stored in messageDao.getMessagesWithPendingOps()) {
+            val inGroup = conversationDao.getConversationById(stored.conversationId)?.type == ConversationType.GROUP.name
+            MessageControlOps.applyParked(messageDao, stored, now, inGroup)
+        }
+    }
+
     override suspend fun pruneExpired(): Int = transaction {
         val now = clock()
         messageDao.prunePendingOps(now - MessageControlOps.PARKED_RETENTION_MS) + messageDao.pruneTombstones(now)

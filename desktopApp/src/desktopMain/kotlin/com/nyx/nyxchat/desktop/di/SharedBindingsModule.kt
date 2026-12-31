@@ -47,6 +47,8 @@ import com.nyx.nyxchat.data.devices.RatchetSpareSessions
 import com.nyx.nyxchat.data.devices.RoomDeviceBook
 import com.nyx.nyxchat.data.devices.RoomDeviceReceiveDids
 import com.nyx.nyxchat.data.devices.RoomLinkedDevices
+import com.nyx.nyxchat.data.devices.DefaultNetworkChanges
+import com.nyx.nyxchat.data.devices.StoredHistoryArrival
 import com.nyx.nyxchat.data.devices.StoredMainDeviceLevel
 import com.nyx.nyxchat.data.devices.UserMainReplacedGuard
 import com.nyx.nyxchat.data.directory.DirectoryTransport
@@ -173,7 +175,9 @@ import com.nyx.nyxchat.domain.devices.LinkEnvironment
 import com.nyx.nyxchat.domain.devices.LinkFrameHandler
 import com.nyx.nyxchat.domain.devices.LinkTransport
 import com.nyx.nyxchat.domain.devices.LinkedDevices
+import com.nyx.nyxchat.domain.devices.HistoryArrival
 import com.nyx.nyxchat.domain.devices.MainDeviceLevel
+import com.nyx.nyxchat.domain.devices.NetworkChanges
 import com.nyx.nyxchat.domain.devices.LinkedRootMover
 import com.nyx.nyxchat.domain.devices.ListSigner
 import com.nyx.nyxchat.domain.devices.MainReplacedGuard
@@ -364,6 +368,10 @@ interface SharedBindingsModule {
     @Binds fun deviceBook(impl: RoomDeviceBook): DeviceBook
 
     @Binds fun linkedDevices(impl: RoomLinkedDevices): LinkedDevices
+
+    @Binds fun historyArrival(impl: StoredHistoryArrival): HistoryArrival
+
+    @Binds fun networkChanges(impl: DefaultNetworkChanges): NetworkChanges
 
     @Binds fun mainDeviceLevel(impl: StoredMainDeviceLevel): MainDeviceLevel
 

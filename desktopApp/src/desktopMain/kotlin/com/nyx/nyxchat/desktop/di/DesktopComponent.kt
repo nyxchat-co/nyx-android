@@ -31,6 +31,7 @@ import com.nyx.nyxchat.domain.appearance.usecase.ObserveThemeModeUseCase
 import com.nyx.nyxchat.domain.chat.usecase.ObserveMessageTextSizeUseCase
 import com.nyx.nyxchat.domain.devices.FetchHistoryUseCase
 import com.nyx.nyxchat.domain.devices.JoinProgress
+import com.nyx.nyxchat.domain.devices.OwedHistory
 import com.nyx.nyxchat.domain.message.usecase.RunMessageExpiryUseCase
 import com.nyx.nyxchat.domain.security.usecase.ObserveScreenSecurityUseCase
 import com.nyx.nyxchat.domain.call.CallController
@@ -115,6 +116,8 @@ interface DesktopComponent {
     val video: DesktopVideo
 
     val fetchHistory: FetchHistoryUseCase
+
+    val owedHistory: OwedHistory
 
     val callHangup: CallHangup
 

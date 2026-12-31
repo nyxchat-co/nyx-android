@@ -108,6 +108,7 @@ class LinkJoinFlowTest {
     private val minter: DeviceMinter = mock()
     private val archive = RecordingArchive()
     private val book = MemoryBook()
+    private val history: HistoryArrival = mock()
     private val progress = JoinProgress(BackupWorkHold(), CoroutineScope(Dispatchers.Unconfined))
     private lateinit var cache: File
     private lateinit var join: JoinAccountUseCase
@@ -124,7 +125,7 @@ class LinkJoinFlowTest {
 
             override suspend fun tag(blob: ByteArray) = "tag"
         }
-        join = JoinAccountUseCase(env, transport, book, archive, minter, signer, mock(), progress, mock())
+        join = JoinAccountUseCase(env, transport, book, archive, minter, signer, mock(), progress, mock(), history)
     }
 
     @After
@@ -159,6 +160,7 @@ class LinkJoinFlowTest {
 
         assertArrayEquals(LinkKeys.snapshotKey(code.nonce), archive.key)
         assertArrayEquals(snapshot, archive.bytes)
+        verify(history).owe()
         assertEquals(JoinStep.DONE, progress.step.value)
         assertFalse(File(cache, "link-snapshot.part").exists())
     }

@@ -70,7 +70,7 @@ class JoinAccountListsTest {
             .setTransactionExecutor(direct)
             .build()
         database.deviceDao().putDevice(DeviceEntity(MINE, OLD, null, thisDevice = true))
-        join = JoinAccountUseCase(env, transport, RoomDeviceBook(database.deviceDao(), InlineTransactionRunner), mock(), minter, signer, mock(), progress, rootMove)
+        join = JoinAccountUseCase(env, transport, RoomDeviceBook(database.deviceDao(), InlineTransactionRunner), mock(), minter, signer, mock(), progress, rootMove, FakeHistoryArrival())
     }
 
     @After
