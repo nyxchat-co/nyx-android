@@ -9,7 +9,6 @@ import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
 import android.util.Rational
-import androidx.activity.ComponentActivity
 import androidx.activity.addCallback
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -19,6 +18,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -42,10 +42,11 @@ import javax.inject.Inject
  * The call's own window (`docs/protocols/calls.md`, "On the device"): over the lock screen, in its own task, out of the
  * recents and, while "Screen security" is on, `FLAG_SECURE`. A deliberate exception to the single-activity rule.
  * While the call is generic it shows no name; Answer leads to the app's PIN pad on this screen.
- * It is not exported, so only the app's own notification intents reach it.
+ * It is not exported, so only the app's own notification intents reach it. A `FragmentActivity`, which the system's
+ * fingerprint prompt needs.
  */
 @AndroidEntryPoint
-class CallActivity : ComponentActivity() {
+class CallActivity : FragmentActivity() {
 
     @Inject
     lateinit var observeScreenSecurity: ObserveScreenSecurityUseCase

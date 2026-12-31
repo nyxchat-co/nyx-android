@@ -12,7 +12,7 @@ import javax.crypto.Cipher
  * Raises a `BiometricPrompt` whose `CryptoObject` wraps [cipher], which the prompt authorises.
  * A success hands back that cipher; an error or a cancel ends it with [onEnded]. A single
  * unrecognised fingerprint is not an end: the system prompt goes on until it succeeds or errors.
- * False when [context] cannot host a prompt, with neither callback called.
+ * Returns what takes the prompt down again, or null when [context] cannot host one, with neither callback called.
  */
 internal fun showBiometricPrompt(
     context: PlatformContext,
@@ -20,8 +20,8 @@ internal fun showBiometricPrompt(
     subtitle: String,
     onSucceeded: (Cipher?) -> Unit,
     onEnded: () -> Unit,
-): Boolean {
-    val activity = context as? FragmentActivity ?: return false
+): (() -> Unit)? {
+    val activity = context as? FragmentActivity ?: return null
     val biometricManager = BiometricManager.from(activity)
 
     when (biometricManager.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG)) {
@@ -61,10 +61,11 @@ internal fun showBiometricPrompt(
             } catch (e: Exception) {
                 onEnded()
             }
+            return biometricPrompt::cancelAuthentication
         }
         else -> {
             onEnded()
         }
     }
-    return true
+    return {}
 }

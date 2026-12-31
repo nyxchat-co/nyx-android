@@ -659,6 +659,37 @@ class LogInViewModelTest {
     }
 
     @Test
+    fun `a pad that does not enrol goes straight on where the block is missing, and offers no fingerprint`() = runTest {
+        vault.block = false
+        manager.setSetupCompletedState(true)
+        val viewModel = viewModel(profileWithBiometrics(enabled = true))
+        viewModel.loadUserData(enrols = false)
+        advanceUntilIdle()
+
+        viewModel.onPinChange(PIN)
+        advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value.loginSuccess)
+        assertNull(viewModel.uiState.value.biometricEnrolCipher)
+        assertFalse(viewModel.uiState.value.offersFingerprint)
+        verify(setBiometricsEnabled, never()).invoke(any())
+    }
+
+    @Test
+    fun `the fingerprint is offered with a block, and no longer once its key is invalidated`() = runTest {
+        val viewModel = viewModel(profileWithBiometrics(enabled = true))
+        viewModel.loadUserData(enrols = false)
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.offersFingerprint)
+
+        vault.prepared = BiometricVault.UnlockCipher.Invalidated
+        viewModel.requestBiometricAuthentication()
+        advanceUntilIdle()
+
+        assertFalse(viewModel.uiState.value.offersFingerprint)
+    }
+
+    @Test
     fun `should show the authentication failure and clear the pad when the check fails as authentication`() = runTest {
         val viewModel = viewModel(profileWithBiometrics(enabled = false))
         viewModel.loadUserData()

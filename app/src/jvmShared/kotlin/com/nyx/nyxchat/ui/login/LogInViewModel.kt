@@ -66,6 +66,8 @@ data class LogInUiState(
     val chatsUnreadable: Boolean = false,
     /** The database with the chats is damaged, found at this PIN or in the session it opened. */
     val chatsDamaged: Boolean = false,
+    /** Biometrics are on and the vault has a block for them, so a pad with no fingerprint page of its own shows the key. */
+    val offersFingerprint: Boolean = false,
 )
 
 @HiltViewModel
@@ -126,6 +128,9 @@ constructor(
     // key a new enrolment invalidated and the user turned on again.
     // The PIN login that follows raises one enrolment prompt, exactly once.
     private var biometricEnrolDue = false
+
+    // Whether this pad may raise that prompt. The call's does not: the caller waits, and the login screen offers it at its next PIN
+    private var enrols = true
 
     private var isCountdownRunning = false
 
@@ -244,9 +249,10 @@ constructor(
      * Loads whether biometrics unlock the app, which picks the layout. Only the lock screen's
      * profile is read: the display name and avatar are in the database, which the PIN opens, so
      * the greeting has no name. A failure shows the PIN pad, which works without any of it, so it
-     * raises no banner.
+     * raises no banner. A pad with [enrols] off goes on without the enrolment prompt.
      */
-    fun loadUserData() {
+    fun loadUserData(enrols: Boolean = true) {
+        this.enrols = enrols
         launchWithErrorHandling(showGlobalBanner = false) {
             try {
                 when (val result = getLockScreenProfileUseCase()) {
@@ -309,6 +315,7 @@ constructor(
             biometricEnrolDue = true
             return
         }
+        _uiState.value = _uiState.value.copy(offersFingerprint = true)
         if (biometricPromptOffered) {
             _uiState.value = _uiState.value.copy(showPinInput = pinShown)
             return
@@ -349,6 +356,7 @@ constructor(
         _uiState.value =
             _uiState.value.copy(
                 biometricsEnabled = false,
+                offersFingerprint = false,
                 pinFirst = false,
                 showPinInput = true,
                 showBiometricPrompt = false,
@@ -438,7 +446,7 @@ constructor(
                 if (_uiState.value.pinFirst) pinBeforeBiometric.onUnlocked()
 
                 // The keys are in the gate: a biometric block is wrapped before HOME shows
-                if (biometricEnrolDue) startBiometricEnrol() else finishLogin()
+                if (biometricEnrolDue && enrols) startBiometricEnrol() else finishLogin()
             }
             is ValidatePinUseCase.Result.InvalidPin -> {
                 val attemptInfo = getPinAttemptInfoUseCase().first()
