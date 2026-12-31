@@ -35,6 +35,7 @@ import javax.inject.Singleton
  *   from a member the group already lists only settles the invite
  * - group-members: Update local member list for the group
  * - group-leave: Mark the sender as a member who left the group
+ * - group-refused: Close a group whose inviter did not take us in
  * - group-remove: Mark the member it names as removed, or close the group when it names us; only
  *   from the group's creator (`docs/protocols/groups.md`, "Leaving and removal")
  *
@@ -78,6 +79,7 @@ class IncomingGroupMessageHandler @Inject constructor(
         messageType == DidCommTypes.GROUP_INVITE_ACCEPT ||
         messageType == DidCommTypes.GROUP_MEMBERS ||
         messageType == DidCommTypes.GROUP_LEAVE ||
+        messageType == DidCommTypes.GROUP_REFUSED ||
         messageType == DidCommTypes.GROUP_REMOVE
 
     /**
@@ -108,6 +110,10 @@ class IncomingGroupMessageHandler @Inject constructor(
                 }
                 DidCommTypes.GROUP_LEAVE -> {
                     handleGroupLeave(messageJson)
+                    true
+                }
+                DidCommTypes.GROUP_REFUSED -> {
+                    handleGroupRefused(messageJson)
                     true
                 }
                 DidCommTypes.GROUP_REMOVE -> {
@@ -416,6 +422,28 @@ class IncomingGroupMessageHandler @Inject constructor(
             .onFailure { error ->
                 // The type only: a throwable handed to Logger reaches logcat unsanitised in debug builds.
                 Logger.e(TAG, "❌ Failed to record group-leave: ${error.javaClass.simpleName}")
+                retryUnlessRefused(error)
+            }
+    }
+
+    /**
+     * Handle incoming group-refused message (`docs/protocols/groups.md`, "A refused accept"): the
+     * member who invited us did not take us in. Who may close what is checked in the transaction
+     * that writes ([GroupRepository.recordInviteRefused]); every other one changes nothing.
+     */
+    private suspend fun handleGroupRefused(messageJson: JSONObject) {
+        val from = messageJson.optString("from", "")
+        val groupId = messageJson.optJSONObject("body")?.optString("group_id", "").orEmpty()
+
+        if (groupId.isBlank() || from.isBlank()) {
+            Logger.e(TAG, "Invalid group-refused: missing group_id or sender")
+            return
+        }
+
+        groupRepository.recordInviteRefused(groupId, from)
+            .onSuccess { closed -> Logger.i(TAG, if (closed) "✅ We were not taken in; the group is closed" else "group-refused changed nothing") }
+            .onFailure { error ->
+                Logger.e(TAG, "❌ Failed to record group-refused: ${error.javaClass.simpleName}")
                 retryUnlessRefused(error)
             }
     }

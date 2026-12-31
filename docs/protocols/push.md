@@ -95,15 +95,19 @@ and reads as unknown.
 
 | | Message wake | Ring |
 |---|---|---|
-| Priority | normal | high |
+| FCM priority | high | high |
+| UnifiedPush `Urgency` | normal | high |
 | TTL | 7 days | 30 s |
-| Collapse key | `m` | none (one push per ring) |
+| Collapse key (UnifiedPush `Topic`) | `m` | none (one push per ring) |
 
-A cancel is an ordinary message wake (normal priority, 7 days, collapse key `m`) with the `0x10` bit, sent at most once per ring wake. A call that no ring wake was sent for has no cancel.
+A message wake is high for FCM so that it does not wait for a Doze maintenance window.
+
+A cancel is an ordinary message wake (the same priority and urgency, 7 days, collapse key `m`) with the `0x10` bit, sent at most once per ring wake. A call that no ring wake was sent for has no cancel.
 
 Google sees the token, the time, the priority, the TTL, the collapse key and an opaque payload of constant size.
-It cannot tell chat from connection wakes; it can tell a ring from a message by priority and TTL. A UnifiedPush
-message carries the same JSON as its body.
+It cannot tell chat from connection wakes; it can tell a ring from a message by the TTL and the collapse key, not by
+the priority. A UnifiedPush message carries the same JSON as its body, and its push server can tell the two apart by
+the TTL, the topic and the urgency.
 
 ## What a woken app does
 

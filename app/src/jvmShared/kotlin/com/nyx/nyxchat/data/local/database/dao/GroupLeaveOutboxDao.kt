@@ -9,9 +9,10 @@ import com.nyx.nyxchat.data.local.database.entity.GroupLeaveOutboxEntity
 /**
  * Data Access Object for the group leave outbox.
  *
- * Each row is one member of a group we left who still has to receive our `group-leave`. Rows are
- * written by the leave, or by an accept of an invite it cancelled, and removed once that member's
- * frame has been handed to the socket.
+ * Each row is one member of a group we left who still has to receive our `group-leave`, written by
+ * the leave or by an accept of an invite it cancelled; or, from a DID we are still in the group under,
+ * one accepter we refused who is owed a `group-refused`. A row is removed once its frame has been
+ * handed to the socket.
  */
 @Dao
 interface GroupLeaveOutboxDao {

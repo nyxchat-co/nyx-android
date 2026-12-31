@@ -15,6 +15,9 @@ object DidCommTypes {
     const val GROUP_LEAVE = "https://didcomm.org/navia/1.0/group-leave"
     const val GROUP_REMOVE = "https://didcomm.org/navia/1.0/group-remove"
 
+    /** An inviter who did not create the group tells the accepter alone that it was not taken in: `{group_id}`. */
+    const val GROUP_REFUSED = "https://didcomm.org/navia/1.0/group-refused"
+
     /** A contact moves a chat to a new DID: `{did, rk}`, only ever inside the ratchet and never hinted. */
     const val DID_REBIND = "https://didcomm.org/navia/1.0/did-rebind"
 

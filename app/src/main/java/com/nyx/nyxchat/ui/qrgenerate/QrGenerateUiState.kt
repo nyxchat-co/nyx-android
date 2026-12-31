@@ -5,6 +5,8 @@ package com.nyx.nyxchat.ui.qrgenerate
  */
 data class QrGenerateUiState(
     val isLoading: Boolean = false,
+    /** The code waits for a connection; nothing has been sent. */
+    val isConnecting: Boolean = false,
     val isGeneratingDid: Boolean = false,
     val isGeneratingQrCode: Boolean = false,
     val generatedDid: String = "",

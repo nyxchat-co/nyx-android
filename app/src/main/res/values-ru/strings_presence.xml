@@ -8,7 +8,7 @@
     <string name="settings_security_presence">Проверка присутствия</string>
     <string name="settings_security_presence_off">Стереть Nyx, если вы перестанете его разблокировать</string>
     <string name="settings_security_presence_on">Стирает Nyx через %1$s без разблокировки</string>
-    <string name="presence_explainer">Если вы не разблокируете Nyx в течение выбранного времени, Nyx сотрёт себя на этом телефоне: все чаты, контакты, Whistle и ключи. После этого он выглядит как после новой установки. Никому ничего не отправляется, отменить это нельзя.</string>
+    <string name="presence_explainer">Если вы не разблокируете Nyx в течение выбранного времени, Nyx сотрёт себя на этом телефоне: все чаты, контакты, обращения и ключи. После этого он выглядит как после новой установки. Никому ничего не отправляется, отменить это нельзя.</string>
     <string name="presence_toggle">Стереть Nyx, когда меня нет</string>
     <string name="presence_interval_24h">24 часа</string>
     <string name="presence_interval_3d">3 дня</string>

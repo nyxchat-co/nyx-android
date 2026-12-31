@@ -158,6 +158,7 @@ s backup_confirm_error=틀린 단어가 있습니다. 적어 둔 문구와 비�
 s backup_confirm_instructions=문구를 보관했는지 확인하기 위해 요청된 단어를 입력하세요.
 s backup_confirm_word_label=%1$d번째 단어
 s backup_create_action=백업 저장
+s backup_create_done_incomplete=일부 데이터를 읽을 수 없어 이 백업에 포함되지 않았습니다.
 s backup_create_done_message=파일과 복구 문구를 안전하게 보관하세요. 이 문구로는 이 파일만 열 수 있으며, 복원하려면 둘 다 필요합니다.
 s backup_create_done_title=백업이 저장되었습니다
 s backup_create_error_io=백업을 저장하지 못했습니다. 남은 저장 공간을 확인하고 다시 시도하세요.

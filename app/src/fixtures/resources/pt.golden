@@ -158,6 +158,7 @@ s backup_confirm_error=Uma palavra está errada. Compare com a sua cópia da fra
 s backup_confirm_instructions=Para confirmar que você guardou a frase, digite as palavras pedidas.
 s backup_confirm_word_label=Palavra %1$d
 s backup_create_action=Salvar backup
+s backup_create_done_incomplete=Não foi possível ler parte dos seus dados, e ela não está neste backup.
 s backup_create_done_message=Guarde o arquivo e a frase de recuperação em segurança. Esta frase abre apenas este arquivo, e você precisa dos dois para restaurar.
 s backup_create_done_title=Backup salvo
 s backup_create_error_io=Não foi possível salvar o backup. Verifique o espaço livre e tente novamente.

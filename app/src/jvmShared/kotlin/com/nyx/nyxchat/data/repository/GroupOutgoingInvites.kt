@@ -4,6 +4,7 @@ import com.nyx.nyxchat.constants.AppConstants
 import com.nyx.nyxchat.data.local.database.entity.GroupInviteEntity
 import com.nyx.nyxchat.data.local.database.entity.GroupLeaveOutboxEntity
 import com.nyx.nyxchat.data.local.database.entity.GroupMemberEntity
+import com.nyx.nyxchat.data.local.database.entity.GroupRemoveOutboxEntity
 import com.nyx.nyxchat.data.local.database.mapper.GroupMapper
 import com.nyx.nyxchat.data.repository.GroupRepositoryImpl.Companion.GROUP_FLOW_TAG
 import com.nyx.nyxchat.domain.control.ChatTimerCodec
@@ -294,10 +295,12 @@ internal suspend fun GroupRepositoryImpl.settleInviteAccepted(
         }
         InviteAcceptOutcome.REMOVED_BY_CREATOR -> {
             Logger.w(GROUP_FLOW_TAG, "Refusing an invite accept: the group's creator removed the contact it went to")
+            deliverRefusal(nonce)
             Result.failure(GroupFailure.RejoinRefused())
         }
         InviteAcceptOutcome.GROUP_FULL -> {
             Logger.w(GROUP_FLOW_TAG, "Refusing an invite accept: the group is full")
+            deliverRefusal(nonce)
             Result.failure(GroupFailure.GroupFull())
         }
     }
@@ -311,7 +314,8 @@ internal suspend fun GroupRepositoryImpl.settleInviteAccepted(
 /**
  * How [recordInviteAccept] ended. Only [JOINED] wrote a member and queued a roster;
  * [ALREADY_MEMBER] settled the invite alone, [LEAVE_OWED] queued our leave for the accepter,
- * and [REMOVED_BY_CREATOR] and [GROUP_FULL] marked the invite REJECTED.
+ * and [REMOVED_BY_CREATOR] and [GROUP_FULL] marked the invite REJECTED and queued the answer
+ * that says so ([queueRefusal]).
  */
 internal enum class InviteAcceptOutcome { JOINED, ALREADY_MEMBER, LEAVE_OWED, INVITE_NOT_FOUND, INVITE_NOT_PENDING, DID_IN_USE, REMOVED_BY_CREATOR, GROUP_FULL }
 
@@ -397,11 +401,13 @@ internal suspend fun GroupRepositoryImpl.recordInviteAccept(
     }
     if (knownRow == null && isRemovedByCreator(invite)) {
         groupInviteDao.updateInviteStatusByNonce(nonce, GroupInviteStatus.REJECTED.name)
+        queueRefusal(invite, accepterGroupDid, acceptedAt)
         return InviteAcceptOutcome.REMOVED_BY_CREATOR
     }
 
     if (knownRow == null && isFull(invite.groupId)) {
         groupInviteDao.updateInviteStatusByNonce(nonce, GroupInviteStatus.REJECTED.name)
+        queueRefusal(invite, accepterGroupDid, acceptedAt)
         return InviteAcceptOutcome.GROUP_FULL
     }
 
@@ -431,8 +437,53 @@ internal suspend fun GroupRepositoryImpl.recordInviteAccept(
     controlOutbox.get().oweGroupInfo(invite.groupId, listOf(accepterGroupDid))
     onJoined(invite.groupId)
 
+    // A refusal of an earlier invite that has not gone out yet would tell them they are not in
+    groupLeaveOutboxDao.remove(invite.groupId, invite.inviterGroupDid, accepterGroupDid)
+    groupRemoveOutboxDao.remove(invite.groupId, accepterGroupDid, accepterGroupDid)
     writeMemberLine(invite.groupId, SystemLine.MemberEvent.JOINED, accepterGroupDid, byDid = null, at = lineAt)
     return InviteAcceptOutcome.JOINED
+}
+
+/**
+ * Queues the answer to an accept of [invite] that we refuse (`docs/protocols/groups.md`, "A refused
+ * accept"), inside [recordInviteAccept]'s transaction: for [accepterGroupDid] alone, from the group
+ * DID the invite came from, and with nothing written about the group here. The group's creator
+ * removes the accepter, which closes the group on their side; anybody else queues a row for the leave
+ * outbox, which goes out as `group-refused` because our membership has not ended.
+ */
+private suspend fun GroupRepositoryImpl.queueRefusal(invite: GroupInviteEntity, accepterGroupDid: String, queuedAt: Long) {
+    val us = groupMemberDao.getSelfMember(invite.groupId) ?: return
+    if (us.adminDid == us.groupDid) {
+        groupRemoveOutboxDao.enqueue(
+            listOf(
+                GroupRemoveOutboxEntity(
+                    groupId = invite.groupId,
+                    removedDid = accepterGroupDid,
+                    recipientDid = accepterGroupDid,
+                    ourGroupDid = invite.inviterGroupDid,
+                    queuedAt = queuedAt,
+                ),
+            ),
+        )
+    } else {
+        groupLeaveOutboxDao.enqueue(
+            listOf(
+                GroupLeaveOutboxEntity(
+                    groupId = invite.groupId,
+                    recipientDid = accepterGroupDid,
+                    ourGroupDid = invite.inviterGroupDid,
+                    queuedAt = queuedAt,
+                ),
+            ),
+        )
+    }
+}
+
+/** Sends what [queueRefusal] queued for the invite of [nonce]; what cannot go out now stays queued for the reconnect sweep. */
+private suspend fun GroupRepositoryImpl.deliverRefusal(nonce: String) {
+    val groupId = groupInviteDao.findInviteByNonce(nonce)?.groupId ?: return
+    deliverRemove(groupId)
+    deliverLeave(groupId)
 }
 
 /**

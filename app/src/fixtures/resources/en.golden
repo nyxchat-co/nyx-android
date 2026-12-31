@@ -158,6 +158,7 @@ s backup_confirm_error=A word is wrong. Check it against your copy of the phrase
 s backup_confirm_instructions=To check that you saved the phrase, type the words you are asked for.
 s backup_confirm_word_label=Word %1$d
 s backup_create_action=Save backup
+s backup_create_done_incomplete=Part of your data could not be read and is not in this backup.
 s backup_create_done_message=Keep the file and the recovery phrase safe. This phrase opens only this file, and you need both to restore.
 s backup_create_done_title=Backup saved
 s backup_create_error_io=The backup could not be saved. Check the free space and try again.

@@ -158,6 +158,7 @@ s backup_confirm_error=یکی از کلمات اشتباه است. آن را ب�
 s backup_confirm_instructions=برای اطمینان از اینکه عبارت را ذخیره کرده‌اید، کلماتی را که از شما خواسته می‌شود وارد کنید.
 s backup_confirm_word_label=کلمهٔ %1$d
 s backup_create_action=ذخیره پشتیبان
+s backup_create_done_incomplete=بخشی از داده‌های شما خوانده نشد و در این پشتیبان نیست.
 s backup_create_done_message=فایل و عبارت بازیابی را در جای امنی نگه دارید. این عبارت فقط همین فایل را باز می‌کند و برای بازیابی به هر دو نیاز دارید.
 s backup_create_done_title=پشتیبان ذخیره شد
 s backup_create_error_io=پشتیبان ذخیره نشد. فضای خالی را بررسی کنید و دوباره امتحان کنید.

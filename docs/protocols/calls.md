@@ -343,4 +343,4 @@ phone read the start, and whether it joined.
 The mediator sees that an account relayed a call signal to a DID, its size, and the ring and TURN requests. The
 TURN provider sees both peers' public IP addresses and ports, that two allocations relay to each other, start and
 end times and byte counts, and that every allocation is a Nyx call; it never sees content, DIDs or accounts. A push
-provider sees a ring wake by its priority and TTL, never who is calling. Content is DTLS-SRTP end to end.
+provider can tell a ring wake by its TTL, never who is calling. Content is DTLS-SRTP end to end.

@@ -34,6 +34,7 @@
     <string name="backup_create_progress">Creating your backup…</string>
     <string name="backup_create_done_title">Backup saved</string>
     <string name="backup_create_done_message">Keep the file and the recovery phrase safe. This phrase opens only this file, and you need both to restore.</string>
+    <string name="backup_create_done_incomplete">Part of your data could not be read and is not in this backup.</string>
     <string name="backup_create_error_io">The backup could not be saved. Check the free space and try again.</string>
     <!-- Restore from backup file screen (onboarding) -->
     <string name="backup_restore_title">Restore from backup file</string>

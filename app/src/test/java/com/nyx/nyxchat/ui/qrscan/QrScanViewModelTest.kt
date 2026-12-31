@@ -4,6 +4,7 @@ import android.util.Log
 import com.nyx.nyxchat.BuildConfig
 import com.nyx.nyxchat.TEST_PEER_BUNDLE
 import com.nyx.nyxchat.TestNyxChatApplication
+import com.nyx.nyxchat.constants.AppConstants
 import com.nyx.nyxchat.domain.auth.KeyGate
 import com.nyx.nyxchat.domain.auth.KeyGateClosedException
 import com.nyx.nyxchat.domain.backup.Bip39Words
@@ -30,6 +31,7 @@ import com.nyx.nyxchat.domain.model.CameraPermissionState
 import com.nyx.nyxchat.domain.model.Conversation
 import com.nyx.nyxchat.domain.model.ConversationStatus
 import com.nyx.nyxchat.domain.model.ConversationType
+import com.nyx.nyxchat.domain.model.NetworkStatus
 import com.nyx.nyxchat.domain.model.Result
 import com.nyx.nyxchat.domain.pay.PaymentRequiredException
 import com.nyx.nyxchat.domain.qr.usecase.CheckCameraHardwareUseCase
@@ -162,6 +164,7 @@ class QrScanViewModelTest {
     }
 
     private lateinit var viewModel: QrScanViewModel
+    private lateinit var connectionRig: com.nyx.nyxchat.domain.invite.usecase.InviteConnectionRig
     private lateinit var connectionStateFlow: MutableStateFlow<Boolean>
     private val testDispatcher = UnconfinedTestDispatcher()
     private val locked = MutableStateFlow(false)
@@ -177,6 +180,7 @@ class QrScanViewModelTest {
         whenever(observeWebSocketConnectionUseCase.invoke()).thenReturn(connectionStateFlow)
         kotlinx.coroutines.runBlocking { whenever(observeWebSocketConnectionUseCase.canSend()).thenReturn(false) }
         whenever(authState.isLocked).thenReturn(locked)
+        connectionRig = com.nyx.nyxchat.domain.invite.usecase.InviteConnectionRig(observeWebSocketConnectionUseCase, locked)
         kotlinx.coroutines.runBlocking { whenever(deviceDirectory.isMain()).thenReturn(true) }
     }
 
@@ -211,6 +215,7 @@ class QrScanViewModelTest {
         takeInviteCodeUseCase,
         paywall,
         RootAccess(deviceDirectory, { rootRequests }, capabilities),
+        connectionRig.await,
     )
 
     @Test
@@ -277,6 +282,7 @@ class QrScanViewModelTest {
 
         // When
         viewModel.onQrCodeScanned(scannedQr, ScanIntake.CAMERA)
+        advanceTimeBy(AFTER_THE_WAIT_MS)
 
         // Then
         verify(generatePairwiseDidUseCase)(
@@ -1013,6 +1019,7 @@ class QrScanViewModelTest {
         backgroundScope.launch(testDispatcher) { viewModel.linkFlowErrors.toList(notices) }
 
         viewModel.onQrCodeScanned(scannedQr, ScanIntake.LINK)
+        advanceTimeBy(AFTER_THE_WAIT_MS)
 
         assertEquals(listOf(QrScanError.NO_INTERNET), notices)
         assertNull(viewModel.uiState.value.error)
@@ -1024,6 +1031,7 @@ class QrScanViewModelTest {
 
     private companion object {
         const val MEDIATOR_ORIGIN = "https://mediator.example.org"
+        const val AFTER_THE_WAIT_MS = AppConstants.WebSocket.SEND_WAIT_FOR_AUTH_MS + 1
     }
 
     // the contact probe
@@ -1307,11 +1315,140 @@ class QrScanViewModelTest {
         stubInviteSend(kotlin.Result.success("invite-id"))
 
         viewModel.onCodeSubmitted(codeText, "")
+        advanceTimeBy(AFTER_THE_WAIT_MS)
         assertEquals(CodeEntryProblem.NoInternet, viewModel.uiState.value.codeEntry.problem)
         verify(takeInviteCodeUseCase, never()).invoke(any(), any(), any())
 
         whenever(observeWebSocketConnectionUseCase.canSend()).thenReturn(true)
         viewModel.onCodeSubmitted(codeText, "")
         assertTrue(viewModel.uiState.value.codeEntry.sent)
+    }
+
+    // waiting for the socket
+
+    /** A link tapped while the socket is still connecting, the person on no particular screen. */
+    private suspend fun linkTappedWhileConnecting(): QrScanViewModel {
+        connectionStateFlow.value = false
+        return scanThroughAuth(ScanIntake.LINK)
+    }
+
+    @Test
+    fun `should open the invite sheet for a link whose socket connects three seconds after the tap`() = runTest(testDispatcher) {
+        viewModel = linkTappedWhileConnecting()
+        assertTrue(viewModel.uiState.value.isConnecting)
+        verify(sendAuthMessageUseCase, never()).invoke(any(), any())
+
+        advanceTimeBy(3_000L)
+        connectionStateFlow.value = true
+
+        assertTrue(viewModel.uiState.value.showInviteModal)
+        assertFalse(viewModel.uiState.value.isConnecting)
+        assertNull(pendingInvites.waiting())
+    }
+
+    @Test
+    fun `should say why a link could not connect and keep the link for another try`() = runTest(testDispatcher) {
+        viewModel = linkTappedWhileConnecting()
+        val notices = mutableListOf<QrScanError>()
+        backgroundScope.launch(testDispatcher) { viewModel.linkFlowErrors.toList(notices) }
+        connectionRig.network.value = NetworkStatus.CONNECTED
+
+        advanceTimeBy(AFTER_THE_WAIT_MS)
+
+        assertEquals(listOf(QrScanError.NO_CONNECTION), notices)
+        assertEquals(scannedQr, pendingInvites.waiting())
+        verify(sendAuthMessageUseCase, never()).invoke(any(), any())
+    }
+
+    @Test
+    fun `should start no camera scan behind a flow that waits for a connection`() = runTest(testDispatcher) {
+        viewModel = linkTappedWhileConnecting()
+
+        viewModel.onQrCodeScanned(scannedQr, ScanIntake.CAMERA)
+
+        verify(generatePairwiseDidUseCase, times(1)).invoke(any(), any())
+    }
+
+    @Test
+    fun `should send nothing for a scan whose screen is closed while it waits, and go on with a link's`() = runTest(testDispatcher) {
+        connectionStateFlow.value = false
+        viewModel = scanThroughAuth(ScanIntake.CAMERA)
+
+        viewModel.onScanScreenClosed()
+        connectionStateFlow.value = true
+
+        verify(sendAuthMessageUseCase, never()).invoke(any(), any())
+        assertFalse(viewModel.uiState.value.isConnecting)
+
+        connectionStateFlow.value = false
+        viewModel.onQrCodeScanned(scannedQr, ScanIntake.LINK)
+        viewModel.onScanScreenClosed()
+        connectionStateFlow.value = true
+
+        verify(sendAuthMessageUseCase).invoke(any(), any())
+    }
+
+    @Test
+    fun `should send nothing for a code whose sheet is closed while it waits`() = runTest(testDispatcher) {
+        viewModel = codeRig()
+        connectionStateFlow.value = false
+        viewModel.onCodeSubmitted(codeText, "")
+        assertTrue(viewModel.uiState.value.codeEntry.isConnecting)
+
+        viewModel.onCodeEntryDismissed()
+        connectionStateFlow.value = true
+
+        verify(sendAuthMessageUseCase, never()).advertise(any())
+        verify(takeInviteCodeUseCase, never()).invoke(any(), any(), any())
+        assertEquals(CodeEntryState(), viewModel.uiState.value.codeEntry)
+    }
+
+    @Test
+    fun `should ask about a link again after the PIN when a lock ends it while it connects`() = runTest(testDispatcher) {
+        viewModel = linkTappedWhileConnecting()
+
+        locked.value = true
+        locked.value = false
+        connectionStateFlow.value = true
+
+        assertEquals(scannedQr, pendingInvites.waiting())
+        verify(sendAuthMessageUseCase, never()).invoke(any(), any())
+    }
+
+    @Test
+    fun `should not put back a link whose request already went when a lock ends the flow`() = runTest(testDispatcher) {
+        whenever(observeWebSocketConnectionUseCase.canSend()).thenReturn(true)
+        viewModel = scanThroughAuth(ScanIntake.LINK)
+        assertTrue(viewModel.uiState.value.showInviteModal)
+
+        locked.value = true
+        locked.value = false
+
+        assertNull(pendingInvites.waiting())
+    }
+
+    @Test
+    fun `should keep a link for another try when no receive DID could be made`() = runTest(testDispatcher) {
+        stubScanReady()
+        whenever(generatePairwiseDidUseCase(any(), any())).thenReturn(Result.Error(AppError.CryptoError("navia unavailable")))
+        viewModel = createViewModel()
+
+        viewModel.onQrCodeScanned(scannedQr, ScanIntake.LINK)
+
+        assertEquals(scannedQr, pendingInvites.waiting())
+    }
+
+    @Test
+    fun `should end a waiting scan when the screen closes, a code entered after it as well`() = runTest(testDispatcher) {
+        viewModel = codeRig()
+        connectionStateFlow.value = false
+        viewModel.onQrCodeScanned(scannedQr, ScanIntake.CAMERA)
+        viewModel.onCodeSubmitted(codeText, "")
+
+        viewModel.onScanScreenClosed()
+        connectionStateFlow.value = true
+
+        verify(sendAuthMessageUseCase, never()).invoke(any(), any())
+        verify(takeInviteCodeUseCase, never()).invoke(any(), any(), any())
     }
 }

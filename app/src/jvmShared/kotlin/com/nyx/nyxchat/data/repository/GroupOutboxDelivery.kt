@@ -366,6 +366,12 @@ internal suspend fun GroupRepositoryImpl.deliverLeave(groupId: String, from: Str
  *   refused frame keeps that recipient queued; a connection lost mid-pass keeps the rest.
  *
  * "Sent" means the mediator ACKed the frame, as for the roster. The receiver does not confirm a leave.
+ *
+ * Only the members owed the leave when our membership ended share an envelope: their rows were queued at
+ * the moment recorded for it. Every other row answers an accept and goes in an envelope that names its
+ * recipient alone, so that somebody who never was a member learns of none. A row from a DID whose
+ * membership has not ended answers one we refused: we are still in the group under that DID, which is not
+ * given up, and the frame is a `group-refused`. Any other came after the end, and is a leave.
  */
 internal suspend fun GroupRepositoryImpl.deliverQueuedLeave(groupId: String, from: String?): GroupFanOutResult {
     val all = groupLeaveOutboxDao.getQueued(groupId).filter { from == null || it.ourGroupDid == from }
@@ -382,16 +388,20 @@ internal suspend fun GroupRepositoryImpl.deliverQueuedLeave(groupId: String, fro
     }
 
     val left = groupMemberDao.getSelfMember(groupId) == null
+    val endedAt = pending.map { it.ourGroupDid }.distinct().associateWith { endedGroupMembershipDao.endedAt(it) }
+    val (members, others) = pending.partition { it.queuedAt == endedAt[it.ourGroupDid] }
     var sent = 0
     // One envelope per DID of ours and per erase flag: a recipient owed both a plain leave and an
     // erasing one gets each, and the receiver applies the leave once
-    deliveries@ for ((delivery, rows) in pending.groupBy { it.ourGroupDid to it.erase }) {
-        val (ourGroupDid, erase) = delivery
+    deliveries@ for (rows in members.groupBy { it.ourGroupDid to it.erase }.values + others.map { listOf(it) }) {
+        val ourGroupDid = rows.first().ourGroupDid
+        val erase = rows.first().erase
         val envelope = leaveEnvelope(
             groupId = groupId,
             ourGroupDid = ourGroupDid,
             recipientDids = rows.map { it.recipientDid },
             erase = erase,
+            type = if (endedAt[ourGroupDid] == null) DidCommTypes.GROUP_REFUSED else DidCommTypes.GROUP_LEAVE,
         )
         for (row in rows) {
             // Packed through NaviaManager for the reason deliverQueuedRoster gives: a cancelled
@@ -433,23 +443,24 @@ internal suspend fun GroupRepositoryImpl.deliverQueuedLeave(groupId: String, fro
         Logger.w(GROUP_FLOW_TAG, "Leave reached $sent of ${all.size} queued frame(s)")
     } else {
         // Everyone has the leave: the group's mailbox, if it had one, has nothing left to carry
-        pending.map { it.ourGroupDid }.distinct().forEach { withContext(NonCancellable) { receiveDids.discard(it) } }
+        endedAt.filterValues { it != null }.keys.forEach { withContext(NonCancellable) { receiveDids.discard(it) } }
     }
     return GroupFanOutResult(sent = sent, queued = all.size - sent)
 }
 
 /**
- * The `group-leave` envelope from [ourGroupDid], naming the group and, with [erase], asking the
- * members to delete the messages we sent to it. Each call mints a fresh message id.
+ * The `group-leave` or `group-refused` envelope ([type]) from [ourGroupDid], naming the group and, with
+ * [erase], asking the members to delete the messages we sent to it. Each call mints a fresh message id.
  */
 internal fun GroupRepositoryImpl.leaveEnvelope(
     groupId: String,
     ourGroupDid: String,
     recipientDids: List<String>,
     erase: Boolean = false,
+    type: String = DidCommTypes.GROUP_LEAVE,
 ): String = JSONObject().apply {
     put("id", UUID.randomUUID().toString())
-    put("type", DidCommTypes.GROUP_LEAVE)
+    put("type", type)
     put("from", ourGroupDid)
     put("to", JSONArray(recipientDids))
     put(

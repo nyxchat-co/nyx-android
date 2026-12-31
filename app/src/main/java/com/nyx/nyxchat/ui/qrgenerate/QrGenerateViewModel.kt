@@ -4,6 +4,7 @@ import androidx.lifecycle.viewModelScope
 import com.nyx.nyxchat.R
 import com.nyx.nyxchat.di.DefaultDispatcher
 import com.nyx.nyxchat.domain.invite.InviteLinkCodec
+import com.nyx.nyxchat.domain.invite.usecase.AwaitInviteConnectionUseCase
 import com.nyx.nyxchat.domain.invite.usecase.CodeMade
 import com.nyx.nyxchat.domain.invite.usecase.CreateInviteCodeUseCase
 import com.nyx.nyxchat.domain.invite.usecase.GenerateInviteQrCodeWithRetryUseCase
@@ -57,6 +58,7 @@ class QrGenerateViewModel @Inject constructor(
     private val createInviteCodeUseCase: CreateInviteCodeUseCase,
     private val revokeInviteCodeUseCase: RevokeInviteCodeUseCase,
     @DefaultDispatcher private val bitmapDispatcher: CoroutineDispatcher,
+    private val awaitInviteConnection: AwaitInviteConnectionUseCase,
 ) : BaseViewModel() {
 
     private val _uiState = MutableStateFlow(QrGenerateUiState())
@@ -69,18 +71,21 @@ class QrGenerateViewModel @Inject constructor(
     }
 
     init {
+        hasAttemptedGeneration = true
         // Observe WebSocket connection state
         viewModelScope.launch {
             observeWebSocketConnectionUseCase().collect { isConnected ->
                 _uiState.value = _uiState.value.copy(isWebSocketConnected = isConnected)
 
-                // Auto-generate QR code when a frame can leave (only once)
-                if (!hasAttemptedGeneration && (isConnected || observeWebSocketConnectionUseCase.canSend())) {
+                // A code that could not be made for want of a connection is made once there is one
+                if (!hasAttemptedGeneration && isConnected) {
                     hasAttemptedGeneration = true
                     generateDidAndQrCode()
                 }
             }
         }
+        // Waits for the socket itself, and the screen says it is connecting meanwhile
+        generateDidAndQrCode()
     }
 
     /**
@@ -90,10 +95,14 @@ class QrGenerateViewModel @Inject constructor(
      * a refresh does: opening the screen leaves a code that is posted somewhere takeable.
      */
     fun generateDidAndQrCode(makeWordCode: Boolean = true, revokeLastCode: Boolean = false) {
+        if (_uiState.value.isConnecting) return
         viewModelScope.launch {
             try {
-                if (!_uiState.value.isWebSocketConnected && !observeWebSocketConnectionUseCase.canSend()) {
-                    qrErrorProvider.showQrError(BannerMessage.Resource(R.string.error_no_internet))
+                val connection = awaitInviteConnection { _uiState.value = _uiState.value.copy(isConnecting = it, isLoading = it) }
+                if (connection != AwaitInviteConnectionUseCase.Outcome.CONNECTED) {
+                    hasAttemptedGeneration = _uiState.value.qrData.isNotEmpty()
+                    val message = if (connection == AwaitInviteConnectionUseCase.Outcome.NO_NETWORK) R.string.error_no_internet else R.string.error_needs_connection
+                    qrErrorProvider.showQrError(BannerMessage.Resource(message))
                     return@launch
                 }
 
@@ -164,7 +173,9 @@ class QrGenerateViewModel @Inject constructor(
                     }
                 }
             } catch (e: CancellationException) {
-                // Leaving the screen is not a failure
+                // Leaving the screen is not a failure. The lock ends the wait too, and the screen may be back after the PIN.
+                _uiState.value = _uiState.value.copy(isLoading = false, isGeneratingDid = false, isGeneratingQrCode = false)
+                hasAttemptedGeneration = _uiState.value.qrData.isNotEmpty()
                 throw e
             } catch (throwable: Throwable) {
                 _uiState.value = _uiState.value.copy(
