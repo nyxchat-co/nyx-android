@@ -994,6 +994,7 @@ s max_anonymity_progress_quiet=残りのチャットは自動で移行します�
 s max_anonymity_progress_waiting=相手が Nyx を開くのを待っています。
 s max_anonymity_title=最大の匿名性
 s max_anonymity_turn_on=オンにする
+s maximum_from_main_device=「最大」では、この操作はメインデバイスから行ってください。
 s media_action_copy_link=リンクをコピー
 s media_action_open_link=リンクを開く
 s media_cell_photo=写真、%1$s

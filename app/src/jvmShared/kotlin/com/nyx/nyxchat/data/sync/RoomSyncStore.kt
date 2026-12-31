@@ -16,6 +16,7 @@ import com.nyx.nyxchat.domain.control.MessageEditCodec
 import com.nyx.nyxchat.domain.control.PinCodec
 import com.nyx.nyxchat.domain.control.ReactionCodec
 import com.nyx.nyxchat.domain.control.handler.IncomingControlFrameHandler
+import com.nyx.nyxchat.domain.devices.MainDeviceLevel
 import com.nyx.nyxchat.domain.group.handler.IncomingGroupMessageHandler
 import com.nyx.nyxchat.domain.model.Conversation
 import com.nyx.nyxchat.domain.model.ConversationType
@@ -52,6 +53,7 @@ class RoomSyncStore @Inject constructor(
     private val groupHandler: Lazy<IncomingGroupMessageHandler>,
     private val controlHandler: Lazy<IncomingControlFrameHandler>,
     private val clock: StorageClock,
+    private val mainLevel: MainDeviceLevel,
 ) : SyncStore {
 
     override suspend fun conversationState(conversationId: String): SyncItem.Conv? {
@@ -101,10 +103,16 @@ class RoomSyncStore @Inject constructor(
 
     override suspend fun applySettings(item: SyncItem.Settings) {
         item.name?.takeIf { it.isNotBlank() }?.let { if (accountDao.get()?.displayName != it) accountDao.setDisplayName(it) }
-        val wanted = PrivacyLevel.entries.firstOrNull { it.name.equals(item.level, ignoreCase = true) } ?: return
+        val wanted = levelNamed(item.level) ?: return
         val use = privacyLevel.get()
         if (wanted.ordinal > use.level.ordinal) use.takeOver(wanted)
     }
+
+    override suspend fun rememberMainLevel(level: String, rev: Long) {
+        levelNamed(level)?.let { mainLevel.remember(it, rev) }
+    }
+
+    private fun levelNamed(name: String?) = PrivacyLevel.entries.firstOrNull { it.name.equals(name, ignoreCase = true) }
 
     override suspend fun storeSent(conversationId: String, inner: JSONObject): Boolean {
         val type = inner.optString("type")

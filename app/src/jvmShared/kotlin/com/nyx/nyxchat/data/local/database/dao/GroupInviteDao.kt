@@ -148,6 +148,13 @@ interface GroupInviteDao {
     @Query("SELECT * FROM incoming_group_invites WHERE status IN ('PENDING', 'REVIVED') ORDER BY received_at DESC")
     suspend fun getPendingIncomingInvitesSnapshot(): List<IncomingGroupInviteEntity>
 
+    /** The invite into [groupId] from the member [inviterGroupDid]: one that still waits first, then the newest. */
+    @Query(
+        "SELECT * FROM incoming_group_invites WHERE group_id = :groupId AND inviter_group_did = :inviterGroupDid " +
+            "ORDER BY status IN ('PENDING', 'REVIVED') DESC, received_at DESC LIMIT 1",
+    )
+    suspend fun findIncomingInviteFrom(groupId: String, inviterGroupDid: String): IncomingGroupInviteEntity?
+
     /**
      * Find incoming invite by ID.
      */

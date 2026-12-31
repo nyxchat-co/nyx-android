@@ -242,6 +242,10 @@ class GroupRepositoryImpl @Inject constructor(
 
     override suspend fun storeIncomingInvite(invite: IncomingGroupInvite): Result<Unit> = keepIncomingInvite(invite)
 
+    override suspend fun getIncomingInvite(inviteId: String): IncomingGroupInvite? = groupInviteDao.getIncomingInviteById(inviteId)?.let(GroupMapper::toIncomingDomainModel)
+
+    override suspend fun findIncomingInviteId(groupId: String, inviterGroupDid: String): String? = groupInviteDao.findIncomingInviteFrom(groupId, inviterGroupDid)?.id
+
     override suspend fun getGroupsWithPendingInviteAnswer(): List<String> = groupInviteAnswerOutboxDao.getGroupsWithQueuedAnswer()
 
     override suspend fun resendPendingInviteAnswer(groupId: String, from: String?): Result<GroupFanOutResult> = deliverInviteAnswers(groupId, from)

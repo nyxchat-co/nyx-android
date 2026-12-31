@@ -1,0 +1,84 @@
+package com.nyx.nyxchat.data.devices
+
+import androidx.room.Room
+import com.nyx.nyxchat.data.backup.RoomBackupDatabase
+import com.nyx.nyxchat.data.local.database.TestAppDatabase
+import com.nyx.nyxchat.data.local.database.entity.GroupMemberEntity
+import com.nyx.nyxchat.data.local.database.entity.IncomingGroupInviteEntity
+import com.nyx.nyxchat.data.local.database.mapper.ConversationMapper
+import com.nyx.nyxchat.domain.model.Conversation
+import com.nyx.nyxchat.domain.model.ConversationStatus
+import com.nyx.nyxchat.domain.model.ConversationType
+import com.nyx.nyxchat.domain.model.GroupInviteStatus
+import com.nyx.nyxchat.domain.model.Participant
+import com.nyx.nyxchat.domain.model.ParticipantRole
+import kotlinx.coroutines.test.runTest
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import java.util.concurrent.Executor
+
+/** A `contact` item (protocol 7.7): a chat made after linking, filed on the other device. */
+@RunWith(RobolectricTestRunner::class)
+@Config(application = com.nyx.nyxchat.TestNyxChatApplication::class)
+class ContactRowsTest {
+
+    private val open = mutableListOf<TestAppDatabase>()
+
+    @After
+    fun tearDown() = open.forEach { it.close() }
+
+    private fun device(): Pair<TestAppDatabase, ContactRows> {
+        val direct = Executor { it.run() }
+        val database = Room.inMemoryDatabaseBuilder(RuntimeEnvironment.getApplication(), TestAppDatabase::class.java)
+            .allowMainThreadQueries()
+            .setQueryExecutor(direct)
+            .setTransactionExecutor(direct)
+            .build()
+        open += database
+        val roots = OwnRoots(database.conversationDao(), database.groupMemberDao())
+        return database to ContactRows(RoomBackupDatabase(database), roots, database.conversationDao())
+    }
+
+    /** The group "g1" as a device holds it, our membership of it made at [joinedAt] under [ours]. */
+    private suspend fun TestAppDatabase.group(ours: String, joinedAt: Long, status: ConversationStatus = ConversationStatus.ACTIVE) {
+        val me = Participant(ours, "me", null, ParticipantRole.MEMBER, joinedAt, true)
+        val them = Participant("did:peer:them", "them", null, ParticipantRole.MEMBER, joinedAt, false)
+        conversationDao().insertConversation(
+            ConversationMapper.toEntity(Conversation("g1", "Friends", listOf(me, them), null, 0, false, 0L, 0L, ConversationType.GROUP, status, null)),
+        )
+        groupMemberDao().insertMember(GroupMemberEntity("g1", ours, "me", isSelf = true, addedAt = joinedAt))
+        groupMemberDao().insertMember(GroupMemberEntity("g1", "did:peer:them", "them", isSelf = false, addedAt = joinedAt))
+    }
+
+    private suspend fun TestAppDatabase.invite(id: String, group: String, status: GroupInviteStatus) = groupInviteDao().insertIncomingInvite(
+        IncomingGroupInviteEntity(id, group, "did:peer:them", "did:peer:them-pairwise", "them", nonce = id, receivedAt = 1, status = status.name),
+    )
+
+    private suspend fun TestAppDatabase.statusOf(id: String) = groupInviteDao().getIncomingInviteById(id)?.status
+
+    @Test
+    fun `filing a group we are in settles the invites to it that still wait, joined for the first time or again`() = runTest {
+        val (main, mainRows) = device()
+        main.group("did:peer:our-new-group-did", joinedAt = 20)
+        val item = mainRows.rows("g1")!!
+
+        for (heldBefore in listOf(false, true)) {
+            val (linked, linkedRows) = device()
+            if (heldBefore) linked.group("did:peer:our-old-group-did", joinedAt = 10, status = ConversationStatus.CLOSED)
+            linked.invite("waits", "g1", GroupInviteStatus.PENDING)
+            linked.invite("sent-again", "g1", GroupInviteStatus.REVIVED)
+            linked.invite("ignored", "g1", GroupInviteStatus.REJECTED)
+            linked.invite("elsewhere", "g2", GroupInviteStatus.PENDING)
+
+            assertEquals(listOf("g1"), linkedRows.file(listOf(item)))
+
+            val statuses = listOf("waits", "sent-again", "ignored", "elsewhere").map { linked.statusOf(it) }
+            assertEquals("held before: $heldBefore", listOf("ACCEPTED", "ACCEPTED", "REJECTED", "PENDING"), statuses)
+        }
+    }
+}

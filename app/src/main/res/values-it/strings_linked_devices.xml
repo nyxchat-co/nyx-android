@@ -41,6 +41,7 @@
     <string name="main_device_outdated">Aggiorna Nyx sul tuo dispositivo principale, poi riprova.</string>
     <string name="group_invite_sent_by_main_device">Inviato dal tuo dispositivo principale</string>
     <string name="group_invite_from_main_device">Al livello Massimo, invita le persone in un gruppo dal tuo dispositivo principale.</string>
+    <string name="maximum_from_main_device">Al livello Massimo, fallo dal tuo dispositivo principale.</string>
     <string name="device_clocks_differ">L\'ora dei tuoi due dispositivi è diversa. Impostala su automatica su entrambi, poi riprova.</string>
     <string name="qr_scan_error_already_contact">Hai già una chat con questo contatto.</string>
     <string name="linked_devices_history_note">Questo dispositivo ha i tuoi contatti, ma non ancora la cronologia dei messaggi.</string>

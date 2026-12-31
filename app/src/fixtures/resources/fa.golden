@@ -994,6 +994,7 @@ s max_anonymity_progress_quiet=بقیه گفتگوها خودبه‌خود من�
 s max_anonymity_progress_waiting=در انتظار باز کردن Nyx توسط طرف مقابل.
 s max_anonymity_title=حداکثر ناشناسی
 s max_anonymity_turn_on=روشن کردن
+s maximum_from_main_device=در سطح بیشینه، این کار را از دستگاه اصلی خود انجام دهید.
 s media_action_copy_link=کپی پیوند
 s media_action_open_link=باز کردن پیوند
 s media_cell_photo=عکس، %1$s

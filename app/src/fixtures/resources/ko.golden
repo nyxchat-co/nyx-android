@@ -994,6 +994,7 @@ s max_anonymity_progress_quiet=나머지 채팅은 자동으로 이동됩니다.
 s max_anonymity_progress_waiting=상대방이 Nyx를 열기를 기다리는 중입니다.
 s max_anonymity_title=최대 익명성
 s max_anonymity_turn_on=켜기
+s maximum_from_main_device=최대 수준에서는 주 기기에서 하세요.
 s media_action_copy_link=링크 복사
 s media_action_open_link=링크 열기
 s media_cell_photo=사진, %1$s

@@ -285,6 +285,11 @@ class GlobalModalManager @Inject constructor(
                         state.copy(isLoading = false, error = R.string.error_needs_connection, errorAttempts = null)
                     }
                 }
+                GenerateInviteQrCodeWithRetryUseCase.Result.MainDeviceOnly -> {
+                    _inviteModalState.update { state ->
+                        state.copy(isLoading = false, error = R.string.maximum_from_main_device, errorAttempts = null)
+                    }
+                }
                 is GenerateInviteQrCodeWithRetryUseCase.Result.Error -> {
                     // result.errorType names the failure for diagnostics; it is never shown.
                     Logger.w(TAG, "QR invite generation failed after ${result.attemptsUsed} attempts")
@@ -690,6 +695,7 @@ class GlobalModalManager @Inject constructor(
     private fun failureText(error: Throwable, generic: Int): Int = when (error) {
         is GroupFailure.SocketNotConnected -> R.string.error_needs_connection
         is GroupFailure.MainDeviceAway -> R.string.word_code_error_main_device
+        is GroupFailure.MainDeviceOnly -> R.string.maximum_from_main_device
         is GroupFailure.DeviceClocksDiffer -> R.string.device_clocks_differ
         is MailboxUnavailableException -> R.string.error_needs_connection
         else -> generic
@@ -751,17 +757,10 @@ class GlobalModalManager @Inject constructor(
                 }
                 .collect { invites ->
                     val next = invites.firstOrNull { it.id.isNotBlank() && (it.id to it.receivedAt) !in handledInvites }
-                    when {
-                        next == null -> {
-                            // Nothing left to act on; close a modal whose invite is gone.
-                            if (_groupInviteModalState.value.isVisible &&
-                                _groupInviteModalState.value.inviteId !in invites.map { it.id }
-                            ) {
-                                hideGroupInviteModal()
-                            }
-                        }
-                        !_groupInviteModalState.value.isVisible -> showGroupInviteModal(next)
-                    }
+                    val shown = _groupInviteModalState.value
+                    // The invite shown was settled elsewhere. While its own accept runs, the sheet closes only when nothing else waits
+                    if (shown.isVisible && shown.inviteId !in invites.map { it.id } && (next == null || !shown.isLoading)) hideGroupInviteModal()
+                    if (next != null && !_groupInviteModalState.value.isVisible) showGroupInviteModal(next)
                 }
         }
     }

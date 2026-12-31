@@ -994,6 +994,7 @@ s max_anonymity_progress_quiet=Остальные чаты будут перен
 s max_anonymity_progress_waiting=Ждём, пока собеседник откроет Nyx.
 s max_anonymity_title=Максимальная анонимность
 s max_anonymity_turn_on=Включить
+s maximum_from_main_device=На максимальном уровне делайте это с основного устройства.
 s media_action_copy_link=Копировать ссылку
 s media_action_open_link=Открыть ссылку
 s media_cell_photo=Фото, %1$s
