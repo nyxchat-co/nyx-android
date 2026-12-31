@@ -42,6 +42,9 @@ class GenerateInviteQrCodeWithRetryUseCase @Inject constructor(
         /** The socket is not authenticated: nothing was generated, and a retry would wait for the same thing. */
         data object NeedsConnection : Result()
 
+        /** A linked device at Maximum: the code is shown on the main device only. */
+        data object MainDeviceOnly : Result()
+
         /**
          * [errorType] names the last attempt's failure for the log: its type (`NullInviteLink`
          * for a link that came back null), never its text, which can quote DIDs. The UI shows
@@ -58,8 +61,15 @@ class GenerateInviteQrCodeWithRetryUseCase @Inject constructor(
      */
     private suspend fun codeFromMainDevice(): kotlin.Result<String> = when (val reply = roots.ask(LinkItems.OP_SHOW_CODE)) {
         is RootRequests.Reply.Done -> reply.result.optString("code").takeIf { it.isNotBlank() }?.let { kotlin.Result.success(it) } ?: kotlin.Result.failure(IllegalStateException(NULL_INVITE_LINK))
+        is RootRequests.Reply.Failed -> kotlin.Result.failure(if (reply.error == RootRequests.ERROR_MAIN_ONLY) MainDeviceOnly() else IllegalStateException(MAIN_DEVICE_AWAY))
         else -> kotlin.Result.failure(IllegalStateException(MAIN_DEVICE_AWAY))
     }
+
+    /** The code is the main device's to show ([RootRequests]). */
+    private class MainDeviceOnly : IllegalStateException()
+
+    /** Whether the code is the main device's alone to show ([RootAccess.refusedHere]), which needs no connection to say. */
+    suspend fun mainDeviceOnly(): Boolean = !roots.isMain() && roots.refusedHere(LinkItems.OP_SHOW_CODE)
 
     suspend operator fun invoke(
         contactName: String,
@@ -100,6 +110,8 @@ class GenerateInviteQrCodeWithRetryUseCase @Inject constructor(
                 }
                 else -> {
                     val failure = linkResult.exceptionOrNull()
+                    // No retry would change it
+                    if (failure is MainDeviceOnly) return Result.MainDeviceOnly
                     lastError = failure?.javaClass?.simpleName ?: UNKNOWN_ERROR
                     Logger.e(TAG, "Failed to generate invite link on attempt $attempt: $lastError")
                     // The key exchange already made its one retry: a new DID per attempt would only leave more behind

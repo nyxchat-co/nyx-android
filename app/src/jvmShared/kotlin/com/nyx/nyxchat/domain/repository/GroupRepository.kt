@@ -266,6 +266,12 @@ interface GroupRepository {
      */
     suspend fun storeIncomingInvite(invite: IncomingGroupInvite): Result<Unit>
 
+    /** The incoming invite [inviteId], or null when there is none. */
+    suspend fun getIncomingInvite(inviteId: String): IncomingGroupInvite?
+
+    /** The id of our invite into [groupId] from the member [inviterGroupDid], one that still waits first, then the newest. Null when we have none. */
+    suspend fun findIncomingInviteId(groupId: String, inviterGroupDid: String): String?
+
     /**
      * Groups whose answer to an invite is still owed to its inviter, oldest queue first.
      */

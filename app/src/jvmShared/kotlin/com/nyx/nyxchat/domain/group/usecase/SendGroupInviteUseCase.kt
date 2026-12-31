@@ -6,7 +6,6 @@ import com.nyx.nyxchat.domain.devices.RootRequests
 import com.nyx.nyxchat.domain.group.GroupFailure
 import com.nyx.nyxchat.domain.model.GroupInvite
 import com.nyx.nyxchat.domain.repository.GroupRepository
-import com.nyx.nyxchat.domain.tor.MaxAnonymityMode
 import com.nyx.nyxchat.domain.websocket.usecase.RequireConnectionUseCase
 import org.json.JSONArray
 import org.json.JSONObject
@@ -27,7 +26,6 @@ class SendGroupInviteUseCase @Inject constructor(
     private val groupRepository: GroupRepository,
     private val requireConnection: RequireConnectionUseCase,
     private val roots: RootAccess,
-    private val maximum: MaxAnonymityMode,
 ) {
     suspend operator fun invoke(
         groupId: String,
@@ -41,7 +39,7 @@ class SendGroupInviteUseCase @Inject constructor(
             return Result.failure(IllegalArgumentException("Contact DID cannot be empty"))
         }
         val linked = !roots.isMain()
-        if (linked && maximum.isLevelChosen && maximum.isOn()) return Result.failure(GroupFailure.InviteOnMainDevice())
+        if (linked && roots.refusedHere(LinkItems.OP_INVITE_GROUP)) return Result.failure(GroupFailure.InviteOnMainDevice())
         if (!requireConnection()) return Result.failure(GroupFailure.SocketNotConnected())
         if (linked) return Result.failure(askMainDevice(groupId, contactPairwiseDid))
         return groupRepository.sendGroupInvite(groupId, contactPairwiseDid, contactName)

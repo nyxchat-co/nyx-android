@@ -115,7 +115,7 @@ internal fun ColumnScope.CreateGroupWindowContent(
                 }
             }
         } else {
-            Explanation(stringResource(R.string.group_invite_from_main_device))
+            Explanation(stringResource(R.string.maximum_from_main_device))
         }
 
         error?.let { Explanation(stringResource(it), isError = true) }
