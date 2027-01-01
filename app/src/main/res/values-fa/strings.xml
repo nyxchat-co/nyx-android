@@ -425,6 +425,7 @@
     <string name="group_leave_confirm_cancel">لغو</string>
     <string name="group_admin_choose">مدیر بعدی را انتخاب کنید. فقط مدیر گروه می‌تواند اعضا را حذف کند و نام گروه را تغییر دهد.</string>
     <string name="group_admin_unlisted">اعضایی که Nyx را به‌روز نکرده‌اند در فهرست نیستند.</string>
+    <string name="group_admin_automatic">در گروه‌هایی که مدیرشان هستید، قدیمی‌ترین عضوی که می‌تواند جای شما را بگیرد مدیر می‌شود.</string>
     <string name="group_admin_nobody">هنوز کسی اینجا نمی‌تواند جای شما را بگیرد. پس از خروج شما، این گروه مدیر نخواهد داشت.</string>
     <string name="group_leave_on_main">شما مدیر گروه هستید. برای انتخاب مدیر بعدی، از دستگاه اصلی خود از گروه خارج شوید.</string>
     <string name="group_left_banner">از این گروه خارج شده‌اید. هنوز می‌توانید آن را بخوانید، اما نمی‌توانید پیامی بفرستید.</string>

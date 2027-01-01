@@ -832,6 +832,7 @@ s gcall_you=你
 s greeting_good_afternoon=下午好
 s greeting_good_evening=晚上好
 s greeting_good_morning=早上好
+s group_admin_automatic=在你担任管理员的群组中，可以接手的成员里加入最早的一位将成为管理员。
 s group_admin_choose=请选择下一任管理员。只有管理员可以移除成员和更改群组名称。
 s group_admin_nobody=目前还没有人可以接手。你离开后，这个群组将没有管理员。
 s group_admin_unlisted=未更新 Nyx 的成员不在列表中。

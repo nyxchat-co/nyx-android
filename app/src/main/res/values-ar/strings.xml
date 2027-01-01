@@ -425,6 +425,7 @@
     <string name="group_leave_confirm_cancel">إلغاء</string>
     <string name="group_admin_choose">اختر المشرف التالي. المشرف وحده يستطيع إزالة الأعضاء وتغيير اسم المجموعة.</string>
     <string name="group_admin_unlisted">الأعضاء الذين لم يحدّثوا Nyx غير مدرجين.</string>
+    <string name="group_admin_automatic">في المجموعات التي تشرف عليها، يصبح العضو الأقدم القادر على تولي الأمر هو المشرف.</string>
     <string name="group_admin_nobody">لا أحد هنا يستطيع تولي الأمر بعد. بعد مغادرتك لن يكون لهذه المجموعة مشرف.</string>
     <string name="group_leave_on_main">أنت مشرف هذه المجموعة. غادرها من جهازك الرئيسي لتختار المشرف التالي.</string>
     <string name="group_left_banner">لقد غادرت هذه المجموعة. يمكنك قراءتها، لكن لا يمكنك إرسال المزيد.</string>

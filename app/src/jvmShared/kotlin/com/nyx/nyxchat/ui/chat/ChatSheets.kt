@@ -311,6 +311,8 @@ internal fun ChatSheets(
             itemType = getDeleteConfirmationType(conversation?.type, conversation?.status.takeIf { uiState.chatSetup == null }),
             onDeleteConfirmed = viewModel::onDeleteConfirmed,
             onDismiss = viewModel::onDeleteConfirmationDismissed,
+            asAdmin = (uiState.leaveAsAdmin as? LeaveAsAdmin.Choose)?.takeIf { uiState.chatSetup == null },
+            onSuccessorChosen = viewModel::onSuccessorChosen,
             hazeState = hazeState,
             // Deleted here only, where the other side cannot be told yet
             alsoDelete = uiState.actingConversation?.takeIf(DeleteReach::offeredFor)?.let { alsoDeleteChoice(count = 1, type = it.type, name = it.displayName) },

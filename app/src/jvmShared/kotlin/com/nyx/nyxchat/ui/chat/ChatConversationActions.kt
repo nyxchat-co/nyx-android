@@ -416,7 +416,7 @@ internal class ChatConversationActions(
     }
 
     fun onDeleteConfirmationDismissed() {
-        chat.state.update { it.copy(showDeleteConfirmation = false) }
+        chat.state.update { it.copy(showDeleteConfirmation = false, chosenSuccessorDid = null) }
     }
 
     fun onDeleteUnreachableDismissed() {
@@ -446,13 +446,15 @@ internal class ChatConversationActions(
      * deletes nothing and offers a retry, or a delete on this phone only.
      */
     fun onDeleteConfirmed(alsoOnOtherSide: Boolean) {
-        chat.state.update { it.copy(showChatMenu = false, showDeleteConfirmation = false, showDeleteUnreachable = false) }
+        // Who takes over a group we are the admin of, as the dialog showed it
+        val successor = (chat.state.value.leaveAsAdmin as? LeaveAsAdmin.Choose)?.chosen
+        chat.state.update { it.copy(showChatMenu = false, showDeleteConfirmation = false, showDeleteUnreachable = false, chosenSuccessorDid = null) }
 
         if (chat.conversationId.isBlank()) return
 
         chat.launchWithErrorHandling {
             deleting = true
-            when (val result = deleteConversationUseCase(chat.conversationId, forEveryone = alsoOnOtherSide)) {
+            when (val result = deleteConversationUseCase(chat.conversationId, forEveryone = alsoOnOtherSide, successor = successor)) {
                 is DeleteConversationUseCase.Result.Success -> navigationHandler.navigateUp()
                 is DeleteConversationUseCase.Result.Asked -> {
                     globalModalManager.showDeleteAsked(result.name)

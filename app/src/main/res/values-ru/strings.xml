@@ -427,6 +427,7 @@
     <string name="group_leave_confirm_cancel">Отмена</string>
     <string name="group_admin_choose">Выберите следующего админа. Только админ может удалять участников и переименовывать группу.</string>
     <string name="group_admin_unlisted">Участников, не обновивших Nyx, в списке нет.</string>
+    <string name="group_admin_automatic">В группах, где вы админ, админом становится участник, который состоит в группе дольше всех и может принять её.</string>
     <string name="group_admin_nobody">Пока никто не может принять группу. После вашего выхода в ней не останется админа.</string>
     <string name="group_leave_on_main">Вы админ этой группы. Чтобы выбрать следующего админа, выйдите из неё на основном устройстве.</string>
     <string name="group_left_banner">Вы вышли из этой группы. Читать можно, отправлять — уже нет.</string>

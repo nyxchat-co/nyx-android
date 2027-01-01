@@ -426,6 +426,7 @@
     <string name="group_leave_confirm_cancel">Cancelar</string>
     <string name="group_admin_choose">Elige el próximo admin. Solo el admin puede quitar miembros y cambiar el nombre del grupo.</string>
     <string name="group_admin_unlisted">Los miembros que no han actualizado Nyx no aparecen.</string>
+    <string name="group_admin_automatic">En los grupos donde eres admin, pasa a ser admin el miembro más antiguo que pueda tomar el relevo.</string>
     <string name="group_admin_nobody">Nadie puede tomar el relevo todavía. Cuando salgas, este grupo no tendrá admin.</string>
     <string name="group_leave_on_main">Eres admin de este grupo. Sal desde tu dispositivo principal para elegir el próximo admin.</string>
     <string name="group_left_banner">Saliste de este grupo. Puedes seguir leyéndolo, pero ya no puedes enviar nada.</string>

@@ -832,6 +832,7 @@ s gcall_you=أنت
 s greeting_good_afternoon=طاب يومك
 s greeting_good_evening=مساء الخير
 s greeting_good_morning=صباح الخير
+s group_admin_automatic=في المجموعات التي تشرف عليها، يصبح العضو الأقدم القادر على تولي الأمر هو المشرف.
 s group_admin_choose=اختر المشرف التالي. المشرف وحده يستطيع إزالة الأعضاء وتغيير اسم المجموعة.
 s group_admin_nobody=لا أحد هنا يستطيع تولي الأمر بعد. بعد مغادرتك لن يكون لهذه المجموعة مشرف.
 s group_admin_unlisted=الأعضاء الذين لم يحدّثوا Nyx غير مدرجين.

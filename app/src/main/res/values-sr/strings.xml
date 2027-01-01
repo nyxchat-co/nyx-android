@@ -426,6 +426,7 @@
     <string name="group_leave_confirm_cancel">Otkaži</string>
     <string name="group_admin_choose">Izaberite sledećeg admina. Samo admin može da uklanja članove i menja ime grupe.</string>
     <string name="group_admin_unlisted">Članovi koji nisu ažurirali Nyx nisu na spisku.</string>
+    <string name="group_admin_automatic">U grupama u kojima ste vi admin, novi admin postaje član koji je najduže u grupi, a može da je preuzme.</string>
     <string name="group_admin_nobody">Ovde još niko ne može da preuzme grupu. Kada je napustite, grupa neće imati admina.</string>
     <string name="group_leave_on_main">Vi ste admin ove grupe. Napustite je na glavnom uređaju da biste izabrali sledećeg admina.</string>
     <string name="group_left_banner">Napustili ste ovu grupu. Možete je čitati, ali više ne možete ništa da pošaljete.</string>

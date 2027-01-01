@@ -832,6 +832,7 @@ s gcall_you=あなた
 s greeting_good_afternoon=こんにちは
 s greeting_good_evening=こんばんは
 s greeting_good_morning=おはようございます
+s group_admin_automatic=あなたが管理者のグループでは、引き継げるメンバーのうち参加が最も長い人が管理者になります。
 s group_admin_choose=次の管理者を選んでください。メンバーの削除とグループ名の変更ができるのは管理者だけです。
 s group_admin_nobody=引き継げる人はまだいません。退出すると、このグループには管理者がいなくなります。
 s group_admin_unlisted=Nyxを更新していないメンバーは表示されません。

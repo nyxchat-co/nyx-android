@@ -832,6 +832,7 @@ s gcall_you=나
 s greeting_good_afternoon=안녕하세요
 s greeting_good_evening=좋은 저녁
 s greeting_good_morning=좋은 아침
+s group_admin_automatic=관리자인 그룹에서는 이어받을 수 있는 멤버 중 가장 오래된 멤버가 관리자가 됩니다.
 s group_admin_choose=다음 관리자를 선택하세요. 멤버를 내보내고 그룹 이름을 바꾸는 것은 관리자만 할 수 있습니다.
 s group_admin_nobody=아직 이어받을 수 있는 사람이 없습니다. 나가면 이 그룹에는 관리자가 없게 됩니다.
 s group_admin_unlisted=Nyx를 업데이트하지 않은 멤버는 목록에 없습니다.

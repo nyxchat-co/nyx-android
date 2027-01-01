@@ -88,28 +88,8 @@ fun LeaveGroupConfirmationContent(
         SheetText(stringResource(if (onMainDevice) R.string.group_leave_on_main else R.string.group_leave_confirm_body))
 
         if (choose != null) {
-            if (choose.candidates.isEmpty()) {
-                SheetText(stringResource(R.string.group_admin_nobody))
-            } else {
-                SheetText(stringResource(R.string.group_admin_choose))
-                // A long list gives up height before the buttons do; a window's panel scrolls as a whole, so there it only stops growing
-                Column(
-                    modifier = (if (look.isWindow) Modifier else Modifier.weight(1f, fill = false))
-                        .heightIn(max = Dimensions.sheetListMaxHeight)
-                        .verticalScroll(rememberScrollState())
-                        .selectableGroup(),
-                ) {
-                    choose.candidates.forEach { candidate ->
-                        val selected = candidate.groupDid == choose.chosen
-                        if (look.isWindow) {
-                            CheckedChoiceRow(label = candidate.name, selected = selected, onClick = { onSuccessorChosen(candidate.groupDid) })
-                        } else {
-                            RadioChoiceRow(label = candidate.name, selected = selected, onClick = { onSuccessorChosen(candidate.groupDid) })
-                        }
-                    }
-                }
-                if (choose.someNotListed) SheetText(stringResource(R.string.group_admin_unlisted))
-            }
+            // A long list gives up height before the buttons do; a window's panel scrolls as a whole, so there it only stops growing
+            SuccessorChooser(choose, onSuccessorChosen, listModifier = if (look.isWindow) Modifier else Modifier.weight(1f, fill = false))
         }
 
         ConfirmationActions(
@@ -119,6 +99,36 @@ fun LeaveGroupConfirmationContent(
             onCancel = onDismiss,
         )
     }
+}
+
+/**
+ * Who takes over the group ("Handing the group over"): the members who can, one of them picked, or the word that nobody can.
+ * It draws into the column it is called in; [listModifier] sizes the list there.
+ */
+@Composable
+internal fun SuccessorChooser(choose: LeaveAsAdmin.Choose, onSuccessorChosen: (String) -> Unit, listModifier: Modifier = Modifier) {
+    if (choose.candidates.isEmpty()) {
+        SheetText(stringResource(R.string.group_admin_nobody))
+        return
+    }
+    val isWindow = LocalModalLook.current.isWindow
+    SheetText(stringResource(R.string.group_admin_choose))
+    Column(
+        modifier = listModifier
+            .heightIn(max = Dimensions.sheetListMaxHeight)
+            .verticalScroll(rememberScrollState())
+            .selectableGroup(),
+    ) {
+        choose.candidates.forEach { candidate ->
+            val selected = candidate.groupDid == choose.chosen
+            if (isWindow) {
+                CheckedChoiceRow(label = candidate.name, selected = selected, onClick = { onSuccessorChosen(candidate.groupDid) })
+            } else {
+                RadioChoiceRow(label = candidate.name, selected = selected, onClick = { onSuccessorChosen(candidate.groupDid) })
+            }
+        }
+    }
+    if (choose.someNotListed) SheetText(stringResource(R.string.group_admin_unlisted))
 }
 
 @Composable

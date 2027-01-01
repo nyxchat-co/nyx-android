@@ -427,6 +427,7 @@
     <string name="group_leave_confirm_cancel">Annulla</string>
     <string name="group_admin_choose">Scegli il prossimo admin. Solo l\'admin può rimuovere membri e rinominare il gruppo.</string>
     <string name="group_admin_unlisted">I membri che non hanno aggiornato Nyx non sono elencati.</string>
+    <string name="group_admin_automatic">Nei gruppi in cui sei admin, diventa admin il membro presente da più tempo che può subentrare.</string>
     <string name="group_admin_nobody">Nessuno può ancora subentrare. Dopo la tua uscita, questo gruppo non avrà un admin.</string>
     <string name="group_leave_on_main">Sei admin di questo gruppo. Escine dal tuo dispositivo principale per scegliere il prossimo admin.</string>
     <string name="group_left_banner">Sei uscito da questo gruppo. Puoi ancora leggerlo, ma non puoi inviare altro.</string>

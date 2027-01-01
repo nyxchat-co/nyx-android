@@ -832,6 +832,7 @@ s gcall_you=Vi
 s greeting_good_afternoon=Dobar dan
 s greeting_good_evening=Dobro veče
 s greeting_good_morning=Dobro jutro
+s group_admin_automatic=U grupama u kojima ste vi admin, novi admin postaje član koji je najduže u grupi, a može da je preuzme.
 s group_admin_choose=Izaberite sledećeg admina. Samo admin može da uklanja članove i menja ime grupe.
 s group_admin_nobody=Ovde još niko ne može da preuzme grupu. Kada je napustite, grupa neće imati admina.
 s group_admin_unlisted=Članovi koji nisu ažurirali Nyx nisu na spisku.

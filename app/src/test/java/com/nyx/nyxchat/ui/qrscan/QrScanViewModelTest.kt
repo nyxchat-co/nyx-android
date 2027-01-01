@@ -832,7 +832,7 @@ class QrScanViewModelTest {
         assertEquals(myPairwiseDid, row.participants.single { it.isCurrentUser }.userId)
         assertEquals("did:peer:2.EzScannedContact", row.participants.single { !it.isCurrentUser }.userId)
         assertTrue(viewModel.uiState.value.connectionFlowComplete)
-        verify(deleteConversationUseCase, never()).invoke(any(), any())
+        verify(deleteConversationUseCase, never()).invoke(any(), any(), anyOrNull())
     }
 
     @Test
@@ -900,7 +900,7 @@ class QrScanViewModelTest {
         whenever(createConversationUseCase(any())).thenAnswer { kotlin.Result.success(it.arguments[0] as Conversation) }
         whenever(sendInviteMessageUseCase(any(), any(), any(), any(), any(), anyOrNull(), anyOrNull()))
             .thenReturn(kotlin.Result.failure(IllegalStateException("socket closed")))
-        whenever(deleteConversationUseCase(any(), any())).thenReturn(DeleteConversationUseCase.Result.Success)
+        whenever(deleteConversationUseCase(any(), any(), anyOrNull())).thenReturn(DeleteConversationUseCase.Result.Success)
 
         // When
         viewModel.onInviteCompleted("Bojana sa posla")
@@ -921,14 +921,14 @@ class QrScanViewModelTest {
             whenever(createConversationUseCase(any())).thenAnswer { kotlin.Result.success(it.arguments[0] as Conversation) }
             whenever(sendInviteMessageUseCase(any(), any(), any(), any(), any(), anyOrNull(), anyOrNull()))
                 .thenReturn(kotlin.Result.failure(InviteKeyUnavailableException(permanent)))
-            whenever(deleteConversationUseCase(any(), any())).thenReturn(DeleteConversationUseCase.Result.Success)
+            whenever(deleteConversationUseCase(any(), any(), anyOrNull())).thenReturn(DeleteConversationUseCase.Result.Success)
 
             viewModel.onInviteCompleted("Bojana sa posla")
 
             assertEquals(expected, viewModel.uiState.value.error)
             assertFalse(viewModel.uiState.value.connectionFlowComplete)
         }
-        verify(deleteConversationUseCase, org.mockito.kotlin.times(2)).invoke(any(), any())
+        verify(deleteConversationUseCase, org.mockito.kotlin.times(2)).invoke(any(), any(), anyOrNull())
     }
 
     @Test
@@ -943,7 +943,7 @@ class QrScanViewModelTest {
         viewModel.onInviteCompleted("Bojana sa posla")
 
         // Then
-        verify(deleteConversationUseCase, never()).invoke(any(), any())
+        verify(deleteConversationUseCase, never()).invoke(any(), any(), anyOrNull())
         assertNull(viewModel.uiState.value.error)
         assertTrue(viewModel.uiState.value.connectionFlowComplete)
     }
@@ -959,7 +959,7 @@ class QrScanViewModelTest {
 
         // Then
         verify(sendInviteMessageUseCase, never()).invoke(any(), any(), any(), any(), any(), anyOrNull(), anyOrNull())
-        verify(deleteConversationUseCase, never()).invoke(any(), any())
+        verify(deleteConversationUseCase, never()).invoke(any(), any(), anyOrNull())
         // A typed error: the exception's message never reaches the UI
         assertEquals(QrScanError.CONVERSATION_CREATE_FAILED, viewModel.uiState.value.error)
         assertFalse(viewModel.uiState.value.connectionFlowComplete)

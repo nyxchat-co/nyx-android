@@ -426,6 +426,7 @@
     <string name="group_leave_confirm_cancel">キャンセル</string>
     <string name="group_admin_choose">次の管理者を選んでください。メンバーの削除とグループ名の変更ができるのは管理者だけです。</string>
     <string name="group_admin_unlisted">Nyxを更新していないメンバーは表示されません。</string>
+    <string name="group_admin_automatic">あなたが管理者のグループでは、引き継げるメンバーのうち参加が最も長い人が管理者になります。</string>
     <string name="group_admin_nobody">引き継げる人はまだいません。退出すると、このグループには管理者がいなくなります。</string>
     <string name="group_leave_on_main">あなたはこのグループの管理者です。次の管理者を選ぶには、メインデバイスから退出してください。</string>
     <string name="group_left_banner">このグループを退出しました。読むことはできますが、これ以上送信はできません。</string>

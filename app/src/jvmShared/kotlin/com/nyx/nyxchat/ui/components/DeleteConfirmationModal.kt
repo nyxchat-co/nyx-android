@@ -31,6 +31,8 @@ import androidx.compose.ui.unit.sp
 import com.nyx.nyxchat.R
 import com.nyx.nyxchat.domain.model.ConversationStatus
 import com.nyx.nyxchat.domain.model.ConversationType
+import com.nyx.nyxchat.ui.chat.LeaveAsAdmin
+import com.nyx.nyxchat.ui.chat.components.SuccessorChooser
 import com.nyx.nyxchat.ui.icons.NyxIcon
 import com.nyx.nyxchat.ui.icons.NyxIcons
 import com.nyx.nyxchat.ui.theme.BricolageGrotesque
@@ -48,7 +50,8 @@ class AlsoDeleteChoice(val label: String, val note: String)
 
 /**
  * Delete confirmation modal. With [alsoDelete] it offers one unticked checkbox, and
- * [onDeleteConfirmed] is told whether it was ticked.
+ * [onDeleteConfirmed] is told whether it was ticked. With [asAdmin], for the chat of a group we are the admin of, it asks who
+ * takes over, as leaving does.
  */
 @Composable
 fun DeleteConfirmationModal(
@@ -70,18 +73,25 @@ fun DeleteConfirmationModal(
     /** A second, quieter action under the buttons, such as deleting on this phone only. */
     secondaryLabel: String? = null,
     onSecondary: () -> Unit = {},
+    asAdmin: LeaveAsAdmin.Choose? = null,
+    onSuccessorChosen: (String) -> Unit = {},
+    /** Says that groups we are the admin of go to somebody else, for several conversations at once. */
+    passesAdminOn: Boolean = false,
 ) {
     if (!isVisible) return
 
     var alsoChecked by rememberSaveable { mutableStateOf(false) }
 
-    val text = message ?: when (itemType) {
+    val adminNote = if (passesAdminOn) stringResource(R.string.group_admin_automatic) else null
+    val question = message ?: when (itemType) {
         DeleteConfirmationType.CHAT -> stringResource(R.string.delete_confirmation_chat)
         DeleteConfirmationType.GROUP -> stringResource(R.string.delete_confirmation_group)
         DeleteConfirmationType.ACTIVE_GROUP -> stringResource(R.string.delete_confirmation_active_group)
         DeleteConfirmationType.CONTACT -> stringResource(R.string.delete_confirmation_contact)
         DeleteConfirmationType.SELECTION -> stringResource(R.string.delete_confirmation_selection, count)
     }
+
+    val text = listOfNotNull(question, adminNote).joinToString("\n\n")
 
     val confirm = confirmLabel ?: stringResource(R.string.delete_confirmation_delete)
     val cancel = stringResource(R.string.delete_confirmation_cancel)
@@ -99,7 +109,10 @@ fun DeleteConfirmationModal(
             WindowNotice(
                 title = title,
                 message = text,
-                extra = { alsoDelete?.let { AlsoDeleteRow(it, checked = alsoChecked, onCheckedChange = { alsoChecked = it }) } },
+                extra = {
+                    asAdmin?.let { SuccessorChooser(it, onSuccessorChosen) }
+                    alsoDelete?.let { AlsoDeleteRow(it, checked = alsoChecked, onCheckedChange = { alsoChecked = it }) }
+                },
             ) {
                 secondaryLabel?.let { FlatButton(text = it, onClick = onSecondaryChosen, size = ButtonSize.Window) }
                 FlatButton(text = cancel, onClick = onDismiss, size = ButtonSize.Window)
@@ -156,6 +169,12 @@ fun DeleteConfirmationModal(
                         lineHeight = 24.sp,
                         modifier = Modifier.fillMaxWidth(),
                     )
+
+                    if (asAdmin != null) {
+                        Column(verticalArrangement = Arrangement.spacedBy(Dimensions.textGap), modifier = Modifier.fillMaxWidth()) {
+                            SuccessorChooser(asAdmin, onSuccessorChosen)
+                        }
+                    }
 
                     if (alsoDelete != null) {
                         AlsoDeleteRow(alsoDelete, checked = alsoChecked, onCheckedChange = { alsoChecked = it })

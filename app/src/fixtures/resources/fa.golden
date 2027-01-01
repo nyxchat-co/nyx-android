@@ -832,6 +832,7 @@ s gcall_you=شما
 s greeting_good_afternoon=ظهر بخیر
 s greeting_good_evening=عصر بخیر
 s greeting_good_morning=صبح بخیر
+s group_admin_automatic=در گروه‌هایی که مدیرشان هستید، قدیمی‌ترین عضوی که می‌تواند جای شما را بگیرد مدیر می‌شود.
 s group_admin_choose=مدیر بعدی را انتخاب کنید. فقط مدیر گروه می‌تواند اعضا را حذف کند و نام گروه را تغییر دهد.
 s group_admin_nobody=هنوز کسی اینجا نمی‌تواند جای شما را بگیرد. پس از خروج شما، این گروه مدیر نخواهد داشت.
 s group_admin_unlisted=اعضایی که Nyx را به‌روز نکرده‌اند در فهرست نیستند.

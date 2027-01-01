@@ -2017,6 +2017,18 @@ class ChatViewModelTest {
     }
 
     @Test
+    fun `the admin's delete of the group's chat hands the group to the member the dialog showed`() = runTest {
+        groupAdmin.value = GroupAdmin(isUs = true, successors = listOf(PEER_GROUP_DID))
+        whenever(deleteConversationUseCase(conversationId, successor = PEER_GROUP_DID)).thenReturn(DeleteConversationUseCase.Result.Success)
+        val testViewModel = groupViewModelWithMembers()
+
+        testViewModel.onDeleteConfirmed(false)
+        advanceUntilIdle()
+
+        verify(deleteConversationUseCase).invoke(conversationId, successor = PEER_GROUP_DID)
+    }
+
+    @Test
     fun `a linked device's leave of a group it administers sends nothing`() = runTest {
         // Given
         groupAdmin.value = GroupAdmin(isUs = true, successors = listOf(PEER_GROUP_DID), onMainDevice = false)

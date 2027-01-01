@@ -8,6 +8,7 @@ import com.nyx.nyxchat.domain.model.AppError
 import com.nyx.nyxchat.domain.model.Conversation
 import com.nyx.nyxchat.domain.model.ConversationStatus
 import com.nyx.nyxchat.domain.model.ConversationType
+import com.nyx.nyxchat.domain.model.GroupAdmin
 import com.nyx.nyxchat.domain.model.GroupFanOutResult
 import com.nyx.nyxchat.domain.repository.ConversationLeftovers
 import com.nyx.nyxchat.domain.repository.FlushCause
@@ -33,6 +34,7 @@ import org.junit.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.argThat
+import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
@@ -49,7 +51,7 @@ class DeleteConversationUseCaseTest {
     val mainDispatcherRule = MainDispatcherRule()
 
     private val messageRepository: MessageRepository = mock()
-    private val groupRepository: GroupRepository = mock()
+    private val groupRepository: GroupRepository = mock { on { observeGroupAdmin(any()) } doReturn flowOf(GroupAdmin()) }
     private val whistleRepository: WhistleRepository = mock()
     private val messageDeletion: MessageDeletionRepository = mock()
     private val flush: FlushControlOutboxUseCase = mock()
@@ -122,6 +124,24 @@ class DeleteConversationUseCaseTest {
     }
 
     // Groups (docs/protocols/groups.md, "Leaving and removal")
+
+    @Test
+    fun `should pass a group we administer to the longest-standing member who can take over, or to the one chosen`() = runTest {
+        whenever(messageRepository.getConversationById("group-1")).thenReturn(group(ConversationStatus.ACTIVE))
+        whenever(groupRepository.getOurGroupDid("group-1")).thenReturn("did:key:zOurs")
+        whenever(groupRepository.observeGroupAdmin("group-1")).thenReturn(flowOf(GroupAdmin(isUs = true, successors = listOf("did:key:zOld", "did:key:zNew"))))
+        whenever(groupRepository.leaveGroup(any(), any(), anyOrNull(), anyOrNull())).thenReturn(Result.success(GroupFanOutResult(sent = 2, queued = 0)))
+
+        // With several chats at once nobody is asked
+        useCase("group-1")
+        verify(groupRepository).leaveGroup("group-1", successor = "did:key:zOld")
+
+        useCase("group-1", successor = "did:key:zNew")
+        verify(groupRepository).leaveGroup("group-1", successor = "did:key:zNew")
+
+        useCase("group-1", forEveryone = true, successor = "did:key:zNew")
+        verify(groupRepository).leaveGroup("group-1", eraseMine = true, successor = "did:key:zNew")
+    }
 
     @Test
     fun `should leave an active group before deleting it`() = runTest {

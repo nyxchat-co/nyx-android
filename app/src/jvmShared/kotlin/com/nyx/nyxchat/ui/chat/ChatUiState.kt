@@ -62,6 +62,21 @@ sealed interface LeaveAsAdmin {
 }
 
 /**
+ * What leaving the group, or deleting its chat, asks of [admin], null when that takes the admin away from nobody. [chosen] is
+ * the member the person picked; the first who can take over is picked until they do.
+ */
+fun leaveAsAdminOf(admin: GroupAdmin, members: List<GroupMemberUi>, chosen: String?): LeaveAsAdmin? {
+    if (!admin.leavesOthers) return null
+    if (!admin.onMainDevice) return LeaveAsAdmin.OnMainDevice
+    val candidates = admin.successors.mapNotNull { did -> members.firstOrNull { it.groupDid == did } }
+    return LeaveAsAdmin.Choose(
+        candidates = candidates,
+        chosen = (candidates.firstOrNull { it.groupDid == chosen } ?: candidates.firstOrNull())?.groupDid,
+        someNotListed = admin.unable.isNotEmpty(),
+    )
+}
+
+/**
  * The message the composer is editing: its local id and its text as it stood when edit mode began,
  * which tells a changed draft from an unchanged one.
  */
@@ -585,20 +600,11 @@ data class ChatUiState(
 
     /** What leaving asks of the admin, null when leaving takes the admin away from nobody. */
     val leaveAsAdmin: LeaveAsAdmin?
-        get() {
-            if (!groupAdmin.leavesOthers) return null
-            if (!groupAdmin.onMainDevice) return LeaveAsAdmin.OnMainDevice
-            val candidates = groupAdmin.successors.mapNotNull { did -> members.firstOrNull { it.groupDid == did } }
-            return LeaveAsAdmin.Choose(
-                candidates = candidates,
-                chosen = (candidates.firstOrNull { it.groupDid == chosenSuccessorDid } ?: candidates.firstOrNull())?.groupDid,
-                someNotListed = groupAdmin.unable.isNotEmpty(),
-            )
-        }
+        get() = leaveAsAdminOf(groupAdmin, members, chosenSuccessorDid)
 
     /** A removal by an admin who was handed the group does not reach a member on an old version, other than the one removed. */
     val removalMissesSomeone: Boolean
-        get() = groupAdmin.handedToUs && groupAdmin.unable.any { it != memberPendingRemoval?.groupDid }
+        get() = groupAdmin.handedToUs && groupAdmin.onMainDevice && groupAdmin.unable.any { it != memberPendingRemoval?.groupDid }
 
     /** Leaving is offered on an ACTIVE group only — a group we left has nothing left to leave. */
     val canLeaveGroup: Boolean

@@ -832,6 +832,7 @@ s gcall_you=Tú
 s greeting_good_afternoon=Buenas tardes
 s greeting_good_evening=Buenas noches
 s greeting_good_morning=Buenos días
+s group_admin_automatic=En los grupos donde eres admin, pasa a ser admin el miembro más antiguo que pueda tomar el relevo.
 s group_admin_choose=Elige el próximo admin. Solo el admin puede quitar miembros y cambiar el nombre del grupo.
 s group_admin_nobody=Nadie puede tomar el relevo todavía. Cuando salgas, este grupo no tendrá admin.
 s group_admin_unlisted=Los miembros que no han actualizado Nyx no aparecen.
