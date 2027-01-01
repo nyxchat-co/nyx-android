@@ -73,8 +73,11 @@ interface GroupRingKeyDao {
     @Query("DELETE FROM group_ring_keys WHERE group_id = :groupId AND did IN (:dids)")
     suspend fun delete(groupId: String, dids: List<String>)
 
-    /** Takes our own keys back while their `n` stays, so the next one is above it. Returns how many groups had one. */
-    @Query("UPDATE group_ring_keys SET `key` = NULL WHERE `key` IS NOT NULL AND did IN (SELECT group_did FROM group_members WHERE is_self = 1)")
+    /** Takes our own keys back, a linked device's under its own DIDs, while their `n` stays, so the next one is above it. Returns how many groups had one. */
+    @Query(
+        "UPDATE group_ring_keys SET `key` = NULL WHERE `key` IS NOT NULL AND did IN (" +
+            "SELECT group_did FROM group_members WHERE is_self = 1 UNION SELECT device_did FROM devices WHERE this_device = 1)",
+    )
     suspend fun withdraw(): Int
 
     /** A line for each DID that is owed our key again since it handed us its first one. */

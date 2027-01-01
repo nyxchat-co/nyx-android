@@ -60,6 +60,7 @@ import com.nyx.nyxchat.domain.gcall.GroupRingKeyPlan
 import com.nyx.nyxchat.domain.message.DeliveredReceiptQueue
 import com.nyx.nyxchat.domain.model.Conversation
 import com.nyx.nyxchat.domain.model.ConversationType
+import com.nyx.nyxchat.domain.model.DidCommTypes
 import com.nyx.nyxchat.domain.model.LinkPreview
 import com.nyx.nyxchat.domain.model.LinkPreviewCodec
 import com.nyx.nyxchat.domain.model.Mention
@@ -464,7 +465,9 @@ class ControlOutboxRepositoryImpl internal constructor(
     override suspend fun reconcileGroupRingKey(groupId: String): Boolean = transaction {
         val entity = conversationDao.getConversationById(groupId)?.takeIf { it.type == ConversationType.GROUP.name } ?: return@transaction false
         val party = ControlParty.of(ConversationMapper.toDomainModel(entity), groupMemberDao, devices) ?: return@transaction false
-        val (own, others) = ringKeys.rows(groupId).partition { it.did == party.ourDid }
+        // Our key is the one of the DID this install is rung under: on a linked device its own, not the root the chat names
+        val seat = devices.ourDeviceDid(party.ourDid)
+        val (own, others) = ringKeys.rows(groupId).partition { it.did == seat }
         val now = clock()
         val plan = GroupRingKeyPlan.of(
             held = own.any { it.key != null },
@@ -476,7 +479,7 @@ class ControlOutboxRepositoryImpl internal constructor(
             now = now,
             newKey = GroupCallSecrets::newSecret,
         )
-        plan.renewed?.let { ringKeys.renew(groupId, party.ourDid, it, plan.n) }
+        plan.renewed?.let { ringKeys.renew(groupId, seat, it, plan.n) }
         ringKeys.delete(groupId, plan.delete)
         for (recipient in plan.queue) {
             queue(ControlOutboxKind.GCALL_RING_KEY, groupId, "", "", recipient, now)
@@ -1221,9 +1224,11 @@ class ControlOutboxRepositoryImpl internal constructor(
 
     /** The `gcall-ring-key` [row] owes, with our key in the group as it is now; null when we have none. */
     private suspend fun ringKeyFrameFor(row: MessageControlOutboxEntity, conversation: Conversation, party: ControlParty): Frame? {
-        val own = ringKeys.rows(conversation.id).firstOrNull { it.did == party.ourDid }
+        val seat = devices.ourDeviceDid(party.ourDid)
+        val own = ringKeys.rows(conversation.id).firstOrNull { it.did == seat }
         val ringKey = GroupRingKey(conversation.id, own?.key ?: return null, own.n ?: return null)
-        return Frame(GroupCallCodec.ringKeyFrameOf(ringKey, party.ourDid, row.recipientDid), party.ourDid)
+        val type = if (seat == party.ourDid) DidCommTypes.GCALL_RING_KEY else DidCommTypes.GCALL_RING_KEY_DEVICE
+        return Frame(GroupCallCodec.ringKeyFrameOf(ringKey, party.ourDid, row.recipientDid, type = type), party.ourDid)
     }
 
     /** The `contact-confirm` [row] owes: only a direct chat has one, and only with a proof that reads. */

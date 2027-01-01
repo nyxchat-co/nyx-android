@@ -21,13 +21,13 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Applies a `gcall-start`, a `gcall-end` or a `gcall-ring-key` (`docs/protocols/group-calls.md`, "Group frames"). The sender must
+ * Applies a `gcall-start`, a `gcall-end`, a `gcall-ring-key` or a `gcall-ring-key-device` (`docs/protocols/group-calls.md`, "Group frames"). The sender must
  * resolve to the group the frame names as a member that has not left; anything else is dropped, as for a `group-leave`.
  * A start makes one `group_calls` row, and announces the call once: a call id seen before is ignored,
  * so a frame the journal runs again announces nothing twice. An end closes the row and blanks its secret, unless this device is in
  * that call with others, who prove it is on: the last one of us to leave says the end. Out of the call, the starter's end counts at
- * once and any other member's once [GroupCallEndCheck] found nobody in the room. A ring key is kept for the DID that sent it, and only
- * over an older one.
+ * once and any other member's once [GroupCallEndCheck] found nobody in the room. A ring key is kept for the DID that sent it, a linked
+ * device's for its own, and only over an older one.
  */
 @Singleton
 class IncomingGroupCallHandler @Inject constructor(
@@ -47,7 +47,9 @@ class IncomingGroupCallHandler @Inject constructor(
             when (json.optString("type", "")) {
                 DidCommTypes.GCALL_START -> return start(json)
                 DidCommTypes.GCALL_END -> end(json)
-                DidCommTypes.GCALL_RING_KEY -> ringKey(json)
+                DidCommTypes.GCALL_RING_KEY -> ringKey(json, did = json.optString("from", ""))
+                // Filed under the device that sent it: one that names none is nobody's device, and its key nobody's
+                DidCommTypes.GCALL_RING_KEY_DEVICE -> ringKey(json, did = json.optString(FIELD_VIA, ""))
             }
         } catch (e: CancellationException) {
             throw e
@@ -111,8 +113,9 @@ class IncomingGroupCallHandler @Inject constructor(
         controller.get().onEndSeen(callId)
     }
 
-    private suspend fun ringKey(json: JSONObject) {
+    private suspend fun ringKey(json: JSONObject, did: String) {
         val from = json.optString("from", "").ifBlank { return }
+        if (did.isBlank()) return
         val key = GroupCallCodec.parseRingKey(json.opt("body") as? JSONObject)
         if (key == null) {
             Logger.d(TAG, "Unreadable gcall-ring-key dropped")
@@ -123,10 +126,13 @@ class IncomingGroupCallHandler @Inject constructor(
             Logger.d(TAG, "Gcall-ring-key from a sender that is not a member of the group it names dropped")
             return
         }
-        calls.storeRingKey(key.groupId, from, key)
+        calls.storeRingKey(key.groupId, did, key)
     }
 
     private companion object {
         const val TAG = "GCALL_FLOW"
+
+        /** The linked device a frame came from; its `from` is that device's root. */
+        const val FIELD_VIA = "via"
     }
 }

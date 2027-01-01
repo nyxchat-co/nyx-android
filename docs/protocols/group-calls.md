@@ -60,9 +60,9 @@ live; a refusal ends it. A session held for the end of the call is held for the 
 `auth` is the ring token of the DID: HKDF-SHA256 of the ring key that DID handed us, empty salt, info `navia/gcall-ring/2`
 followed by the DID, 32 bytes. A DID that handed us no key is not rung. A member's key reaches a linked device quietly, behind a frame
 of that member to it, so a call such a device starts may ring only some members. The ring key is 32 random bytes and an `n`
-(`max(now_ms, previous n + 1)`) that a phone makes for each group DID it advertises, never a mailbox DID and never on a linked device. It goes in a quiet
-`gcall-ring-key` to every DID a start would fan out to, only in a group of at most 8 members, and is made again when a DID it went
-to leaves the roster, so a member who left cannot ring. Android makes none for a larger group, and keeps it when a member only moved to
+(`max(now_ms, previous n + 1)`) that a phone makes for each group DID it advertises (the root on the main device, its own on a linked
+one), never a mailbox DID. It goes in a quiet `gcall-ring-key`, from a linked device a `gcall-ring-key-device`, to every DID a start
+would fan out to, only in a group of at most 8 members, and is made again when a DID it went to leaves the roster, so a member who left cannot ring. Android makes none for a larger group, and keeps it when a member only moved to
 another DID. A receiver keeps it per group and DID, only from a member that has not
 left, only a 32-byte key and only over a lower `n`. The first key it takes from a member it had sent its own makes it send its own once more,
 since an app older than 1.0.2 dropped it. A later key sends nothing, or a member could send one after another to see when the phone is in use. A
@@ -73,6 +73,17 @@ message wake while it has a key and the group has at most 8 members, is not mute
 advertises `call: false`, and iOS leaves out `ring` alone. A ring with a key the DID has already replaced is `not_callable`, a missed ring
 and never a wrong one. Android up to 1.0.1 hands out no key, so a ring to it is never sent, and drops a `gcall-ring`. At Maximum the
 key is taken back and the DID says `call: false`; below it a new key goes out.
+
+A linked phone or tablet is rung as a phone is, with a key of its own under its own DID. A desktop has no push, so it makes none and
+is rung by no one. The frame has a type of its own because an app up to 1.0.2 files a linked device's frame under its person, and a
+`gcall-ring-key` from one would replace the phone's key there; such an app drops the new type and rings no linked device. A receiver
+files the key under the device the frame came from and drops one that came from no linked device. As every quiet frame it goes only
+behind a frame the linked device sends that member, so a member who has heard nothing from a linked device cannot ring it yet. The key
+goes to no device of the account that made it, and a starter rings no DID of its own root, so nobody is rung for their own call. Each
+listed device of a member that handed over a key is rung, after a wait of its own, and an answer or a decline on one of them stops the
+others at the Standard level ([calls](calls.md), "Handled on another device"). Each rung DID needs its own `ring` mark for the month,
+shared by all who call it: a member who links devices costs one mark for the phone and one for each linked phone or tablet, at most
+five, so a group of 8 costs a starter's side at most 35 marks a month.
 
 On iOS the VoIP push is the ring of a 1:1 call until the call lane says otherwise. The generic CallKit call is reported, and a
 `gcall-ring` takes over the one that holds the `ring_id` of its frame, unless a later push of another caller shares that ring or
@@ -152,7 +163,8 @@ to the group the frame names as a member that has not left.
 |---|---|---|
 | `gcall-start` | `group_id`, `call_id` (UUID v4), `secret` (32 bytes, base64url), `media` (`["audio"]` or `["audio","video"]`) | Control outbox, waking, once the starter's own media has connected to the room |
 | `gcall-end` | `group_id`, `call_id` | By the last participant to leave. Quiet: it goes only behind another frame to the same member, but at once to a member whose start was ACKed less than 60 s ago |
-| `gcall-ring-key` | `group_id`, `key` (32 bytes, base64url), `n` | By a phone, for the DID it sends from, to each DID a start fans out to. Quiet |
+| `gcall-ring-key` | `group_id`, `key` (32 bytes, base64url), `n` | By the main device, for the DID it sends from, to each DID a start fans out to. Quiet |
+| `gcall-ring-key-device` | as `gcall-ring-key` | By a linked device whose platform has push, for its own DID. Quiet. Filed under the device, dropped without one |
 
 The start is held back until the starter is in the room, so a peek that follows it finds someone. A starter who hangs up before
 that has announced nothing, and so tells nobody that anything ended.

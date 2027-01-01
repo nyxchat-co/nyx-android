@@ -62,7 +62,7 @@ object GroupCallCodec {
 
     fun endFrameOf(end: GroupCallEnd, from: String, to: String, id: String = UUID.randomUUID().toString()): String = frameOf(DidCommTypes.GCALL_END, endBody(end), from, to, id)
 
-    fun ringKeyFrameOf(ringKey: GroupRingKey, from: String, to: String, id: String = UUID.randomUUID().toString()): String = frameOf(DidCommTypes.GCALL_RING_KEY, ringKeyBody(ringKey), from, to, id)
+    fun ringKeyFrameOf(ringKey: GroupRingKey, from: String, to: String, id: String = UUID.randomUUID().toString(), type: String = DidCommTypes.GCALL_RING_KEY): String = frameOf(type, ringKeyBody(ringKey), from, to, id)
 
     fun isCallId(text: String): Boolean = UUID_V4.matches(text)
 

@@ -262,4 +262,17 @@ class IncomingGroupCallHandlerTest {
         handler.handleMessage(ringKey(first, 7))
         assertEquals(mapOf("$GROUP $MEMBER" to (6L to second)), ringKeys)
     }
+
+    @Test
+    fun `a linked device's ring key is filed under that device, and one that names no device is dropped`() = runTest {
+        val key = Base64Url.encode(ByteArray(32) { 1 })
+        resolvesTo(ConversationType.GROUP)
+        val frame = JSONObject(ringKey(key, 5)).put("type", DidCommTypes.GCALL_RING_KEY_DEVICE)
+
+        handler.handleMessage(frame.toString())
+        assertEquals(emptyMap<String, Pair<Long, String>>(), ringKeys)
+
+        handler.handleMessage(frame.put("via", "did:peer:2.EzMemberTablet").toString())
+        assertEquals(mapOf("$GROUP did:peer:2.EzMemberTablet" to (5L to key)), ringKeys)
+    }
 }
