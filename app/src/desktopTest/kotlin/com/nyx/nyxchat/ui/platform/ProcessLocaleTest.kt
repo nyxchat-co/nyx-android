@@ -1,14 +1,14 @@
 package com.nyx.nyxchat.ui.platform
 
 import com.nyx.nyxchat.utils.PlatformContext
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Test
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.temporal.WeekFields
 import java.util.Locale
-import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Test
 
 /** The language is the app's, the week and the order of a date are the computer's region's. */
 class ProcessLocaleTest {

@@ -9,11 +9,11 @@ import com.nyx.nyxchat.resources.LocalResourceLocale
 import com.nyx.nyxchat.ui.platform.ProcessLocale
 import com.nyx.nyxchat.ui.platform.is24HourClock
 import com.nyx.nyxchat.utils.PlatformContext
+import org.junit.After
+import org.junit.Test
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.Locale
-import org.junit.After
-import org.junit.Test
 
 @OptIn(ExperimentalTestApi::class)
 class SendsAtClockTest {
