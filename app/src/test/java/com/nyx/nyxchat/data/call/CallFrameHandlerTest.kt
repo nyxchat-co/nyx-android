@@ -6,9 +6,14 @@ import com.nyx.nyxchat.data.navia.NaviaManager
 import com.nyx.nyxchat.data.websocket.InboundOrigin
 import com.nyx.nyxchat.domain.call.CallConstants
 import com.nyx.nyxchat.domain.call.CallEvent
+import com.nyx.nyxchat.domain.call.model.CallDirection
 import com.nyx.nyxchat.domain.call.model.CallId
+import com.nyx.nyxchat.domain.call.model.CallMedia
 import com.nyx.nyxchat.domain.call.model.CallPeer
+import com.nyx.nyxchat.domain.call.model.CallPhase
+import com.nyx.nyxchat.domain.call.model.CallPresentation
 import com.nyx.nyxchat.domain.call.model.CallState
+import com.nyx.nyxchat.domain.call.model.CallView
 import com.nyx.nyxchat.domain.gcall.GroupCallAnnouncer
 import com.nyx.nyxchat.domain.gcall.GroupRingFrame
 import com.nyx.nyxchat.domain.model.DidCommTypes
@@ -156,8 +161,6 @@ class CallFrameHandlerTest {
         for ((raw, expected) in cases) {
             handOver(raw, body)
             verify(runtime).onSignal(any(), any(), eq(expected), anyOrNull())
-            verify(callerLists).heard(eq("c1"), eq("did:peer:2.EzPeerDid"), any(), eq(expected))
-            clearInvocations(callerLists)
             clearInvocations(runtime)
         }
     }
@@ -260,6 +263,31 @@ class CallFrameHandlerTest {
         whenever(peers.inbound(any(), any())).thenReturn(CallPeer("c1", "did:peer:2.EzOwnDid", "did:peer:2.EzPeerDid"))
         handler.onCallFrame(frame, null) { acked += it }
     }
+
+    @Test
+    fun `should release the caller's list only for a call that rings`() = runTest {
+        val callId = checkNotNull(CallId.parse("6f1c2a7e-3b9d-4c51-9a0e-1d2f3b4c5d6e"))
+        val call = CallView(callId, CallDirection.INCOMING, CallPresentation.NAMED, "c1", CallMedia.AUDIO, null, null, null, false)
+        // Case, whether the runtime took the signal, what it shows then, how often the caller is released
+        val cases = listOf(
+            Offered("rings", true, CallState(CallPhase.RINGING, call), 1),
+            Offered("waits beside a call", true, CallState(CallPhase.ACTIVE, waiting = call), 1),
+            Offered("filed with no ring", true, CallState(), 0),
+            Offered("the call that is on already", true, CallState(CallPhase.ACTIVE, call), 0),
+            Offered("not taken", false, CallState(CallPhase.RINGING, call), 0),
+        )
+        for ((case, taken, state, released) in cases) {
+            whenever(runtime.onSignal(any(), any(), any(), anyOrNull())).thenReturn(taken)
+            whenever(runtime.state).thenReturn(MutableStateFlow(state))
+            clearInvocations(callerLists)
+
+            handOver(frame, """{"call_id":"${callId.value}","seq":1}""")
+
+            verify(callerLists, times(released).description(case)).heard(eq("c1"), eq("did:peer:2.EzPeerDid"), any(), eq(1840L))
+        }
+    }
+
+    private data class Offered(val case: String, val taken: Boolean, val state: CallState, val released: Int)
 
     @Test
     fun `should take no signal from a second device of the peer once the first has settled the call`() = runTest {
