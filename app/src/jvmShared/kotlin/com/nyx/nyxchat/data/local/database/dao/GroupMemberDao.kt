@@ -248,6 +248,10 @@ interface GroupMemberDao {
     )
     suspend fun markKnowsUsAdmin(ourDid: String, did: String): Int
 
+    /** The members of every group who left before [before]. */
+    @Query("SELECT * FROM group_members WHERE is_self = 0 AND left_reason = 'LEFT' AND left_at < :before")
+    suspend fun getLeftBefore(before: Long): List<GroupMemberEntity>
+
     /**
      * Records on the tombstone of a member who left who they named as the next admin; the first name stays. Only a leaver's own
      * leave names anybody, and whether it counts is decided from our own row.

@@ -112,13 +112,14 @@ internal suspend fun GroupRepositoryImpl.keepUntilCreatorKnown(
  * ([applyMemberRoster]) and when a leave hands the group on ([resolveAdmin]).
  *
  * The admin's rows are applied oldest first, with every check a removal from the admin gets
- * ([applyCreatorRemoval]), and go. One of another current member stays, as they may be the admin
- * later; one of anybody else goes, as does one older than [AppConstants.Group.PENDING_REMOVAL_MAX_AGE_MS].
- * One that removes us closes the group, and nothing after it applies.
+ * ([applyCreatorRemoval]), and go; with [crossed], the admins the group went through since the last one our row named, each in
+ * turn. One of another current member stays, as they may be the admin later, and so does one of a member who left and named
+ * somebody, as the walk may yet cross them; one of anybody else goes, as does one older than
+ * [AppConstants.Group.PENDING_REMOVAL_MAX_AGE_MS]. One that removes us closes the group, and nothing after it applies.
  *
  * @return what the removal that closed the group left owed, or null when the group is still open
  */
-internal suspend fun GroupRepositoryImpl.settlePendingRemovals(groupId: String, at: Long): RemovalApplied? {
+internal suspend fun GroupRepositoryImpl.settlePendingRemovals(groupId: String, at: Long, crossed: List<String> = emptyList()): RemovalApplied? {
     groupPendingRemovalDao.deleteReceivedBefore(at - AppConstants.Group.PENDING_REMOVAL_MAX_AGE_MS)
     val kept = groupPendingRemovalDao.getForGroup(groupId)
     if (kept.isEmpty()) return null
@@ -128,17 +129,20 @@ internal suspend fun GroupRepositoryImpl.settlePendingRemovals(groupId: String, 
     val ourGroupDids = groupMemberDao.getAllOurGroupDids()
 
     var applied = 0
-    for (row in kept) {
-        val senderDid = groupMemberDao.currentDidOf(groupId, row.senderDid)
-        if (senderDid != creatorDid) {
-            val sender = groupMemberDao.getMember(groupId, senderDid)
-            if (sender == null || sender.isSelf || sender.leftAt != null) groupPendingRemovalDao.delete(row.id)
-            continue
+    val bySender = kept.groupBy { groupMemberDao.currentDidOf(groupId, it.senderDid) }
+    val admins = (crossed + creatorDid).distinct()
+    for (admin in admins) {
+        for (row in bySender[admin].orEmpty()) {
+            groupPendingRemovalDao.delete(row.id)
+            val result = applyCreatorRemoval(groupId, ourRow, ourGroupDids, admin, row.removedDid, at, heldIt = admin in crossed)
+            if (result.outcome in WRITTEN_REMOVALS) applied++
+            if (result.closedGroupDid != null) return result
         }
-        groupPendingRemovalDao.delete(row.id)
-        val result = applyCreatorRemoval(groupId, ourRow, ourGroupDids, creatorDid, row.removedDid, at)
-        if (result.outcome in WRITTEN_REMOVALS) applied++
-        if (result.closedGroupDid != null) return result
+    }
+    for ((senderDid, rows) in bySender - admins.toSet()) {
+        val sender = groupMemberDao.getMember(groupId, senderDid)
+        val mayBeAdmin = sender != null && !sender.isSelf && (sender.leftAt == null || sender.leftReason == GroupMemberLeftReason.LEFT.name && sender.adminDid != null)
+        if (!mayBeAdmin) rows.forEach { groupPendingRemovalDao.delete(it.id) }
     }
     if (applied > 0) Logger.i(GROUP_FLOW_TAG, "Applied $applied removal(s) kept from the admin")
     return null
@@ -170,16 +174,20 @@ internal suspend fun GroupRepositoryImpl.applyCreatorRemoval(
     lineAt: Long = removedAt,
     left: Boolean = false,
     live: Boolean = false,
+    heldIt: Boolean = false,
 ): RemovalApplied {
     val reason = if (left) GroupMemberLeftReason.LEFT else GroupMemberLeftReason.REMOVED
     val removedGroupDid = groupMemberDao.currentDidOf(groupId, removedDid)
     val sender = groupMemberDao.getMember(groupId, creatorDid)
-    if (sender != null && (sender.isSelf || sender.leftAt != null)) return RemovalApplied(GroupRemoveOutcome.NOT_CREATOR)
+    // [heldIt]: a removal they sent while they were the admin, kept until the group was seen to have been theirs
+    if (sender != null && (sender.isSelf || sender.leftAt != null && !heldIt)) return RemovalApplied(GroupRemoveOutcome.NOT_CREATOR)
     if (removedGroupDid == creatorDid) return RemovalApplied(GroupRemoveOutcome.NAMES_CREATOR)
 
     if (removedGroupDid == ourRow.groupDid) {
-        val leaveOwed = closeGroupWeWereRemovedFrom(groupId, ourRow.groupDid, removedAt, tellEveryone = live)
-        return RemovalApplied(GroupRemoveOutcome.REMOVED_US, closedGroupDid = ourRow.groupDid, leaveOwed = leaveOwed)
+        // An answer that leaves the moment the removal arrives would show that both come from one phone
+        val notBefore = if (live) removedAt + random.nextLong(AppConstants.Group.REMOVED_ANSWER_MAX_DELAY_MS + 1) else 0L
+        val leaveOwed = closeGroupWeWereRemovedFrom(groupId, ourRow.groupDid, removedAt, tellEveryone = live, remover = creatorDid, notBefore = notBefore)
+        return RemovalApplied(GroupRemoveOutcome.REMOVED_US, closedGroupDid = ourRow.groupDid, leaveOwed = leaveOwed, dueAt = notBefore)
     }
     // Our own DID in another group is not a member of this one
     if (removedGroupDid in ourGroupDids) return RemovalApplied(GroupRemoveOutcome.DID_IN_USE)
@@ -221,7 +229,7 @@ internal suspend fun GroupRepositoryImpl.buryUnknown(groupId: String, did: Strin
 /**
  * Closes a group whose admin removed us, inside the transaction of that removal
  * ([applyCreatorRemoval]): what our own leave writes ([applyOwnLeave]). With [tellEveryone], a removal
- * taken as it arrived, the `group-leave` is owed to every current member: one whose app takes no removal
+ * taken as it arrived, the `group-leave` is owed to every current member but the [remover], none of them before [notBefore]: one whose app takes no removal
  * from an admin the group was handed to learns from it that we are gone. Taken late, it is owed only to
  * the current members who joined through our invites. The admin told every member it knew, and a member
  * who joined through us may not be one of them yet: telling the group about them was our
@@ -240,8 +248,11 @@ internal suspend fun GroupRepositoryImpl.closeGroupWeWereRemovedFrom(
     removedAt: Long,
     reason: GroupMemberLeftReason = GroupMemberLeftReason.REMOVED,
     tellEveryone: Boolean = false,
+    remover: String? = null,
+    notBefore: Long = 0,
 ): Boolean {
-    val recipients = if (tellEveryone) groupMemberDao.getOtherMemberDids(groupId) else groupMemberDao.getOtherMemberDidsAddedBy(groupId, ourGroupDid)
+    val recipients = (if (tellEveryone) groupMemberDao.getOtherMemberDids(groupId) else groupMemberDao.getOtherMemberDidsAddedBy(groupId, ourGroupDid))
+        .filterNot { it == remover }
     // As in [applyOwnLeave]: a refusal still queued from this DID is not one of the leaves owed now
     groupLeaveOutboxDao.dropQueuedBefore(ourGroupDid, Long.MAX_VALUE)
     if (recipients.isNotEmpty()) {
@@ -252,6 +263,7 @@ internal suspend fun GroupRepositoryImpl.closeGroupWeWereRemovedFrom(
                     recipientDid = recipientDid,
                     ourGroupDid = ourGroupDid,
                     queuedAt = removedAt,
+                    notBefore = notBefore,
                 )
             },
         )
@@ -288,4 +300,6 @@ internal class RemovalApplied(
     val outcome: GroupRemoveOutcome,
     val closedGroupDid: String? = null,
     val leaveOwed: Boolean = false,
+    /** When the leave that is owed may go, 0 for at once. */
+    val dueAt: Long = 0,
 )

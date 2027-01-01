@@ -12,6 +12,7 @@ import com.nyx.nyxchat.data.local.database.transaction.DatabaseTransactionRunner
 import com.nyx.nyxchat.data.navia.MediatorAuthAdvertiser
 import com.nyx.nyxchat.data.navia.NaviaManager
 import com.nyx.nyxchat.domain.model.GroupFanOutResult
+import com.nyx.nyxchat.domain.model.GroupMemberLeftReason
 import com.nyx.nyxchat.domain.repository.NaviaRepository
 import com.nyx.nyxchat.domain.repository.UserRepository
 import com.nyx.nyxchat.domain.repository.WebSocketRepository
@@ -636,6 +637,8 @@ class GroupRepositoryImplRosterOutboxTest {
         override suspend fun recordsAsAdmin(ourDid: String, did: String): Boolean = false
 
         override suspend fun markKnowsUsAdmin(ourDid: String, did: String): Int = 0
+
+        override suspend fun getLeftBefore(before: Long): List<GroupMemberEntity> = rows.filter { !it.isSelf && it.leftReason == GroupMemberLeftReason.LEFT.name && (it.leftAt ?: before) < before }
 
         override suspend fun retireInto(groupId: String, from: String, to: String, at: Long): Int = 0
 

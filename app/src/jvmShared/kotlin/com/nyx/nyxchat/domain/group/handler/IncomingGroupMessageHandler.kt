@@ -18,6 +18,7 @@ import com.nyx.nyxchat.domain.repository.MessageDeletionRepository
 import com.nyx.nyxchat.domain.repository.MessageRepository
 import com.nyx.nyxchat.domain.sync.HeardAction
 import com.nyx.nyxchat.utils.DisplayNameSanitizer
+import com.nyx.nyxchat.utils.PeerDid
 import com.nyx.nyxchat.utils.logging.Logger
 import com.nyx.nyxchat.utils.logging.redact
 import kotlinx.coroutines.CancellationException
@@ -411,9 +412,9 @@ class IncomingGroupMessageHandler @Inject constructor(
         }
 
         // Only the leaver's own phone names the next admin: a copy from a linked device of theirs carries `via` and names nobody
-        val successor = (body?.opt("admin") as? String)?.takeIf { it.isNotBlank() && !messageJson.has("via") && InboundChannel.isRatchet(messageJson) }
+        val successor = (body?.opt("admin") as? String)?.takeIf { it.isNotBlank() && it.length <= PeerDid.MAX_CHARS && !messageJson.has("via") && InboundChannel.isRatchet(messageJson) }
 
-        groupRepository.recordMemberLeft(groupId, from, InboundReceivedAt.timestampOf(messageJson, System.currentTimeMillis()), successor)
+        groupRepository.recordMemberLeft(groupId, from, InboundReceivedAt.timestampOf(messageJson, System.currentTimeMillis()), successor, fromLinkedDevice = messageJson.has("via"))
             .onSuccess { outcome ->
                 when (outcome) {
                     GroupLeaveOutcome.LEFT -> Logger.i(TAG, "✅ Member left the group")

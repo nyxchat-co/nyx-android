@@ -468,14 +468,14 @@ class RatchetService internal constructor(
         } catch (e: RatchetCryptoException) {
             return failureOf(e.failure, frame, sessions)
         }
-        noteReturn(frame.ourDid, frame.peerDid, sessions)
-
         val inner = RatchetWire.parseInner(opened)
+        // The mark first: what the sender's return owes them depends on it
+        if (inner?.adm == true) directory.namesUsAdmin(frame.ourDid, frame.peerDid)
+        noteReturn(frame.ourDid, frame.peerDid, sessions)
         if (inner == null) {
             Logger.w(TAG, "Inner message refused: not a valid message")
             return Step.Failed(DropReason.MALFORMED, askReset = false)
         }
-        if (inner.adm) directory.namesUsAdmin(frame.ourDid, frame.peerDid)
         val row = candidate.copy(messageId = inner.id, payload = document(inner))
         return Step.Done(ReceiveOutcome.Admitted(journal.admit(row)))
     }

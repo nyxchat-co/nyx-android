@@ -401,6 +401,9 @@ interface GroupRepository {
      * the member's rows from the roster outbox. A second leave for the same member changes
      * nothing.
      *
+     * A leave that a linked device of the admin sent ([fromLinkedDevice]) keeps the session with the admin, whose own phone
+     * may still say who takes over: it goes when that frame has been taken, or after 30 days ([purgeEndedKeys]).
+     *
      * [successorDid] is the member the leave names as the next admin, given only for a leave whose sender's own phone sent it.
      * It is kept on the leaver's tombstone, and the group is handed to them when the leaver is its admin
      * (`docs/protocols/groups.md`, "Handing the group over").
@@ -413,7 +416,11 @@ interface GroupRepository {
         memberGroupDid: String,
         receivedAt: Long = System.currentTimeMillis(),
         successorDid: String? = null,
+        fromLinkedDevice: Boolean = false,
     ): Result<GroupLeaveOutcome>
+
+    /** Looks again at who the admin of [groupId] is: a member's DID moved, and a leave may have named the new one. */
+    suspend fun settleAdmin(groupId: String): Result<Unit>
 
     /**
      * Records a `group-refused`: [inviterGroupDid] says that it did not take us into [groupId] (`docs/protocols/groups.md`,

@@ -37,6 +37,7 @@ internal suspend fun GroupRepositoryImpl.applyMemberLeave(
     memberGroupDid: String,
     leftAt: Long,
     lineAt: Long = leftAt,
+    keepAdminSession: Boolean = false,
 ): GroupLeaveOutcome {
     if (groupMemberDao.getSelfMember(groupId) == null) return GroupLeaveOutcome.NOT_OUR_GROUP
     if (memberGroupDid in groupMemberDao.getAllOurGroupDids()) return GroupLeaveOutcome.OUR_OWN_DID
@@ -45,7 +46,9 @@ internal suspend fun GroupRepositoryImpl.applyMemberLeave(
     if (member.isSelf) return GroupLeaveOutcome.OUR_OWN_DID
     if (member.leftAt != null) return GroupLeaveOutcome.ALREADY_LEFT
 
-    tombstoneMember(groupId, memberGroupDid, leftAt, GroupMemberLeftReason.LEFT)
+    // A linked device of the admin cannot say who takes over: the session stays for the word of their own phone
+    val keepSession = keepAdminSession && groupMemberDao.getAdminDid(groupId)?.let { groupMemberDao.currentDidOf(groupId, it) } == memberGroupDid
+    tombstoneMember(groupId, memberGroupDid, leftAt, GroupMemberLeftReason.LEFT, keepSession)
     writeMemberLine(groupId, SystemLine.MemberEvent.LEFT, memberGroupDid, byDid = null, at = lineAt)
     return GroupLeaveOutcome.LEFT
 }
@@ -58,8 +61,8 @@ internal suspend fun GroupRepositoryImpl.applyMemberLeave(
  * here, at a tombstone that names nobody, and at a name that is no member of this group or one who was removed. It runs after
  * every leave and every roster, so the order in which the leaves and the roster that names the admin arrive does not matter.
  *
- * With a new admin the name and the picture start their revisions again, the chat gets a line, and the removals kept from the
- * new admin are applied.
+ * With a new admin the name and the picture start their revisions again unless that is us, the chat gets a line, and the
+ * removals kept from each admin the walk crossed are applied.
  *
  * @return what a kept removal that closed the group left owed, or null when the group is still open
  */
@@ -68,23 +71,27 @@ internal suspend fun GroupRepositoryImpl.resolveAdmin(groupId: String, at: Long,
     val start = groupMemberDao.currentDidOf(groupId, recorded)
     var admin = start
     val seen = mutableSetOf(start)
+    // The admins after the recorded one, in the order they held the group
+    val crossed = mutableListOf<String>()
     while (true) {
         val left = groupMemberDao.getMember(groupId, admin)?.takeIf { it.leftReason == GroupMemberLeftReason.LEFT.name } ?: break
         val named = groupMemberDao.currentDidOf(groupId, left.adminDid ?: break)
         val heir = groupMemberDao.getMember(groupId, named) ?: break
         if (heir.leftReason == GroupMemberLeftReason.REMOVED.name || !seen.add(named)) break
         admin = named
+        crossed += named
     }
     if (admin == start) return null
 
     groupMemberDao.repointAdmin(groupId, recorded, admin)
-    conversationDao.resetProfileRevs(groupId)
+    // The others count from their own admin's revisions again. Ours stay where we are that admin: later joiners are told from them
+    if (admin != groupMemberDao.getOurGroupDid(groupId)) conversationDao.resetProfileRevs(groupId)
     // One who has left as well is no news: the group then has no admin, which the members sheet says
     if (groupMemberDao.getMember(groupId, admin)?.leftAt == null) {
         // One millisecond on, so it reads after the line of the leave that brought it about
         writeMemberLine(groupId, SystemLine.MemberEvent.ADMIN, admin, byDid = null, at = lineAt + 1)
     }
-    return settlePendingRemovals(groupId, at)
+    return settlePendingRemovals(groupId, at, crossed)
 }
 
 /**
@@ -129,7 +136,8 @@ internal suspend fun GroupRepositoryImpl.writeMemberLine(
  *
  * The creator's own removal keeps the session: the removed member is still owed the
  * `group-remove` that tells it, and that frame needs a session to be packed. It goes once the
- * mediator has taken that frame ([deliverQueuedRemove]).
+ * mediator has taken that frame ([deliverQueuedRemove]). A leave of the admin from a linked device keeps it too
+ * ([applyMemberLeave]).
  */
 internal suspend fun GroupRepositoryImpl.tombstoneMember(
     groupId: String,
@@ -144,6 +152,12 @@ internal suspend fun GroupRepositoryImpl.tombstoneMember(
     // Nothing renews the mark on a member who is gone
     pay.forget(listOf(memberGroupDid))
     if (!keepSession) dropSessionOf(groupId, memberGroupDid)
+}
+
+/** Drops the session with [memberGroupDid] when they left [groupId] and it was kept for their own phone to be heard. */
+internal suspend fun GroupRepositoryImpl.dropSessionOfOneWhoLeft(groupId: String, memberGroupDid: String) {
+    // A removal of ours keeps its session until the group-remove is gone, which is not ours to cut short
+    if (groupMemberDao.getMember(groupId, memberGroupDid)?.leftReason == GroupMemberLeftReason.LEFT.name) dropSessionOf(groupId, memberGroupDid)
 }
 
 // Keys of ended memberships
@@ -167,6 +181,10 @@ internal suspend fun GroupRepositoryImpl.purgeEndedKeys(endedBefore: Long): Resu
         if (outcome) deleted++
     }
     val forgotten = endedGroupMembershipDao.deleteSettledOfDeletedGroups()
+    // A session kept for an admin whose own phone was never heard goes after its month
+    for (member in groupMemberDao.getLeftBefore(System.currentTimeMillis() - AppConstants.Group.KEPT_SESSION_MAX_AGE_MS)) {
+        withRosterLock { dropSessionOf(member.groupId, member.groupDid) }
+    }
     // A removal nobody turned out to be the admin for
     groupPendingRemovalDao.deleteReceivedBefore(System.currentTimeMillis() - AppConstants.Group.PENDING_REMOVAL_MAX_AGE_MS)
     if (deleted > 0 || forgotten > 0) {
@@ -223,8 +241,8 @@ internal suspend fun GroupRepositoryImpl.leaveAndTell(groupId: String, eraseMine
     if (canLeave(groupId, heard)) sync.get().leaving(groupId, eraseMine, heard)
     val left = withRosterLock {
         transaction {
-            if (successor != null && !canHandTo(groupId, successor, heard)) throw GroupFailure.SuccessorUnavailable()
-            applyOwnLeave(groupId, leftAt, eraseMine, heard, successor)?.also { sync.get().groupLeft(groupId, eraseMine, heard) }
+            // One who left while we were telling our other devices takes over nothing: the leave goes on without a name
+            applyOwnLeave(groupId, leftAt, eraseMine, heard, successor?.takeIf { canHandTo(groupId, it, heard) })?.also { sync.get().groupLeft(groupId, eraseMine, heard) }
         }
     }
 
@@ -299,9 +317,14 @@ internal suspend fun GroupMemberDao.canTakeOver(groupId: String, ourGroupDid: St
 /** Whether [row] names [ourGroupDid] as the admin, or a DID of ours before it. */
 private suspend fun GroupMemberDao.namesAsAdmin(groupId: String, row: GroupMemberEntity, ourGroupDid: String): Boolean = row.adminDid?.let { currentDidOf(groupId, it) } == ourGroupDid
 
-/** Whether [groupId] was handed to us, who speak in it as [ourGroupDid]: a member who left named us to take over. */
-internal suspend fun GroupMemberDao.wasHandedTo(groupId: String, ourGroupDid: String): Boolean = getAllRowsForGroup(groupId)
-    .any { !it.isSelf && it.leftReason == GroupMemberLeftReason.LEFT.name && namesAsAdmin(groupId, it, ourGroupDid) }
+/**
+ * Whether [groupId] was handed to us, who speak in it as [ourGroupDid]: we are its admin and did not create it. Only a creator's
+ * own row names nobody who added them. What another member's leave says does not come into it.
+ */
+internal suspend fun GroupMemberDao.wasHandedTo(groupId: String, ourGroupDid: String): Boolean {
+    val us = getSelfMember(groupId) ?: return false
+    return us.adminDid == ourGroupDid && us.addedByDid != null
+}
 
 /**
  * Those of [dids] who are sent a removal of ours again, as the admin of [groupId]: everybody while we are the one who created

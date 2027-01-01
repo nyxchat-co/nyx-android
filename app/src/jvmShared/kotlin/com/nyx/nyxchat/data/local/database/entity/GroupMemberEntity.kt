@@ -44,7 +44,7 @@ data class GroupMemberEntity(
     @ColumnInfo(name = "added_at")
     val addedAt: Long,
 
-    // The group DID of who added this member (null for self)
+    // The group DID of who added this member (null on our own row when we created the group)
     @ColumnInfo(name = "added_by_did")
     val addedByDid: String? = null,
 

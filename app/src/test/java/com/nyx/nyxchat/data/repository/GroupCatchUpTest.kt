@@ -9,6 +9,7 @@ import com.nyx.nyxchat.data.attachments.transfer.InMemoryAutoDownloadPreferences
 import com.nyx.nyxchat.data.backup.FakeHistory
 import com.nyx.nyxchat.data.local.database.TestAppDatabase
 import com.nyx.nyxchat.data.local.database.entity.ConversationEntity
+import com.nyx.nyxchat.data.local.database.entity.GroupLeaveOutboxEntity
 import com.nyx.nyxchat.data.local.database.entity.GroupMemberEntity
 import com.nyx.nyxchat.data.local.database.entity.MessageEntity
 import com.nyx.nyxchat.data.local.preferences.AutoDownloadPreferences
@@ -16,6 +17,9 @@ import com.nyx.nyxchat.domain.storage.StorageClock
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.take
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
@@ -66,7 +70,7 @@ class GroupCatchUpTest {
     fun tearDown() = database.close()
 
     /** [draw] is what decides whether a member who is not the creator answers. */
-    private fun catchUp(draw: Double = 0.0, notes: AutoDownloadPreferences = preferences) = GroupCatchUp(database.groupMemberDao(), database.groupRosterOutboxDao(), database.groupRemoveOutboxDao(), database.messageDao(), notes, history, StorageClock { now }).apply {
+    private fun catchUp(draw: Double = 0.0, notes: AutoDownloadPreferences = preferences) = GroupCatchUp(database.groupMemberDao(), database.groupRosterOutboxDao(), database.groupRemoveOutboxDao(), database.groupLeaveOutboxDao(), database.messageDao(), notes, history, StorageClock { now }).apply {
         random = object : Random() {
             override fun nextBits(bitCount: Int) = Random.Default.nextBits(bitCount)
 
@@ -74,13 +78,13 @@ class GroupCatchUpTest {
         }
     }
 
-    private suspend fun member(did: String, addedAt: Long = NOW - 300 * DAY, leftAt: Long? = null, reason: String? = null, creator: String? = null, movedTo: String? = null) = database.groupMemberDao().insertMember(
-        GroupMemberEntity(groupId = GROUP, groupDid = did, displayName = "Name", isSelf = did == OURS, addedAt = addedAt, leftAt = leftAt, leftReason = reason, adminDid = creator, movedTo = movedTo),
+    private suspend fun member(did: String, addedAt: Long = NOW - 300 * DAY, leftAt: Long? = null, reason: String? = null, creator: String? = null, movedTo: String? = null, addedBy: String? = null) = database.groupMemberDao().insertMember(
+        GroupMemberEntity(groupId = GROUP, groupDid = did, displayName = "Name", isSelf = did == OURS, addedAt = addedAt, addedByDid = addedBy, leftAt = leftAt, leftReason = reason, adminDid = creator, movedTo = movedTo),
     )
 
     /** A group in which, while [BACK] was away, one member joined, one was removed and one left. */
-    private suspend fun givenGroup(creator: String, ourAddedAt: Long = NOW - 300 * DAY) {
-        member(OURS, ourAddedAt, creator = creator)
+    private suspend fun givenGroup(creator: String, ourAddedAt: Long = NOW - 300 * DAY, addedBy: String? = null) {
+        member(OURS, ourAddedAt, creator = creator, addedBy = addedBy)
         member(BACK)
         member(JOINED, addedAt = NOW - 30 * DAY)
         member(REMOVED, leftAt = NOW - 28 * DAY, reason = "REMOVED")
@@ -108,9 +112,8 @@ class GroupCatchUpTest {
 
     @Test
     fun `an admin who was handed the group sends the removals only to a member who said they know`() = runTest {
-        givenGroup(creator = OURS)
-        // The member who left named us, which is how we became the admin
-        database.groupMemberDao().nameSuccessor(GROUP, LEFT, OURS)
+        // Somebody added us, so the group we are the admin of was handed to us
+        givenGroup(creator = OURS, addedBy = BACK)
 
         catchUp().heard(OURS, BACK, LAST_HEARD)
         assertEquals(listOf(BACK), rosters())
@@ -119,6 +122,49 @@ class GroupCatchUpTest {
         database.groupMemberDao().markKnowsUsAdmin(OURS, BACK)
         catchUp().heard(OURS, BACK, LAST_HEARD)
         assertEquals(setOf(REMOVED, LEFT), removals().map { it.removedDid }.toSet())
+    }
+
+    @Test
+    fun `a member's first mark brings them the removals of a group that was handed to us, at a random moment soon`() = runTest {
+        givenGroup(creator = OURS, addedBy = BACK)
+
+        val catchUp = catchUp()
+        catchUp.marked(OURS, BACK)
+
+        assertEquals(setOf(REMOVED, LONG_GONE), removals().map { it.removedDid }.toSet())
+        assertTrue(removals().all { it.recipientDid == BACK && it.ourGroupDid == OURS })
+        val at = catchUp.due().first()
+        assertTrue(at - NOW in CATCH_UP_MIN_DELAY_MS until CATCH_UP_MAX_DELAY_MS)
+        assertEquals(emptyList<String>(), rosters())
+    }
+
+    @Test
+    fun `a mark brings nothing in a group we created or do not administer`() = runTest {
+        givenGroup(creator = OURS)
+        catchUp().marked(OURS, BACK)
+        assertTrue("we created it", removals().isEmpty())
+
+        database.clearAllTables()
+        givenGroup(creator = BACK, addedBy = BACK)
+        catchUp().marked(OURS, BACK)
+
+        assertTrue(removals().isEmpty())
+    }
+
+    @Test
+    fun `a leave that is held is due when its time comes, and so is one somebody else queues`() = runTest {
+        database.groupLeaveOutboxDao().enqueue(
+            listOf(
+                GroupLeaveOutboxEntity(groupId = GROUP, recipientDid = BACK, ourGroupDid = OURS, queuedAt = NOW, notBefore = NOW + 90_000),
+                GroupLeaveOutboxEntity(groupId = GROUP, recipientDid = JOINED, ourGroupDid = OURS, queuedAt = NOW),
+            ),
+        )
+        val catchUp = catchUp()
+
+        // The held leave is the first to come; another is queued by somebody else while it is taken
+        val due = catchUp.due().onEach { if (it == NOW + 90_000) catchUp.wakeAt(NOW + 5_000) }.take(2).toList()
+
+        assertEquals(listOf(NOW + 90_000, NOW + 5_000), due)
     }
 
     @Test

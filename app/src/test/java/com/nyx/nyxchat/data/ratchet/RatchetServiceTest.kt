@@ -142,6 +142,9 @@ class RatchetServiceTest {
         /** The last frame before each long silence the directory was told of. */
         val returns = mutableListOf<Long>()
 
+        /** What the directory was told of, in order. */
+        val told = mutableListOf<String>()
+
         /** The pairs a frame named as the admin of a group. */
         val namedAdmin = mutableListOf<Pair<String, String>>()
 
@@ -172,10 +175,12 @@ class RatchetServiceTest {
 
                 override suspend fun peerIsBack(ourDid: String, peerDid: String, previousAt: Long) {
                     returns += previousAt
+                    told += "back"
                 }
 
                 override suspend fun namesUsAdmin(ourDid: String, peerDid: String) {
                     namedAdmin += ourDid to peerDid
+                    told += "admin"
                 }
             }
             val provider = object : RatchetCryptoProvider {
@@ -265,9 +270,12 @@ class RatchetServiceTest {
         assertTrue(b.namedAdmin.isEmpty())
 
         val ct = a.service.encrypt(A, B, RatchetWire.innerBytes("22222222-2222-4222-8222-222222222222", CHAT, "hello", a.clock, adm = true))
+        b.clock = NOW + 60L * 24 * 60 * 60 * 1000
         b.receive(RatchetFrame(A, B, listOf(B), ct, "digest-marked", a.clock / 1000))
 
         assertEquals(listOf(B to A), b.namedAdmin)
+        // The mark first: what the sender's return owes them depends on it
+        assertEquals(listOf("admin", "back"), b.told)
     }
 
     @Test

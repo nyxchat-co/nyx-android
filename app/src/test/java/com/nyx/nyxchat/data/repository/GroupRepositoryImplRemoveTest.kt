@@ -53,6 +53,7 @@ import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.eq
+import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.isNotNull
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
@@ -1028,9 +1029,10 @@ class GroupRepositoryImplRemoveTest {
         connected.value = true
         val replay = repository.resendPendingRemove(GROUP_ID).getOrThrow()
 
-        // Then every member got it, Carol included, and nothing is left queued
+        // Then every member got it, Carol included and last, and nothing is left queued
         assertEquals(GroupFanOutResult(sent = 3, queued = 0), replay)
-        verify(webSocketRepository).sendRouted(routed(packedFor(CAROL_GROUP_DID)))
+        val order = inOrder(webSocketRepository)
+        for (did in listOf(BOB_GROUP_DID, DAVE_GROUP_DID, CAROL_GROUP_DID)) order.verify(webSocketRepository).sendRouted(routed(packedFor(did)))
         assertTrue(repository.getGroupsWithPendingRemove().isEmpty())
     }
 

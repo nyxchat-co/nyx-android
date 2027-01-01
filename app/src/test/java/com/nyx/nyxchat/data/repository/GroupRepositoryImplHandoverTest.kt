@@ -11,6 +11,7 @@ import com.nyx.nyxchat.data.local.database.mapper.ConversationMapper
 import com.nyx.nyxchat.data.navia.NaviaManager
 import com.nyx.nyxchat.domain.control.SystemLine
 import com.nyx.nyxchat.domain.control.SystemLineCodec
+import com.nyx.nyxchat.domain.group.GroupCatchUpSchedule
 import com.nyx.nyxchat.domain.group.handler.IncomingGroupMessageHandler
 import com.nyx.nyxchat.domain.model.Conversation
 import com.nyx.nyxchat.domain.model.ConversationStatus
@@ -20,7 +21,10 @@ import com.nyx.nyxchat.domain.model.InboundChannel
 import com.nyx.nyxchat.domain.model.InboundReceivedAt
 import com.nyx.nyxchat.domain.model.Participant
 import com.nyx.nyxchat.domain.model.ParticipantRole
+import com.nyx.nyxchat.domain.repository.NaviaRepository
 import com.nyx.nyxchat.domain.repository.WebSocketRepository
+import com.nyx.nyxchat.domain.sync.SentSync
+import com.nyx.nyxchat.utils.PeerDid
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -33,12 +37,20 @@ import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.atLeastOnce
+import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
+import org.mockito.kotlin.stub
+import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyBlocking
 import org.mockito.kotlin.whenever
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import kotlin.random.Random
 
 /**
  * The admin who leaves names the next one (`docs/protocols/groups.md`, "Handing the group over"), as the other members take it:
@@ -65,6 +77,9 @@ class GroupRepositoryImplHandoverTest {
     private lateinit var handler: IncomingGroupMessageHandler
 
     private val naviaManager: NaviaManager = mock()
+    private val naviaRepository: NaviaRepository = mock()
+    private val catchUps: GroupCatchUpSchedule = mock()
+    private val sync: SentSync = mock()
     private val webSocketRepository: WebSocketRepository = mock()
     private var frame = 0
 
@@ -86,7 +101,7 @@ class GroupRepositoryImplHandoverTest {
             conversationDao = database.conversationDao(),
             messageDao = database.messageDao(),
             naviaManager = naviaManager,
-            naviaRepository = mock(),
+            naviaRepository = naviaRepository,
             webSocketRepository = webSocketRepository,
             userRepository = mock(),
             transaction = database.transactionRunner(),
@@ -94,8 +109,8 @@ class GroupRepositoryImplHandoverTest {
             mediatorOrigin = MediatorOriginConfig("https://mediator.example.org"),
             controlOutbox = dagger.Lazy { mock() },
             receiveDids = NaviaReceiveDids(naviaManager),
-            catchUps = mock(),
-            sync = dagger.Lazy { mock() },
+            catchUps = catchUps,
+            sync = dagger.Lazy { sync },
         )
         handler = IncomingGroupMessageHandler(repository, mock(), mock(), mock())
         whenever(webSocketRepository.isConnected).thenReturn(MutableStateFlow(true))
@@ -123,6 +138,92 @@ class GroupRepositoryImplHandoverTest {
     }
 
     @Test
+    fun `should keep the name and picture revisions when the new admin is us`() = runTest {
+        givenGroup(admin = BOB)
+        database.conversationDao().setGroupName(GROUP_ID, "Projekat", rev = 4)
+        database.conversationDao().setAvatarState(GROUP_ID, rev = 2, has = true)
+
+        leave(BOB, names = US)
+
+        val conversation = database.conversationDao().getConversationById(GROUP_ID)!!
+        assertEquals(listOf(4L, 2L), listOf(conversation.nameRev, conversation.avatarRev))
+    }
+
+    @Test
+    fun `should keep the session with an admin who left from a linked device until their own phone is heard`() = runTest {
+        givenGroup(admin = BOB)
+
+        leave(BOB, names = null, via = "did:key:zBobLaptop")
+        verifyBlocking(naviaRepository, never()) { ratchetPeersRemoved(any(), any()) }
+
+        leave(BOB, names = CAROL)
+
+        assertEquals(CAROL, admin())
+        verifyBlocking(naviaRepository) { ratchetPeersRemoved(US, listOf(BOB)) }
+    }
+
+    @Test
+    fun `should forget the session kept for an admin after thirty days, and at once for anybody else`() = runTest {
+        givenGroup(admin = BOB)
+        leave(DAVE, names = null, via = "did:key:zDaveLaptop")
+        verifyBlocking(naviaRepository) { ratchetPeersRemoved(US, listOf(DAVE)) }
+        leave(BOB, names = null, via = "did:key:zBobLaptop")
+
+        repository.deleteKeysOfEndedMemberships(0).getOrThrow()
+        verifyBlocking(naviaRepository, never()) { ratchetPeersRemoved(US, listOf(BOB)) }
+
+        database.openHelper.writableDatabase.execSQL("UPDATE group_members SET left_at = left_at - ${AppConstants.Group.KEPT_SESSION_MAX_AGE_MS + 1_000} WHERE group_did = '$BOB'")
+        repository.deleteKeysOfEndedMemberships(0).getOrThrow()
+        verifyBlocking(naviaRepository) { ratchetPeersRemoved(US, listOf(BOB)) }
+    }
+
+    @Test
+    fun `should apply the removals of every admin the group went through`() = runTest {
+        givenGroup(admin = BOB)
+        // Carol was the admin in between and removed Dave, and that reached us before either leave
+        remove(from = CAROL, did = DAVE)
+        leave(CAROL, names = US)
+        assertNull("kept, not applied", row(DAVE)?.leftAt)
+
+        leave(BOB, names = CAROL)
+
+        assertEquals(US, admin())
+        assertEquals("REMOVED", row(DAVE)?.leftReason)
+        assertEquals(emptyList<GroupPendingRemovalEntity>(), kept())
+    }
+
+    @Test
+    fun `should hand the group on once the member the leave named has moved to the DID it named`() = runTest {
+        val moved = "did:key:zCarolMailboxDid000000"
+        givenGroup(admin = BOB)
+        leave(BOB, names = moved)
+        assertEquals(BOB, admin())
+
+        database.groupMemberDao().moveDid(GROUP_ID, CAROL, moved, 5_000)
+        repository.settleAdmin(GROUP_ID).getOrThrow()
+
+        assertEquals(moved, admin())
+    }
+
+    @Test
+    fun `should leave without naming a successor who left while we were telling our other devices`() = runTest {
+        whenever(webSocketRepository.isConnected).thenReturn(MutableStateFlow(false))
+        givenGroup(admin = US, addedBy = null)
+        database.groupMemberDao().markKnowsUsAdmin(US, CAROL)
+        sync.stub {
+            onBlocking { leaving(any(), any(), anyOrNull()) } doSuspendableAnswer {
+                database.groupMemberDao().markLeft(GROUP_ID, CAROL, leftAt = 3_000, reason = "LEFT")
+                Unit
+            }
+        }
+
+        repository.leaveGroup(GROUP_ID, successor = CAROL).getOrThrow()
+
+        assertEquals(ConversationStatus.ACTIVE.name == database.conversationDao().getConversationById(GROUP_ID)?.status, false)
+        assertEquals(listOf<String?>(null, null), database.groupLeaveOutboxDao().getQueued(GROUP_ID).map { it.successorDid })
+    }
+
+    @Test
     fun `should take the name of the next admin from nobody's word but the admin's own phone`() = runTest {
         class Case(val what: String, val leaver: String, val names: String, val via: String? = null, val channel: String = InboundChannel.RATCHET, val recorded: String? = null)
 
@@ -132,6 +233,7 @@ class GroupRepositoryImplHandoverTest {
             Case("a member who is not the admin", DAVE, CAROL, recorded = CAROL),
             Case("a name that is no member", BOB, MALLORY, recorded = MALLORY),
             Case("our DID in another group", BOB, OUR_OTHER_GROUP_DID, recorded = OUR_OTHER_GROUP_DID),
+            Case("a name too long to be a DID", BOB, "did:key:z" + "a".repeat(PeerDid.MAX_CHARS), recorded = null),
         )
         for (case in cases) {
             database.clearAllTables()
@@ -226,10 +328,15 @@ class GroupRepositoryImplHandoverTest {
         whenever(webSocketRepository.isConnected).thenReturn(MutableStateFlow(false))
         class Case(val what: String, val delivered: Long?, val told: Set<String>)
 
+        repository.random = object : Random() {
+            override fun nextBits(bitCount: Int) = 0
+
+            override fun nextLong(until: Long): Long = 20_000
+        }
         val now = System.currentTimeMillis()
         val cases = listOf(
-            Case("as it arrives", now, setOf(BOB, CAROL, DAVE, MALLORY)),
-            Case("our clock a little behind the mediator's", now + 5_000, setOf(BOB, CAROL, DAVE, MALLORY)),
+            Case("as it arrives", now, setOf(CAROL, DAVE, MALLORY)),
+            Case("our clock a little behind the mediator's", now + 5_000, setOf(CAROL, DAVE, MALLORY)),
             Case("out of the mediator's queue", now - 60_000, setOf(MALLORY)),
             Case("our clock far behind", now + 60_000, setOf(MALLORY)),
             Case("a mediator that sends no time", null, setOf(MALLORY)),
@@ -242,7 +349,12 @@ class GroupRepositoryImplHandoverTest {
 
             receive("group-remove", BOB, JSONObject().put("did", US), delivered = case.delivered)
 
-            assertEquals(case.what, case.told, database.groupLeaveOutboxDao().getQueued(GROUP_ID).map { it.recipientDid }.toSet())
+            val queued = database.groupLeaveOutboxDao().getQueued(GROUP_ID)
+            assertEquals(case.what, case.told, queued.map { it.recipientDid }.toSet())
+            // One moment for all of them, drawn anew for each removal, and at once for one that comes late
+            val live = case.told.size > 1
+            assertEquals(case.what, if (live) setOf(20_000L) else setOf(null), queued.map { row -> (row.notBefore - row.queuedAt).takeIf { row.notBefore > 0 } }.toSet())
+            if (live) verify(catchUps, atLeastOnce()).wakeAt(queued.first().notBefore)
         }
     }
 
@@ -250,9 +362,10 @@ class GroupRepositoryImplHandoverTest {
     fun `should queue earlier removals for a new member only while nobody handed us the group`() = runTest {
         // Nothing goes out, so the queues show what is owed
         whenever(webSocketRepository.isConnected).thenReturn(MutableStateFlow(false))
-        // We created it: a roster that adds Mallory owes them the removal of Dave
-        givenGroup(admin = US)
+        // We created it: a roster that adds Mallory owes them the removal of Dave, whatever another member's leave says
+        givenGroup(admin = US, addedBy = null)
         database.groupMemberDao().markLeft(GROUP_ID, DAVE, leftAt = 3_000, reason = "REMOVED")
+        leave(BOB, names = US)
         roster(from = CAROL, members = listOf(US, CAROL, MALLORY), admin = US)
         assertEquals(listOf(MALLORY), database.groupRemoveOutboxDao().getAllQueued().map { it.recipientDid })
 
@@ -267,7 +380,14 @@ class GroupRepositoryImplHandoverTest {
 
     @Test
     fun `should tell the screens who can take over, who cannot, and that a group has no admin only when it is known`() = runTest {
-        givenGroup(admin = US)
+        givenGroup(admin = US, addedBy = null)
+        database.groupMemberDao().markKnowsUsAdmin(US, CAROL)
+        // A leave that names us, who created the group, hands us nothing
+        leave(DAVE, names = US)
+        assertEquals(GroupAdmin(isUs = true, successors = listOf(CAROL), unable = listOf(BOB)), adminState())
+
+        database.clearAllTables()
+        givenGroup(admin = US, addedBy = null)
         database.groupMemberDao().markKnowsUsAdmin(US, CAROL)
         assertEquals(GroupAdmin(isUs = true, successors = listOf(CAROL), unable = listOf(BOB, DAVE)), adminState())
 
@@ -291,7 +411,7 @@ class GroupRepositoryImplHandoverTest {
 
     private suspend fun adminState() = repository.observeGroupAdmin(GROUP_ID).first()
 
-    private suspend fun givenGroup(admin: String?, addedBy: String = BOB) {
+    private suspend fun givenGroup(admin: String?, addedBy: String? = BOB) {
         val members = database.groupMemberDao()
         members.insertMember(GroupMemberEntity(groupId = GROUP_ID, groupDid = US, displayName = "Alice", isSelf = true, addedAt = 1_000, addedByDid = addedBy, adminDid = admin))
         for ((did, name) in listOf(BOB to "Bobo", CAROL to "Caty", DAVE to "Dave")) {

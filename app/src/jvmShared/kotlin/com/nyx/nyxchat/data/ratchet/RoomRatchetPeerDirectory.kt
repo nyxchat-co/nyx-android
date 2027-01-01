@@ -169,7 +169,8 @@ class RoomRatchetPeerDirectory @Inject constructor(
 
     // Both DIDs as they came: only a frame from a member's own group DID marks them, not one of a linked device of theirs
     override suspend fun namesUsAdmin(ourDid: String, peerDid: String) {
-        groupMemberDao.markKnowsUsAdmin(ourDid, peerDid)
+        // Our main device answers for the account, as when somebody is back
+        if (groupMemberDao.markKnowsUsAdmin(ourDid, peerDid) == 1 && devices.isMain()) groupCatchUp.marked(ourDid, peerDid)
     }
 
     override suspend fun isMainLinkPeer(ourDid: String, peerDid: String): Boolean = deviceDao.ownDevices().any { it.main && it.linkOurDid == ourDid && it.linkPeerDid == peerDid }

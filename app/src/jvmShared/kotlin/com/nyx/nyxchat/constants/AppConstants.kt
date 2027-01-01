@@ -838,6 +838,12 @@ object AppConstants {
         /** How far the mediator's time of a removal of us may be from our clock, either way, for it to count as taken as it arrived. */
         const val LIVE_REMOVAL_WINDOW_MS = 10L * 1000
 
+        /** The longest wait before the members are told that we were removed, when the removal was taken as it arrived. */
+        const val REMOVED_ANSWER_MAX_DELAY_MS = 30L * 1000
+
+        /** How long the session with an admin who left from a linked device waits for their own phone. */
+        const val KEPT_SESSION_MAX_AGE_MS = 30L * 24 * 60 * 60 * 1000
+
         /**
          * The most chat and attachment frames one group keeps for senders its roster does not name
          * yet. A frame past the bound pushes out the oldest one of the sender who holds the most

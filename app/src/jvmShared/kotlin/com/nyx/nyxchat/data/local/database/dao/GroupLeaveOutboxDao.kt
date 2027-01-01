@@ -38,6 +38,10 @@ interface GroupLeaveOutboxDao {
     @Query("SELECT group_id FROM group_leave_outbox GROUP BY group_id ORDER BY MIN(queued_at) ASC")
     suspend fun getGroupsWithQueuedLeave(): List<String>
 
+    /** The times after [now] at which a held leave is free to go. */
+    @Query("SELECT DISTINCT not_before FROM group_leave_outbox WHERE not_before > :now")
+    suspend fun getHeldUntil(now: Long): List<Long>
+
     /**
      * Whether a leave is still owed from [ourGroupDid].
      */

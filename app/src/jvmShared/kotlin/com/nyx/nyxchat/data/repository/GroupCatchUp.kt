@@ -2,6 +2,7 @@ package com.nyx.nyxchat.data.repository
 
 import com.nyx.nyxchat.constants.AppConstants
 import com.nyx.nyxchat.data.backup.RestoredHistory
+import com.nyx.nyxchat.data.local.database.dao.GroupLeaveOutboxDao
 import com.nyx.nyxchat.data.local.database.dao.GroupMemberDao
 import com.nyx.nyxchat.data.local.database.dao.GroupRemoveOutboxDao
 import com.nyx.nyxchat.data.local.database.dao.GroupRosterOutboxDao
@@ -43,6 +44,7 @@ class GroupCatchUp @Inject constructor(
     private val members: GroupMemberDao,
     private val rosterOutbox: GroupRosterOutboxDao,
     private val removeOutbox: GroupRemoveOutboxDao,
+    private val leaveOutbox: GroupLeaveOutboxDao,
     private val messages: MessageDao,
     private val preferences: AutoDownloadPreferences,
     private val history: RestoredHistory,
@@ -54,7 +56,28 @@ class GroupCatchUp @Inject constructor(
 
     override fun due(): Flow<Long> = queued.onSubscription {
         seenNow()
-        (rosterOutbox.getAllQueued().map { it.queuedAt } + removeOutbox.getAllQueued().map { it.queuedAt }).distinct().filter { isForLater(it, clock.nowMillis()) }.sorted().forEach { emit(it) }
+        val now = clock.nowMillis()
+        val queuedForLater = (rosterOutbox.getAllQueued().map { it.queuedAt } + removeOutbox.getAllQueued().map { it.queuedAt }).filter { isForLater(it, now) }
+        (queuedForLater + leaveOutbox.getHeldUntil(now)).distinct().sorted().forEach { emit(it) }
+    }
+
+    override fun wakeAt(at: Long) {
+        queued.tryEmit(at)
+    }
+
+    /**
+     * [memberDid] said for the first time that they know us, who speak as [ourDid], as the group's admin. Where the group was
+     * handed to us they are owed the removals made in it: they may have joined through a member who had not applied them, and
+     * until now nothing said that their app takes a removal from us ([takeOurRemovals]). Runs in the ratchet's transaction.
+     */
+    suspend fun marked(ourDid: String, memberDid: String) {
+        val groupId = members.findGroupIdByOurDid(ourDid) ?: return
+        if (!members.wasHandedTo(groupId, ourDid)) return
+        val removed = members.getRemovedMemberDids(groupId)
+        if (removed.isEmpty()) return
+        val at = clock.nowMillis() + random.nextLong(AppConstants.Group.CATCH_UP_MIN_DELAY_MS, AppConstants.Group.CATCH_UP_MAX_DELAY_MS)
+        removeOutbox.enqueue(removed.map { GroupRemoveOutboxEntity(groupId = groupId, removedDid = it, recipientDid = memberDid, ourGroupDid = ourDid, queuedAt = at) })
+        queued.tryEmit(at)
     }
 
     /**

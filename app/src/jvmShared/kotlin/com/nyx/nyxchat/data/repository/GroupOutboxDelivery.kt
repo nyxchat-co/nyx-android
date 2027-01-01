@@ -277,7 +277,9 @@ internal suspend fun GroupRepositoryImpl.deliverQueuedRemove(groupId: String, ta
             recipientDids = rows.map { it.recipientDid },
             left = groupMemberDao.getMember(groupId, groupMemberDao.currentDidOf(groupId, removedDid))?.leftReason == GroupMemberLeftReason.LEFT.name,
         )
-        for (row in rows) {
+        // The removed member is told last: a phone that takes its removal as it arrives answers everybody at once, and its
+        // leave must not overtake the removal on the way to another member
+        for (row in rows.sortedBy { it.recipientDid == removedDid }) {
             // Packed through NaviaManager for the reason deliverQueuedRoster gives
             val packed = try {
                 naviaManager.packRouted(
@@ -378,8 +380,9 @@ internal suspend fun GroupRepositoryImpl.deliverQueuedLeave(groupId: String, tak
     val now = System.currentTimeMillis()
     // A leave of a moving group's second DID waits minutes behind the first, so the two never leave together
     val pending = all.filter { it.notBefore <= now }
+    val held = all.size - pending.size
     if (pending.isEmpty()) {
-        return GroupFanOutResult(sent = 0, queued = all.size)
+        return GroupFanOutResult(sent = 0, queued = held, held = held)
     }
 
     if (pending.none { webSocketRepository.canSendFrom(it.ourGroupDid) }) {
@@ -447,7 +450,7 @@ internal suspend fun GroupRepositoryImpl.deliverQueuedLeave(groupId: String, tak
         // Everyone has the leave: the group's mailbox, if it had one, has nothing left to carry
         endedAt.filterValues { it != null }.keys.forEach { withContext(NonCancellable) { receiveDids.discard(it) } }
     }
-    return GroupFanOutResult(sent = sent, queued = all.size - sent)
+    return GroupFanOutResult(sent = sent, queued = all.size - sent, held = held)
 }
 
 /**

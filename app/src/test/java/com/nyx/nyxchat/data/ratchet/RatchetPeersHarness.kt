@@ -685,7 +685,7 @@ class RatchetPeer internal constructor(
         val receiver = DidRebindReceiver(
             database.conversationDao(), database.contactDao(), database.messageDao(), database.groupMemberDao(), database.groupInviteDao(),
             database.groupRosterOutboxDao(), database.groupLeaveOutboxDao(), database.groupRemoveOutboxDao(),
-            dagger.Lazy { GroupMoveLeave.None }, mock(), RosterLock(), rebindingNavia(), whistleHandlerParts.mediatorDids, mock(), dagger.Lazy { ChatMoves.None }, dagger.Lazy { advertiser },
+            dagger.Lazy { GroupMoveLeave.None }, mock(), RosterLock(), rebindingNavia(), whistleHandlerParts.mediatorDids, mock(), dagger.Lazy { ChatMoves.None }, dagger.Lazy { advertiser }, dagger.Lazy<GroupRepository> { mock() },
         )
         manager.addMessageHandler("rebind") { if (JSONObject(it).optString("type") == DidCommTypes.DID_REBIND) receiver.applyReceived(it) }
     }

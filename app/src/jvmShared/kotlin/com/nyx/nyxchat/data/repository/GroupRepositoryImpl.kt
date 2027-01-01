@@ -69,6 +69,7 @@ import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.math.abs
+import kotlin.random.Random
 
 /**
  * Implementation of GroupRepository for group chat operations.
@@ -125,6 +126,9 @@ class GroupRepositoryImpl @Inject constructor(
     internal val sync: dagger.Lazy<SentSync> = dagger.Lazy { SentSync.None },
     internal val mailboxes: MailboxHold = MailboxHold.None,
 ) : GroupRepository {
+
+    /** What the wait before an answer to a removal is drawn from. */
+    internal var random: Random = Random.Default
 
     companion object {
         private const val TAG = "GroupRepository"
@@ -355,7 +359,7 @@ class GroupRepositoryImpl @Inject constructor(
 
     // Leaving
 
-    override suspend fun recordMemberLeft(groupId: String, memberGroupDid: String, receivedAt: Long, successorDid: String?): Result<GroupLeaveOutcome> = try {
+    override suspend fun recordMemberLeft(groupId: String, memberGroupDid: String, receivedAt: Long, successorDid: String?, fromLinkedDevice: Boolean): Result<GroupLeaveOutcome> = try {
         val leftAt = System.currentTimeMillis()
         // The checks share the transaction with the writes they guard, as an accept's do.
         // rosterLock keeps a delivery that is mid-flight from sending a roster built before the
@@ -363,17 +367,17 @@ class GroupRepositoryImpl @Inject constructor(
         var closed: RemovalApplied? = null
         val outcome = rosterLock.withLock {
             transaction {
-                applyMemberLeave(groupId, memberGroupDid, leftAt, receivedAt).also {
+                applyMemberLeave(groupId, memberGroupDid, leftAt, receivedAt, keepAdminSession = fromLinkedDevice).also {
                     if (it == GroupLeaveOutcome.LEFT || it == GroupLeaveOutcome.ALREADY_LEFT) {
                         successorDid?.let { named -> groupMemberDao.nameSuccessor(groupId, memberGroupDid, named) }
                         closed = resolveAdmin(groupId, leftAt, receivedAt)
                     }
+                    // Their own phone has been heard: nothing of theirs is left to open
+                    if (it == GroupLeaveOutcome.ALREADY_LEFT && !fromLinkedDevice) dropSessionOfOneWhoLeft(groupId, memberGroupDid)
                 }
             }
         }
-        // A removal the new admin had sent ahead of the leave closed the group, as one applied on arrival does
-        closed?.closedGroupDid?.let(mediatorAuthAdvertiser::advertiseLater)
-        if (closed?.leaveOwed == true) deliverLeave(groupId) { mailboxes.goesNow(it) }
+        tellAfter(groupId, closed)
         Result.success(outcome)
     } catch (e: CancellationException) {
         throw e
@@ -381,6 +385,23 @@ class GroupRepositoryImpl @Inject constructor(
         // The type only: a throwable handed to Logger reaches logcat unsanitised in debug builds.
         Logger.e(GROUP_FLOW_TAG, "Recording a group-leave failed: ${e.javaClass.simpleName}")
         Result.failure(e)
+    }
+
+    override suspend fun settleAdmin(groupId: String): Result<Unit> = try {
+        val at = System.currentTimeMillis()
+        tellAfter(groupId, rosterLock.withLock { transaction { resolveAdmin(groupId, at) } })
+        Result.success(Unit)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Logger.e(GROUP_FLOW_TAG, "Looking for the admin of a group failed: ${e.javaClass.simpleName}")
+        Result.failure(e)
+    }
+
+    /** A removal the new admin had sent ahead of the leave closed the group, as one applied on arrival does. */
+    private suspend fun tellAfter(groupId: String, closed: RemovalApplied?) {
+        closed?.closedGroupDid?.let(mediatorAuthAdvertiser::advertiseLater)
+        if (closed?.leaveOwed == true) deliverLeave(groupId) { mailboxes.goesNow(it) }
     }
 
     override suspend fun recordInviteRefused(groupId: String, inviterGroupDid: String): Result<Boolean> = try {
@@ -423,7 +444,10 @@ class GroupRepositoryImpl @Inject constructor(
         // Nothing receives on the DID we were removed from any more: its one closing advertise,
         // as after our own leave, then the leave owed to the members who joined through us
         applied.closedGroupDid?.let(mediatorAuthAdvertiser::advertiseLater)
-        if (applied.leaveOwed) deliverLeave(groupId) { mailboxes.goesNow(it) }
+        if (applied.leaveOwed) {
+            if (applied.dueAt > 0) catchUps.wakeAt(applied.dueAt)
+            deliverLeave(groupId) { mailboxes.goesNow(it) }
+        }
         Result.success(applied.outcome)
     } catch (e: CancellationException) {
         throw e

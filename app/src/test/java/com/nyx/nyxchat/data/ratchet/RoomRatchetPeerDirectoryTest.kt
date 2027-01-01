@@ -131,6 +131,19 @@ class RoomRatchetPeerDirectoryTest {
     }
 
     @Test
+    fun `the main device is told of a member's first mark, and only of that one`() = runTest {
+        val members = database.groupMemberDao()
+        members.insertMember(GroupMemberEntity("g1", OUR_GROUP_DID, "Me", isSelf = true, addedAt = 1L, adminDid = OUR_GROUP_DID))
+        members.insertMember(GroupMemberEntity("g1", MEMBER, "Member", isSelf = false, addedAt = 2L))
+
+        directory.namesUsAdmin(OUR_GROUP_DID, MEMBER)
+        directory.namesUsAdmin(OUR_GROUP_DID, MEMBER)
+
+        verifyBlocking(groupCatchUp) { marked(OUR_GROUP_DID, MEMBER) }
+        verifyNoMoreInteractions(groupCatchUp)
+    }
+
+    @Test
     fun `a listed device of a known contact is a known peer, a retired or unlisted one is not`() = runTest {
         direct("c1", "did:key:zPeer1", lastActivity = 9_000L, oldestMessage = 1_000L)
         database.deviceDao().putDevice(DeviceEntity("did:key:zLinked", "did:key:zPeer1", ByteArray(32), retiredAt = null))
