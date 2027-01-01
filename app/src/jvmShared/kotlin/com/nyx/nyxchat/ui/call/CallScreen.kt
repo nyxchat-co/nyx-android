@@ -198,7 +198,7 @@ private fun CallContent(
         }
         else -> CallFigure(
             modifier = Modifier.padding(top = cardHeight),
-            avatar = { AvatarHalo(title, avatarSeed, avatar, ripples = state.ringsAloud || state.phase == CallPhase.PREPARING || state.phase == CallPhase.OFFERED, reducedMotion) },
+            avatar = { AvatarHalo(title, avatarSeed, avatar, state.ripples, reducedMotion) },
             heading = { Heading(title, state, controls, name) },
             between = { if (inCall && local && named) VideoStage(video, named, remote = false, local = true, remoteScreen = false, Modifier.fillMaxSize()) },
             crowded = crowded,
