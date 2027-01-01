@@ -53,6 +53,16 @@ class DesktopLanguageRepositoryTest {
     }
 
     @Test
+    fun `the language picked keeps the computer's region`() = runBlocking {
+        val languages = testComponent(root, secrets).languages
+
+        languages.setCurrentLanguage(foreign.first())
+
+        assertEquals(computerFormats.country, languages.current.country)
+        assertEquals(computerFormats.country, Locale.getDefault(Locale.Category.FORMAT).country)
+    }
+
+    @Test
     fun `the language picked is there after a restart, before the PIN`() = runBlocking {
         val first = testComponent(root, secrets)
         first.languages.setCurrentLanguage(foreign.first())

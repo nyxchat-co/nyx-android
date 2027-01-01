@@ -40,5 +40,5 @@ class DesktopLanguageRepository @Inject constructor(
         _locale.value = chosen
     }
 
-    private fun supported(code: String?): Locale? = code?.takeIf { wanted -> SupportedLanguages.ALL.any { it.code == wanted } }?.let(Locale::forLanguageTag)
+    private fun supported(code: String?): Locale? = code?.takeIf { wanted -> SupportedLanguages.ALL.any { it.code == wanted } }?.let { ProcessLocale.of(it) }
 }
