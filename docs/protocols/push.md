@@ -72,9 +72,9 @@ on. This limit stays.
 
 The mediator is not told what a forward is: every forward to a DID whose `wake` includes `message` can wake it, and the
 push says "New message" whatever the frame was. So an automatic frame never travels alone, with one exception below Maximum: the new
-list of the account's devices goes at once when a device is removed, and when a call starts from a member who does not have it.
-Linking a device sends no contact a frame of its own: the list waits for a frame of its chat, or goes when a person needs it (see
-[group calls](group-calls.md), "A list a member does not have yet"). `delivered` receipts are held on the device and written right
+list of the account's devices goes at once when a call starts from a member who does not have it.
+Linking or removing a device sends no contact a frame of its own: the list waits for a frame of its chat, or goes when a person
+needs it (see [group calls](group-calls.md), "A list a member does not have yet"). `delivered` receipts are held on the device and written right
 behind the user's next frame to that peer; a whistle thread's receipt keeps its short hold.
 
 ## When the mediator wakes

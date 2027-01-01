@@ -272,12 +272,13 @@ class OwnDeviceListsTest {
     }
 
     @Test
-    fun `a removed device's list goes to the peer at once`() = runTest {
+    fun `a removal releases no peer's list, which waits in the outbox`() = runTest {
         lists.takeKeys(linkedRow, keys())
 
         lists.withdraw("d1")
 
-        assertEquals(listOf(PEER), released)
+        assertTrue(released.isEmpty())
+        assertEquals(PEER, owedToPeer().single().recipientDid)
     }
 
     @Test

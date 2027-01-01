@@ -168,7 +168,7 @@ class OwnDeviceLists internal constructor(
 
     /**
      * Signs the next version of the lists without the devices of [ownDeviceId], and owes each peer of those roots the new
-     * list, quietly. The sessions with the device's DIDs are dropped and its rows retired, so no frame of it is taken again.
+     * list. Nothing is released: the row goes behind the next frame to that peer, as at linking. The sessions with the device's DIDs are dropped and its rows retired, so no frame of it is taken again.
      * The roots that changed are returned.
      */
     suspend fun withdraw(ownDeviceId: String): List<String> {
@@ -185,7 +185,7 @@ class OwnDeviceLists internal constructor(
             val chat = roots.of(row.rootDid) ?: continue
             val list = sign(row.rootDid) ?: continue
             changed += row.rootDid
-            for (peer in chat.peers) owe(chat.conversationId, peer, DevicesFrame(list.blob, emptyList())).forEach { release(chat.conversationId, it) }
+            for (peer in chat.peers) owe(chat.conversationId, peer, DevicesFrame(list.blob, emptyList()))
         }
         val remaining = dao.ownDevices().filter { it.id != ownDeviceId }
         for (device in remaining) {
