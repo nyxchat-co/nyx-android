@@ -43,6 +43,7 @@ import com.nyx.nyxchat.ui.icons.NyxIcon
 import com.nyx.nyxchat.ui.icons.NyxIcons
 import com.nyx.nyxchat.ui.platform.InAppScriptConfiguration
 import com.nyx.nyxchat.ui.platform.currentLocale
+import com.nyx.nyxchat.ui.platform.formatTimeOfDay
 import com.nyx.nyxchat.ui.platform.is24HourClock
 import com.nyx.nyxchat.ui.theme.ButtonSize
 import com.nyx.nyxchat.ui.theme.Dimensions
@@ -95,10 +96,10 @@ internal fun ScheduleTimeSheet(
                     modifier = Modifier.padding(start = 8.dp, top = 4.dp, end = 8.dp, bottom = Dimensions.textGap),
                 )
                 ScheduleRules.laterToday(opened, zone)?.let { at ->
-                    PresetRow(NyxIcons.Clock, stringResource(R.string.schedule_option_later_today), scheduledTimeOfDay(at, zone, locale)) { pick(at, onPick) }
+                    PresetRow(NyxIcons.Clock, stringResource(R.string.schedule_option_later_today), formatTimeOfDay(rememberPlatformContext(), at)) { pick(at, onPick) }
                 }
                 ScheduleRules.tomorrowMorning(opened, zone).let { at ->
-                    PresetRow(NyxIcons.Sun, stringResource(R.string.schedule_option_tomorrow_morning), scheduledTimeOfDay(at, zone, locale)) { pick(at, onPick) }
+                    PresetRow(NyxIcons.Sun, stringResource(R.string.schedule_option_tomorrow_morning), formatTimeOfDay(rememberPlatformContext(), at)) { pick(at, onPick) }
                 }
                 PresetRow(NyxIcons.CalendarMonth, stringResource(R.string.schedule_option_custom), null) { step = STEP_DATE }
             }
