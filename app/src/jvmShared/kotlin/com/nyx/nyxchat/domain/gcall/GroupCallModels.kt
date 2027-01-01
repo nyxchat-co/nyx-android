@@ -148,6 +148,15 @@ object GroupCallRules {
      */
     const val RING_KEY_MAX_AHEAD_MS = 24L * 60 * 60 * 1000
 
+    /** When a main device first raises the `n` of its ring key where a linked device was ever listed, drawn for each group. */
+    val RING_KEY_FIRST_RAISE_MS = 0L..5L * 24 * 60 * 60 * 1000
+
+    /** How long after a raise the next one is, drawn anew. */
+    val RING_KEY_RAISE_MS = 5L * 24 * 60 * 60 * 1000..9L * 24 * 60 * 60 * 1000
+
+    /** How long after a linked device queued its ring key to a member it owes it again, drawn for each. */
+    val RING_KEY_AGAIN_MS = 5L * 24 * 60 * 60 * 1000..9L * 24 * 60 * 60 * 1000
+
     /** A start older than this, by the time it was received, does not ring. */
     const val RING_MAX_AGE_MS = 45_000L
 

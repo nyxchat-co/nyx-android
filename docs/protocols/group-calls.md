@@ -60,7 +60,7 @@ live; a refusal ends it. A session held for the end of the call is held for the 
 `auth` is the ring token of the DID: HKDF-SHA256 of the ring key that DID handed us, empty salt, info `navia/gcall-ring/2`
 followed by the DID, 32 bytes. A DID that handed us no key is not rung. A member's key reaches a linked device quietly, behind a frame
 of that member to it, so a call such a device starts may ring only some members. The ring key is 32 random bytes and an `n`
-(`max(now_ms, previous n + 1)`) that a phone makes for each group DID it advertises (the root on the main device, its own on a linked
+(`max(the start of the hour in ms, previous n + 1)`) that a phone makes for each group DID it advertises (the root on the main device, its own on a linked
 one), never a mailbox DID. It goes in a quiet `gcall-ring-key`, from a linked device a `gcall-ring-key-device`, to every DID a start
 would fan out to, only in a group of at most 8 members, and is made again when a DID it went to leaves the roster, so a member who left cannot ring. Android makes none for a larger group, and keeps it when a member only moved to
 another DID. A receiver keeps it per group and DID, only from a member that has not
@@ -70,7 +70,10 @@ there, can still be rung. A key it kept with a higher `n` than that gives way to
 since an app older than 1.0.2 dropped it. A later key sends nothing, or a member could send one after another to see when the phone is in use. A
 member that set Nyx up anew under the same DID is sent the key again over its new session, and one whose session was made in a call's
 room once the pair is released (see "Sessions made in the room"), the key marked unsent in the write that made the session. It forgets the key of a DID that leaves the roster; keys are never part of a
-backup. A phone advertises its group DID as callable with `call_auth` = `SHA-256("navia/call-verifier/1" || token)` and `ring` beside the
+backup. A refused key frame is owed again. Where a linked device was ever listed under its root, the main device keeps its key and
+raises the `n` to a day past the hour, so that a member which filed another device's key under that root takes the main device's
+again: first within five days of the first look, then five to nine days after the last, drawn for each group. A linked device owes
+the same key to a member again five to nine days after it queued it. These frames too go only behind another. A phone advertises its group DID as callable with `call_auth` = `SHA-256("navia/call-verifier/1" || token)` and `ring` beside the
 message wake while it has a key and the group has at most 8 members, is not muted (for good or for now) and not hidden. Else Android
 advertises `call: false`, and iOS leaves out `ring` alone. A ring with a key the DID has already replaced is `not_callable`, a missed ring
 and never a wrong one. Android up to 1.0.1 hands out no key, so a ring to it is never sent, and drops a `gcall-ring`. At Maximum the

@@ -67,6 +67,7 @@ class ControlOutboxQuietTest {
         const val MEMBER_A = "did:key:zMemberA"
         const val NOW = 1_800_000_000_000L
         const val DAY = 86_400_000L
+        const val HOUR = 3_600_000L
         val JPEG = byteArrayOf(1, 2, 3)
     }
 
@@ -128,6 +129,9 @@ class ControlOutboxQuietTest {
 
     private val repo by lazy(::newRepo)
 
+    /** Every time drawn is the longest of its range. */
+    private val longest: (LongRange) -> Long = { it.last }
+
     /** The outbox over what the database holds, as a start of the app makes it. */
     private fun newRepo(devices: PeerDevices = PeerDevices.None) = ControlOutboxRepositoryImpl(
         database.conversationDao(),
@@ -146,6 +150,7 @@ class ControlOutboxQuietTest {
         devices = devices,
         rings = { GroupStartRings { _, callId, ourRoot, recipient, _ -> rung += Triple(callId, ourRoot, recipient) } },
         awaits = { _, to -> to in noSession },
+        draw = longest,
     ) { now }
 
     private suspend fun owed() = database.messageControlOutboxDao().getAll().map { ControlOutboxKind.valueOf(it.kind) to it.recipientDid }
@@ -578,6 +583,51 @@ class ControlOutboxQuietTest {
     }
 
     @Test
+    fun `a member that leaves after a ring key to it was refused still has ours made anew`() = runTest {
+        repo.reconcileGroupRingKey(OWN_GROUP)
+        result = WireResult.REFUSED
+        repo.releaseBehind(MEMBER_A)
+        database.groupMemberDao().markLeft(OWN_GROUP, MEMBER_A, now, "LEFT")
+
+        assertTrue(repo.reconcileGroupRingKey(OWN_GROUP))
+    }
+
+    @Test
+    fun `where a linked device was listed the ring key stays and its number goes a day past the hour, at a time drawn for the group`() = runTest {
+        val keys = database.groupRingKeyDao()
+        suspend fun own() = keys.rows(OWN_GROUP).single { it.did == OWN_GROUP_DID }
+        suspend fun passAt(time: Long): Long {
+            now = time
+            assertFalse("the key stays", repo.reconcileGroupRingKey(OWN_GROUP))
+            return own().n!!
+        }
+        repo.reconcileGroupRingKey(OWN_GROUP)
+        val first = own()
+        assertEquals("the hour it was made in", NOW - NOW % HOUR, first.n)
+        repo.releaseBehind(MEMBER_A)
+
+        assertEquals("no linked device was listed", first.n, passAt(NOW + 20 * DAY))
+        database.deviceDao().putDevice(DeviceEntity(deviceDid = "did:key:zOurTablet", rootDid = OWN_GROUP_DID, ik = null))
+        database.deviceDao().retireDevice("did:key:zOurTablet", now)
+        val start = now
+        assertEquals("the first look draws a time and raises nothing", first.n, passAt(start))
+        assertEquals(first.n, passAt(start + 5 * DAY - 1))
+        assertEquals(emptyList<Pair<ControlOutboxKind, String>>(), owed())
+
+        val raised = start + 5 * DAY
+        assertEquals(raised - raised % HOUR + DAY, passAt(raised))
+        assertArrayEquals(first.key, own().key)
+        assertEquals(listOf(ControlOutboxKind.GCALL_RING_KEY to MEMBER_A), owed())
+        assertEquals("nine days to the next", own().n, passAt(raised + 9 * DAY - 1))
+        assertEquals((raised + 9 * DAY).let { it - it % HOUR + DAY }, passAt(raised + 9 * DAY))
+
+        // A clock set back leaves a time no draw gives: it is drawn anew
+        val held = own().n
+        assertEquals(held, passAt(raised - 30 * DAY))
+        assertTrue(passAt(raised - 25 * DAY) > held!!)
+    }
+
+    @Test
     fun `only a member's first key has ours go to it once more, a new session has it go again, and a member that leaves meanwhile has ours made anew`() = runTest {
         val keys = database.groupRingKeyDao()
         suspend fun sentAfter(n: Long): Int {
@@ -631,6 +681,16 @@ class ControlOutboxQuietTest {
         val keys = database.groupRingKeyDao()
         assertArrayEquals(keys.keyOf(OWN_GROUP, tablet), GroupCallCodec.parseRingKey(JSONObject(envelopes.last()).getJSONObject("body"))!!.key)
         assertEquals("nothing under the root the phone's key would have", null, keys.keyOf(OWN_GROUP, OWN_GROUP_DID))
+
+        val made = keys.rows(OWN_GROUP).single { it.did == tablet }.n
+        suspend fun owedAt(time: Long): Boolean {
+            now = time
+            assertFalse("the key and its number stay", linked.reconcileGroupRingKey(OWN_GROUP))
+            assertEquals(made, keys.rows(OWN_GROUP).single { it.did == tablet }.n)
+            return owed().isNotEmpty()
+        }
+        assertFalse("not before the time drawn", owedAt(NOW + 9 * DAY - 1))
+        assertTrue(owedAt(NOW + 9 * DAY))
     }
 
     @Test

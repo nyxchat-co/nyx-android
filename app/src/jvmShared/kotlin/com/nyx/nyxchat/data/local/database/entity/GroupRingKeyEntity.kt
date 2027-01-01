@@ -7,7 +7,8 @@ import androidx.room.ForeignKey
 /**
  * The ring key of a DID in the group [groupId], our own or the one a member's DID handed us (`docs/protocols/group-calls.md`,
  * "Ring wake"): a ring to that DID carries a token derived from it. [n] orders the keys of one DID; [sentN] is the `n` of our own
- * key queued to it, or 0 when it is owed ours again. Never part of a backup.
+ * key queued to it, or 0 when it is owed ours again. A linked device keeps there, negated, when it owes it next. Never part of a
+ * backup.
  */
 @Entity(
     tableName = "group_ring_keys",
