@@ -179,12 +179,12 @@ data class ChatUiState(
     val attachmentSendFailures: Map<String, AttachmentSendFailure> = emptyMap(),
     /**
      * A voice note is being recorded from the composer's mic (`docs/protocols/attachments.md`, "On the device"): how
-     * long so far, which the pill shows in place of the field. Null while none is.
+     * long so far, which the strip in the composer's field shows. Null while none is.
      */
     val voiceRecordingMs: Long? = null,
-    /** Whether the recording is held under a finger, locked hands-free or paused; the pill and the mic follow it. */
+    /** Whether the recording is held under a finger, locked hands-free or paused; the strip and the mic follow it. */
     val voiceCapture: VoiceCapture = VoiceCapture.IDLE,
-    /** The loudness of the last moments of the recording, 0 to [MAX_LEVEL], for the locked bar's waveform. */
+    /** The loudness of the last moments of the recording, 0 to [MAX_LEVEL], for the strip's waveform. */
     val voiceLevels: List<Int> = emptyList(),
     /**
      * The recorded voice note the composer holds to send, alone, with the draft as its caption

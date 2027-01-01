@@ -18,12 +18,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.contextmenu.builder.item
 import androidx.compose.foundation.text.contextmenu.modifier.appendTextContextMenuComponents
+import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
@@ -37,6 +37,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,6 +49,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -56,6 +58,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -78,9 +81,10 @@ import com.nyx.nyxchat.ui.chat.components.AttachmentSelectionStrip
 import com.nyx.nyxchat.ui.chat.components.ComposerLinkPreview
 import com.nyx.nyxchat.ui.chat.components.EditBar
 import com.nyx.nyxchat.ui.chat.components.MentionSuggestions
+import com.nyx.nyxchat.ui.chat.components.RecordingStrip
+import com.nyx.nyxchat.ui.chat.components.RecordingUi
 import com.nyx.nyxchat.ui.chat.components.ReplyBar
 import com.nyx.nyxchat.ui.chat.components.VoiceRecordButton
-import com.nyx.nyxchat.ui.chat.components.VoiceRecordingIndicator
 import com.nyx.nyxchat.ui.components.GlassButton
 import com.nyx.nyxchat.ui.components.NoPersonalizedLearning
 import com.nyx.nyxchat.ui.components.rememberMotionReduced
@@ -151,17 +155,18 @@ import kotlinx.coroutines.delay
  *   you" in a whistle thread; null elsewhere.
  * @param showsVoiceRecorder the hold-to-record mic stands where Send does (docs/protocols/attachments.md, "On the device"):
  *   the draft is empty with nothing selected and the conversation takes a voice note.
- * @param voiceRecordingMs the time a recording under way has run, which the pill shows in place of
+ * @param voiceRecordingMs the time a recording under way has run, which the strip shows over
  *   the field; null while nothing is recorded.
- * @param voiceCapture how the recording is held; locked, the pill turns into the recording
- *   bar: the time and "Cancel", with Send in the mic's place.
+ * @param voiceCapture how the recording is held; locked, the strip gains its bin and Send takes
+ *   the mic's place.
+ * @param voiceLevels how loud the recording has been so far, for the strip's waveform.
  * @param onEditLast Up in an empty field on the desktop: the user's last message opens for editing.
  * @param onScheduleClick a long press on Send: the draft's time is picked and it is sent then; null where the chat takes no scheduled message, and Send has no long press.
  * @param onVoicePress the mic was pressed: the caller checks the microphone grant and starts.
- * @param onVoiceCancel the held mic was slid towards the start edge, or the locked bar's Cancel was pressed: the note is discarded.
+ * @param onVoiceCancel the held mic was slid towards the start edge, or the locked strip's bin was pressed: the note is discarded.
  * @param onVoiceLock the held mic was slid up: the recording goes on without the finger.
  * @param onVoiceRelease the mic was let go: the note is kept.
- * @param onVoiceSend the locked bar's send: the note is stopped and sent.
+ * @param onVoiceSend Send of a locked recording: the note is stopped and sent.
  * @param showVoiceHoldHint the mic was only tapped: "Hold to record" sweeps in over the "+" and the placeholder.
  * @param microphoneRefusal the microphone was refused: why it is needed shows under the field,
  *   with [onAllowMicrophone] to ask again, or to open Nyx's settings when Android no longer asks.
@@ -243,7 +248,7 @@ internal fun MessageInputSection(
     val showsAttach = attachAvailability !is AttachmentSendAvailability.Hidden
     val hasAttachments = pendingAttachments.isNotEmpty() || pendingVoiceNote != null
     val voiceLocked = voiceCapture == VoiceCapture.LOCKED
-    // The recorder starts on press, but the pill shows a recording only once the press has lasted
+    // The recorder starts on press, but the strip shows a recording only once the press has lasted
     // as long as a long press: a tap shows the hint alone
     val recorderStarted = voiceRecordingMs != null
     val holdTimeoutMs = LocalViewConfiguration.current.longPressTimeoutMillis
@@ -256,7 +261,10 @@ internal fun MessageInputSection(
         }
     }
     val isRecording = recorderStarted && (holdConfirmed || voiceLocked)
-    // How far the held mic has been slid towards cancelling, for the pill's cue
+    // The field under the strip takes nothing typed: nobody would see it
+    val covered by rememberUpdatedState(recorderStarted)
+    val takesNothingCovered = remember { InputTransformation { if (covered) revertAllChanges() } }
+    // How far the held mic has been slid towards cancelling, for the strip's cue
     var voiceSlide by remember { mutableFloatStateOf(0f) }
     val reducedMotion = rememberMotionReduced()
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
@@ -423,8 +431,6 @@ internal fun MessageInputSection(
                 // passes input through untouched when `enabled` is false, so the field keeps its state.
                 val asksIncognito = ComposerKeyboard.asksIncognito(isWhistle, incognitoKeyboard)
                 NoPersonalizedLearning(enabled = asksIncognito) {
-                    // A window draws its own recording; locked, it begins with a button at the field's edge
-                    val windowRecording = LocalChatLook.current.recording
                     // What a 48dp control leaves to be padded around its 24dp glyph, so the glyph stands 14dp off
                     val attachInset = Dimensions.composerAttachInset - (Dimensions.minTouchTarget - Dimensions.iconSizeMedium) / 2
                     Row(
@@ -439,7 +445,8 @@ internal fun MessageInputSection(
                                 // (docs/protocols/attachments.md, "On the device") and the text 14dp from it. The control is
                                 // a 48dp target around that glyph, so the pill pads only what the target does not; without
                                 // the control the text input starts at a text field's usual inset.
-                                start = if ((showsAttach && !isRecording) || (voiceLocked && windowRecording != null)) {
+                                // A locked recording begins with a button at the field's edge, as the "+" does
+                                start = if ((showsAttach && !isRecording) || voiceLocked) {
                                     attachInset
                                 } else {
                                     Dimensions.paddingMedium
@@ -449,32 +456,6 @@ internal fun MessageInputSection(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(if (showsAttach && !isRecording) attachInset else 10.dp),
                     ) {
-                        // While a voice note records, the pill shows its time and the cancel cue
-                        // instead of the field (docs/protocols/attachments.md, "On the device")
-                        if (isRecording && voiceRecordingMs != null && windowRecording != null) {
-                            windowRecording(RecordingUi(voiceRecordingMs, voiceLevels, voiceLocked, voiceSlide, onVoiceCancel))
-                        } else if (isRecording && voiceRecordingMs != null) {
-                            VoiceRecordingIndicator(
-                                elapsedMs = voiceRecordingMs,
-                                slideProgress = voiceSlide,
-                                locked = voiceLocked,
-                                modifier = Modifier.weight(1f),
-                            )
-                            if (voiceLocked) {
-                                val cancelLabel = stringResource(R.string.attachment_voice_record_cancel)
-                                Text(
-                                    text = stringResource(R.string.attachment_action_cancel),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.error,
-                                    modifier = Modifier
-                                        .clickable(role = Role.Button, onClickLabel = cancelLabel, onClick = onVoiceCancel)
-                                        .padding(horizontal = Dimensions.spacingSmall)
-                                        .heightIn(min = Dimensions.minTouchTarget)
-                                        .wrapContentHeight(Alignment.CenterVertically),
-                                )
-                            }
-                        }
-
                         if (showsAttach && !isRecording) {
                             AttachButton(
                                 enabled = enabled && !holdsViewOnce && attachAvailability is AttachmentSendAvailability.Available,
@@ -484,7 +465,8 @@ internal fun MessageInputSection(
                             )
                         }
 
-                        if (!isRecording) {
+                        // The field stays under the recording strip: taken out, it would drop the keyboard
+                        Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                             val formatEntries = listOf(
                                 TextFormatting.Style.Bold to stringResource(R.string.format_bold),
                                 TextFormatting.Style.Italic to stringResource(R.string.format_italic),
@@ -495,6 +477,7 @@ internal fun MessageInputSection(
                                 state = fieldState,
                                 enabled = enabled,
                                 readOnly = fieldReadOnly,
+                                inputTransformation = takesNothingCovered,
                                 keyboardOptions = ComposerKeyboard.keyboardOptions(asksIncognito),
                                 textStyle = TextStyle(
                                     fontFamily = Inter,
@@ -503,11 +486,20 @@ internal fun MessageInputSection(
                                     color = if (isEmpty) NyxTheme.colors.contentHint else NyxTheme.colors.content,
                                 ),
                                 modifier = Modifier
-                                    .weight(1f)
+                                    .fillMaxWidth()
+                                    .graphicsLayer { alpha = if (isRecording) 0f else 1f }
+                                    .semantics { if (isRecording) hideFromAccessibility() }
                                     .padding(vertical = 12.dp)
                                     .focusRequester(fieldFocus)
-                                    .composerKeys(fieldState, canSend = enabled && canSendDraft, onSend = onSendMessage, onEditLast = onEditLast, takesText = !fieldReadOnly)
-                                    .then(if (takesImages) Modifier.receivesImages(onImagesReceived) else Modifier)
+                                    .composerKeys(
+                                        fieldState,
+                                        canSend = enabled && canSendDraft,
+                                        onSend = onSendMessage,
+                                        onEditLast = { if (!recorderStarted) onEditLast() },
+                                        takesText = !fieldReadOnly && !recorderStarted,
+                                    )
+                                    // A keyboard that stays up can still hand over an image, which a recording takes none of
+                                    .then(if (takesImages) Modifier.receivesImages { read -> if (!recorderStarted) onImagesReceived(read) } else Modifier)
                                     .appendTextContextMenuComponents {
                                         if (fieldState.selection.collapsed) return@appendTextContextMenuComponents
                                         separator()
@@ -524,7 +516,8 @@ internal fun MessageInputSection(
                                     Box(
                                         contentAlignment = Alignment.CenterStart, // Center vertically
                                     ) {
-                                        if (isEmpty) {
+                                        // Under the strip the field is one empty line, whatever the text size
+                                        if (isEmpty && !isRecording) {
                                             // With items pending the field is their caption
                                             Text(
                                                 text = stringResource(
@@ -540,6 +533,14 @@ internal fun MessageInputSection(
                                     }
                                 },
                             )
+
+                            if (isRecording && voiceRecordingMs != null) {
+                                RecordingStrip(
+                                    RecordingUi(voiceRecordingMs, voiceLevels, voiceLocked, voiceSlide, onVoiceCancel),
+                                    // Over the field, which a touch here must not reach
+                                    Modifier.fillMaxWidth().pointerInput(Unit) {},
+                                )
+                            }
                         }
                     }
                 }

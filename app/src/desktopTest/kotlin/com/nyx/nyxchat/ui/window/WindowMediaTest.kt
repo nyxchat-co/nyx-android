@@ -458,6 +458,42 @@ class WindowMediaTest {
         onNodeWithText("Type your message").assertDoesNotExist()
     }
 
+    @Test
+    fun `no key does anything in the field the strip covers`() {
+        var elapsedMs by mutableStateOf<Long?>(null)
+        val field = TextFieldState()
+        window({
+            WindowChatLook(alone = false) {
+                MessageInputSection(
+                    fieldState = field,
+                    onImagesReceived = null,
+                    onSendMessage = {},
+                    onEditLast = { done += "edit" },
+                    onScheduleClick = null,
+                    canSendDraft = false,
+                    characterLimit = null,
+                    isOverLimit = false,
+                    showTooLong = false,
+                    onFooterHeightChange = {},
+                    showsVoiceRecorder = true,
+                    voiceRecordingMs = elapsedMs,
+                    voiceCapture = if (elapsedMs == null) VoiceCapture.IDLE else VoiceCapture.LOCKED,
+                )
+            }
+        }) {
+            onNode(hasSetTextAction()).performClick()
+            elapsedMs = 1_000
+            waitForIdle()
+            onNode(isFocused()).performKeyInput {
+                pressKey(Key.DirectionUp)
+                withKeyDown(Key.ShiftLeft) { pressKey(Key.Enter) }
+            }
+
+            assertEquals(emptyList<String>(), done)
+            assertEquals("", field.text.toString())
+        }
+    }
+
     private fun link(id: String, month: Int) = LinkEntry(
         id = id, messageId = id, url = "https://example.org/$id", shown = "https://example.org/$id", host = "example.org", title = "Page $id",
         description = null, hasThumb = false,

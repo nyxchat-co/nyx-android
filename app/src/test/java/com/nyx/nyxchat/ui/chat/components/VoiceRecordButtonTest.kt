@@ -182,18 +182,6 @@ class VoiceRecordButtonTest {
     }
 
     @Test
-    fun `should show the time so far as m colon ss and the cue to slide to cancel while recording`() {
-        ComposeSemanticsHost {
-            MyApplicationTheme {
-                VoiceRecordingIndicator(elapsedMs = 42_400)
-            }
-        }.use { host ->
-            assertTrue(host.hasText("0:42"))
-            assertTrue(host.hasText("Slide to cancel"))
-        }
-    }
-
-    @Test
     fun `should show the pending voice note's chip with its length, and remove it`() {
         var removed = 0
         ComposeSemanticsHost {

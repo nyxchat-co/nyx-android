@@ -3,7 +3,6 @@ package com.nyx.nyxchat.ui.chat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -19,6 +18,7 @@ import com.nyx.nyxchat.domain.call.model.CallMedia
 import com.nyx.nyxchat.domain.model.ChatMenuAction
 import com.nyx.nyxchat.domain.model.Conversation
 import com.nyx.nyxchat.ui.chat.components.MessageItemDefaults
+import com.nyx.nyxchat.ui.chat.components.PulsingRecordingDot
 import com.nyx.nyxchat.ui.chat.components.textBubbleMaxWidth
 import com.nyx.nyxchat.ui.chat.selection.MessageAction
 import com.nyx.nyxchat.ui.components.GlassHaze
@@ -54,7 +54,7 @@ import com.nyx.nyxchat.ui.theme.NyxTheme
  * @param liveGroupStrip what stands under the header while a call of the group is on, in place of the strip that joins it
  * @param sendWindow holds what waits to be sent, with its caption, in place of the strip over the composer
  * @param dropHint is told the chat's name, to say where files dragged over the window would go
- * @param recording what a voice recording shows in the composer, in place of the phone's own row
+ * @param recordingDot the red dot of the composer's recording strip
  */
 @Immutable
 internal class ChatLook(
@@ -84,17 +84,8 @@ internal class ChatLook(
     val liveGroupStrip: (@Composable (Modifier) -> Unit)? = null,
     val sendWindow: (@Composable (SendUi) -> Unit)? = null,
     val dropHint: (@Composable (chat: String) -> Unit)? = null,
-    val recording: (@Composable RowScope.(RecordingUi) -> Unit)? = null,
+    val recordingDot: @Composable () -> Unit = { PulsingRecordingDot() },
 )
-
-/**
- * A voice recording under way in the composer.
- *
- * @property levels how loud it has been so far, oldest first
- * @property locked it goes on by itself; until then the mic is held
- * @property slide how far the held mic has been slid towards cancelling, from 0 to 1
- */
-internal class RecordingUi(val elapsedMs: Long, val levels: List<Int>, val locked: Boolean, val slide: Float, val onDiscard: () -> Unit)
 
 internal val LocalChatLook = staticCompositionLocalOf { ChatLook() }
 

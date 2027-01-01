@@ -312,7 +312,7 @@ private fun composerShot(state: String, number: Int, locked: Boolean) = Shot(
     screen = "composer",
     state = state,
     composable = "com.nyx.nyxchat.ui.chat.ChatComposerBar",
-    description = "The composer's row while a voice note is recorded: red dot, timer and the slide to cancel hint replace the text field.",
+    description = "The composer's row while a voice note is recorded: red dot, time, waveform and the slide to cancel hint stand in the text field; once locked, the bin stands first and Send takes the mic's place.",
     number = number,
     content = {
         Box(Modifier.fillMaxSize()) {

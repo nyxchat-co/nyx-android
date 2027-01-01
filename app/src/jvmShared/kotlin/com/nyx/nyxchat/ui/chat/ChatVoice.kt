@@ -64,7 +64,7 @@ internal class ChatVoice(
     private var isCleared = false
 
     /**
-     * Follows the recording for the pill's time. One that ended by itself, at the 30-minute limit or
+     * Follows the recording for the strip's time and waveform. One that ended by itself, at the 30-minute limit or
      * because the microphone failed, is kept as if the mic had been let go.
      */
     fun observeVoiceRecording() {
@@ -152,7 +152,7 @@ internal class ChatVoice(
     }
 
     /**
-     * The mic was pressed, with the microphone granted: the recording starts, and the pill shows its
+     * The mic was pressed, with the microphone granted: the recording starts, and the strip shows its
      * time. Nothing starts where the mic is not offered ([ChatUiState.showsVoiceRecorder]: not while
      * a pick is still being read), while a recording runs, or while the composer holds a note: there
      * is never more than one.
@@ -212,7 +212,7 @@ internal class ChatVoice(
         }
     }
 
-    /** The recording was slid towards the start edge, or deleted from the locked bar: it ends and nothing is kept. */
+    /** The recording was slid towards the start edge, or deleted with the bin of a locked one: it ends and nothing is kept. */
     fun onVoiceRecordCancelled() {
         launchVoice {
             if (!chat.state.value.isRecordingVoice) return@launchVoice
