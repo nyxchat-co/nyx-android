@@ -526,7 +526,7 @@ class CallManagerOutgoingTest {
         // Then
         assertEquals(CallEnded(CallOutcome.ANSWERED, CallEndReason.HANGUP, null), device.state.ended)
         assertTrue(device.sent().isEmpty())
-        assertTrue(device.effects.none { it == CallEffect.NotifyMissedCall })
+        assertTrue(device.effects.none { it is CallEffect.NotifyMissedCall })
     }
 
     @Test

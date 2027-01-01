@@ -83,7 +83,7 @@ class CallManagerIncomingTest {
 
             // Then
             val effects = device.take()
-            assertEquals("muted=$muted", !muted, effects.contains(CallEffect.NotifyMissedCall))
+            assertEquals("muted=$muted", !muted, effects.any { it is CallEffect.NotifyMissedCall })
             assertTrue("muted=$muted", effects.any { it is CallEffect.LogCall })
         }
     }
@@ -206,7 +206,7 @@ class CallManagerIncomingTest {
         assertEquals(
             listOf(
                 CallEffect.LogCall(CallLogEntry(callId, "conv-bob", CallDirection.INCOMING, CallMedia.AUDIO, CallOutcome.MISSED, connected = false)),
-                CallEffect.NotifyMissedCall,
+                CallEffect.NotifyMissedCall(callId),
             ),
             device.take(),
         )
@@ -226,7 +226,7 @@ class CallManagerIncomingTest {
 
             // Then
             assertEquals(CallEnded(CallOutcome.MISSED, reason, null), device.state.ended)
-            assertTrue(device.take().contains(CallEffect.NotifyMissedCall))
+            assertTrue(device.take().any { it is CallEffect.NotifyMissedCall })
         }
     }
 
@@ -243,7 +243,7 @@ class CallManagerIncomingTest {
         // Then
         assertEquals(CallPhase.ENDED, device.state.phase)
         val effects = device.take()
-        assertFalse(effects.contains(CallEffect.NotifyMissedCall))
+        assertFalse(effects.any { it is CallEffect.NotifyMissedCall })
         assertTrue(effects.none { it is CallEffect.LogCall })
         assertEquals(CallSeenMark.ENDED, device.seen.marks[callId])
     }
@@ -514,7 +514,7 @@ class CallManagerIncomingTest {
             val told = device.sent().filter { it.callId == row.declined && it !is CallSignal.Answer }
             assertEquals(row.case, emptyList<CallSignal>(), told)
             assertEquals(row.case, CallOutcome.DECLINED, device.effects.filterIsInstance<CallEffect.LogCall>().last { it.entry.callId == row.declined }.entry.outcome)
-            assertTrue(row.case, device.effects.none { it == CallEffect.NotifyMissedCall })
+            assertTrue(row.case, device.effects.none { it is CallEffect.NotifyMissedCall })
         }
     }
 
@@ -535,7 +535,7 @@ class CallManagerIncomingTest {
 
         // Then
         assertTrue(device.state.phase.isIdle)
-        assertEquals(emptyList<CallEffect>(), device.take().filter { it == CallEffect.NotifyMissedCall || it is CallEffect.SendSignal || it is CallEffect.LogCall })
+        assertEquals(emptyList<CallEffect>(), device.take().filter { it is CallEffect.NotifyMissedCall || it is CallEffect.SendSignal || it is CallEffect.LogCall })
     }
 
     @Test
@@ -740,7 +740,7 @@ class CallManagerIncomingTest {
         assertEquals(
             listOf(
                 CallEffect.LogCall(CallLogEntry(callId, "conv-bob", CallDirection.INCOMING, CallMedia.AUDIO, CallOutcome.MISSED, connected = false)),
-                CallEffect.NotifyMissedCall,
+                CallEffect.NotifyMissedCall(callId),
             ),
             stale.take(),
         )
@@ -804,7 +804,7 @@ class CallManagerIncomingTest {
         assertEquals(
             listOf(
                 CallEffect.LogCall(CallLogEntry(callId, "conv-bob", CallDirection.INCOMING, CallMedia.AUDIO, CallOutcome.MISSED, connected = false)),
-                CallEffect.NotifyMissedCall,
+                CallEffect.NotifyMissedCall(callId),
             ),
             device.take(),
         )
@@ -894,7 +894,7 @@ class CallManagerIncomingTest {
         assertEquals(
             listOf(
                 CallEffect.LogCall(CallLogEntry(callId, "conv-bob", CallDirection.INCOMING, CallMedia.AUDIO, CallOutcome.MISSED, connected = false)),
-                CallEffect.NotifyMissedCall,
+                CallEffect.NotifyMissedCall(callId),
             ),
             device.take(),
         )
@@ -983,7 +983,7 @@ class CallManagerIncomingTest {
         assertEquals(
             listOf(
                 CallEffect.LogCall(CallLogEntry(callId, "conv-bob", CallDirection.INCOMING, CallMedia.AUDIO, CallOutcome.MISSED, connected = false)),
-                CallEffect.NotifyMissedCall,
+                CallEffect.NotifyMissedCall(callId),
             ),
             device.take(),
         )
@@ -1052,7 +1052,7 @@ class CallManagerIncomingTest {
         assertEquals(CallPhase.RINGING, device.state.phase)
         assertEquals(CallIds.OTHER_ID, device.state.call?.callId)
         assertTrue(device.sent().isEmpty())
-        assertTrue(device.effects.none { it == CallEffect.NotifyMissedCall })
+        assertTrue(device.effects.none { it is CallEffect.NotifyMissedCall })
         assertEquals(CallSeenMark.ENDED, device.seen.marks[CallIds.MID_ID])
     }
 
@@ -1409,7 +1409,7 @@ class CallManagerIncomingTest {
         // Then
         assertNull(device.state.waiting)
         assertEquals(CallPhase.ACTIVE, device.state.phase)
-        assertTrue(device.effects.contains(CallEffect.NotifyMissedCall))
+        assertTrue(device.effects.any { it is CallEffect.NotifyMissedCall })
         assertTrue(device.effects.contains(CallEffect.LogCall(CallLogEntry(CallIds.OTHER_ID, "conv-carol", CallDirection.INCOMING, CallMedia.AUDIO, CallOutcome.MISSED, connected = false))))
         assertTrue(device.sent().isEmpty())
     }
@@ -1443,7 +1443,7 @@ class CallManagerIncomingTest {
         // Then
         assertEquals(CallIds.FOURTH_ID, device.state.waiting?.callId)
         assertEquals(CallSeenMark.ENDED, device.seen.marks[CallIds.OTHER_ID])
-        assertTrue(device.effects.none { it == CallEffect.NotifyMissedCall })
+        assertTrue(device.effects.none { it is CallEffect.NotifyMissedCall })
         assertTrue(device.sent().isEmpty())
     }
 
@@ -1461,7 +1461,7 @@ class CallManagerIncomingTest {
         // Then
         assertEquals(CallIds.OTHER_ID, device.state.waiting?.callId)
         assertEquals(CallSeenMark.ENDED, device.seen.marks[CallIds.FOURTH_ID])
-        assertTrue(device.effects.contains(CallEffect.NotifyMissedCall))
+        assertTrue(device.effects.any { it is CallEffect.NotifyMissedCall })
         assertTrue(device.sent().isEmpty())
     }
 

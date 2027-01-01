@@ -10,6 +10,8 @@ import com.nyx.nyxchat.domain.auth.KeyGateClosedException
 import com.nyx.nyxchat.domain.call.CallConstants
 import com.nyx.nyxchat.domain.call.CallEffect
 import com.nyx.nyxchat.domain.call.CallEvent
+import com.nyx.nyxchat.domain.call.CallHandledHow
+import com.nyx.nyxchat.domain.call.CallHandledSync
 import com.nyx.nyxchat.domain.call.CallHarness
 import com.nyx.nyxchat.domain.call.CallIds
 import com.nyx.nyxchat.domain.call.model.CallFailure
@@ -105,9 +107,25 @@ class GroupRingTakeoverTest {
 
             override fun notifyLate(kind: NotificationKind) = Unit
         }
+
+        /** The words of this phone's rings for its other devices, with the age of the call told with each. */
+        val told = mutableListOf<Triple<String, CallHandledHow, Long>>()
+        private val handled = object : CallHandledSync by CallHandledSync.None {
+            override suspend fun group(groupId: String, callId: String, how: CallHandledHow, ageMs: Long) {
+                told += Triple(callId, how, ageMs)
+            }
+        }
+
+        /** The calls whose ring was taken down. */
+        val stopped = mutableListOf<String>()
+
         private val ringer = object : GroupCallRinger {
             override fun ring(call: GroupCall) {
                 seen += "group ring"
+            }
+
+            override fun stop(callId: String) {
+                stopped += callId
             }
 
             override fun answered(callId: String, confirmed: Boolean) {
@@ -118,7 +136,7 @@ class GroupRingTakeoverTest {
                 seen += "missed"
             }
         }
-        private val takeover = GroupRingTakeover({ oneToOne.manager }, oneToOne.environment, calls, { conversations }, { members }, { CallDevices.None }, gate, endCheck, ringer, engagement, { mediator }, test.backgroundScope, { oneToOne.now }, { now + clockError })
+        private val takeover = GroupRingTakeover({ oneToOne.manager }, oneToOne.environment, calls, { conversations }, { members }, { CallDevices.None }, gate, endCheck, ringer, engagement, { mediator }, test.backgroundScope, { oneToOne.now }, { now + clockError }, { handled })
         val announcer = GroupCallAnnouncerImpl({ groups }, { conversations }, ringer, { true }, engagement, gate, takeover, notifier, test.backgroundScope) { now + clockError }
 
         /** The starter starts the call now; its frames are read when [start] and [ring] say so. */
@@ -179,6 +197,15 @@ class GroupRingTakeoverTest {
         suspend fun confirm() = oneToOne.handle(CallEvent.AddressConfirmed)
 
         suspend fun decline() = oneToOne.handle(CallEvent.Decline)
+
+        /** Another device of ours did [how] with the call. */
+        fun elsewhere(how: CallHandledHow, id: String = callId, group: String = GROUP) = announcer.handledElsewhere(id, group, how)
+
+        /** The unlock the Answer on the group ring asked for is given up on. */
+        fun givesUpTheUnlock() = announcer.answerGivenUp(callId)
+
+        /** Answer and the PIN pad that follows are given up on, on the generic ring. */
+        suspend fun closesThePad() = oneToOne.handle(CallEvent.AnswerTakenBack)
 
         /** The Decline of the group call's own ring. */
         fun declinesGroupRing(id: String = callId) = announcer.declineRing(id)
@@ -308,6 +335,147 @@ class GroupRingTakeoverTest {
             pass(250)
         },
     )
+
+    @Test
+    fun `a call another device of ours answered or declined rings and is noticed no more, whenever the word comes`() = check(
+        *CallHandledHow.entries.flatMap { how ->
+            listOf(
+                Row("${how.wire} before the wake's ring is read", emptyList()) {
+                    wake()
+                    elsewhere(how)
+                    ring()
+                    start()
+                    pass(12_000)
+                    ends()
+                },
+                Row("${how.wire} before the start of a call that no wake rang", emptyList()) {
+                    elsewhere(how)
+                    start()
+                    pass(1_000)
+                    ends()
+                },
+                Row("${how.wire} between the two frames", emptyList()) {
+                    wake()
+                    ring()
+                    elsewhere(how)
+                    pass(250)
+                    start()
+                    pass(12_000)
+                    ends()
+                },
+                Row("${how.wire} while the group ring is up", listOf("group ring")) {
+                    start()
+                    elsewhere(how)
+                    pass(1_000)
+                    assertEquals(listOf(CALL), stopped)
+                    ends()
+                },
+            )
+        }.toTypedArray(),
+    )
+
+    @Test
+    fun `a ring the person answered here goes on whatever another device did`() = check(
+        Row("answered on the generic ring", listOf("joined")) {
+            wake()
+            answer()
+            ring()
+            elsewhere(CallHandledHow.DECLINED)
+            start()
+            pass(1_000)
+            assertEquals(emptyList<String>(), stopped)
+        },
+        Row("answered on the group ring, the PIN pad up", listOf("group ring")) {
+            start()
+            announcer.answering(CALL)
+            elsewhere(CallHandledHow.DECLINED)
+            pass(1_000)
+            assertEquals(emptyList<String>(), stopped)
+        },
+    )
+
+    @Test
+    fun `an Answer that is taken back lets the word that came meanwhile end the ring, with no missed call`() = check(
+        Row("on the group ring", listOf("group ring")) {
+            start()
+            announcer.answering(CALL)
+            elsewhere(CallHandledHow.DECLINED)
+            pass(1_000)
+
+            givesUpTheUnlock()
+
+            assertEquals(listOf(CALL), stopped)
+            pass(45_000)
+            ends()
+        },
+        Row("on the generic ring", emptyList()) {
+            oneToOne.environment.keyguardLocked = true
+            wake()
+            answer()
+            ring()
+            elsewhere(CallHandledHow.DECLINED)
+            start()
+            pass(1_000)
+
+            closesThePad()
+
+            pass(45_000)
+            ends()
+        },
+    )
+
+    @Test
+    fun `a word that names another group is not of the call`() = check(
+        Row("before its start", listOf("group ring")) {
+            elsewhere(CallHandledHow.DECLINED, group = "another")
+            // Nothing rang yet for that stop to reach
+            stopped.clear()
+            start()
+            pass(1_000)
+            assertEquals(emptyList<String>(), stopped)
+        },
+    )
+
+    @Test
+    fun `a Decline of either ring is told to the other devices, the generic one's once its call is known`() {
+        runTest {
+            val phone = Phone(this)
+            phone.callBegins()
+            phone.start()
+            phone.pass(3_000)
+
+            phone.declinesGroupRing()
+            phone.pass(250)
+
+            assertEquals(listOf(Triple(CALL, CallHandledHow.DECLINED, 3_000L)), phone.told)
+        }
+        runTest {
+            val phone = Phone(this)
+            phone.callBegins()
+            phone.wake()
+            phone.decline()
+            phone.pass(3_000)
+            assertTrue(phone.told.isEmpty())
+
+            phone.ring()
+            phone.pass(250)
+            phone.start()
+
+            assertEquals(listOf(Triple(CALL, CallHandledHow.DECLINED, 3_000L)), phone.told)
+        }
+        runTest {
+            val phone = Phone(this)
+            phone.callBegins()
+            phone.wake()
+            phone.ring()
+            phone.start()
+
+            phone.ends()
+            phone.pass(250)
+
+            assertTrue("a ring nobody declined is told to nobody", phone.told.isEmpty())
+        }
+    }
 
     private suspend fun Phone.answersOverTor() {
         oneToOne.environment.usesTor = true

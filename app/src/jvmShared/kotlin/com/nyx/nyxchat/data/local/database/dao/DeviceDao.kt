@@ -285,6 +285,10 @@ abstract class DeviceDao {
     )
     abstract suspend fun queuedSyncLeaves(): List<SyncOutboxEntity>
 
+    /** Drops the words of a ring that wait for any device ([com.nyx.nyxchat.domain.call.CallHandledSync]). */
+    @Query("DELETE FROM sync_outbox WHERE json_extract(item, '$.t') = 'sent' AND json_extract(item, '$.inner.type') = '${DidCommTypes.GCALL_HANDLED}'")
+    abstract suspend fun removeCallWords(): Int
+
     @Query("DELETE FROM sync_outbox WHERE own_device_id = :ownDeviceId AND json_extract(item, '$.conv') = :conversationId")
     abstract suspend fun removeSyncItemsIn(ownDeviceId: String, conversationId: String): Int
 

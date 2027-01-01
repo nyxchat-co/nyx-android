@@ -41,12 +41,20 @@ class SyncApplier internal constructor(
     private val routes: SyncRoutes = SyncRoutes.LinkPair,
     private val mainReplaced: MainReplacedGuard = MainReplacedGuard.None,
     private val clock: () -> Long = System::currentTimeMillis,
+    private val callWord: suspend (OwnDeviceEntity, SyncItem.Sent) -> Unit = { _, _ -> },
     private val others: suspend (OwnDeviceEntity, SyncItem.Other) -> Unit,
 ) : SyncFrameApplier {
 
     @Inject
-    constructor(dao: DeviceDao, directory: DeviceDirectory, store: SyncStore, routes: SyncRoutes, others: dagger.Lazy<OtherSyncItems>, mainReplaced: MainReplacedGuard) :
-        this(dao, directory, store, routes, mainReplaced, others = { device, item -> others.get().take(device, item) })
+    constructor(
+        dao: DeviceDao,
+        directory: DeviceDirectory,
+        store: SyncStore,
+        routes: SyncRoutes,
+        others: dagger.Lazy<OtherSyncItems>,
+        mainReplaced: MainReplacedGuard,
+        words: dagger.Lazy<OwnDeviceCallWords>,
+    ) : this(dao, directory, store, routes, mainReplaced, callWord = { device, item -> words.get().take(device, item) }, others = { device, item -> others.get().take(device, item) })
 
     /** Applies the items of [body] that [fromDid], the far end of a link pair, sent to [toDid], our end of it. */
     override suspend fun apply(fromDid: String, toDid: String, body: Any?) {
@@ -126,7 +134,11 @@ class SyncApplier internal constructor(
     private suspend fun take(device: OwnDeviceEntity?, item: SyncItem): String? {
         when (item) {
             is SyncItem.Recv -> return store.deliverReceived(item.conv, item.from, item.receivedAt, JSONObject(item.inner))
-            is SyncItem.Sent -> if (!store.storeSent(item.conv, JSONObject(item.inner))) Logger.d(TAG, "A sent item of a type no handler takes dropped")
+            is SyncItem.Sent -> when {
+                // A word of a ring is filed nowhere, and only the link pair of a device of ours brings one
+                SyncWire.typeOf(item) == DidCommTypes.GCALL_HANDLED -> device?.let { callWord(it, item) }
+                !store.storeSent(item.conv, JSONObject(item.inner)) -> Logger.d(TAG, "A sent item of a type no handler takes dropped")
+            }
             is SyncItem.Read -> store.markRead(item.conv, item.until, item.ids)
             is SyncItem.Conv -> applyNewer("${SyncOutbox.CONV_SCOPE}${item.conv}", item.rev) { store.applyConv(item) }
             is SyncItem.LocalDelete -> store.deleteLocal(item.conv, item.ids)

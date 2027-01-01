@@ -5,6 +5,7 @@ import com.nyx.nyxchat.data.local.database.dao.DeviceDao
 import com.nyx.nyxchat.data.local.database.entity.OwnDeviceEntity
 import com.nyx.nyxchat.data.local.database.entity.SyncOutboxEntity
 import com.nyx.nyxchat.data.local.database.entity.SyncRevEntity
+import com.nyx.nyxchat.data.tor.MediatorRouteStore
 import com.nyx.nyxchat.di.ApplicationScope
 import com.nyx.nyxchat.domain.control.ChatDeleteCodec
 import com.nyx.nyxchat.domain.control.ControlWire
@@ -109,6 +110,7 @@ class SyncOutbox internal constructor(
     private val spacing: ChatSpacing = ChatSpacing.None,
     private val dials: PairDials = PairDials(),
     private val random: Random = SecureRandom().asKotlinRandom(),
+    private val torInUse: () -> Boolean = { false },
     private val clock: () -> Long,
 ) : SentSync {
 
@@ -127,7 +129,8 @@ class SyncOutbox internal constructor(
         mailboxes: MailboxHold,
         spacing: ChatSpacing,
         dials: PairDials,
-    ) : this(dao, directory, store, wire, routes, mainReplaced, contacts, scope, { progress.step.value.underway }, mailboxes, spacing, dials, clock = clock::nowMillis)
+        level: MediatorRouteStore,
+    ) : this(dao, directory, store, wire, routes, mainReplaced, contacts, scope, { progress.step.value.underway }, mailboxes, spacing, dials, torInUse = level::isTor, clock = clock::nowMillis)
 
     private val passLock = Mutex()
     private val revLock = Mutex()
@@ -564,6 +567,8 @@ class SyncOutbox internal constructor(
         // What a pass may send is what its trigger takes, whoever happens to run it
         withContext(if (reach != null && taken is Trigger.Frame) reach else MailboxReach.Unbound) {
             passLock.withLock {
+                // No word of a ring leaves while Tor is in use. Where the drop fails, nothing does
+                if (torInUse()) dao.removeCallWords()
                 dao.removeSyncCopiesBefore(clock() - COPY_MAX_AGE_MS)
                 dao.removeSyncStateOfGoneChatsBefore(clock() - COPY_MAX_AGE_MS)
                 dao.removeMarksOfGoneChats()

@@ -101,7 +101,7 @@ class CallMediaEngineTest {
     fun `should take the media effects and leave the others`() = engineTest {
         assertFalse(engine.accept(CallEffect.SendSignal(BOB, CallSignal.Ringing(callA, 1))))
         assertFalse(engine.accept(CallEffect.RequestIceServers(1, BOB.ourDid)))
-        assertFalse(engine.accept(CallEffect.NotifyMissedCall))
+        assertFalse(engine.accept(CallEffect.NotifyMissedCall()))
         assertTrue(engine.accept(CallEffect.CloseMedia(callA)))
         assertTrue(engine.accept(CallEffect.VerifyRelayOnly(callA)))
     }

@@ -1,5 +1,8 @@
 package com.nyx.nyxchat.desktop.di
 
+import com.nyx.nyxchat.data.sync.OwnDeviceCallWords
+import com.nyx.nyxchat.domain.call.CallHandledSync
+import com.nyx.nyxchat.domain.tor.LevelChange
 import com.nyx.nyxchat.domain.whistle.MailboxLinkState
 import com.nyx.nyxchat.data.whistle.MailboxLinks
 import com.nyx.nyxchat.domain.whistle.MailboxRetries
@@ -433,6 +436,10 @@ interface SharedBindingsModule {
     @Binds fun webSocketRepository(impl: WebSocketRepositoryImpl): WebSocketRepository
 
     @Binds fun sentSync(impl: SyncOutbox): SentSync
+
+    @Binds fun callHandledSync(impl: OwnDeviceCallWords): CallHandledSync
+
+    @Binds fun levelChange(impl: SetPrivacyLevelUseCase): LevelChange
 
     @Binds fun mediatorRouteRepository(impl: MediatorRouteRepositoryImpl): MediatorRouteRepository
 
