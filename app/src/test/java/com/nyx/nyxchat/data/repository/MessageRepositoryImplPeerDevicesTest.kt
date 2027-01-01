@@ -220,7 +220,7 @@ class MessageRepositoryImplPeerDevicesTest {
 
         repository.resendFailedRecipients(MESSAGE_ID)
 
-        verify(sync).sent(eq(DIRECT_ID), any(), eq(1_000L))
+        verify(sync).sent(eq(DIRECT_ID), any(), eq(1_000L), anyOrNull())
     }
 
     @Test

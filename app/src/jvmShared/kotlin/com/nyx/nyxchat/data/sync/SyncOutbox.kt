@@ -143,14 +143,14 @@ class SyncOutbox internal constructor(
 
     @Volatile private var soonJob: Job? = null
 
-    override suspend fun sent(conversationId: String, envelope: String, createdAt: Long) = guarded {
+    override suspend fun sent(conversationId: String, envelope: String, createdAt: Long, sentAt: Long?) = guarded {
         val inner = innerOf(envelope, createdAt) ?: return@guarded
         val note = store.isNote(conversationId)
         val conv = if (note) Conversation.NOTE_TO_SELF_SYNC_ID else conversationId
         // A chat the other device does not know yet goes ahead of its first message; the note is every device's own
         if (!note) announceContacts(conversationId)
         // The item is kept; the send does not wait for the pass lock, which a hand-over of many frames holds
-        if (enqueue(SyncItem.Sent(conv, inner))) behind { if (note) passNote() else passChat(conv) }
+        if (enqueue(SyncItem.Sent(conv, inner, sentAt))) behind { if (note) passNote() else passChat(conv) }
     }
 
     /** Runs [passes] after the caller, with the reach it has. */

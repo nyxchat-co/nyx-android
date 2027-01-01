@@ -32,6 +32,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -87,6 +88,18 @@ class SyncOutboxTest {
     }
 
     private suspend fun owed() = database.deviceDao().syncItemsOf("d1").map { JSONObject(it.item).getString("t") }
+
+    @Test
+    fun `a sent item names when its message left, beside the inner message and not in it`() = runTest {
+        pairWith(otherIsMain = true)
+
+        outbox.sent(CONV, ENVELOPE, NOW, sentAt = NOW + 5)
+        outbox.flush()
+
+        val item = wire.sent.flatMap { it.items }.filterIsInstance<SyncItem.Sent>().single()
+        assertEquals(NOW + 5, item.sentAt)
+        assertFalse(JSONObject(item.inner).has("sent_at"))
+    }
 
     @Test
     fun `an account of one device stores nothing and sends nothing`() = runTest {

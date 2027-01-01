@@ -90,7 +90,8 @@ class IncomingAttachmentRepositoryImpl internal constructor(
         body: JSONObject,
         bodyBytes: Int,
         receivedAt: Long,
-    ): DescriptorStoreResult = store(conversation, messageId, wireId, senderDid, body, bodyBytes, receivedAt, ours = true)
+        sentAt: Long?,
+    ): DescriptorStoreResult = store(conversation, messageId, wireId, senderDid, body, bodyBytes, receivedAt, ours = true, sentAt = sentAt)
 
     private suspend fun store(
         conversation: Conversation,
@@ -101,6 +102,7 @@ class IncomingAttachmentRepositoryImpl internal constructor(
         bodyBytes: Int,
         receivedAt: Long,
         ours: Boolean,
+        sentAt: Long? = null,
     ): DescriptorStoreResult {
         val captionLimit = if (conversation.type == ConversationType.WHISTLE) CaptionLimit.WHISTLE else CaptionLimit.CHAT
         val descriptor = when (val parsed = codec.parse(body, bodyBytes, captionLimit)) {
@@ -132,7 +134,7 @@ class IncomingAttachmentRepositoryImpl internal constructor(
             if (messageDao.findBySenderAndWireId(senderDid, wireId) != null) return@transaction DescriptorStoreResult.DUPLICATE
             if (messageDao.isTombstoned(senderDid, wireId, now)) return@transaction DescriptorStoreResult.TOMBSTONED
             // A copy of our own is filed with its clock running since the send: nothing here would start it later
-            val row = if (ours) message.copy(expiresAt = MessageControlOps.clockOfSentCopy(conversationDao.getConversationById(conversation.id), message.ttlSecs, receivedAt, now)) else message
+            val row = if (ours) message.copy(expiresAt = MessageControlOps.clockOfSentCopy(conversationDao.getConversationById(conversation.id), message.ttlSecs, sentAt, now)) else message
             messageDao.insertNewMessage(row)
             if (ours) messageDao.markFromSync(senderDid, wireId)
             // What waited for the message, and the setting its timer teaches, in the same transaction

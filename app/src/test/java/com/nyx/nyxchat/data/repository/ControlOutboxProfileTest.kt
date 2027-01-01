@@ -37,6 +37,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.any
+import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
@@ -280,13 +281,13 @@ class ControlOutboxProfileTest {
         repo.renameGroup(OWN_GROUP, "Home")
         repo.setGroupAvatar(OWN_GROUP, byteArrayOf(1))
         flushOut()
-        verify(sync, times(2)).sent(eq(OWN_GROUP), any(), any())
+        verify(sync, times(2)).sent(eq(OWN_GROUP), any(), any(), anyOrNull())
 
         now += 1
         repo.renameGroup(OWN_GROUP, "Family")
         flushOut()
         val told = argumentCaptor<String>()
-        verify(sync, times(3)).sent(eq(OWN_GROUP), told.capture(), any())
+        verify(sync, times(3)).sent(eq(OWN_GROUP), told.capture(), any(), anyOrNull())
         assertEquals("Family", ProfileCodec.parseGroupInfo(JSONObject(told.lastValue).getJSONObject("body"))!!.name!!.value)
     }
 

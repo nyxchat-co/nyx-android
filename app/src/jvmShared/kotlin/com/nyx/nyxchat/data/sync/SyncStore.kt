@@ -70,8 +70,8 @@ interface SyncStore {
     /** Queues the level in force for the linked devices, which are otherwise not told of it. */
     suspend fun tellLevel()
 
-    /** Files [inner], a message the other device sent in [conversationId], as ours through the inbound handler of its type: no unread, no notification, no receipt. False when no handler takes its type. */
-    suspend fun storeSent(conversationId: String, inner: JSONObject): Boolean
+    /** Files [inner], a message the other device sent in [conversationId], as ours through the inbound handler of its type: no unread, no notification, no receipt. False when no handler takes its type. [sentAt] is when it left that device, where it said. */
+    suspend fun storeSent(conversationId: String, inner: JSONObject, sentAt: Long? = null): Boolean
 
     /**
      * Hands [inner], a message from [from] that a stale sender did not fan out to this device, to the inbound handler of its

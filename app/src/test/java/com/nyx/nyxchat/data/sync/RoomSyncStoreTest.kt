@@ -183,12 +183,13 @@ class RoomSyncStoreTest {
         for ((type, route) in sentTypes) {
             clearInvocations(chatHandler, attachmentHandler, groupHandler, controlHandler)
 
-            assertTrue(type, store.storeSent("c1", inner(type = type)))
+            assertTrue(type, store.storeSent("c1", inner(type = type), NOW - 2))
 
             val document = handedTo(route)
             assertEquals(type, OUR, document.getString("from"))
             assertEquals(type, "c1", document.getString("sync_conv"))
             assertEquals(type, NOW - 5, document.getLong("received_at"))
+            assertEquals(type, NOW - 2, document.getLong("sync_sent_at"))
         }
     }
 

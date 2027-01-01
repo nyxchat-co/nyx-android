@@ -61,6 +61,17 @@ class SyncWireTest {
         assertEquals(null to null, SyncWire.parse(body).filterIsInstance<SyncItem.Conv>().single().let { it.shareAvatar to it.unread })
         assertEquals(listOf(null, "6f1c2a34-9b1e-4c6f-8a52-0d3b7e5a1f20"), typed.filterIsInstance<SyncItem.Picture>().take(2).map { it.conv })
         assertEquals(listOf(true, true, false), typed.filterIsInstance<SyncItem.Picture>().map { it.jpeg != null })
+        assertEquals(1800007200000L, typed.filterIsInstance<SyncItem.Sent>().single().sentAt)
+        assertEquals(null, SyncWire.parse(body).filterIsInstance<SyncItem.Sent>().first().sentAt)
+    }
+
+    @Test
+    fun `a sent_at that is no positive number counts as absent`() {
+        for (value in listOf<Any>(0, -1, 0.5, "1800007200000", true, JSONObject.NULL)) {
+            val item = JSONObject().put("t", "sent").put("conv", "c1").put("inner", JSONObject()).put("sent_at", value)
+
+            assertEquals("$value", null, (SyncWire.parseItem(item.toString()) as SyncItem.Sent).sentAt)
+        }
     }
 
     @Test

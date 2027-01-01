@@ -7,8 +7,11 @@ package com.nyx.nyxchat.domain.sync
  */
 interface SentSync {
 
-    /** [envelope], a DIDComm document of [conversationId], was ACKed by the mediator for the first time; [createdAt] stamps it when the document has no time. */
-    suspend fun sent(conversationId: String, envelope: String, createdAt: Long)
+    /**
+     * [envelope], a DIDComm document of [conversationId], was ACKed by the mediator for the first time; [createdAt] stamps it when the
+     * document has no time. [sentAt] is when a message left this device, null for a frame that carries no lifetime of its own.
+     */
+    suspend fun sent(conversationId: String, envelope: String, createdAt: Long, sentAt: Long? = null)
 
     /** A user frame went out or the connection came up: every owed item may leave now. */
     suspend fun flush()
@@ -119,7 +122,7 @@ interface SentSync {
     suspend fun flushChat(conversationId: String)
 
     object None : SentSync {
-        override suspend fun sent(conversationId: String, envelope: String, createdAt: Long) = Unit
+        override suspend fun sent(conversationId: String, envelope: String, createdAt: Long, sentAt: Long?) = Unit
         override suspend fun flush() = Unit
         override suspend fun userFrame() = Unit
         override suspend fun fromMailbox(did: String, queuedBy: Long, reports: Boolean) = Unit

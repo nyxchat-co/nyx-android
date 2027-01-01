@@ -221,8 +221,13 @@ with the id and time it came with; a linked device passes nothing on.
 - The rest of what was passed on from a linked device goes the same way, with its chat, and every passed-on item goes
   after 30 days, one that asks for a delete included. At most 2000 of them wait for a device, the oldest dropped first. A
   `sent` message passed on goes also once its disappearing timer ran out, counted from when it was queued.
-- A copy of the person's own disappearing message, of a direct chat or a group, is filed with its timer running from when
-  it was sent, and one whose time is up is not filed.
+- A `sent` item also carries `sent_at`, unix milliseconds, which an app before 1.0.3 does not send: when the message left
+  the device, the moment its own timer started there, and not when it was written. It is a member of the item, not of the
+  inner message, and it is passed on unchanged.
+- A copy of the person's own disappearing message, of a direct chat or a group, is filed with its timer running from
+  `sent_at`, or from the receiver's clock where that is earlier, and one whose time is up is not filed. Without
+  `sent_at`, or with one that is no positive number, the timer runs from when the copy is filed: it may stay a little
+  longer, and is never lost.
 - A group that was left and joined again goes to the others as a new `contact` item. They take it when we joined later
   than in the membership they hold, whether or not the leave has reached them, so a late item of the old membership
   brings nothing back.

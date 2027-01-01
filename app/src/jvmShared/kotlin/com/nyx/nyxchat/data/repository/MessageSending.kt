@@ -128,13 +128,13 @@ private suspend fun MessageRepositoryImpl.writeRow(message: Message, received: B
  * setting, whose system line is drawn just before it. A message with a tombstone is not stored.
  * A group message that names us sets the chat's mention mark in the same statement as the unread count. A message that is [ours] moves neither.
  */
-internal suspend fun MessageRepositoryImpl.storeIncoming(message: Message, timer: ChatTimer?, ours: Boolean = false): IncomingStore = transaction {
+internal suspend fun MessageRepositoryImpl.storeIncoming(message: Message, timer: ChatTimer?, ours: Boolean = false, sentAt: Long? = null): IncomingStore = transaction {
     val now = clock()
     if (messageDao.findBySenderAndWireId(message.senderId, message.wireId) != null) return@transaction IncomingStore.REPLAY
     if (messageDao.isTombstoned(message.senderId, message.wireId, now)) return@transaction IncomingStore.REPLAY
     val conversation = conversationDao.getConversationById(message.conversationId)
     // A copy of our own is filed with its clock running since the send: nothing here would start it later
-    val expiresAt = if (ours) MessageControlOps.clockOfSentCopy(conversation, message.ttlSecs, message.timestamp, now) else message.expiresAt
+    val expiresAt = if (ours) MessageControlOps.clockOfSentCopy(conversation, message.ttlSecs, sentAt, now) else message.expiresAt
     // A reply to a message that is deleted here is stored without what it quoted
     val stored = message.copy(replyTo = MessageControlOps.quoteAsStored(messageDao, message.replyTo, now), expiresAt = expiresAt)
     storeMessage(stored, received = true)

@@ -168,7 +168,7 @@ class MessageRepositoryImplNoteToSelfTest {
 
         // Then - the outbox gets the document under the note's own id and the time it was written
         val envelope = argumentCaptor<String>()
-        verify(sync).sent(eq(NOTE_ID), envelope.capture(), eq(1_700_000_000_000L))
+        verify(sync).sent(eq(NOTE_ID), envelope.capture(), eq(1_700_000_000_000L), anyOrNull())
         assertEquals(MESSAGE_ID, JSONObject(envelope.firstValue).getString("id"))
         assertEquals(DidCommTypes.CHAT_MESSAGE, JSONObject(envelope.firstValue).getString("type"))
         assertEquals("remember the milk", JSONObject(envelope.firstValue).getString("body"))
@@ -244,7 +244,7 @@ class MessageRepositoryImplNoteToSelfTest {
         // Then - the descriptor goes to our other devices through the outbox, never to a peer
         assertEquals(MessageStatus.SENT, dispatched?.status)
         val envelope = argumentCaptor<String>()
-        verify(sync).sent(eq(NOTE_ID), envelope.capture(), any())
+        verify(sync).sent(eq(NOTE_ID), envelope.capture(), any(), anyOrNull())
         assertEquals(DidCommTypes.ATTACHMENT, JSONObject(envelope.firstValue).getString("type"))
         verifyNothingLeft()
     }

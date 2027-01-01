@@ -284,9 +284,12 @@ internal suspend fun MessageRepositoryImpl.isGone(message: Message): Boolean = m
  * Tells the linked devices of a send, unless the message's time has run out: they would show a message that this phone hides.
  */
 internal suspend fun MessageRepositoryImpl.syncSent(conversationId: String, envelope: String, message: Message) {
-    val expiresAt = messageDao.getMessageById(message.id)?.expiresAt
-    if (expiresAt != null && expiresAt <= clock()) return
-    sync.get().sent(conversationId, envelope, message.timestamp)
+    val row = messageDao.getMessageById(message.id)
+    val now = clock()
+    val expiresAt = row?.expiresAt
+    if (expiresAt != null && expiresAt <= now) return
+    // When it left this phone, which the message's own time, that of its writing, does not say: the other devices count its lifetime from it
+    sync.get().sent(conversationId, envelope, message.timestamp, row?.sentAt ?: now)
 }
 
 internal suspend fun MessageRepositoryImpl.isWhistleThread(conversationId: String): Boolean = conversationDao.getConversationById(conversationId)?.type == ConversationType.WHISTLE.name

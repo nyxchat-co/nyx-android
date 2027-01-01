@@ -185,7 +185,7 @@ class IncomingChatMessageHandler internal constructor(
             // repository adopts in the same transaction when it supersedes ours.
             if (ownConversationId != null) {
                 // Ours: no unread, no notification, no receipt
-                messageRepository.saveSentCopy(incomingMessage, timer)
+                messageRepository.saveSentCopy(incomingMessage, timer, InboundSync.sentAtOf(messageJson))
                 return
             }
             val result = if (timer != null) {

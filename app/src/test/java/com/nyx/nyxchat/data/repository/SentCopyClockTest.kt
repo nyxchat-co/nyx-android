@@ -99,7 +99,7 @@ class SentCopyClockTest {
         ttlSecs = 3_600,
     )
 
-    private suspend fun attachment(sentAt: Long): DescriptorStoreResult {
+    private suspend fun attachment(writtenAt: Long, sentAt: Long? = writtenAt): DescriptorStoreResult {
         fun b64(size: Int) = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(ByteArray(size))
         val item = JSONObject()
             .put("kind", "file").put("media_type", "application/pdf").put("filename", "a.pdf")
@@ -110,17 +110,40 @@ class SentCopyClockTest {
             id = CHAT, name = null, participants = emptyList(), lastMessage = null, unreadCount = 0, isPinned = false,
             createdAt = 0L, updatedAt = 0L, type = ConversationType.DIRECT, status = ConversationStatus.ACTIVE, avatarUrl = null,
         )
-        return attachments().storeSentDescriptor(chat, "local-file", WIRE, OUR, body, body.toString().length, sentAt)
+        return attachments().storeSentDescriptor(chat, "local-file", WIRE, OUR, body, body.toString().length, writtenAt, sentAt)
     }
 
     private suspend fun stored(wire: String) = database.messageDao().findBySenderAndWireId(OUR, wire)
+
+    /** A copy written at [writtenAt] that says it left at [sentAt]. */
+    private suspend fun file(id: String, writtenAt: Long, sentAt: Long? = writtenAt, timer: ChatTimer? = null) = texts().saveSentCopy(copy(id, writtenAt), timer, sentAt)
+
+    @Test
+    fun `a message written offline and sent late has its time left from the send`() = runTest {
+        val now = System.currentTimeMillis()
+
+        assertEquals(IncomingStore.STORED, file("a", writtenAt = now - 2 * HOUR, sentAt = now - 10_000))
+        assertEquals(DescriptorStoreResult.STORED, attachment(writtenAt = now - 2 * HOUR, sentAt = now - 10_000))
+
+        assertEquals(listOf(now - 10_000 + HOUR, now - 10_000 + HOUR), listOf(stored("wire-a")!!.expiresAt, stored(WIRE)!!.expiresAt))
+    }
+
+    @Test
+    fun `a copy that does not say when it left is timed from now, and is not lost`() = runTest {
+        val before = System.currentTimeMillis()
+
+        assertEquals(IncomingStore.STORED, file("a", writtenAt = before - 2 * HOUR, sentAt = null))
+        assertEquals(DescriptorStoreResult.STORED, attachment(writtenAt = before - 2 * HOUR, sentAt = null))
+
+        for (wire in listOf("wire-a", WIRE)) assertTrue(wire, stored(wire)!!.expiresAt!! in (before + HOUR)..(System.currentTimeMillis() + HOUR))
+    }
 
     @Test
     fun `a copy goes its lifetime after the send, never after a send still to come`() = runTest {
         val now = System.currentTimeMillis()
 
-        assertEquals(IncomingStore.STORED, texts().saveSentCopy(copy("a", now - 10_000), null))
-        texts().saveSentCopy(copy("ahead", now + 2 * HOUR), null)
+        assertEquals(IncomingStore.STORED, file("a", now - 10_000))
+        file("ahead", now + 2 * HOUR)
         assertEquals(DescriptorStoreResult.STORED, attachment(now - 10_000))
 
         assertEquals(listOf(now - 10_000 + HOUR, now - 10_000 + HOUR), listOf(stored("wire-a")!!.expiresAt, stored(WIRE)!!.expiresAt))
@@ -134,7 +157,7 @@ class SentCopyClockTest {
         MessageControlRepositoryImpl(database.messageDao(), database.conversationDao(), database.contactDao(), database.groupMemberDao(), database.avatarDao(), database.transactionRunner()) { System.currentTimeMillis() }
             .applyReaction(CHAT, OUR, ReactionCodec.parse(JSONObject(reaction))!!, reaction)
 
-        assertEquals(IncomingStore.REPLAY, texts().saveSentCopy(copy("a", sentAt), ChatTimer(3_600, 2)))
+        assertEquals(IncomingStore.REPLAY, file("a", sentAt, timer = ChatTimer(3_600, 2)))
         assertEquals(DescriptorStoreResult.TOMBSTONED, attachment(sentAt))
 
         for (wire in listOf("wire-a", WIRE)) {

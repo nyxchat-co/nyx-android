@@ -191,14 +191,14 @@ class RoomSyncStore @Inject constructor(
     /** An iPhone says "medium" for what this app says "tor", as both do in a link code, so both are read. */
     private fun levelNamed(name: String?) = PrivacyLevel.entries.firstOrNull { it.name.equals(name, ignoreCase = true) } ?: LinkCodec.levelOf(name)
 
-    override suspend fun storeSent(conversationId: String, inner: JSONObject): Boolean {
+    override suspend fun storeSent(conversationId: String, inner: JSONObject, sentAt: Long?): Boolean {
         val type = inner.optString("type")
         if (type !in HANDLED_TYPES) return false
         val chat = localChat(conversationId)
         val entity = conversationDao.getConversationById(chat) ?: return false
         val ourDid = ourDidIn(ConversationMapper.toDomainModel(entity)) ?: return false
-        val sentAt = inner.optLong("created_time", clock.nowMillis())
-        dispatch(type, InboundSync.mark(documentOf(inner, from = ourDid, receivedAt = sentAt), chat))
+        val writtenAt = inner.optLong("created_time", clock.nowMillis())
+        dispatch(type, InboundSync.mark(documentOf(inner, from = ourDid, receivedAt = writtenAt), chat, sentAt))
         return true
     }
 

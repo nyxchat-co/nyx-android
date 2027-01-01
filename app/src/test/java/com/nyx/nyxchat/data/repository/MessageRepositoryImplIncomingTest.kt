@@ -117,7 +117,7 @@ class MessageRepositoryImplIncomingTest {
 
     @Test
     fun `should store a message our other device sent with its timestamp and no unread count`() = runTest {
-        assertEquals(IncomingStore.STORED, repository.saveSentCopy(incomingMessage().copy(status = MessageStatus.SENT), null))
+        assertEquals(IncomingStore.STORED, repository.saveSentCopy(incomingMessage().copy(status = MessageStatus.SENT), null, null))
 
         val order = inOrder(messageDao, conversationDao)
         order.verify(messageDao).insertNewMessage(any())
@@ -129,7 +129,7 @@ class MessageRepositoryImplIncomingTest {
     fun `should mark a message our other device sent, so only that device resends it`() = runTest {
         val message = incomingMessage().copy(status = MessageStatus.SENT)
 
-        repository.saveSentCopy(message, null)
+        repository.saveSentCopy(message, null, null)
         repository.saveIncomingMessage(incomingMessage().copy(wireId = "theirs"))
 
         verify(messageDao).markFromSync(message.senderId, message.wireId)

@@ -15,8 +15,11 @@ import java.util.Base64
 sealed interface SyncItem {
     val t: String
 
-    /** A message of ours, as the inner message that went to the peer, after its first ACK. */
-    class Sent(val conv: String, val inner: String) : SyncItem {
+    /**
+     * A message of ours, as the inner message that went to the peer, after its first ACK. [sentAt] is when it left the device
+     * that names it, unix milliseconds, from which a disappearing timer runs; null from an app before 1.0.3 and for a frame with none.
+     */
+    class Sent(val conv: String, val inner: String, val sentAt: Long? = null) : SyncItem {
         override val t get() = SENT
         override fun toString() = "Sent([REDACTED])"
     }
@@ -149,7 +152,7 @@ object SyncWire {
     fun typeOf(item: SyncItem): String? = (item as? SyncItem.Sent)?.let { runCatching { JSONObject(it.inner).optString("type") }.getOrNull() }?.takeIf { it.isNotEmpty() }
 
     fun encode(item: SyncItem): JSONObject = when (item) {
-        is SyncItem.Sent -> JSONObject().put("t", item.t).put("conv", item.conv).put("inner", JSONObject(item.inner))
+        is SyncItem.Sent -> JSONObject().put("t", item.t).put("conv", item.conv).put("inner", JSONObject(item.inner)).putOpt("sent_at", item.sentAt)
         is SyncItem.Recv -> JSONObject().put("t", item.t).put("conv", item.conv).put("from", item.from).put("received_at", item.receivedAt).put("inner", JSONObject(item.inner))
         is SyncItem.Read -> JSONObject().put("t", item.t).put("conv", item.conv).put("until", item.until)
             .apply { item.ids?.let { put("ids", JSONArray(it)) } }
@@ -183,7 +186,7 @@ object SyncWire {
 
     private fun decode(json: JSONObject): SyncItem? = try {
         when (val t = json.opt("t") as? String) {
-            SyncItem.SENT -> SyncItem.Sent(text(json, "conv"), obj(json, "inner"))
+            SyncItem.SENT -> SyncItem.Sent(text(json, "conv"), obj(json, "inner"), (json.opt("sent_at") as? Number)?.toLong()?.takeIf { it > 0 })
             SyncItem.RECV -> SyncItem.Recv(text(json, "conv"), text(json, "from"), long(json, "received_at"), obj(json, "inner"))
             SyncItem.READ -> readItem(json)
             SyncItem.CONV -> SyncItem.Conv(

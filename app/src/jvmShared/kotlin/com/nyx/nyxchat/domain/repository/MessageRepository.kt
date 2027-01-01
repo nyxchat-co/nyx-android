@@ -130,8 +130,9 @@ interface MessageRepository {
     /**
      * [saveIncomingMessage] for a message our own other device sent (`sync`, protocol 7.7): the
      * same row, parked ops and [timer], but the unread count and the mention mark stay as they are.
+     * A disappearing timer runs from [sentAt], when it left that device, and from now where that is not known.
      */
-    suspend fun saveSentCopy(message: Message, timer: ChatTimer?): IncomingStore
+    suspend fun saveSentCopy(message: Message, timer: ChatTimer?, sentAt: Long?): IncomingStore
 
     /**
      * Whether a message from [senderDid] with the wire id [wireId] was deleted or expired here and

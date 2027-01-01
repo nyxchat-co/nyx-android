@@ -31,6 +31,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.any
+import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.doThrow
 import org.mockito.kotlin.eq
@@ -394,15 +395,15 @@ class IncomingAttachmentMessageHandlerTest {
     fun `should store a descriptor our other device sent as ours, with no notification and no receipt, and still fetch its files`() = runTest {
         // Given - the sync applier hands it over as ours, from our DID in the chat
         whenever(messageRepository.getConversationById(DIRECT_ID)).thenReturn(direct())
-        whenever(incomingAttachments.storeSentDescriptor(any(), any(), any(), any(), any(), any(), any())).thenReturn(DescriptorStoreResult.STORED)
-        val own = JSONObject(descriptor(from = OUR_DID)).put("sync_conv", DIRECT_ID).toString()
+        whenever(incomingAttachments.storeSentDescriptor(any(), any(), any(), any(), any(), any(), any(), anyOrNull())).thenReturn(DescriptorStoreResult.STORED)
+        val own = JSONObject(descriptor(from = OUR_DID)).put("sync_conv", DIRECT_ID).put("sync_sent_at", 5_000L).toString()
 
         // When
         handler.handleMessage(own)
 
         // Then
         val localId = argumentCaptor<String>()
-        verify(incomingAttachments).storeSentDescriptor(eq(direct()), localId.capture(), eq(MESSAGE_ID), eq(OUR_DID), any(), any(), any())
+        verify(incomingAttachments).storeSentDescriptor(eq(direct()), localId.capture(), eq(MESSAGE_ID), eq(OUR_DID), any(), any(), any(), eq(5_000L))
         verify(incomingAttachments, never()).storeDescriptor(any(), any(), any(), any(), any(), any(), any())
         verifyNoInteractions(incomingNotifier, receipts)
         verify(transfers).onDescriptorStored(localId.firstValue)

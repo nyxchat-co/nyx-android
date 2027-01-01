@@ -235,11 +235,22 @@ class HubRelayTest {
     }
 
     @Test
+    fun `when a linked device says a message left it, the main one files by that and passes it on unchanged`() = runTest {
+        chatExists()
+        val item = sent("m1").let { SyncItem.Sent(it.conv, it.inner, NOW - 5_000) }
+
+        applier(outbox()).fromD1(item)
+
+        assertEquals(listOf(NOW - 5_000), store.sentTimes)
+        assertEquals(listOf(NOW - 5_000), owed("d2").filterIsInstance<SyncItem.Sent>().map { it.sentAt })
+    }
+
+    @Test
     fun `a chat a linked device deleted is queued for the others before it is erased`() = runTest {
         chatExists()
         store.ourDids["c1"] = "did:peer:us"
         val killed = object : SyncStore by store {
-            override suspend fun storeSent(conversationId: String, inner: JSONObject): Boolean = throw IllegalStateException("killed after the erase")
+            override suspend fun storeSent(conversationId: String, inner: JSONObject, sentAt: Long?): Boolean = throw IllegalStateException("killed after the erase")
         }
 
         runCatching { applier(outbox(), syncStore = killed).fromD1(sent("m1", type = ChatDeleteCodec.TYPE_CHAT_DELETE, body = "{}")) }
@@ -424,7 +435,7 @@ class HubRelayTest {
         val routes = Routes(mutableMapOf("c1" to "did:mb:c1-root"))
         store.ourDids["c1"] = "did:peer:us"
         val deleting = object : SyncStore by store {
-            override suspend fun storeSent(conversationId: String, inner: JSONObject): Boolean {
+            override suspend fun storeSent(conversationId: String, inner: JSONObject, sentAt: Long?): Boolean {
                 routes.pairs.remove(conversationId)
                 return true
             }

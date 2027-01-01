@@ -55,6 +55,7 @@ class RecordingStore : SyncStore {
     val deletes = mutableListOf<Pair<String, List<String>>>()
     val settings = mutableListOf<SyncItem.Settings>()
     val sentStored = mutableListOf<Pair<String, String>>()
+    val sentTimes = mutableListOf<Long?>()
     val received = mutableListOf<Triple<String, String, String>>()
     val notes = mutableSetOf<String>()
 
@@ -150,9 +151,10 @@ class RecordingStore : SyncStore {
         levelsTold++
     }
 
-    override suspend fun storeSent(conversationId: String, inner: JSONObject): Boolean {
+    override suspend fun storeSent(conversationId: String, inner: JSONObject, sentAt: Long?): Boolean {
         if (conversationId in unknownChats) return false
         sentStored += conversationId to inner.getString("id")
+        sentTimes += sentAt
         return true
     }
 

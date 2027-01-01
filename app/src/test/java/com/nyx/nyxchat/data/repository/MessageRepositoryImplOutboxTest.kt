@@ -53,9 +53,11 @@ import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.doSuspendableAnswer
+import org.mockito.kotlin.eq
 import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
+import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import org.robolectric.RobolectricTestRunner
@@ -797,8 +799,44 @@ class MessageRepositoryImplOutboxTest {
 
             withSync.resendMessage(MESSAGE_ID)
 
-            if (told) verify(sync).sent(any(), any(), any()) else verify(sync, never()).sent(any(), any(), any())
+            if (told) verify(sync).sent(any(), any(), any(), any()) else verify(sync, never()).sent(any(), any(), any(), anyOrNull())
         }
+    }
+
+    @Test
+    fun `should tell our other devices when a message left, not when it was written`() = runTest {
+        val sync: com.nyx.nyxchat.domain.sync.SentSync = mock()
+        val withSync = MessageRepositoryImpl(
+            messageDao = messageDao,
+            conversationDao = conversationDao,
+            groupMemberDao = groupMemberDao,
+            groupInviteDao = groupInviteDao,
+            groupRosterOutboxDao = mock(),
+            contactDao = contactDao,
+            naviaManager = naviaManager,
+            webSocketRepository = webSocketRepository,
+            groupRepository = groupRepository,
+            transaction = transaction,
+            mediatorAuthAdvertiser = mock(),
+            chatDeleteOutboxDao = mock(),
+            outgoingAttachments = NoOutgoingAttachments,
+            whistleWire = wire,
+            sync = dagger.Lazy { sync },
+        )
+        whenever(conversationDao.getConversationById(DIRECT_ID)).thenReturn(directConversationEntity())
+        whenever(naviaManager.packRouted(any(), any(), any())).thenReturn(routed("packed"))
+        val before = System.currentTimeMillis()
+
+        // Written long ago; the row has the time it left once a send has settled, and none until then
+        for (rowSentAt in listOf(null, 5_000L)) {
+            whenever(messageDao.getMessageById(MESSAGE_ID)).thenReturn(failedEntity().copy(sentAt = rowSentAt))
+            withSync.resendMessage(MESSAGE_ID)
+        }
+
+        val told = argumentCaptor<Long>()
+        verify(sync, times(2)).sent(any(), any(), eq(SENT_AT), told.capture())
+        assertTrue(told.firstValue in before..System.currentTimeMillis())
+        assertEquals(5_000L, told.secondValue)
     }
 
     @Test

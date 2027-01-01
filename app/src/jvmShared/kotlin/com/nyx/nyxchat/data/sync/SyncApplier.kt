@@ -162,7 +162,7 @@ class SyncApplier internal constructor(
                 device?.let { callWord(it, item) }
             } else {
                 passing(linked, item) {
-                    item.takeIf { store.storeSent(item.conv, JSONObject(item.inner)) }.also { if (it == null) Logger.d(TAG, "A sent item of a type no handler takes dropped") }
+                    item.takeIf { store.storeSent(item.conv, JSONObject(item.inner), item.sentAt) }.also { if (it == null) Logger.d(TAG, "A sent item of a type no handler takes dropped") }
                 }
             }
             is SyncItem.Read -> passing(linked, item) { item.takeIf { store.markRead(item.conv, item.until, item.ids) } }
