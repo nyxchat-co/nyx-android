@@ -3,7 +3,6 @@ package com.nyx.nyxchat.utils
 import android.app.Service
 import android.content.Context
 import android.content.Intent
-import androidx.core.content.ContextCompat
 
 /**
  * The starts and stops of one foreground [service]. The platform ends the app that stops a service it was asked to start in the
@@ -16,14 +15,18 @@ class ForegroundStarts(private val service: Class<out Service>) {
 
     /** False when the platform refused, because the app is not in the foreground. */
     @Synchronized
-    fun start(context: Context, intent: Intent = Intent(context, service)): Boolean = try {
-        ContextCompat.startForegroundService(context, intent)
+    fun start(context: Context, intent: Intent = Intent(context, service)): Boolean {
+        val started = try {
+            context.startForegroundService(intent)
+        } catch (e: IllegalStateException) {
+            // ForegroundServiceStartNotAllowedException
+            null
+        }
+        // Also null with nothing thrown, as for a background app whose battery use is restricted: no `onStartCommand` follows
+        if (started == null) return false
         unanswered++
         stopOwed = false
-        true
-    } catch (e: IllegalStateException) {
-        // ForegroundServiceStartNotAllowedException, or a background start refused below API 31
-        false
+        return true
     }
 
     @Synchronized

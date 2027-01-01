@@ -42,7 +42,7 @@ class SyncApplier internal constructor(
     private val mainReplaced: MainReplacedGuard = MainReplacedGuard.None,
     private val clock: () -> Long = System::currentTimeMillis,
     private val callWord: suspend (OwnDeviceEntity, SyncItem.Sent) -> Unit = { _, _ -> },
-    private val renameQueued: suspend (String) -> Unit = {},
+    private val takeName: suspend (String) -> Unit = { store.setDisplayName(it) },
     private val others: suspend (OwnDeviceEntity, SyncItem.Other) -> Unit,
 ) : SyncFrameApplier {
 
@@ -63,7 +63,7 @@ class SyncApplier internal constructor(
         routes,
         mainReplaced,
         callWord = { device, item -> words.get().take(device, item) },
-        renameQueued = { outbox.get().renameQueuedSettings(it) },
+        takeName = { outbox.get().takeName(it) },
         others = { device, item -> others.get().take(device, item) },
     )
 
@@ -171,8 +171,9 @@ class SyncApplier internal constructor(
             }
         }
         applyNewer(SyncOutbox.SETTINGS_SCOPE, item.rev) {
-            if (!fromMain) item.name?.takeIf { it.isNotBlank() }?.let { renameQueued(it) }
-            store.applySettings(if (fromMain) SyncItem.Settings(item.rev, item.name, null) else item)
+            // The name goes under the outbox's lock and the level outside it: taking a level over waits for a change that may queue
+            item.name?.takeIf { it.isNotBlank() }?.let { takeName(it) }
+            store.applySettings(SyncItem.Settings(item.rev, null, item.level.takeUnless { fromMain }))
         }
         untaken?.let { throw it }
         // A linked device does not know what became of its raise, and the other linked ones did not hear of it. Only a main device answers

@@ -71,20 +71,26 @@ class ForegroundStartsTest {
     }
 
     @Test
-    fun `a start the platform refused owes nothing`() {
-        var stopped = 0
-        val background = object : ContextWrapper(app) {
-            override fun startForegroundService(service: Intent): ComponentName = throw IllegalStateException("not allowed from the background")
+    fun `a start the platform refused, by throwing or by answering nothing, owes nothing`() {
+        val refusals = mapOf<String, () -> ComponentName?>(
+            "thrown" to { throw IllegalStateException("not allowed from the background") },
+            "answered with null" to { null },
+        )
+        for ((name, refusal) in refusals) {
+            var stopped = 0
+            val background = object : ContextWrapper(app) {
+                override fun startForegroundService(service: Intent): ComponentName? = refusal()
 
-            override fun stopService(name: Intent): Boolean {
-                stopped++
-                return true
+                override fun stopService(name: Intent): Boolean {
+                    stopped++
+                    return true
+                }
             }
+
+            assertFalse(name, TransferService.start(background, TransferService.Kind.SENDING))
+            TransferService.stop(background)
+
+            assertEquals(name, 1, stopped)
         }
-
-        assertFalse(TransferService.start(background, TransferService.Kind.SENDING))
-        TransferService.stop(background)
-
-        assertEquals(1, stopped)
     }
 }

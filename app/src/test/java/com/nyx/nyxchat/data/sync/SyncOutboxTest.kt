@@ -371,7 +371,7 @@ class SyncOutboxTest {
             database.deviceDao().removeSyncItem(it.getArgument(0))
         }.whenever(dao).removeSyncItem(any())
         val outbox = SyncOutbox(dao, DeviceDirectory(dao), store, wire) { now++ }
-        val applier = SyncApplier(dao, DeviceDirectory(dao), store, clock = { now }, renameQueued = outbox::renameQueuedSettings) { _, _ -> }
+        val applier = SyncApplier(dao, DeviceDirectory(dao), store, clock = { now }, takeName = outbox::takeName) { _, _ -> }
         outbox.settingsChanged(name = "Ana")
         val raising = launch { outbox.settingsChanged(level = "tor") }
         runCurrent()
@@ -384,6 +384,48 @@ class SyncOutboxTest {
 
         val queued = database.deviceDao().syncItemsOf("d1").map { SyncWire.parseItem(it.item) as SyncItem.Settings }.single()
         assertEquals("Bo" to "tor", queued.name to queued.level)
+    }
+
+    @Test
+    fun `a change of ours that comes late queues the name and level in force, not the ones it was told`() = runTest {
+        pairWith(otherIsMain = false)
+        wire.result = WireResult.HELD
+        store.name = "Bea"
+        store.level = "tor"
+
+        outbox.settingsChanged(name = "Ana")
+        outbox.levelByItself("standard")
+
+        val queued = database.deviceDao().syncItemsOf("d1").map { SyncWire.parseItem(it.item) as SyncItem.Settings }.single()
+        assertEquals("Bea" to "tor", queued.name to queued.level)
+        assertEquals("tor", outbox.toldLevel())
+    }
+
+    @Test
+    fun `a name another device gave is not taken back by a change of ours made while it is written`() = runTest {
+        pairWith(otherIsMain = false)
+        wire.result = WireResult.HELD
+        val gate = CompletableDeferred<Unit>()
+        store.name = "Ana"
+        val slow = object : SyncStore by store {
+            override suspend fun setDisplayName(name: String) {
+                gate.await()
+                store.name = name
+            }
+        }
+        val outbox = SyncOutbox(database.deviceDao(), DeviceDirectory(database.deviceDao()), slow, wire) { now++ }
+        val applier = SyncApplier(database.deviceDao(), DeviceDirectory(database.deviceDao()), slow, clock = { now }, takeName = outbox::takeName) { _, _ -> }
+        val rename = JSONObject().put("t", "settings").put("rev", now + 1_000).put("name", "Bea")
+        val renaming = launch { applier.apply(PEER_LINK, OUR_LINK, JSONObject().put("items", JSONArray(listOf(rename)))) }
+        runCurrent()
+
+        val saving = launch { outbox.settingsChanged(name = "Ana") }
+        runCurrent()
+        gate.complete(Unit)
+        joinAll(renaming, saving)
+
+        val queued = database.deviceDao().syncItemsOf("d1").map { SyncWire.parseItem(it.item) as SyncItem.Settings }.single()
+        assertEquals("Bea", queued.name)
     }
 
     @Test

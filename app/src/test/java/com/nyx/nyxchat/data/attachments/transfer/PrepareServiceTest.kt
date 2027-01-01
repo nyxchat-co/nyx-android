@@ -1,6 +1,7 @@
 package com.nyx.nyxchat.data.attachments.transfer
 
 import android.app.Notification
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
@@ -62,7 +63,7 @@ class PrepareServiceTest {
     fun `should not stop a service it has asked to start and that has not gone foreground yet`() {
         val stopped = mutableListOf<Intent>()
         val context: Context = mock {
-            on { startForegroundService(anyOrNull()) } doReturn null
+            on { startForegroundService(anyOrNull()) } doReturn mock<ComponentName>()
             on { stopService(any()) } doAnswer { stopped.add(it.getArgument(0)) }
         }
 

@@ -76,6 +76,17 @@ class RecordingStore : SyncStore {
         settings += item
     }
 
+    var name: String? = null
+    var level: String? = null
+
+    override suspend fun displayName() = name
+
+    override suspend fun setDisplayName(name: String) {
+        this.name = name
+    }
+
+    override fun levelInForce() = level
+
     var levelsTold = 0
 
     override suspend fun takeMainLevel(level: String, rev: Long) {
