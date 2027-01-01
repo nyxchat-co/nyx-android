@@ -142,6 +142,9 @@ class RatchetServiceTest {
         /** The last frame before each long silence the directory was told of. */
         val returns = mutableListOf<Long>()
 
+        /** The pairs a frame named as the admin of a group. */
+        val namedAdmin = mutableListOf<Pair<String, String>>()
+
         init {
             val direct = Executor { it.run() }
             database = Room.inMemoryDatabaseBuilder(RuntimeEnvironment.getApplication(), TestAppDatabase::class.java)
@@ -169,6 +172,10 @@ class RatchetServiceTest {
 
                 override suspend fun peerIsBack(ourDid: String, peerDid: String, previousAt: Long) {
                     returns += previousAt
+                }
+
+                override suspend fun namesUsAdmin(ourDid: String, peerDid: String) {
+                    namedAdmin += ourDid to peerDid
                 }
             }
             val provider = object : RatchetCryptoProvider {
@@ -248,6 +255,20 @@ class RatchetServiceTest {
     }
 
     // send
+
+    @Test
+    fun `a frame that names us as the group's admin is told to the directory, and one that does not is not`() = runTest {
+        val a = Device("a", setOf(A to B))
+        val b = Device("b", setOf(B to A))
+        pair(a, b)
+        b.receive(a.send(A, B, "11111111-1111-4111-8111-111111111111", "hello"))
+        assertTrue(b.namedAdmin.isEmpty())
+
+        val ct = a.service.encrypt(A, B, RatchetWire.innerBytes("22222222-2222-4222-8222-222222222222", CHAT, "hello", a.clock, adm = true))
+        b.receive(RatchetFrame(A, B, listOf(B), ct, "digest-marked", a.clock / 1000))
+
+        assertEquals(listOf(B to A), b.namedAdmin)
+    }
 
     @Test
     fun `a pack with no session throws and writes nothing`() = runTest {

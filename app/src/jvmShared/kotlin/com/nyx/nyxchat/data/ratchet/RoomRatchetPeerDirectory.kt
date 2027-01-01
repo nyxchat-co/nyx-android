@@ -165,6 +165,13 @@ class RoomRatchetPeerDirectory @Inject constructor(
         if (devices.isMain()) groupCatchUp.heard(ourDid, devices.rootOf(peerDid), previousAt)
     }
 
+    override suspend fun recordsAsAdmin(ourDid: String, peerDid: String): Boolean = groupMemberDao.recordsAsAdmin(ourDid, peerDid)
+
+    // Both DIDs as they came: only a frame from a member's own group DID marks them, not one of a linked device of theirs
+    override suspend fun namesUsAdmin(ourDid: String, peerDid: String) {
+        groupMemberDao.markKnowsUsAdmin(ourDid, peerDid)
+    }
+
     override suspend fun isMainLinkPeer(ourDid: String, peerDid: String): Boolean = deviceDao.ownDevices().any { it.main && it.linkOurDid == ourDid && it.linkPeerDid == peerDid }
 
     override suspend fun ownList(ourDid: String): ByteArray? = devices.announcedList(ourDid)

@@ -633,6 +633,10 @@ class GroupRepositoryImplRosterOutboxTest {
 
         override suspend fun nameSuccessor(groupId: String, groupDid: String, named: String): Int = 0
 
+        override suspend fun recordsAsAdmin(ourDid: String, did: String): Boolean = false
+
+        override suspend fun markKnowsUsAdmin(ourDid: String, did: String): Int = 0
+
         override suspend fun retireInto(groupId: String, from: String, to: String, at: Long): Int = 0
 
         override suspend fun repointAccepter(groupId: String, from: String, to: String): Int = 0

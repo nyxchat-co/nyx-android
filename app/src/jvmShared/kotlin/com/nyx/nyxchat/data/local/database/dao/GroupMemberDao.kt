@@ -241,6 +241,20 @@ interface GroupMemberDao {
     )
     suspend fun markLeft(groupId: String, groupDid: String, leftAt: Long, reason: String): Int
 
+    /** Whether our row of the group DID [ourDid] records [did] as the group's admin. */
+    @Query("SELECT EXISTS(SELECT 1 FROM group_members WHERE group_did = :ourDid AND is_self = 1 AND admin_did = :did)")
+    suspend fun recordsAsAdmin(ourDid: String, did: String): Boolean
+
+    /**
+     * Records on the row of the current member [did] that they know us as the admin of the group we speak in as [ourDid]:
+     * they run a build that can take it over. Nothing is written where we are not the admin, or where the row says so already.
+     */
+    @Query(
+        "UPDATE group_members SET admin_did = :ourDid WHERE group_did = :did AND is_self = 0 AND left_at IS NULL AND admin_did IS NOT :ourDid " +
+            "AND group_id = (SELECT group_id FROM group_members WHERE group_did = :ourDid AND is_self = 1 AND admin_did = group_did)",
+    )
+    suspend fun markKnowsUsAdmin(ourDid: String, did: String): Int
+
     /**
      * Records on the tombstone of a member who left who they named as the next admin; the first name stays. Only a leaver's own
      * leave names anybody, and whether it counts is decided from our own row.
