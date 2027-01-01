@@ -19,7 +19,9 @@ import com.nyx.nyxchat.domain.devices.ContactRow
 import com.nyx.nyxchat.domain.devices.DeviceKeys
 import com.nyx.nyxchat.domain.devices.DidClosings
 import com.nyx.nyxchat.domain.devices.LinkItems
+import com.nyx.nyxchat.domain.devices.LinkTransport
 import com.nyx.nyxchat.domain.devices.MainReplacedGuard
+import com.nyx.nyxchat.domain.devices.OwedUnlinks
 import com.nyx.nyxchat.domain.devices.OwnList
 import com.nyx.nyxchat.domain.devices.OwnLists
 import com.nyx.nyxchat.domain.devices.RingToken
@@ -49,7 +51,11 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.kotlin.any
+import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.verify
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
@@ -151,9 +157,14 @@ class MailboxSyncTest {
             override suspend fun <R> invoke(block: suspend () -> R): R = block()
         }
 
-        UnlinkDeviceUseCase(RoomDeviceBook(database.deviceDao(), transaction), { _, _ -> emptyList() }, OutboxSyncQueue(outbox(twoChats)), mock(), mock(), mock(), this, { mock() })("d1")
+        val book = RoomDeviceBook(database.deviceDao(), transaction)
+        val transport: LinkTransport = mock { onBlocking { send(any(), any(), any(), any()) } doReturn WireResult.ACKED }
 
-        assertEquals(listOf("did:mb:link"), wire.sent.map { it.from })
+        UnlinkDeviceUseCase(book, { _, _ -> emptyList() }, OwedUnlinks(book, transport), transport, mock(), mock(), this, { mock() })("d1")
+
+        verify(transport).send(any(), any(), eq("did:mb:link"), any())
+        verify(transport).send(any(), any(), any(), any())
+        assertEquals(emptyList<Any>(), wire.sent)
         assertEquals(1, database.deviceDao().syncItemsOf("d2").size)
     }
 

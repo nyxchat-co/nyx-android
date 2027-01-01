@@ -7,6 +7,7 @@ import com.nyx.nyxchat.utils.logging.Logger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.random.Random
@@ -72,7 +73,8 @@ fun interface DidCloser {
  * The account DID goes after every other owed DID of its device, and never alone; at Maximum only where one of those goes on the
  * main connection too, so a device whose DIDs are all on mailboxes keeps its account DID held. A closing the mediator answered with
  * `ok` or `invalid` is kept and presented again about a week later: a mediator restored from an older copy would have forgotten it,
- * and `invalid` is also what a DID it could not resolve gets.
+ * and `invalid` is also what a DID it could not resolve gets. A held closing the mediator did not take stays held, and its wait is
+ * kept in memory: a new process tries it at once.
  */
 @Singleton
 class OwedCloses internal constructor(
@@ -91,6 +93,9 @@ class OwedCloses internal constructor(
     private val lock = Mutex()
     private var batch = LinkItems.MAX_CLOSINGS
     private var unavailable = false
+
+    /** When a held closing the mediator did not take may go again below Maximum. */
+    private val notBefore = ConcurrentHashMap<String, Long>()
 
     /** Owes the closings of the removed device [ownDeviceId]. [atOnce] is what the person chose at the removal. */
     suspend fun owe(ownDeviceId: String, atOnce: Boolean = false) {
@@ -137,12 +142,12 @@ class OwedCloses internal constructor(
                     unavailable = false
                     settle(frame, answer, next)
                 }
-                is CloseAnswer.RateLimited -> return later(left.toRetry(frame.size), answer.retryAfterSeconds ?: RATE_LIMITED_S)
+                is CloseAnswer.RateLimited -> return later(left, answer.retryAfterSeconds ?: RATE_LIMITED_S)
                 is CloseAnswer.Unavailable -> {
                     // A frame the store could not take in time goes again under a new id, and smaller when that keeps happening
                     if (unavailable) batch = (frame.size / 2).coerceAtLeast(1)
                     unavailable = true
-                    return later(left.toRetry(frame.size), answer.retryAfterSeconds ?: UNAVAILABLE_S)
+                    return later(left, answer.retryAfterSeconds ?: UNAVAILABLE_S)
                 }
                 CloseAnswer.NotTaken -> return
             }
@@ -171,17 +176,22 @@ class OwedCloses internal constructor(
         later(results.filter { it.second == CloseResult.LATER }.map { it.first }, answer.retryAfterSeconds ?: RATE_LIMITED_S)
     }
 
+    /** What the mediator did not take goes again in [seconds]. A held closing stays held, so that at Maximum it waits for the person's choice as before. */
     private suspend fun later(closings: List<HeldClosing>, seconds: Long) {
-        if (closings.isNotEmpty()) book.dueAt(closings.map { it.did }, now() + seconds * MILLIS)
+        val at = now() + seconds * MILLIS
+        val (held, timed) = closings.partition { it.dueAt == HELD_BACK }
+        held.forEach { notBefore[it.did] = at }
+        if (timed.isNotEmpty()) book.dueAt(timed.map { it.did }, at)
     }
 
     /** The owed closings without those whose mailbox is closed. */
     private suspend fun reachable(maximum: Boolean): List<HeldClosing> = book.owed().filterNot { closing -> closing.mailbox(maximum)?.let { mailboxes.isClosedMailbox(it) } == true }
 
-    private fun HeldClosing.isDue(at: Long, maximum: Boolean) = dueAt != null && (dueAt <= at || (dueAt == HELD_BACK && !maximum))
-
-    /** What gets a time to go again after a refused frame of the first [sent]: a held row that was in no frame stays held. */
-    private fun List<HeldClosing>.toRetry(sent: Int) = filterIndexed { index, closing -> index < sent || closing.dueAt != HELD_BACK }
+    private fun HeldClosing.isDue(at: Long, maximum: Boolean) = when (dueAt) {
+        null -> false
+        HELD_BACK -> !maximum && (notBefore[did] ?: at) <= at
+        else -> dueAt <= at
+    }
 
     /** The mailbox on whose link this closing goes, null for the main connection. */
     private suspend fun HeldClosing.mailbox(maximum: Boolean): String? = via.takeIf { (maximum || !link) && mailboxes.isMailbox(it) }

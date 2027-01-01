@@ -225,8 +225,6 @@ class JoinKillTest(private val kill: Kill, private val found: Found) {
 
             override suspend fun queueForPerson(ownDeviceId: String, items: List<SyncItem>, onQueued: () -> Unit) = queueFor(ownDeviceId, items)
 
-            override suspend fun queueForAlone(ownDeviceId: String, items: List<SyncItem>) = queueFor(ownDeviceId, items)
-
             override suspend fun snapshotBegins(ownDeviceId: String) = Unit
 
             override suspend fun nothingOwedTo(ownDeviceId: String) = true

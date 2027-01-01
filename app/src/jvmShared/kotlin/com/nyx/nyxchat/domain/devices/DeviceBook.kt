@@ -125,9 +125,6 @@ interface SyncQueue {
      */
     suspend fun queueForPerson(ownDeviceId: String, items: List<SyncItem>, onQueued: () -> Unit = {}): Boolean
 
-    /** [queueForPerson] where at Maximum no other device's pair is written: for a device being removed. */
-    suspend fun queueForAlone(ownDeviceId: String, items: List<SyncItem>): Boolean
-
     /** Called before the snapshot of [ownDeviceId] is read: a chat made from then on, and what is said in any, goes to that device behind it. [queueForPerson] of the snapshot ends this. */
     suspend fun snapshotBegins(ownDeviceId: String)
 
@@ -158,10 +155,17 @@ fun interface RootChats {
 fun interface DeviceWithdrawal {
 
     /**
-     * Signs the next version of the lists without the devices of [ownDeviceId]; the roots that changed. Each peer is owed the
+     * Signs the next version of the lists without the devices of [ownDeviceId]; the roots that changed. Nothing is sent from here,
+     * so it may run inside [inOneWrite]: what our other devices are owed leaves with [sendWithdrawn]. Each peer is owed the
      * new list behind the next frame to it, and at once with [atOnce], which only the person chooses.
      */
     suspend fun withdraw(ownDeviceId: String, atOnce: Boolean): List<String>
+
+    /** Runs [write] as one write of the database: all of what it stores is kept, or none of it. */
+    suspend fun inOneWrite(write: suspend () -> Unit) = write()
+
+    /** Sends what [withdraw] queued for our other devices. */
+    suspend fun sendWithdrawn() = Unit
 }
 
 /** Starts the outbound session of a spare bundle a peer parked for one of our DIDs. */

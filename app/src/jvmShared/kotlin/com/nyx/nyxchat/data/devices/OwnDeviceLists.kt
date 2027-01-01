@@ -270,10 +270,15 @@ class OwnDeviceLists internal constructor(
             val lists = changed.filter { hears(device, it) }.mapNotNull { root -> dao.getList(root)?.takeIf { it.own }?.let { OwnList(root, it.blob) } }
             if (lists.isEmpty()) continue
             val items = listOf(LinkItems.lists(OwnLists(lists, emptyList())))
-            // At Maximum a send would write every other pair at once, and a removal is not always something the person just did
-            if (isMaximum()) outbox.queueForLater(device.id, items) else outbox.queueFor(device.id, items)
+            outbox.queueQuietFor(device.id, items)
         }
         return changed
+    }
+
+    /** Sends what [withdraw] queued for our other devices. */
+    suspend fun sendWithdrawn() {
+        // At Maximum a send would write every other pair at once, and a removal is not always something the person just did
+        if (!isMaximum()) outbox.flushLinking()
     }
 
     /**

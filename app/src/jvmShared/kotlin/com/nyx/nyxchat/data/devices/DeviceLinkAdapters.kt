@@ -155,8 +155,6 @@ class OutboxSyncQueue @Inject constructor(private val outbox: SyncOutbox) : Sync
 
     override suspend fun queueForPerson(ownDeviceId: String, items: List<SyncItem>, onQueued: () -> Unit): Boolean = outbox.queueForByPerson(ownDeviceId, items, onQueued)
 
-    override suspend fun queueForAlone(ownDeviceId: String, items: List<SyncItem>): Boolean = outbox.queueForAlone(ownDeviceId, items)
-
     override suspend fun snapshotBegins(ownDeviceId: String) = outbox.snapshotBegins(ownDeviceId)
 
     override suspend fun nothingOwedTo(ownDeviceId: String) = outbox.nothingOwedTo(ownDeviceId)
@@ -176,9 +174,16 @@ class OwnRootChats @Inject constructor(private val roots: OwnRoots, private val 
 }
 
 @Singleton
-class ListsDeviceWithdrawal @Inject constructor(private val lists: dagger.Lazy<OwnDeviceLists>) : DeviceWithdrawal {
+class ListsDeviceWithdrawal @Inject constructor(
+    private val lists: dagger.Lazy<OwnDeviceLists>,
+    private val transaction: dagger.Lazy<DatabaseTransactionRunner>,
+) : DeviceWithdrawal {
 
     override suspend fun withdraw(ownDeviceId: String, atOnce: Boolean) = lists.get().withdraw(ownDeviceId, atOnce)
+
+    override suspend fun inOneWrite(write: suspend () -> Unit) = transaction.get()(write)
+
+    override suspend fun sendWithdrawn() = lists.get().sendWithdrawn()
 }
 
 @Singleton
