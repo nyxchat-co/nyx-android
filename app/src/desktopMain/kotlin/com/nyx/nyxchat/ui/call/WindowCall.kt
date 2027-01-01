@@ -99,7 +99,6 @@ private val HangUpSize = 64.dp
 private val CornerButton = 44.dp
 private const val HANG_UP_TURN = 135f
 private const val FAINT_ALPHA = 0.08f
-private const val RING_ALPHA = 0.05f
 private const val MEDIA_GLASS_ALPHA = 0.5f
 private const val LIGHT_FOOT_ALPHA = 0.065f
 
@@ -200,10 +199,10 @@ private fun VoiceCall(ui: CallScreenUi, place: CallPlace, ownPicture: Boolean, s
         Column(Modifier.fillMaxSize().padding(start = 24.dp, end = 24.dp, bottom = 40.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Column(
                 modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(28.dp, Alignment.CenterVertically),
+                verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                AvatarImage(name = title, seed = state.avatarSeed, avatar = ui.avatar, size = 128.dp, cornerRadius = 64.dp, contentDescription = null)
+                AvatarHalo(title, state.avatarSeed, ui.avatar, state.ripples, reducedMotion = rememberMotionReduced(), size = 128.dp)
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(title, style = nameStyle(32.sp, 38.sp), color = colors.content, textAlign = TextAlign.Center)
                     Text(
@@ -425,9 +424,7 @@ private fun IncomingDialog(ui: CallScreenUi) {
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             ui.second?.invoke()
-            Ring(18.dp) {
-                Ring(16.dp) { AvatarImage(name = title, seed = state.avatarSeed, avatar = ui.avatar, size = 96.dp, cornerRadius = 48.dp, contentDescription = null) }
-            }
+            AvatarHalo(title, state.avatarSeed, ui.avatar, state.ripples, reducedMotion = rememberMotionReduced())
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(title, style = nameStyle(28.sp, 34.sp), color = colors.content, textAlign = TextAlign.Center)
                 Text(callStatus(state, ui.name), style = statusStyle(15.sp, 22.sp), color = colors.contentSecondary, textAlign = TextAlign.Center)
@@ -435,11 +432,6 @@ private fun IncomingDialog(ui: CallScreenUi) {
             if (state.phase != CallPhase.ENDED) CallActions(state, ui.controls, ui.viewModel, glassHangUp = false, reducedMotion = rememberMotionReduced())
         }
     }
-}
-
-@Composable
-private fun Ring(width: Dp, content: @Composable () -> Unit) {
-    Box(Modifier.background(NyxTheme.colors.content.copy(alpha = RING_ALPHA), CircleShape).padding(width)) { content() }
 }
 
 @Composable
