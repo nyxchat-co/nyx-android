@@ -35,12 +35,12 @@
     <!-- Biometrics Screen -->
     <string name="biometrics_maybe_later">나중에</string>
     <string name="biometrics_prompt_title">생체 인식 인증 활성화</string>
+    <string name="biometrics_unlock_title">Nyx 잠금 해제</string>
     <string name="biometrics_prompt_subtitle">지문이나 얼굴을 사용하여 앱 잠금 해제</string>
     <string name="biometrics_prompt_retry">센서를 다시 터치하세요</string>
     <string name="biometrics_prompt_cancel">취소</string>
     <string name="login_biometric_invalidated_notice">생체 정보 변경. PIN을 입력하세요</string>
     <string name="login_biometric_failed_notice">지문 인식 실패. PIN을 입력하세요</string>
-    <string name="biometrics_reconfirm_subtitle">지문이나 얼굴을 확인하면 계속 Nyx 잠금 해제에 사용할 수 있습니다</string>
 
     <!-- About You Screen -->
     <string name="about_you_title">표시 이름 선택</string>
@@ -151,7 +151,7 @@
     <string name="greeting_good_evening">좋은 저녁</string>
 
     <!-- Login Screen -->
-    <string name="login_touch_fingerprint_instruction">아래 지문 센서에 터치하여\n지문을 인증해 주세요.</string>
+    <string name="login_touch_fingerprint_instruction">아래 지문 센서에 터치하여 지문을 인증해 주세요.</string>
     <string name="login_use_pin_instead">대신 PIN 사용</string>
     <string name="login_enter_passcode_instruction">로그인하려면 암호를 입력하세요.</string>
     <string name="login_pin_first">업데이트를 완료하려면 PIN을 입력하세요. 그 후에는 생체 인증 잠금 해제로 돌아갑니다.</string>

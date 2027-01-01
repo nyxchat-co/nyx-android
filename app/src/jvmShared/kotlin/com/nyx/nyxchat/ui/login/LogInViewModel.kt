@@ -78,7 +78,10 @@ data class LogInUiState(
     val chatsDamaged: Boolean = false,
     /** Biometrics are on and the vault has a block for them, so the PIN pad shows the fingerprint key. On the call's pad only while the phone's own lock is off. */
     val offersFingerprint: Boolean = false,
-)
+) {
+    /** The system's fingerprint sheet is up, for the unlock or for the enrolment after a PIN. */
+    val isBiometricSheetOpen: Boolean get() = showBiometricPrompt || biometricEnrolCipher != null
+}
 
 @HiltViewModel
 class LogInViewModel
