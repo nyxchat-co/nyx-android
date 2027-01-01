@@ -6,6 +6,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.transformLatest
 import java.time.Instant
 import java.time.ZoneId
@@ -16,6 +17,9 @@ import java.util.Locale
 
 /** How long the floating date stays after the list stops moving. */
 internal const val FLOATING_DATE_HIDE_DELAY_MS = 1_500L
+
+/** How long after its last turn a wheel still counts as turning: the list starts to move a moment after the first. */
+internal const val WHEEL_REST_MS = 200L
 
 /** What the floating date pill says: a relative day the screen words from a string resource, or a ready text. */
 internal sealed interface FloatingDate {
@@ -60,12 +64,22 @@ internal fun topmostDateTimestamp(rows: List<ChatRow>, visibleIndices: List<Int>
     return null
 }
 
+/** Whether a wheel or a trackpad is turning, from each of its [turns]. */
+internal fun wheelTurning(turns: Flow<Unit>): Flow<Boolean> = turns
+    .transformLatest {
+        emit(true)
+        delay(WHEEL_REST_MS)
+        emit(false)
+    }
+    .onStart { emit(false) }
+    .distinctUntilChanged()
+
 /**
  * Whether the user is moving the list: from the moment a drag starts to the moment the list comes
  * to rest, a fling after it included. A scroll nobody dragged, such as the list following a new
  * message to the bottom, is not the user's, and is false here.
  *
- * @param dragged whether a finger is dragging the list.
+ * @param dragged whether a finger is dragging the list, or a wheel is turning over it.
  * @param scrolling whether the list is moving for any reason.
  */
 internal fun userScrolling(dragged: Flow<Boolean>, scrolling: Flow<Boolean>): Flow<Boolean> = flow {
