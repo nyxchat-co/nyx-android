@@ -216,7 +216,8 @@ class GroupRingTakeover @Inject constructor(
         val ringId = ring.ringId ?: return
         val queuedAt = CallFreshness.queuedAt(monotonic.elapsedRealtimeMs(), ring.ageMs)
         launchGuarded {
-            val ours = members.get().getOurGroupDid(ring.groupId) == ring.to && wakes(ring.groupId)
+            // A ring goes to the DID whose key rang: on a linked device its own, not the root the group names
+            val ours = members.get().getOurGroupDid(ring.groupId)?.let { devices.get().ownDevice(it) } == ring.to && wakes(ring.groupId)
             if (!ours || note(ring.callId) { if (it.frame == RingFrame.UNREAD) it.copy(frame = RingFrame.READ) else it }.frame != RingFrame.UNREAD) {
                 generic.get().handle(CallEvent.RingRead(ringId))
                 return@launchGuarded

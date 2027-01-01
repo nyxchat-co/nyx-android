@@ -14,7 +14,6 @@
     <string name="gcall_error_gone">Этот групповой звонок завершён</string>
     <string name="gcall_error_rate_limited">Слишком много попыток группового звонка, повторите позже</string>
     <string name="gcall_error_busy">Вы уже в звонке</string>
-    <string name="gcall_main_device_only">Групповые звонки работают на основном устройстве</string>
     <string name="gcall_muted">Микрофон выключен</string>
     <string name="gcall_microphone_off">Ваш микрофон выключен</string>
     <string name="gcall_view_grid">Сетка</string>
@@ -23,5 +22,5 @@
     <string name="gcall_screen_of">Экран: %1$s</string>
     <string name="gcall_needs_update">%1$s: нужно обновить Nyx, чтобы вы слышали друг друга на этом устройстве.</string>
     <string name="gcall_other_device">%1$s (другое устройство)</string>
-    <string name="gcall_not_ready_here">Эта группа ещё не готова на этом устройстве. Присоединитесь с основного устройства.</string>
+    <string name="gcall_not_ready_here">Это устройство ещё не готово к этому звонку. Воспользуйтесь основным устройством.</string>
 </resources>

@@ -15,6 +15,7 @@ import com.nyx.nyxchat.domain.repository.GroupRepository
 import com.nyx.nyxchat.domain.repository.MessageRepository
 import com.nyx.nyxchat.domain.repository.UserRepository
 import com.nyx.nyxchat.domain.whistle.ChatSpacing
+import com.nyx.nyxchat.domain.whistle.MailboxDids
 import com.nyx.nyxchat.utils.logging.Logger
 import kotlinx.coroutines.CancellationException
 import javax.inject.Inject
@@ -38,6 +39,7 @@ class AccountRootOps @Inject constructor(
     private val groups: GroupRepository,
     private val spacing: ChatSpacing,
     private val control: ControlOutboxRepository,
+    private val mailboxes: dagger.Lazy<MailboxDids>,
 ) : RootOps {
 
     override suspend fun showCode(): String? {
@@ -98,6 +100,13 @@ class AccountRootOps @Inject constructor(
     override suspend fun history(): String? = historyServer.open()
 
     override suspend fun announce(conversationId: String): List<String> = control.releaseDevicesOf(conversationId)
+
+    override suspend fun staysOffMain(conversationId: String): Boolean {
+        val ours = groups.getOurGroupDid(conversationId)
+            ?: messages.getConversationById(conversationId)?.participants?.firstOrNull { it.isCurrentUser }?.userId
+            ?: return false
+        return mailboxes.get().isMailboxOrUnknown(ours)
+    }
 
     private companion object {
         const val TAG = "DEVICE_LINK"

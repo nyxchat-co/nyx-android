@@ -10,6 +10,7 @@ import com.nyx.nyxchat.domain.model.Conversation
 import com.nyx.nyxchat.domain.model.ConversationStatus
 import com.nyx.nyxchat.domain.model.ConversationType
 import com.nyx.nyxchat.domain.model.GroupInvite
+import com.nyx.nyxchat.domain.model.Participant
 import com.nyx.nyxchat.domain.model.User
 import com.nyx.nyxchat.domain.repository.GroupRepository
 import com.nyx.nyxchat.domain.repository.MessageRepository
@@ -17,6 +18,7 @@ import com.nyx.nyxchat.domain.repository.UserRepository
 import com.nyx.nyxchat.domain.repository.WebSocketRepository
 import com.nyx.nyxchat.domain.websocket.usecase.RequireConnectionUseCase
 import com.nyx.nyxchat.domain.whistle.ChatSpacing
+import com.nyx.nyxchat.domain.whistle.MailboxDids
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -24,6 +26,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.any
+import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
@@ -45,7 +48,7 @@ class AccountRootOpsTest {
     private val requestWithQr: RequestWithQrUseCase = mock()
     private val sendInvite: SendGroupInviteUseCase = mock()
     private val messages: MessageRepository = mock()
-    private val ops = AccountRootOps(mock(), users, mock(), sendInvite, mock(), messages, requestWithCode, requestWithQr, mock(), mock(), ChatSpacing({ false }, Random(1)), mock())
+    private val ops = AccountRootOps(mock(), users, mock(), sendInvite, mock(), messages, requestWithCode, requestWithQr, mock(), mock(), ChatSpacing({ false }, Random(1)), mock(), dagger.Lazy { mock() })
     private val qr = """{"did":"did:peer:2.EzOwner","nonce":"n","name":"Sara","rk":${com.nyx.nyxchat.TEST_PEER_BUNDLE.inviteKeys().encoded()}}"""
 
     private suspend fun signedIn() = whenever(users.getCurrentUser()).thenReturn(User("Me", null, false))
@@ -82,7 +85,7 @@ class AccountRootOpsTest {
         val groups: GroupRepository = mock()
         val socket: WebSocketRepository = mock { onBlocking { awaitConnected(any()) } doReturn true }
         val accept = AcceptGroupInviteUseCase(groups, users, RequireConnectionUseCase(socket, mock()), rootAccess())
-        val ops = AccountRootOps(mock(), users, mock(), sendInvite, accept, messages, requestWithCode, requestWithQr, mock(), groups, ChatSpacing({ false }, Random(1)), mock())
+        val ops = AccountRootOps(mock(), users, mock(), sendInvite, accept, messages, requestWithCode, requestWithQr, mock(), groups, ChatSpacing({ false }, Random(1)), mock(), dagger.Lazy { mock() })
         whenever(groups.acceptIncomingInvite(any(), any())).thenReturn(Result.failure(GroupFailure.InviteNotFound()))
         whenever(groups.acceptIncomingInvite(eq("main-row"), any())).thenReturn(Result.success("g1"))
         whenever(groups.findIncomingInviteId("g1", "did:peer:ana")).thenReturn("main-row")
@@ -117,6 +120,24 @@ class AccountRootOpsTest {
         }
 
         verifyNoInteractions(sendInvite)
+    }
+
+    @Test
+    fun `a chat stays off the main connection where the DID we speak from in it is a mailbox`() = runTest {
+        val groups: GroupRepository = mock()
+        val mailboxes: MailboxDids = mock { onBlocking { isMailboxOrUnknown(any()) } doAnswer { it.getArgument<String>(0) == "did:peer:mailbox" } }
+        val ops = AccountRootOps(mock(), users, mock(), sendInvite, mock(), messages, requestWithCode, requestWithQr, mock(), groups, ChatSpacing({ false }, Random(1)), mock(), dagger.Lazy { mailboxes })
+        whenever(groups.getOurGroupDid("group on a mailbox")).thenReturn("did:peer:mailbox")
+        for ((id, did) in listOf("direct on a mailbox" to "did:peer:mailbox", "direct" to "did:peer:main")) {
+            val us: Participant = mock {
+                on { isCurrentUser } doReturn true
+                on { userId } doReturn did
+            }
+            val direct: Conversation = mock { on { participants } doReturn listOf(us) }
+            whenever(messages.getConversationById(id)).thenReturn(direct)
+        }
+
+        assertEquals(listOf(true, true, false, false), listOf("group on a mailbox", "direct on a mailbox", "direct", "gone").map { ops.staysOffMain(it) })
     }
 
     private fun chat(type: ConversationType = ConversationType.DIRECT, status: ConversationStatus = ConversationStatus.ACTIVE, hidden: Boolean = false): Conversation = mock {

@@ -123,7 +123,7 @@ class CallSignalSender @Inject constructor(
 
     private suspend fun reaches(from: String, peer: CallPeer): Boolean {
         val known = introductions?.get() ?: return true
-        return known.known(from, peer.peerDid) || known.ensure(peer.conversationId, ANNOUNCE_WAIT_MS)
+        return known.known(from, peer.peerDid) || known.ensureFrom(from, peer.conversationId, ANNOUNCE_WAIT_MS)
     }
 
     /**
@@ -182,7 +182,9 @@ class CallSignalSender @Inject constructor(
     }
 
     private suspend fun groupRelay(ring: GroupRingSender.Ring, type: String, ttlS: Long, wake: String): JSONObject? = try {
-        if (mailboxes.get().owns(ring.ourRoot)) {
+        // A linked device holds no key of the root: it speaks as its own DID, which the member's device list leads back to the root
+        val from = devices.get().ownDevice(ring.ourRoot)
+        if (from == null || mailboxes.get().owns(from)) {
             null
         } else {
             val inner = JSONObject().put("id", UUID.randomUUID().toString()).put("type", type).put("body", GroupCallCodec.ringBody(ring.groupId, ring.callId))
@@ -190,7 +192,7 @@ class CallSignalSender @Inject constructor(
                 .put("next", ring.to)
                 .put("auth", Base64Url.encode(ring.token))
                 .put("ttl_s", ttlS)
-                .put("json", JSONObject(navia.packDirectIfOpen(inner.toString(), ring.ourRoot, ring.to)))
+                .put("json", JSONObject(navia.packDirectIfOpen(inner.toString(), from, ring.to)))
                 .put("wake", JSONObject().put("kind", wake))
         }
     } catch (e: CancellationException) {

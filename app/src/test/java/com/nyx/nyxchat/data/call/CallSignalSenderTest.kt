@@ -147,14 +147,14 @@ class CallSignalSenderTest {
     }
 
     /** A linked device's sender, whose contact [silent] has not been heard from and whose phone does not answer. */
-    private fun introducing(silent: Boolean, control: MediatorControlClient, navia: NaviaManager, requests: RootRequests) = CallSignalSender(
+    private fun introducing(silent: Boolean, control: MediatorControlClient, navia: NaviaManager, requests: RootRequests, mailbox: Boolean = false) = CallSignalSender(
         control,
         navia,
         CallSignalCodec(),
         PayFunding.None,
         dagger.Lazy { links },
         FakeUiState(),
-        introductions = dagger.Lazy { Introductions({ false }, { it }, { it }, { _, _ -> !silent }, { _, _ -> "c1" }, { requests }, { false }, {}, TestScope()) },
+        introductions = dagger.Lazy { Introductions({ false }, { it }, { it }, { _, _ -> !silent }, { _, _ -> "c1" }, { requests }, { false }, {}, TestScope(), offMain = { mailbox }) },
     )
 
     @Test
@@ -169,6 +169,11 @@ class CallSignalSenderTest {
         assertEquals(RelayOutcome.Failed(CallFailure.UNAVAILABLE, false), refused)
         verifyNoInteractions(silentControl, silentNavia)
         verify(silentPhone).askOnce(eq(LinkItems.OP_ANNOUNCE), any(), eq(3_000L), any(), anyOrNull())
+
+        // From a chat that is still on a mailbox nobody is asked
+        val unasked: RootRequests = mock()
+        assertEquals(refused, introducing(silent = true, silentControl, silentNavia, unasked, mailbox = true).send(peer, offer))
+        verifyNoInteractions(silentControl, silentNavia, unasked)
 
         val control: MediatorControlClient = mock()
         whenever(control.request(any(), any(), any(), any(), anyOrNull(), any())).thenReturn(ControlResult.Acked)
@@ -356,6 +361,31 @@ class CallSignalSenderTest {
         val frames = inner.allValues.map(::JSONObject)
         assertEquals(listOf("gcall-ring", "gcall-end"), frames.map { it.getString("type").removePrefix("https://didcomm.org/navia/1.0/") })
         for (frame in frames) assertEquals("6f1c2b3a-0d4e-4f5a-8b6c-7d8e9f0a1b2c", frame.getJSONObject("body").getString("call_id"))
+    }
+
+    @Test
+    fun `a linked device sends its group ring and cancel from its own DID, and rings nobody from a mailbox`() = runTest {
+        val device = "did:peer:2.EzOurDesktop"
+        val member = "did:peer:2.EzMemberGroupDid"
+        val ring = GroupRingSender.Ring("g", "c", peer.ourDid, member, ByteArray(32))
+        val devices = object : CallDevices by CallDevices.None {
+            override suspend fun ownDevice(ourRoot: String): String = device
+        }
+        for (mailbox in listOf(false, true)) {
+            val control: MediatorControlClient = mock()
+            whenever(control.request(any(), any(), any(), any(), anyOrNull(), any())).thenReturn(ControlResult.Acked)
+            whenever(links.owns(any())).thenAnswer { mailbox && it.getArgument<String>(0) == device }
+            val navia: NaviaManager = mock()
+            // It holds no key of the root, so a pack from it fails as the real one does
+            whenever(navia.packDirectIfOpen(any(), eq(peer.ourDid), any())).thenThrow(IllegalStateException("no key"))
+            whenever(navia.packDirectIfOpen(any(), eq(device), eq(member))).thenReturn("""{"protected":"x"}""")
+            val sender = CallSignalSender(control, navia, CallSignalCodec(), PayFunding.None, dagger.Lazy { links }, FakeUiState(), dagger.Lazy { devices })
+
+            assertEquals("mailbox=$mailbox", !mailbox, sender.ringGroup(ring, ttlS = 31))
+            sender.cancelGroupRing(ring) { true }
+
+            verify(control, times(if (mailbox) 0 else 2)).request(any(), any(), any(), any(), anyOrNull(), any())
+        }
     }
 
     @Test

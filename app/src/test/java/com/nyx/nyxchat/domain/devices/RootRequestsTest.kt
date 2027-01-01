@@ -59,6 +59,7 @@ class RootRequestsTest {
     private var sending: CompletableDeferred<Unit>? = null
     private val accepted = mutableListOf<Triple<String, String?, String?>>()
     private var maximum = false
+    private var onMailbox = false
     private var elapsedMs = 0L
     private var told: PrivacyLevel? = null
     private val mainLevel = object : MainDeviceLevel {
@@ -106,6 +107,8 @@ class RootRequestsTest {
             packed++
             return "transfer-qr"
         }
+
+        override suspend fun staysOffMain(conversationId: String): Boolean = onMailbox
 
         override suspend fun announce(conversationId: String): List<String> {
             announced += conversationId
@@ -180,21 +183,23 @@ class RootRequestsTest {
     private fun answers() = wire.sent.map { JSONObject((it.items.single() as SyncItem.Other).json) }
 
     @Test
-    fun `announce sends the lists of the chat and names who is still owed, and a stale one or one at Maximum sends none`() = runTest {
+    fun `announce sends the lists of the chat and names who is still owed, and a stale one, one at Maximum or for a chat on a mailbox sends none`() = runTest {
         asMain()
         val at = announce.getJSONObject("ask").getJSONObject("args").getLong("at")
         val conversation = announce.getJSONObject("ask").getJSONObject("args").getString("conv")
         val stillOwed = announce.getJSONObject("owed").getJSONObject("result").getJSONArray("owed")
-        // The answer of the fixture, whether the level is Maximum, who stays owed, when it is taken, whether the lists are sent
+        // The answer of the fixture, whether the level is Maximum or the chat is on a mailbox, who stays owed, when it is taken, whether the lists are sent
         for (case in listOf(
             Announced("done", false, false, at, true),
             Announced("owed", false, true, at + 10 * 60_000L, true),
             Announced("stale", false, false, at + 10 * 60_000L + 1, false),
             Announced("main_only", true, false, at, false),
+            Announced("main_only", false, false, at, false, mailbox = true),
         )) {
             announced.clear()
             wire.sent.clear()
             maximum = case.maximum
+            onMailbox = case.mailbox
             owed = if (case.stays) List(stillOwed.length()) { stillOwed.getString(it) } else emptyList()
 
             announceAt(case.takenAt)
@@ -205,7 +210,7 @@ class RootRequestsTest {
         }
     }
 
-    private data class Announced(val answer: String, val maximum: Boolean, val stays: Boolean, val takenAt: Long, val sends: Boolean)
+    private data class Announced(val answer: String, val maximum: Boolean, val stays: Boolean, val takenAt: Long, val sends: Boolean, val mailbox: Boolean = false)
 
     @Test
     fun `an announce does not hold up what else arrives, runs one at a time for a chat and ends at a lock`() = runTest {

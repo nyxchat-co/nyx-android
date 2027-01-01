@@ -101,8 +101,8 @@ class ReceiveDidAttributesReader internal constructor(
         val groupId = groupMemberDao.findAllRowsByGroupDid(did).firstOrNull { it.isSelf }?.groupId ?: return null
         val group = conversationDao.getConversationById(groupId) ?: return null
         val attrs = AdvertiseAttrs.of(DidClass.CHAT, muted = group.mutedUntil == Conversation.MUTED_ALWAYS)
-        // Read under the advertised DID itself: a linked device's and the new DID of an unconfirmed move have no key. Without one the
-        // DID says `call: false`, since a missing member would leave the verifier of a key taken back in force
+        // Read under the advertised DID itself, which on a linked device is its own: the new DID of an unconfirmed move has no key. Without
+        // one the DID says `call: false`, since a missing member would leave the verifier of a key taken back in force
         val ringKey = ringKeyOf(groupId, deviceOrRoot) ?: return attrs.copy(call = false)
         // A group call's ring is all that reaches this DID by its verifier: while none may ring here nobody is to pay for one
         if (attrs.wake.isEmpty() || !GroupCallRules.rings(group.mutedUntil, group.isHidden, groupMemberDao.getMemberCount(groupId), now())) return attrs.copy(call = false)

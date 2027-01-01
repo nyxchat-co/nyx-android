@@ -1,5 +1,6 @@
 package com.nyx.nyxchat.data.gcall
 
+import com.nyx.nyxchat.data.call.CallDevices
 import com.nyx.nyxchat.data.local.database.dao.GroupMemberDao
 import com.nyx.nyxchat.data.local.database.dao.GroupRingKeyDao
 import com.nyx.nyxchat.data.local.database.endOnLock
@@ -7,7 +8,7 @@ import com.nyx.nyxchat.data.navia.MediatorAuthAdvertiser
 import com.nyx.nyxchat.data.ratchet.RatchetService
 import com.nyx.nyxchat.data.tor.MediatorRouteStore
 import com.nyx.nyxchat.di.WebSocketScope
-import com.nyx.nyxchat.domain.devices.RootAccess
+import com.nyx.nyxchat.domain.push.repository.PushRegistrationRepository
 import com.nyx.nyxchat.domain.repository.ControlOutboxRepository
 import com.nyx.nyxchat.domain.whistle.MailboxDids
 import com.nyx.nyxchat.utils.logging.Logger
@@ -31,9 +32,9 @@ import javax.inject.Singleton
  *
  * A change to a roster or to a member's devices reconciles every group, the first look included, and a new ratchet session with a
  * DID owes it the key again, as the frames before it may never have been read. So does the first key of a member's
- * own: the app it had before may have dropped ours. No later one does. Only the main
- * device has keys: a linked one joins a call but is not rung by a push. A group on a mailbox has none. At Maximum our keys are taken back and
- * each group DID is advertised once more, now as not callable; the way back down makes new ones.
+ * own: the app it had before may have dropped ours. No later one does. A linked device has keys of its own, for the DIDs it speaks
+ * as, where its platform has push at all: a desktop has none, so it makes none. A DID on a mailbox has none. At Maximum our keys
+ * are taken back and each group DID is advertised once more, now as not callable; the way back down makes new ones.
  */
 @Singleton
 class GroupRingKeys @Inject internal constructor(
@@ -43,7 +44,8 @@ class GroupRingKeys @Inject internal constructor(
     private val advertiser: dagger.Lazy<MediatorAuthAdvertiser>,
     private val ratchet: dagger.Lazy<RatchetService>,
     private val mailboxes: MailboxDids,
-    private val roots: dagger.Lazy<RootAccess>,
+    private val devices: dagger.Lazy<CallDevices>,
+    private val push: dagger.Lazy<PushRegistrationRepository>,
     private val route: MediatorRouteStore,
     @WebSocketScope private val scope: CoroutineScope,
 ) {
@@ -53,7 +55,7 @@ class GroupRingKeys @Inject internal constructor(
         if (job?.isActive == true) return
         job = scope.launch {
             guarded {
-                if (!roots.get().isMain()) return@guarded
+                if (!push.get().isAvailable) return@guarded
                 route.level.map { it.maxAnonymity }.distinctUntilChanged().collectLatest { maximum -> if (maximum) withdraw() else follow() }
             }
         }
@@ -80,7 +82,7 @@ class GroupRingKeys @Inject internal constructor(
 
     private suspend fun reconcileAll() {
         for (groupId in members.get().getOurGroups()) {
-            val ours = members.get().getOurGroupDid(groupId) ?: continue
+            val ours = seatOf(members.get().getOurGroupDid(groupId) ?: continue) ?: continue
             if (mailboxes.isMailboxOrUnknown(ours)) continue
             if (outbox.get().reconcileGroupRingKey(groupId)) advertiser.get().advertiseLater(ours)
         }
@@ -89,10 +91,17 @@ class GroupRingKeys @Inject internal constructor(
     private suspend fun withdraw() {
         if (keys.get().withdraw() == 0) return
         // A mailbox is skipped here as in the pass above: advertising them together would tie them in time
-        for (ours in members.get().getAllOurGroupDids()) {
+        for (root in members.get().getAllOurGroupDids()) {
+            val ours = seatOf(root) ?: continue
             if (!mailboxes.isMailboxOrUnknown(ours)) advertiser.get().advertiseLater(ours)
         }
     }
+
+    /**
+     * The DID this install is rung under where the group names our [root], which a mailbox and an advertise go by: the root on the main
+     * device, its own DID on a linked one, and null on a linked one that has none there yet.
+     */
+    private suspend fun seatOf(root: String): String? = devices.get().ownDevice(root)
 
     private suspend fun guarded(work: suspend () -> Unit) {
         try {
