@@ -12,6 +12,7 @@
     <string name="linked_devices_link">Vincular un dispositivo</string>
     <string name="linked_devices_pending_name">Dispositivo nuevo</string>
     <string name="linked_devices_pending">Esperando la respuesta del dispositivo</string>
+    <string name="linked_devices_platform_computer">Ordenador</string>
     <string name="linked_devices_remove">Quitar</string>
     <string name="linked_devices_remove_title">¿Quitar este dispositivo?</string>
     <string name="linked_devices_remove_message">%1$s se quitará de tu cuenta y se borrará. Los mensajes que ya tiene no se pueden recuperar.</string>

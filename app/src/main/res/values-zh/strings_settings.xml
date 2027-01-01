@@ -79,6 +79,23 @@
     <string name="settings_about_terms_description">Nyx 如何处理您的数据以及使用规则</string>
     <string name="settings_about_licences">许可证</string>
     <string name="settings_about_licences_description">Nyx 所用软件的开源许可证和声明</string>
+    <string name="licences_intro">Nyx 依据 GNU Affero 通用公共许可证第 3 版发布，包含下列第三方软件。许可证文本保留原文。</string>
+    <string name="licences_section_android">Android 库</string>
+    <string name="licences_section_play_only">仅限 Google Play 版本</string>
+    <string name="licences_section_native">原生代码：Navia</string>
+    <string name="licences_section_rust">Navia 的 Rust 包</string>
+    <string name="licences_section_go">go-pt 的 Go 模块</string>
+    <string name="licences_section_ffmpeg">FFmpeg（电脑版语音消息，仅限 Linux）</string>
+    <string name="licences_section_fonts">字体</string>
+    <string name="licences_section_word_list">英语单词表（BIP-39）</string>
+    <string name="licences_section_emoji">Unicode 表情符号数据</string>
+    <string name="licences_section_texts">许可证文本</string>
+    <string name="licences_section_go_texts">Go 模块许可证文本</string>
+    <string name="licences_column_library">库</string>
+    <string name="licences_column_package">软件包</string>
+    <string name="licences_column_version">版本</string>
+    <string name="licences_column_licence">许可证</string>
+    <string name="licences_column_copyright">版权</string>
 
     <!-- Change PIN flow -->
     <string name="change_pin_verify_title">请输入当前 PIN 码</string>

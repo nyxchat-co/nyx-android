@@ -79,6 +79,23 @@
     <string name="settings_about_terms_description">Kako Nyx postupa sa vašim podacima i pravila korišćenja</string>
     <string name="settings_about_licences">Licence</string>
     <string name="settings_about_licences_description">Licence otvorenog koda i obaveštenja za softver koji Nyx koristi</string>
+    <string name="licences_intro">Nyx je pod licencom GNU Affero General Public License, verzija 3. Sadrži softver drugih autora naveden u nastavku. Tekstovi licenci su na izvornom jeziku.</string>
+    <string name="licences_section_android">Android biblioteke</string>
+    <string name="licences_section_play_only">Samo Google Play verzija</string>
+    <string name="licences_section_native">Nativni kod: Navia</string>
+    <string name="licences_section_rust">Rust paketi u Navia</string>
+    <string name="licences_section_go">Go moduli u go-pt</string>
+    <string name="licences_section_ffmpeg">FFmpeg (glasovne poruke na računaru, samo Linux)</string>
+    <string name="licences_section_fonts">Fontovi</string>
+    <string name="licences_section_word_list">Engleska lista reči (BIP-39)</string>
+    <string name="licences_section_emoji">Unicode emodži podaci</string>
+    <string name="licences_section_texts">Tekstovi licenci</string>
+    <string name="licences_section_go_texts">Tekstovi licenci Go modula</string>
+    <string name="licences_column_library">Biblioteka</string>
+    <string name="licences_column_package">Paket</string>
+    <string name="licences_column_version">Verzija</string>
+    <string name="licences_column_licence">Licenca</string>
+    <string name="licences_column_copyright">Autorska prava</string>
 
     <!-- Change PIN flow -->
     <string name="change_pin_verify_title">Vaš trenutni PIN</string>

@@ -71,6 +71,23 @@
     <string name="settings_about_terms_description">كيف يتعامل Nyx مع بياناتك وقواعد الاستخدام</string>
     <string name="settings_about_licences">التراخيص</string>
     <string name="settings_about_licences_description">تراخيص المصدر المفتوح وإشعارات البرمجيات التي يستخدمها Nyx</string>
+    <string name="licences_intro">يخضع Nyx لرخصة GNU Affero العمومية، الإصدار 3. ويتضمن برمجيات الأطراف الأخرى المذكورة أدناه. نصوص التراخيص بلغتها الأصلية.</string>
+    <string name="licences_section_android">مكتبات Android</string>
+    <string name="licences_section_play_only">إصدار Google Play فقط</string>
+    <string name="licences_section_native">الشيفرة الأصلية: Navia</string>
+    <string name="licences_section_rust">حزم Rust في Navia</string>
+    <string name="licences_section_go">وحدات Go في go-pt</string>
+    <string name="licences_section_ffmpeg">FFmpeg (الرسائل الصوتية على الكمبيوتر، Linux فقط)</string>
+    <string name="licences_section_fonts">الخطوط</string>
+    <string name="licences_section_word_list">قائمة الكلمات الإنجليزية (BIP-39)</string>
+    <string name="licences_section_emoji">بيانات الإيموجي من Unicode</string>
+    <string name="licences_section_texts">نصوص التراخيص</string>
+    <string name="licences_section_go_texts">نصوص تراخيص وحدات Go</string>
+    <string name="licences_column_library">المكتبة</string>
+    <string name="licences_column_package">الحزمة</string>
+    <string name="licences_column_version">الإصدار</string>
+    <string name="licences_column_licence">الترخيص</string>
+    <string name="licences_column_copyright">حقوق النشر</string>
 
     <string name="change_pin_verify_title">أدخل PIN الحالي</string>
     <string name="change_pin_verify_subtitle">أكّد أنك أنت قبل اختيار PIN جديد.</string>

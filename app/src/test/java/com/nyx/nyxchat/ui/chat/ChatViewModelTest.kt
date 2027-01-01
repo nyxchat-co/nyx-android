@@ -94,6 +94,7 @@ import com.nyx.nyxchat.ui.error.ErrorHandler
 import com.nyx.nyxchat.ui.modal.GlobalModalManager
 import com.nyx.nyxchat.ui.navigation.NavigationHandler
 import com.nyx.nyxchat.util.LogCapture
+import com.nyx.nyxchat.util.withDatePattern
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -3536,7 +3537,7 @@ class ChatViewModelTest {
         // The same rows the screen builds from this state: the quote is available only for the stored original
         val state = vm.uiState.value
         assertEquals(mapOf(MessageRef("user_alice", "wire-100") to "m100"), state.olderQuoted)
-        val rows = buildChatRows(state.sortedMessages, OWN_DID, olderQuoted = state.olderQuoted)
+        val rows = withDatePattern { buildChatRows(state.sortedMessages, OWN_DID, olderQuoted = state.olderQuoted) }
         val tappable = rows.filterIsInstance<ChatRow.MessageRow>().first { it.id == "m900" }.quote!!
         val deleted = rows.filterIsInstance<ChatRow.MessageRow>().first { it.id == "m901" }.quote!!
         assertTrue(tappable.available)

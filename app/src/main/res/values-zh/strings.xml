@@ -585,8 +585,8 @@
     <string name="paywall_start_trial">开始免费一个月</string>
     <string name="paywall_subscribe">订阅</string>
     <string name="paywall_renewal_note">订阅会自动续订，直到你在 Google Play 中取消。可随时取消。</string>
-    <string name="paywall_terms_link">Terms of Use</string>
-    <string name="paywall_privacy_link">Privacy Policy</string>
+    <string name="paywall_terms_link">使用条款</string>
+    <string name="paywall_privacy_link">隐私政策</string>
     <string name="paywall_have_one">已经订阅？</string>
     <string name="paywall_restore">恢复购买</string>
     <string name="paywall_continue_free">继续免费使用</string>
