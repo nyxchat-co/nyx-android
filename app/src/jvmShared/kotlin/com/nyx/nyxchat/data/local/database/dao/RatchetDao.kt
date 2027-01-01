@@ -34,6 +34,16 @@ abstract class RatchetDao {
     @Query("SELECT COUNT(*) FROM ratchet_sessions WHERE our_did = :ourDid AND peer_did = :peerDid")
     abstract suspend fun sessionCount(ourDid: String, peerDid: String): Int
 
+    /**
+     * Whether the peer of a pair has written it: a session opened a frame of theirs, or an `init` of theirs was taken, whose session
+     * has opened none yet. A session only made to send says nothing.
+     */
+    @Query(
+        "SELECT EXISTS(SELECT 1 FROM ratchet_sessions WHERE our_did = :ourDid AND peer_did = :peerDid AND last_rx_at > 0) " +
+            "OR EXISTS(SELECT 1 FROM ratchet_peers WHERE our_did = :ourDid AND peer_did = :peerDid AND last_init_time > 0)",
+    )
+    abstract suspend fun heardFrom(ourDid: String, peerDid: String): Boolean
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     abstract suspend fun putSession(session: RatchetSessionEntity)
 

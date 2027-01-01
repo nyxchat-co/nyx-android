@@ -45,7 +45,7 @@ class AccountRootOpsTest {
     private val requestWithQr: RequestWithQrUseCase = mock()
     private val sendInvite: SendGroupInviteUseCase = mock()
     private val messages: MessageRepository = mock()
-    private val ops = AccountRootOps(mock(), users, mock(), sendInvite, mock(), messages, requestWithCode, requestWithQr, mock(), mock(), ChatSpacing({ false }, Random(1)))
+    private val ops = AccountRootOps(mock(), users, mock(), sendInvite, mock(), messages, requestWithCode, requestWithQr, mock(), mock(), ChatSpacing({ false }, Random(1)), mock())
     private val qr = """{"did":"did:peer:2.EzOwner","nonce":"n","name":"Sara","rk":${com.nyx.nyxchat.TEST_PEER_BUNDLE.inviteKeys().encoded()}}"""
 
     private suspend fun signedIn() = whenever(users.getCurrentUser()).thenReturn(User("Me", null, false))
@@ -82,7 +82,7 @@ class AccountRootOpsTest {
         val groups: GroupRepository = mock()
         val socket: WebSocketRepository = mock { onBlocking { awaitConnected(any()) } doReturn true }
         val accept = AcceptGroupInviteUseCase(groups, users, RequireConnectionUseCase(socket, mock()), rootAccess())
-        val ops = AccountRootOps(mock(), users, mock(), sendInvite, accept, messages, requestWithCode, requestWithQr, mock(), groups, ChatSpacing({ false }, Random(1)))
+        val ops = AccountRootOps(mock(), users, mock(), sendInvite, accept, messages, requestWithCode, requestWithQr, mock(), groups, ChatSpacing({ false }, Random(1)), mock())
         whenever(groups.acceptIncomingInvite(any(), any())).thenReturn(Result.failure(GroupFailure.InviteNotFound()))
         whenever(groups.acceptIncomingInvite(eq("main-row"), any())).thenReturn(Result.success("g1"))
         whenever(groups.findIncomingInviteId("g1", "did:peer:ana")).thenReturn("main-row")

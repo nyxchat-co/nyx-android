@@ -1,14 +1,20 @@
 package com.nyx.nyxchat.data.ratchet
 
 import com.nyx.nyxchat.data.devices.DeviceDirectory
+import com.nyx.nyxchat.data.devices.Introductions
 import com.nyx.nyxchat.data.devices.NewMailboxWait
 import com.nyx.nyxchat.data.local.database.dao.DeviceDao
 import com.nyx.nyxchat.data.local.database.entity.DeviceEntity
 import com.nyx.nyxchat.data.local.database.entity.DeviceListEntity
 import com.nyx.nyxchat.data.local.database.entity.SpareInEntity
+import com.nyx.nyxchat.domain.devices.RootRequests
 import com.nyx.nyxchat.domain.model.DidCommTypes
 import com.nyx.nyxchat.domain.model.PeerBundle
 import com.nyx.nyxchat.utils.Base64Url
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.json.JSONObject
 import org.junit.Assert.assertArrayEquals
@@ -22,16 +28,19 @@ import org.junit.runner.RunWith
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import uniffi.navia_core.DidCommMessage
 
 /** The choke point: what leaves bare, what is sealed, and what a pack with no session does. */
+@OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 @Config(application = com.nyx.nyxchat.TestNyxChatApplication::class)
 class RatchetSealerTest {
@@ -233,6 +242,73 @@ class RatchetSealerTest {
             verify(dao, never()).takeSpareIn(any(), any())
             verify(service).requestReset("did:a", "did:b-linked", InitReason.NEW, null)
         }
+    }
+
+    /** This device is a linked one, [main] aside: it speaks as `did:a-linked` for the root `did:a`, and no contact has been heard from. */
+    private fun TestScope.linkedSealer(requests: RootRequests, main: () -> Boolean = { false }): RatchetSealer {
+        val directory = DeviceDirectory(dao)
+        val introductions = Introductions({ main() }, directory::rootOf, directory::speakingDid, { _, _ -> false }, { _, _ -> "c1" }, { requests }, { false }, {}, backgroundScope)
+        return RatchetSealer(dagger.Lazy { service }, directory, introductions = dagger.Lazy { introductions })
+    }
+
+    @Test
+    fun `a linked device asks a contact for a session only once the contact can know it`() = runTest {
+        whenever(dao.getDevice("did:a-linked")).thenReturn(DeviceEntity("did:a-linked", "did:a", null, thisDevice = true))
+        whenever(service.encrypt(any(), any(), any())).thenAnswer { throw RatchetNoSessionException() }
+        whenever(service.hasSession("did:a-linked", "did:b")).thenReturn(false)
+        val answer = CompletableDeferred<RootRequests.Reply>()
+        val requests: RootRequests = mock { onBlocking { askOnce(any(), any(), any(), any(), anyOrNull()) } doSuspendableAnswer { answer.await() } }
+        val linked = linkedSealer(requests)
+
+        try {
+            linked.seal(message("https://example.org/protocols/basic/1.0/message"), "did:a-linked", "did:b")
+            fail("expected RatchetNoSessionException")
+        } catch (e: RatchetNoSessionException) {
+            // The message waits
+        }
+        runCurrent()
+        verify(service, never()).requestReset(any(), any(), any(), anyOrNull())
+
+        answer.complete(RootRequests.Reply.Done(JSONObject()))
+        runCurrent()
+        verify(service).requestReset("did:a-linked", "did:b", InitReason.NEW, null)
+    }
+
+    @Test
+    fun `a linked device with a spare sends its pre-key message with the list and asks nobody`() = runTest {
+        val list = ByteArray(5) { 8 }
+        whenever(dao.getDevice("did:a-linked")).thenReturn(DeviceEntity("did:a-linked", "did:a", null, thisDevice = true))
+        whenever(dao.getList("did:a")).thenReturn(DeviceListEntity("did:a", own = true, version = 2, tag = "t", blob = list))
+        whenever(dao.takeSpareIn("did:a-linked", "did:b")).thenReturn(SpareInEntity("did:a-linked", "did:b", ByteArray(32) { 4 }, ByteArray(1184) { 5 }, 1, 9L))
+        whenever(service.pinnedKey("did:a-linked", "did:b")).thenReturn(ByteArray(32) { 3 })
+        whenever(service.startOutbound(any(), any(), any(), any())).thenReturn(true)
+        var sessions = 0
+        whenever(service.encrypt(any(), any(), any())).thenAnswer { if (sessions++ == 0) throw RatchetNoSessionException() else "ciphertext".toByteArray() }
+        whenever(service.isPreKey(any())).thenReturn(true)
+        val requests: RootRequests = mock()
+
+        val sealed = linkedSealer(requests).seal(message("https://example.org/protocols/basic/1.0/message"), "did:a-linked", "did:b")
+        runCurrent()
+
+        assertArrayEquals(list, RatchetWire.devicesOf(sealed.body))
+        verifyNoInteractions(requests)
+        verify(service, never()).requestReset(any(), any(), any(), anyOrNull())
+    }
+
+    @Test
+    fun `a new member is asked for a session by the main device, and not by a linked one it cannot know`() = runTest {
+        whenever(service.needsSession(any(), any(), any())).thenReturn(true)
+        var main = false
+        val sealer = linkedSealer(mock(), { main })
+        whenever(dao.thisDeviceOf("did:a")).thenReturn("did:a-linked")
+
+        sealer.peersAdded("did:a", listOf("did:b"))
+        verify(service, never()).requestReset(any(), any(), any(), anyOrNull())
+
+        main = true
+        whenever(dao.thisDeviceOf("did:a")).thenReturn(null)
+        sealer.peersAdded("did:a", listOf("did:b"))
+        verify(service).requestReset("did:a", "did:b", InitReason.NEW, null)
     }
 
     @Test

@@ -5,6 +5,7 @@ import com.nyx.nyxchat.data.attachments.transfer.AttachmentPayload
 import com.nyx.nyxchat.data.attachments.transfer.NoOutgoingAttachments
 import com.nyx.nyxchat.data.attachments.transfer.OutgoingAttachments
 import com.nyx.nyxchat.data.attachments.transfer.StaleAttachments
+import com.nyx.nyxchat.data.devices.Introductions
 import com.nyx.nyxchat.data.local.database.dao.ContactDao
 import com.nyx.nyxchat.data.local.database.dao.ConversationDao
 import com.nyx.nyxchat.data.local.database.dao.GroupInviteDao
@@ -119,7 +120,8 @@ class MessageRepositoryImplOutboxTest {
         repository = repositoryWith(NoOutgoingAttachments)
     }
 
-    private fun repositoryWith(attachments: OutgoingAttachments, mailboxes: MailboxHold = MailboxHold.None) = MessageRepositoryImpl(
+    private fun repositoryWith(attachments: OutgoingAttachments, mailboxes: MailboxHold = MailboxHold.None, introductions: Introductions? = null) = MessageRepositoryImpl(
+        introductions = introductions?.let { dagger.Lazy { it } },
         messageDao = messageDao,
         conversationDao = conversationDao,
         groupMemberDao = groupMemberDao,
@@ -867,6 +869,25 @@ class MessageRepositoryImplOutboxTest {
             val window = repository.getMessageWindow(DIRECT_ID, flowOf(10)).first()
 
             assertEquals("awaits keys $awaitsKeys, app refused ${refusedApp != null}", listOf(shown), window.messages.map { it.status })
+        }
+    }
+
+    @Test
+    fun `should show a message this linked device holds back until its contact can know it as sending`() = runTest {
+        val waiting = failedEntity().copy(status = MessageStatus.SENDING.name)
+        whenever(messageDao.getMessagesWithAttachmentsForConversationWindow(any(), any())).thenReturn(flowOf(listOf(MessageWithAttachments(waiting, emptyList()))))
+        whenever(conversationDao.getConversationById(DIRECT_ID)).thenReturn(directConversationEntity())
+        whenever(messageDao.getAwaitingRecipientDids(any())).thenReturn(emptyList())
+        whenever(naviaManager.awaitsRatchetSession(OUR_DID, BOB_DID)).thenReturn(true)
+        val introductions: Introductions = mock()
+        repository = repositoryWith(NoOutgoingAttachments, introductions = introductions)
+
+        for ((known, shown) in listOf(false to MessageStatus.SENDING, true to MessageStatus.SENT)) {
+            whenever(introductions.knownFrom(OUR_DID, BOB_DID)).thenReturn(known)
+
+            val window = repository.getMessageWindow(DIRECT_ID, flowOf(10)).first()
+
+            assertEquals("known $known", listOf(shown), window.messages.map { it.status })
         }
     }
 

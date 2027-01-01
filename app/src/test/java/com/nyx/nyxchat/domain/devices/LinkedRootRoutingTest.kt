@@ -20,6 +20,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.any
+import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.eq
@@ -50,7 +51,7 @@ class LinkedRootRoutingTest {
     @Test
     fun `a linked device asks the main device to create a group and makes none itself`() = runTest {
         val args = argumentCaptor<JSONObject>()
-        whenever(requests.askOnce(eq("create-group"), args.capture(), any(), any())).thenReturn(RootRequests.Reply.Done(JSONObject().put("group_id", "g1")))
+        whenever(requests.askOnce(eq("create-group"), args.capture(), any(), any(), anyOrNull())).thenReturn(RootRequests.Reply.Done(JSONObject().put("group_id", "g1")))
 
         val result = CreateGroupUseCase(groups, connection, mock(), mock(), linked)("Friends")
 
@@ -62,7 +63,7 @@ class LinkedRootRoutingTest {
     @Test
     fun `a linked device sends the chosen contacts with the group it asks for`() = runTest {
         val args = argumentCaptor<JSONObject>()
-        whenever(requests.askOnce(eq("create-group"), args.capture(), any(), any())).thenReturn(RootRequests.Reply.Done(JSONObject().put("group_id", "g1")))
+        whenever(requests.askOnce(eq("create-group"), args.capture(), any(), any(), anyOrNull())).thenReturn(RootRequests.Reply.Done(JSONObject().put("group_id", "g1")))
         val create = CreateGroupUseCase(groups, connection, mock(), mock(), linked)
 
         create("Friends", members = listOf("did:peer:ana", "did:peer:ben"))
@@ -74,7 +75,7 @@ class LinkedRootRoutingTest {
     @Test
     fun `an ask refused as main only is told as that, and a code is not asked for again`() = runTest {
         val refused = RootRequests.Reply.Failed(RootRequests.ERROR_MAIN_ONLY)
-        whenever(requests.askOnce(any(), any(), any(), any())).thenReturn(refused)
+        whenever(requests.askOnce(any(), any(), any(), any(), anyOrNull())).thenReturn(refused)
         whenever(requests.ask(any(), any(), any())).thenReturn(refused)
 
         assertTrue(CreateGroupUseCase(groups, connection, mock(), mock(), linked)("Friends").exceptionOrNull() is GroupFailure.MainDeviceOnly)
@@ -88,14 +89,14 @@ class LinkedRootRoutingTest {
 
     @Test
     fun `a linked device whose clock the main device refuses says the clocks differ`() = runTest {
-        whenever(requests.askOnce(any(), any(), any(), any())).thenReturn(RootRequests.Reply.Failed(RootRequests.ERROR_STALE))
+        whenever(requests.askOnce(any(), any(), any(), any(), anyOrNull())).thenReturn(RootRequests.Reply.Failed(RootRequests.ERROR_STALE))
 
         assertTrue(CreateGroupUseCase(groups, connection, mock(), mock(), linked)("Friends").exceptionOrNull() is GroupFailure.DeviceClocksDiffer)
     }
 
     @Test
     fun `a linked device whose main device does not answer creates no group`() = runTest {
-        whenever(requests.askOnce(any(), any(), any(), any())).thenReturn(RootRequests.Reply.TimedOut)
+        whenever(requests.askOnce(any(), any(), any(), any(), anyOrNull())).thenReturn(RootRequests.Reply.TimedOut)
 
         val result = CreateGroupUseCase(groups, connection, mock(), mock(), linked)("Friends")
 
@@ -166,7 +167,7 @@ class LinkedRootRoutingTest {
 
     @Test
     fun `a platform that mints no roots asks for a group even when its book calls it main`() = runTest {
-        whenever(requests.askOnce(eq("create-group"), any(), any(), any())).thenReturn(RootRequests.Reply.Done(JSONObject().put("group_id", "g1")))
+        whenever(requests.askOnce(eq("create-group"), any(), any(), any(), anyOrNull())).thenReturn(RootRequests.Reply.Done(JSONObject().put("group_id", "g1")))
 
         val result = CreateGroupUseCase(groups, connection, mock(), mock(), desktop)("Friends")
 

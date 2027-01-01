@@ -336,11 +336,27 @@ the pid and the pair session are the seat's. A member can be in the call on two 
 - **Changes during the call.** A device that leaves its member's list is a removal, as of a member, and rotates the key. So is every
   seat of a member whose pinned identity key changes, after which the seats are looked at again. A seat that is looked at again, or
   mapped to its member late, keeps what it last said of its microphone, camera and screen.
-- **A list a member does not have yet.** A main device that links or removes a device sends the new list at once below Maximum. A
-  main device that receives a `gcall-start` whose `dl` is stale relays the start to its linked devices, as it relays a message, so
-  their ring is counted from when the main device received it; an app up to 1.0.2 drops that relay. It owes the sender the list and,
-  below Maximum, sends it at once, only for a call that is new to it and once for each recipient and list. At Maximum the list waits
-  for a frame of that chat. A linked device does not take a relayed start the main device received more than 5 minutes ago.
+- **A list a member does not have yet.** Linking a device wakes no contact. The main device queues each contact's copy of the new
+  list quiet, and it leaves behind the next frame to that contact. Below Maximum it leaves sooner in two cases: the linked device
+  asks for the chat (`announce`, `{conv, at}`), or a message of that contact that names an older list reached the mediator within
+  10 s of the main device's clock, and the list goes right behind it, once for each recipient and list. A linked device sends a
+  contact it has not heard from, by a frame or an `init`, no `init` and no call until the chat is announced: it asks when a message
+  waits for a session, when it places a call and before it joins a group call, and a call waits 3 s for the answer. What waits is
+  found in the stored messages, at each connect, so a closed or locked device loses none, and a message that waits looks unsent.
+  The answer is `{}`, or `{"owed": [did, …]}` naming the recipients whose list cannot leave yet. A contact is owed only where its
+  own DID is named, as its other devices learn the list from it; the others go on. What is owed, or gets no answer, is asked for
+  again after a pause that grows from 30 s to 15 min, and at the next connect. The main device does not pack a list for a
+  recipient it has no session with, which would ask for one. It sends nothing for an ask whose `at` is more than ten minutes from
+  its clock and answers `stale` with its time in `now`, by which the next ask writes `at`: at once when the ask so answered had
+  lain over ten minutes, else after the pause. It answers `main-only` at Maximum; a main device up to 1.0.2 answers `unsupported`,
+  which counts as announced, as it sends the list at linking. A linked device asks a waiting contact for a session again no sooner
+  than a day later while the chat is a day old or less, and a week later after that, and asks nothing for a pair of no chat. A main
+  device that removes a device sends the new list at once below Maximum.
+- **A start from a member with an old list.** A main device that receives a `gcall-start` whose `dl` is stale relays
+  the start to its linked devices, as it relays a message, so their ring is counted from when the main device received
+  it; an app up to 1.0.2 drops that relay. It owes the sender the list and, below Maximum, sends it at once, only for a
+  call that is new to it and once for each recipient and list. At Maximum the list waits for a frame of that chat. A
+  linked device does not take a relayed start the main device received more than 5 minutes ago.
 - **Sessions made in the room.** A device's first contact with a seat can be a pre-key message on the data channel. The message is
   checked (call, pid, root) in the same write that opens it, so a refused one leaves no session behind. The session it makes is held:
   nothing is sealed for the pair and no connect serves it while the call is on, so nothing owed to the pair leaves while the seat is

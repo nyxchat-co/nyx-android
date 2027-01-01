@@ -1,6 +1,7 @@
 package com.nyx.nyxchat.data.ratchet
 
 import com.nyx.nyxchat.data.devices.DeviceDirectory
+import com.nyx.nyxchat.data.devices.Introductions
 import com.nyx.nyxchat.data.devices.NewMailboxWait
 import com.nyx.nyxchat.domain.model.PeerBundle
 import uniffi.navia_core.DidCommMessage
@@ -26,13 +27,15 @@ import kotlin.coroutines.coroutineContext
  * A pack that finds no session throws [RatchetNoSessionException] after asking the peer for one
  * ([RatchetService.requestReset], rate-limited): the caller keeps the copy queued, it does not
  * fail it. A pair held since a group call ([RatchetService.isHeld]) throws it too, and asks for nothing; so does any frame from a new
- * mailbox of a linked device that may not write yet ([NewMailboxWait]).
+ * mailbox of a linked device that may not write yet ([NewMailboxWait]). A linked device asks a contact for a session only once the
+ * contact can know it ([Introductions]).
  */
 @Singleton
 class RatchetSealer @Inject constructor(
     private val service: dagger.Lazy<RatchetService>,
     private val devices: DeviceDirectory,
     private val waits: dagger.Lazy<NewMailboxWait>? = null,
+    private val introductions: dagger.Lazy<Introductions>? = null,
 ) {
 
     /**
@@ -56,7 +59,7 @@ class RatchetSealer @Inject constructor(
         } catch (e: RatchetNoSessionException) {
             // A device that parked a spare is reached from it, so no `init` has to leave for it
             if (!startFromSpare(ratchet, from, to)) {
-                if (coroutineContext[NoDeviceInit] == null || devices.rootOf(to) == to) ratchet.requestReset(from, to, InitReason.NEW)
+                if (coroutineContext[NoDeviceInit] == null || devices.rootOf(to) == to) askSession(ratchet, from, to)
                 throw e
             }
             ratchet.encrypt(from, to, inner)
@@ -71,6 +74,13 @@ class RatchetSealer @Inject constructor(
             to = listOf(to),
             createdTime = null,
         )
+    }
+
+    /** Asks [to] for a session: at once where it can know [from], else once the main device has announced their chat. */
+    private suspend fun askSession(ratchet: RatchetService, from: String, to: String) {
+        val known = introductions?.get()
+        if (known == null || known.known(from, to)) return ratchet.requestReset(from, to, InitReason.NEW)
+        known.introduce(from, to) { if (!ratchet.hasSession(from, to)) ratchet.requestReset(from, to, InitReason.NEW) }
     }
 
     /** Starts the session from [from] to [to] on the spare bundle [to] parked with us, spending it; false when there is none, or no identity key of [to] is pinned. */
@@ -116,8 +126,12 @@ class RatchetSealer @Inject constructor(
      */
     suspend fun peersAdded(ourGroupDid: String, memberDids: List<String>) {
         val ratchet = service.get()
+        val speaking = speakingAs(ourGroupDid)
         for (member in memberDids) {
-            if (ourGroupDid < member && ratchet.needsSession(ourGroupDid, member)) ratchet.requestReset(ourGroupDid, member, InitReason.NEW)
+            // A linked device a new member cannot know yet leaves the asking to the main device
+            if (ourGroupDid < member && ratchet.needsSession(ourGroupDid, member) && introductions?.get()?.known(speaking, member) != false) {
+                ratchet.requestReset(ourGroupDid, member, InitReason.NEW)
+            }
         }
         ratchet.recheckHeldInits(ourGroupDid)
     }

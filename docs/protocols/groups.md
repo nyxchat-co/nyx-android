@@ -135,7 +135,7 @@ with the id and time it came with; a linked device passes nothing on.
   more than 10 minutes from its own clock, either way, and one on an older app answers `unsupported`; the person is
   told to set the clocks or to update. It invites only whom its own picker lists: a chat that is hidden there, or not
   active yet, is answered like a contact it does not have.
-- An ask that makes something (`take-code`, `create-group`, `invite-group`, `accept-group`) runs once. A frame that runs again brings its asks with it, so the main device keeps the ids of the last 64 asks it served, with how each ended, while its process runs: for one it has had it sends that again, naming nothing (no linked device reads a chat or group id from an answer), or nothing where the first run is still under way. `show-code` and `history` run again, so no code and no transfer secret is kept.
+- An ask that makes something (`take-code`, `create-group`, `invite-group`, `accept-group`) runs once. A frame that runs again brings its asks with it, so the main device keeps the ids of the last 64 asks it served, with how each ended, while its process runs: for one it has had it sends that again, naming nothing (no linked device reads a chat or group id from an answer), or nothing where the first run is still under way. `show-code` and `history` run again, so no code and no transfer secret is kept, and `announce` runs again, as it makes nothing.
   served, with their answers, while its process runs: for one it has had it sends the answer again, or nothing where the
   first run is still under way.
 - While the main device is at Maximum a linked device asks it for nothing under a root: `invite-group`, `create-group`,

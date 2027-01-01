@@ -40,6 +40,7 @@ import com.nyx.nyxchat.data.devices.ListsDeviceWithdrawal
 import com.nyx.nyxchat.data.devices.ContactRows
 import com.nyx.nyxchat.data.devices.DeviceDirectory
 import com.nyx.nyxchat.data.devices.DeviceLists
+import com.nyx.nyxchat.data.devices.Introductions
 import com.nyx.nyxchat.data.devices.LeaveAccount
 import com.nyx.nyxchat.data.devices.LinkFrameTaker
 import com.nyx.nyxchat.data.devices.LinkSyncItems
@@ -182,6 +183,7 @@ import com.nyx.nyxchat.domain.devices.DeviceLeaver
 import com.nyx.nyxchat.domain.devices.LinkPairUpkeep
 import com.nyx.nyxchat.data.devices.PreferencePendingLink
 import com.nyx.nyxchat.domain.devices.PendingLinkStore
+import com.nyx.nyxchat.domain.devices.RootRequests
 import com.nyx.nyxchat.domain.devices.UnlinkRetry
 import com.nyx.nyxchat.domain.devices.DeviceReceiveDids
 import com.nyx.nyxchat.data.devices.MonotonicLinkClock
@@ -460,6 +462,12 @@ interface SharedBindingsModule {
     @Binds @IntoSet fun hiddenRevealIntoAppLockCleanup(impl: HiddenReveal): AppLockCleanup
 
     @Binds @IntoSet fun deliveredReceiptBatcherIntoAppLockCleanup(impl: DeliveredReceiptBatcher): AppLockCleanup
+
+    @Binds @IntoSet fun introductionsIntoAppLockCleanup(impl: Introductions): AppLockCleanup
+
+    @Binds @IntoSet fun staleListRelayIntoAppLockCleanup(impl: StaleListRelay): AppLockCleanup
+
+    @Binds @IntoSet fun rootRequestsIntoAppLockCleanup(impl: RootRequests): AppLockCleanup
 
     @Binds fun restoredHistory(impl: UserRestoredHistory): RestoredHistory
 

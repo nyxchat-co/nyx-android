@@ -2,6 +2,7 @@ package com.nyx.nyxchat.data.gcall
 
 import com.nyx.nyxchat.data.call.CallEngagement
 import com.nyx.nyxchat.data.call.CallSystem
+import com.nyx.nyxchat.data.devices.Introductions
 import com.nyx.nyxchat.data.diag.DiagGroupJoin
 import com.nyx.nyxchat.data.diag.DiagLog
 import com.nyx.nyxchat.data.tor.MediatorRouteStore
@@ -286,6 +287,7 @@ class GroupCallRuntimeTest {
         /** A DID of ours that cannot be told from a mailbox. */
         unknown: String? = null,
         handled: CallHandledSync = CallHandledSync.None,
+        introductions: Introductions? = null,
     ): GroupCallRuntime {
         val auth: AuthenticationStateManager = mock { on { isLocked } doReturn MutableStateFlow(locked) }
         val mailboxes: MailboxLinks = mock {
@@ -319,6 +321,7 @@ class GroupCallRuntimeTest {
             control = control,
             scope = backgroundScope,
             handled = { handled },
+            introductions = introductions?.let { { it } },
         ).also { runCurrent() }
     }
 
@@ -572,8 +575,11 @@ class GroupCallRuntimeTest {
         assertEquals(GroupCallPhase.IDLE, unready.state.value.phase)
 
         val room = Room()
-        val ready = runtime(RecordingOutbox(), Gate(grant), room, main = false, seats = Seats(own = OUR_DEVICE))
+        // Its members are told of the device before it takes its place among them
+        val introductions: Introductions = mock { onBlocking { ensure(any(), any()) } doReturn true }
+        val ready = runtime(RecordingOutbox(), Gate(grant), room, main = false, seats = Seats(own = OUR_DEVICE), introductions = introductions)
         assertNull(ready.join(GroupCallJoin("live", GroupCallOrigin.STRIP)))
+        verify(introductions).ensure(GROUP_ID, 3_000L)
         runCurrent()
 
         assertEquals(GroupCallPhase.ACTIVE, ready.state.value.phase)
