@@ -151,7 +151,7 @@ class DesktopTray @Inject constructor() : NotificationSink {
         const val TOOLTIP = "Nyx"
         const val SIZE = 64
         const val DOT = 22
-        const val GAP = 4
+        const val GAP = 7
         val MAC = System.getProperty("os.name").startsWith("Mac")
     }
 }
