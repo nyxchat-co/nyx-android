@@ -1,6 +1,9 @@
 package com.nyx.nyxchat.domain.websocket.usecase
 
 import com.nyx.nyxchat.constants.AppConstants
+import com.nyx.nyxchat.data.devices.StoredMainDeviceLevel
+import com.nyx.nyxchat.data.local.preferences.UserPreferences
+import com.nyx.nyxchat.data.tor.FakeKeyValueStore
 import com.nyx.nyxchat.domain.devices.DeviceReceiveDids
 import com.nyx.nyxchat.domain.invite.repository.InviteRepository
 import com.nyx.nyxchat.domain.model.AppError
@@ -8,6 +11,7 @@ import com.nyx.nyxchat.domain.model.Result
 import com.nyx.nyxchat.domain.push.repository.BackgroundDeliverySettingRepository
 import com.nyx.nyxchat.domain.repository.MediatorRoutingRepository
 import com.nyx.nyxchat.domain.repository.WebSocketRepository
+import com.nyx.nyxchat.domain.tor.model.PrivacyLevel
 import com.nyx.nyxchat.domain.websocket.MainSocketSettler
 import com.nyx.nyxchat.domain.websocket.model.AdvertiseRequest
 import com.nyx.nyxchat.domain.websocket.model.ReceiveDidSource
@@ -338,6 +342,31 @@ class ReadvertiseReceiveDidsUseCaseTest {
         // Then every DID is advertised once more, so its wake types come back on this connection
         assertEquals(listOf(WHISTLE_1, DIRECT_1, WHISTLE_1, DIRECT_1), routing.started)
         assertEquals(2, routing.conversationReads)
+    }
+
+    @Test
+    fun `a level the main device told that moves runs one more pass, and the same one again runs none`() = runTest {
+        routing.attributes = true
+        givenSources(conversation = listOf(DIRECT_1))
+        val told = StoredMainDeviceLevel(UserPreferences(FakeKeyValueStore()))
+        val linked = ReadvertiseReceiveDidsUseCase(
+            inviteRepository = inviteRepository,
+            mediatorRoutingRepository = routing,
+            webSocketRepository = webSocketRepository,
+            backgroundDeliverySetting = setting,
+            mailboxDids = mailboxDids,
+            settleMainSocket = { settler },
+            mainLevel = { told },
+        )
+        backgroundScope.launch { linked.readvertiseUntilCancelled() }
+        runCurrent()
+
+        told.remember(PrivacyLevel.MAXIMUM, 1)
+        runCurrent()
+        told.remember(PrivacyLevel.MAXIMUM, 2)
+        runCurrent()
+
+        assertEquals(listOf(DIRECT_1, DIRECT_1), routing.started)
     }
 
     @Test

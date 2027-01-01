@@ -67,6 +67,9 @@ interface DeviceBook {
     /** Records the DID [did] this device made under [root], with its identity key, in one write with [report], which tells the main device of it. */
     suspend fun putThisDevice(did: String, root: String, ik: ByteArray?, report: suspend () -> Unit = {})
 
+    /** Drops the DID [did] this device made and is not to use: it speaks as it no longer. */
+    suspend fun dropThisDevice(did: String) = Unit
+
     /** The DID [did] this device just made is a mailbox: it writes nothing until its wait is over ([MailboxWaits]). */
     suspend fun holdNewMailbox(did: String) = Unit
 
@@ -118,6 +121,9 @@ interface SyncQueue {
      * pair. [onQueued] runs between the queue and the send, and not at all when the items cannot be kept.
      */
     suspend fun queueForPerson(ownDeviceId: String, items: List<SyncItem>, onQueued: () -> Unit = {}): Boolean
+
+    /** [queueForPerson] where at Maximum no other device's pair is written: for a device being removed. */
+    suspend fun queueForAlone(ownDeviceId: String, items: List<SyncItem>): Boolean
 
     /** Called before the snapshot of [ownDeviceId] is read: a chat made from then on, and what is said in any, goes to that device behind it. [queueForPerson] of the snapshot ends this. */
     suspend fun snapshotBegins(ownDeviceId: String)

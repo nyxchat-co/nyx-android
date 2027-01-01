@@ -9,8 +9,14 @@ interface RebindLists {
     /** The list signed under [new] for the linked devices of [old], the same one on every call; null when the account has no linked device there. */
     suspend fun listFor(old: String, new: String): ByteArray?
 
-    /** The chat moved from [old] to [new]: the devices follow, the old list is retired and the linked devices are told. */
+    /**
+     * The chat moved from [old] to [new]: the devices follow, the old list is retired and what the linked devices are told is queued.
+     * Writes only, so it is part of the write that moves the chat.
+     */
     suspend fun moved(old: String, new: String)
+
+    /** After that write: what [moved] queued is sent where the level lets it, and the device reports that waited for the move are taken. */
+    suspend fun afterMoved()
 
     /** The rebind to [new] was given up: the list signed for it goes. */
     suspend fun dropped(new: String)
@@ -18,6 +24,7 @@ interface RebindLists {
     object None : RebindLists {
         override suspend fun listFor(old: String, new: String): ByteArray? = null
         override suspend fun moved(old: String, new: String) = Unit
+        override suspend fun afterMoved() = Unit
         override suspend fun dropped(new: String) = Unit
     }
 }

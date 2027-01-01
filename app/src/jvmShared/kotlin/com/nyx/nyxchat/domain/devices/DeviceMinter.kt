@@ -56,7 +56,11 @@ class DeviceMinter @Inject constructor(
         val asked = pass.withLock {
             if (devices.isMain()) return@withLock null
             val chat = roots.all().firstOrNull { it.conversationId == conversationId } ?: return@withLock null
-            val did = devices.thisDeviceDid(chat.root) ?: transport.mintDeviceDid(conversationId) ?: return@withLock null
+            val kept = devices.thisDeviceDid(chat.root)
+            // At Maximum a DID that is no mailbox is not used again: one made below it would tie the chat's mailbox to the account
+            val dropped = kept?.takeIf { atMaximum() && isNoMailbox(it) }
+            if (dropped != null) devices.dropThisDevice(dropped)
+            val did = kept?.takeIf { dropped == null } ?: transport.mintDeviceDid(conversationId) ?: return@withLock null
             isOwed = !devices.isNamedHere(chat.root)
             // One that was reported and has no answer is reported again
             if (isOwed && !outbox.releaseReports(did) && !report(chat, did, isAsked = true)) return@withLock null
@@ -67,11 +71,15 @@ class DeviceMinter @Inject constructor(
         return true
     }
 
+    private suspend fun isNoMailbox(did: String) = mailboxes?.get()?.isMailbox(did) == false
+
     /**
      * Keeps [did] as this device's under the root of [chat], in one write with the report that tells the main device of it, with the
      * bundles the peers there start a session from. False when no bundle could be made.
      */
     private suspend fun report(chat: RootChat, did: String, isAsked: Boolean): Boolean {
+        // Made below Maximum and the level raised since: it is not reported there, and a later ask makes a mailbox
+        if (atMaximum() && isNoMailbox(did)) return false
         val bundles = chat.peers.mapNotNull { peer -> transport.mintBundle(did)?.let { peer to it } }
         val ik = (bundles.firstOrNull()?.second ?: transport.mintBundle(did))?.ik ?: return false
         val parts = bundles.chunked(LinkItems.MAX_BUNDLES).ifEmpty { listOf(emptyList()) }
@@ -82,7 +90,7 @@ class DeviceMinter @Inject constructor(
             if (isHeld) devices.holdNewMailbox(did)
             for (part in parts) {
                 val items = part.map { (peer, bundle) -> DeviceKeyBundle(did, peer, bundle.otk, bundle.kem, bundle.caps) }
-                outbox.queueQuiet(LinkItems.deviceKeys(DeviceKeys(chat.root, did, ik, items)))
+                outbox.queueQuiet(LinkItems.deviceKeys(DeviceKeys(chat.root, did, ik, items, mailbox = isHeld)))
             }
             if (isAsked) outbox.releaseReports(did)
             devices.forgetNew(chat.conversationId)

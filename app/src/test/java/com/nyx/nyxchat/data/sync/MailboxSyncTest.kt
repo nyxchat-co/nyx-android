@@ -4,16 +4,25 @@ import androidx.room.Room
 import com.nyx.nyxchat.constants.AppConstants
 import com.nyx.nyxchat.data.devices.DeviceDirectory
 import com.nyx.nyxchat.data.devices.OutboxSyncQueue
+import com.nyx.nyxchat.data.devices.RoomDeviceBook
 import com.nyx.nyxchat.data.local.database.TestAppDatabase
+import com.nyx.nyxchat.data.local.database.entity.ConversationEntity
 import com.nyx.nyxchat.data.local.database.entity.DeviceEntity
 import com.nyx.nyxchat.data.local.database.entity.OwnDeviceEntity
+import com.nyx.nyxchat.data.local.database.entity.SyncOutboxEntity
+import com.nyx.nyxchat.data.local.database.entity.SyncRevEntity
+import com.nyx.nyxchat.data.local.database.transaction.DatabaseTransactionRunner
 import com.nyx.nyxchat.domain.control.WireResult
 import com.nyx.nyxchat.domain.control.handler.IncomingSyncHandler
 import com.nyx.nyxchat.domain.control.usecase.FlushControlOutboxUseCase
+import com.nyx.nyxchat.domain.devices.ContactRow
 import com.nyx.nyxchat.domain.devices.DeviceKeys
 import com.nyx.nyxchat.domain.devices.LinkItems
+import com.nyx.nyxchat.domain.devices.MainReplacedGuard
 import com.nyx.nyxchat.domain.devices.OwnList
 import com.nyx.nyxchat.domain.devices.OwnLists
+import com.nyx.nyxchat.domain.devices.RingToken
+import com.nyx.nyxchat.domain.devices.UnlinkDeviceUseCase
 import com.nyx.nyxchat.domain.model.DidCommTypes
 import com.nyx.nyxchat.domain.sync.QueuedLeave
 import com.nyx.nyxchat.domain.sync.SentSync
@@ -34,6 +43,7 @@ import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -97,6 +107,54 @@ class MailboxSyncTest {
     private fun outbox(routes: SyncRoutes, scope: CoroutineScope? = null, spacing: ChatSpacing = ChatSpacing.None, dials: PairDials = PairDials()) = SyncOutbox(database.deviceDao(), DeviceDirectory(database.deviceDao()), store, wire, routes, scope = scope, mailboxes = MailboxHold(linkUp = { it in upLinks }, mailbox = { it.startsWith("did:mb:") }) { it.startsWith("did:mb:") && it !in goneMailboxes }, spacing = spacing, dials = dials) { now }
 
     private val twoChats = Routes(mapOf("c1" to ("did:mb:ours1" to "did:mb:theirs1"), "c2" to ("did:mb:ours2" to "did:mb:theirs2")))
+
+    @Test
+    fun `a chat on a mailbox is told only to the devices whose pair is a mailbox`() = runTest {
+        pairWith(otherIsMain = false, ourLink = "did:mb:link")
+        database.deviceDao().putOwnDevice(OwnDeviceEntity("d2", "Tablet", "android", main = false, linkOurDid = "did:peer:link2", linkPeerDid = "did:peer:theirs2"))
+        store.ourDids["boxed"] = "did:mb:root"
+        store.ourDids["plain"] = "did:peer:root"
+        for (id in listOf("boxed", "plain")) {
+            database.conversationDao().insertConversation(ConversationEntity(id = id, displayName = id, participants = "[]", timestamp = 1L, status = "ACTIVE", type = "DIRECT"))
+        }
+        val source = object : ContactSource {
+            override suspend fun chats(only: String?) = listOf("boxed", "plain")
+
+            override suspend fun rows(conversation: String) = ContactRow(conversation, LinkItems.KIND_DIRECT, conversation, emptyList())
+
+            override suspend fun file(items: List<ContactRow>, fromMain: Boolean): List<String> = emptyList()
+        }
+        database.deviceDao().putRev(SyncRevEntity(SyncOutbox.CONTACT_SEEDED, 1))
+        val outbox = SyncOutbox(database.deviceDao(), DeviceDirectory(database.deviceDao()), store, wire, twoChats, MainReplacedGuard.None, source, mailboxes = MailboxHold(linkUp = { false }, mailbox = { it.startsWith("did:mb:") }) { it.startsWith("did:mb:") }) { now }
+
+        // What is owed to the pair that is no mailbox leaves here, on the main connection; the other waits for its own link
+        outbox.flush()
+        outbox.queueQuietAbout("did:mb:root", LinkItems.ring(RingToken("did:peer:callee", ByteArray(32))))
+
+        suspend fun told(device: String) = database.deviceDao().syncItemsOf(device).map { row ->
+            val item = SyncWire.parseItem(row.item) as SyncItem.Other
+            LinkItems.parseContact(item)?.single()?.conv ?: item.t
+        }
+        val contacts = wire.sent.filter { it.to == "did:peer:theirs2" }.flatMap { it.items }.map { LinkItems.parseContact(it as SyncItem.Other)!!.single().conv }
+        assertEquals(listOf("plain"), contacts)
+        assertEquals("no ring token either", emptyList<String>(), told("d2"))
+        assertEquals(listOf("boxed", "plain", "ring"), told("d1"))
+    }
+
+    @Test
+    fun `at Maximum the word to a removed device is written on its pair alone`() = runTest {
+        pairWith(otherIsMain = false, ourLink = "did:mb:link")
+        database.deviceDao().putOwnDevice(OwnDeviceEntity("d2", "Tablet", "android", main = false, linkOurDid = "did:peer:link2", linkPeerDid = "did:peer:theirs2"))
+        database.deviceDao().enqueueSync(SyncOutboxEntity(ownDeviceId = "d2", item = SyncWire.encode(SyncItem.Settings(1, "Ana", null, null)).toString(), queuedAt = now))
+        val transaction = object : DatabaseTransactionRunner {
+            override suspend fun <R> invoke(block: suspend () -> R): R = block()
+        }
+
+        UnlinkDeviceUseCase(RoomDeviceBook(database.deviceDao(), transaction), { emptyList() }, OutboxSyncQueue(outbox(twoChats)), mock(), mock())("d1")
+
+        assertEquals(listOf("did:mb:link"), wire.sent.map { it.from })
+        assertEquals(1, database.deviceDao().syncItemsOf("d2").size)
+    }
 
     @Test
     fun `a chat deleted for everyone at Maximum tells the other device while its route can still be read`() = runTest {
@@ -755,6 +813,46 @@ class MailboxSyncTest {
     }
 
     @Test
+    fun `at Maximum a report of a DID that is no mailbox does not leave, and the DID goes with it`() = runTest {
+        pairWith(otherIsMain = true, ourLink = "did:mb:link")
+        val outbox = outbox(twoChats)
+        database.deviceDao().putDevice(DeviceEntity("did:peer:plain", "did:peer:r1", ByteArray(32), thisDevice = true))
+        outbox(SyncRoutes.LinkPair).queueQuietFor("d1", listOf(report("did:peer:r1", "did:peer:plain")))
+        outbox.queueQuietFor("d1", listOf(report("did:peer:r2")))
+        now += DAY
+
+        outbox.fromMailbox("did:mb:link", queuedBy = now, reports = true)
+
+        assertEquals(listOf("did:peer:r2"), reportedRoots())
+        assertNull(database.deviceDao().thisDeviceOf("did:peer:r1"))
+        assertEquals(emptyList<String>(), owedTypes())
+    }
+
+    @Test
+    fun `what a move queued leaves on a link-up the sweep dialled and on no other, until it is days late`() = runTest {
+        pairWith(otherIsMain = false, ourLink = "did:mb:link")
+        val outbox = outbox(twoChats)
+        val notice = LinkItems.lists(OwnLists(listOf(OwnList("did:peer:r1", ByteArray(8))), emptyList()))
+        suspend fun queued() = withContext(QueuedAtMove) { outbox.queueQuietFor("d1", listOf(notice)) }
+        queued()
+
+        // One a wake had dialled, a frame that came on the pair, and the items of linking
+        outbox.fromMailbox("did:mb:link", queuedBy = now)
+        withContext(MailboxReach("did:mb:link")) { handler(outbox).handleMessage(arrived) }
+        outbox.flushLinking()
+        assertEquals(emptyList<Any>(), wire.sent)
+
+        outbox.fromMailbox("did:mb:link", queuedBy = now, reports = true)
+        assertEquals(listOf(listOf(LinkItems.LISTS)), wire.sent.map { it.items.map { item -> item.t } })
+        assertFalse("what is kept with the row here is never sent", wire.sent.any { sent -> sent.items.any { it is SyncItem.Other && "sweep_by" in it.json } })
+
+        queued()
+        now += SyncOutbox.REPORT_LATE_MIN_MS + SyncOutbox.REPORT_LATE_SPREAD_MS
+        outbox.fromMailbox("did:mb:link", queuedBy = now)
+        assertEquals(2, wire.sent.size)
+    }
+
+    @Test
     fun `a report that is days late takes the next link-up of its pair, whatever caused it`() = runTest {
         pairWith(otherIsMain = true, ourLink = "did:mb:link")
         val outbox = outbox(twoChats)
@@ -824,14 +922,8 @@ class MailboxSyncTest {
         below.queueQuietFor("d1", listOf(report("did:peer:r3")))
         now += DAY
         below.flush()
-        // Queued under none, and leaving at Maximum by the pass that first stamps it
-        pairWith(otherIsMain = true, ourLink = "did:mb:link")
-        below.queueQuietFor("d1", listOf(report("did:peer:r4", "did:peer:d4")))
-        now += DAY
-        outbox(twoChats).fromMailbox("did:mb:link", queuedBy = now, reports = true)
-
         val reports = sent().map { it.single() }
-        assertEquals(listOf("did:peer:r3", "did:peer:r4"), reports.map { it.getString("root") })
+        assertEquals(listOf("did:peer:r3"), reports.map { it.getString("root") })
         for (item in reports) {
             assertEquals(item.getString("root"), LinkItems.FULL_REPORT_BYTES, item.toString().length)
             assertEquals(setOf("t", "root", "did", "ik", "bundles", "pad"), item.keys().asSequence().toSet())

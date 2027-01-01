@@ -94,6 +94,10 @@ class RoomDeviceBook @Inject constructor(
         report()
     }
 
+    override suspend fun dropThisDevice(did: String) {
+        dao.deleteDevice(did)
+    }
+
     override suspend fun holdNewMailbox(did: String) = waits.made(did)
 
     override suspend fun forgetNew(conversationId: String) = dao.dropRev("$NEW_CHAT_SCOPE$conversationId")
@@ -145,6 +149,8 @@ class OutboxSyncQueue @Inject constructor(private val outbox: SyncOutbox) : Sync
     override suspend fun queueFor(ownDeviceId: String, items: List<SyncItem>): Boolean = outbox.queueFor(ownDeviceId, items)
 
     override suspend fun queueForPerson(ownDeviceId: String, items: List<SyncItem>, onQueued: () -> Unit): Boolean = outbox.queueForByPerson(ownDeviceId, items, onQueued)
+
+    override suspend fun queueForAlone(ownDeviceId: String, items: List<SyncItem>): Boolean = outbox.queueForAlone(ownDeviceId, items)
 
     override suspend fun snapshotBegins(ownDeviceId: String) = outbox.snapshotBegins(ownDeviceId)
 

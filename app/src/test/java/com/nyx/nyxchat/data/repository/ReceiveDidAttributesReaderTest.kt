@@ -1,6 +1,7 @@
 package com.nyx.nyxchat.data.repository
 
 import com.nyx.nyxchat.constants.AppConstants
+import com.nyx.nyxchat.data.call.CallDevices
 import com.nyx.nyxchat.data.gcall.GroupRingToken
 import com.nyx.nyxchat.data.local.database.dao.ConversationDao
 import com.nyx.nyxchat.data.local.database.dao.DeviceDao
@@ -213,7 +214,7 @@ class ReceiveDidAttributesReaderTest {
         val moves: MailboxDids = mock { onBlocking { pendingOldOf(MOVING_TO) } doReturn OUR_DID }
         for ((maximum, did, callable) in listOf(Triple(false, OUR_DID, true), Triple(true, OUR_DID, false), Triple(false, OUR_LAPTOP, false), Triple(false, MOVING_TO, false))) {
             val level: MaxAnonymityMode = mock { on { isOn() } doReturn maximum }
-            val reader = ReceiveDidAttributesReader(conversationDao, groupMemberDao, devices, moves, keys, level)
+            val reader = ReceiveDidAttributesReader(conversationDao, groupMemberDao, devices, moves, keys, level, dagger.Lazy { CallDevices.None })
             assertEquals("Maximum $maximum, $did", callable, reader.attributesFor(did, AdvertiseRequest.Changed)?.call)
         }
     }
@@ -241,6 +242,17 @@ class ReceiveDidAttributesReaderTest {
 
         stored(row(ConversationType.DIRECT, ConversationStatus.ACTIVE, muted = true))
         assertEquals(callable(AdvertiseAttrs.of(DidClass.CHAT, muted = true), wake = emptySet()), onDevice.attributesFor(device, AdvertiseRequest.Changed))
+    }
+
+    @Test
+    fun `a linked device's DID that no call is taken from is advertised as none to ring`() = runTest {
+        val device = "did:peer:2.Ez6LSourLinkedDevice"
+        val refusing = ReceiveDidAttributesReader(conversationDao, groupMemberDao, { if (it == device) OUR_DID else null }, mayCall = { _, _ -> false }, now = { NOW })
+
+        stored(row(ConversationType.DIRECT, ConversationStatus.ACTIVE))
+        assertEquals(AdvertiseAttrs.of(DidClass.CHAT).copy(call = false), refusing.attributesFor(device, AdvertiseRequest.Changed))
+        // Only a DID of this device is asked about
+        assertEquals(callable(AdvertiseAttrs.of(DidClass.CHAT)), refusing.attributesFor(OUR_DID, AdvertiseRequest.Changed))
     }
 
     // a change

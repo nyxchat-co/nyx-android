@@ -35,6 +35,9 @@ class CallPeerResolver @Inject constructor(
         return CallPeer(entity.id, ourDid = ourRoot, peerDid = peerRoot, hidden = entity.isHidden, mailbox = mailboxes.get().isMailboxOrUnknown(toDid), muted = ConversationMapper.toDomainModel(entity).isMutedAt(System.currentTimeMillis()), deviceDid = toDid.takeIf { it != ourRoot })
     }
 
+    /** Whether nothing of a call is written from [toDid], a DID of this device, yet or at this level. The main device takes a call to it. */
+    suspend fun refuses(toDid: String): Boolean = held(toDid) || !devices.get().mayCall(devices.get().rootOf(toDid), toDid)
+
     /** The chat the pair belongs to is one the person blocked. */
     suspend fun blocked(fromDid: String, toDid: String): Boolean = chatOf(fromDid, toDid)?.first?.blocked == true
 

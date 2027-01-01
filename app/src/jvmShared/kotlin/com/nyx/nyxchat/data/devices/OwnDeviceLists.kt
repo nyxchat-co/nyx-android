@@ -15,6 +15,7 @@ import com.nyx.nyxchat.data.local.database.entity.OwnDeviceEntity
 import com.nyx.nyxchat.data.local.database.entity.SyncRevEntity
 import com.nyx.nyxchat.data.local.database.transaction.DatabaseTransactionRunner
 import com.nyx.nyxchat.data.ratchet.RatchetService
+import com.nyx.nyxchat.data.sync.QueuedAtMove
 import com.nyx.nyxchat.data.sync.SyncOutbox
 import com.nyx.nyxchat.data.sync.SyncRoutes
 import com.nyx.nyxchat.domain.devices.DeviceBundle
@@ -35,6 +36,7 @@ import com.nyx.nyxchat.domain.whistle.MailboxHold
 import com.nyx.nyxchat.utils.isStoreFailure
 import com.nyx.nyxchat.utils.logging.Logger
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -129,11 +131,13 @@ class OwnDeviceLists internal constructor(
     suspend fun giveRingTokensAgain(ownDeviceId: String) {
         val mark = "$RINGS_AGAIN_SCOPE$ownDeviceId"
         if (dao.revOf(mark) != null) return
+        val device = dao.ownDeviceById(ownDeviceId) ?: return
         // Ahead of the tokens, so that it is not behind one in the queue
         outbox.queueSettingsAgain(ownDeviceId)
         var all = true
         for (row in dao.devicesOfOwn(ownDeviceId)) {
             val chat = roots.of(row.rootDid) ?: continue
+            if (!hears(device, chat.root)) continue
             if (!ringTokens(ownDeviceId, chat.root, chat.peers)) all = false
         }
         if (all) dao.putRev(SyncRevEntity(mark, 1))
@@ -147,7 +151,9 @@ class OwnDeviceLists internal constructor(
      */
     suspend fun giveRingTokensOfMove(ourRoot: String, peers: List<String>) {
         try {
-            val given = dao.linkedDevicesOf(ourRoot).mapNotNull { it.ownerDeviceId }.distinct().filter { dao.revOf(RINGS_AGAIN_SCOPE + it) != null }
+            val given = dao.linkedDevicesOf(ourRoot).mapNotNull { it.ownerDeviceId }.distinct().filter { id ->
+                dao.revOf(RINGS_AGAIN_SCOPE + id) != null && dao.ownDeviceById(id)?.let { hears(it, ourRoot) } == true
+            }
             // Each mark goes first and comes back once its tokens are queued, so that a try that failed or was cut short leaves none
             given.forEach { dao.dropRev(RINGS_AGAIN_SCOPE + it) }
             for (device in given) if (ringTokens(device, ourRoot, peers)) dao.putRev(SyncRevEntity(RINGS_AGAIN_SCOPE + device, 1))
@@ -181,14 +187,18 @@ class OwnDeviceLists internal constructor(
 
     private suspend fun waitsForItsMove(root: String) = isMaximum() && !isMailbox(root)
 
+    private suspend fun hears(device: OwnDeviceEntity, root: String) = mayBeTold(device, root, isMaximum(), isMailbox)
+
     private suspend fun takeKeys(device: OwnDeviceEntity, keys: DeviceKeys, atOnce: Boolean) {
         val chat = chatOf(keys.root) ?: return Logger.d(TAG, "Device keys for a root that no chat has dropped")
         // Where the root is now: the device reports the one it holds, which this device may have moved since
         val root = chat.root
-        if (waitsForItsMove(root)) {
+        // Only a mailbox waits: any other DID would be listed beside the chat's mailbox, so it is filed where the root is now, and stays behind
+        if (keys.mailbox && waitsForItsMove(root)) {
             val item = LinkItems.deviceKeys(keys).json
             return dao.putRev(SyncRevEntity("$HELD_KEYS_SCOPE${keys.root}\n${device.id}\n$item", 1))
         }
+        if (!hears(device, root)) return Logger.d(TAG, "Device keys refused: the root is a mailbox and the pair is none")
         val known = dao.getDevice(keys.did)
         var list = dao.getList(root)?.takeIf { it.own }
         if (known == null) {
@@ -252,8 +262,11 @@ class OwnDeviceLists internal constructor(
         }
         val remaining = dao.ownDevices().filter { it.id != ownDeviceId }
         for (device in remaining) {
-            val lists = changed.mapNotNull { root -> dao.getList(root)?.takeIf { it.own }?.let { OwnList(root, it.blob) } }
-            if (lists.isNotEmpty()) outbox.queueFor(device.id, listOf(LinkItems.lists(OwnLists(lists, emptyList()))))
+            val lists = changed.filter { hears(device, it) }.mapNotNull { root -> dao.getList(root)?.takeIf { it.own }?.let { OwnList(root, it.blob) } }
+            if (lists.isEmpty()) continue
+            val items = listOf(LinkItems.lists(OwnLists(lists, emptyList())))
+            // At Maximum a send would write every other pair at once, and a removal is not always something the person just did
+            if (isMaximum()) outbox.queueForLater(device.id, items) else outbox.queueFor(device.id, items)
         }
         return changed
     }
@@ -282,16 +295,24 @@ class OwnDeviceLists internal constructor(
     override suspend fun moved(old: String, new: String) {
         val own = dao.ownDevices()
         val behind = staysBehind(old, new)
-        // The notice is owed by the write that moves them
-        val lists = transaction {
-            follow(old, new, behind, linked = own.any { !it.main }).also { lists ->
-                if (lists.isNotEmpty()) for (device in own) outbox.queueQuietFor(device.id, listOf(LinkItems.lists(OwnLists(lists, emptyList()))))
+        val untold = own.filterNot { hears(it, new) }.map { it.id }.toSet()
+        withContext(QueuedAtMove) {
+            // The notice is owed by the write that moves them
+            transaction {
+                val lists = follow(old, new, behind, linked = own.any { !it.main })
+                for (device in own) {
+                    val told = if (device.id in untold) lists.filterNot { it.root == new } else lists
+                    if (told.isNotEmpty()) outbox.queueQuietFor(device.id, listOf(LinkItems.lists(OwnLists(told, emptyList()))))
+                }
             }
+            // Behind the list in the queue
+            if (own.any { !it.main }) roots.of(new)?.let { giveRingTokensOfMove(it.root, it.peers) }
         }
+    }
+
+    override suspend fun afterMoved() {
         // At Maximum it waits for its pair's own link: sent behind the move, it would be tied to it in time
-        if (lists.isNotEmpty() && !isMaximum()) outbox.flushLinking()
-        // Behind the list in the queue, and queued alone
-        if (own.any { !it.main }) roots.of(new)?.let { giveRingTokensOfMove(it.root, it.peers) }
+        if (!isMaximum()) outbox.flushLinking()
         takeHeld()
     }
 

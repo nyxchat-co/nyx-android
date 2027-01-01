@@ -126,7 +126,7 @@ internal class ChatConversationActions(
 
     /**
      * Follows why this linked device cannot write in the chat yet. The first reading is the opening of the chat, which explains a chat
-     * that is not set up here until the person has closed the word once; nothing comes up by itself after that.
+     * that is not set up here until the person has closed an offer of it once; nothing comes up by itself after that.
      */
     private fun observeChatSetup() {
         chat.scope.launch {
@@ -166,10 +166,14 @@ internal class ChatConversationActions(
         chat.state.update { it.copy(showChatMenu = false, showChatSetup = it.canAskForChat) }
     }
 
-    /** The word is closed, by either answer or without one: it does not come up by itself again for this chat. */
+    /**
+     * The word is closed, by either answer or without one. One that offered the chat does not come up by itself again; one that could
+     * only explain does, so that the offer is seen once it can be made.
+     */
     fun onChatSetupClosed() {
+        val offered = chat.state.value.chatSetupOffered
         chat.state.update { it.copy(showChatSetup = false) }
-        chat.launchWithErrorHandling { observeChatSetupUseCase.explained(chat.conversationId) }
+        if (offered) chat.launchWithErrorHandling { observeChatSetupUseCase.explained(chat.conversationId) }
     }
 
     /** Yes. An ask that cannot be made now says so; one that is made goes on when the screen is left. */

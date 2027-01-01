@@ -49,6 +49,19 @@ class SyncWireTest {
     }
 
     @Test
+    fun `a report of a mailbox says so, and one without the member is of none`() {
+        val marked = fixture.getJSONObject("device_keys_mailbox")
+        val keys = LinkItems.parseDeviceKeys(SyncWire.parseItem(marked.toString()) as SyncItem.Other)!!
+        assertTrue(keys.mailbox)
+        assertEquals(plain(marked), plain(JSONObject(LinkItems.deviceKeys(keys).json)))
+
+        val without = JSONObject(marked.toString()).apply { remove("mailbox") }
+        val unmarked = LinkItems.parseDeviceKeys(SyncWire.parseItem(without.toString()) as SyncItem.Other)!!
+        assertFalse(unmarked.mailbox)
+        assertFalse("mailbox" in LinkItems.deviceKeys(unmarked).json)
+    }
+
+    @Test
     fun `each item of the state fixture is written back as it was read`() {
         val originals = state.getJSONArray("items").let { items -> (0 until items.length()).map { items.getJSONObject(it) } }
 

@@ -1,6 +1,7 @@
 package com.nyx.nyxchat.data.repository
 
 import com.nyx.nyxchat.constants.AppConstants
+import com.nyx.nyxchat.data.call.CallDevices
 import com.nyx.nyxchat.data.gcall.GroupRingToken
 import com.nyx.nyxchat.data.local.database.dao.ConversationDao
 import com.nyx.nyxchat.data.local.database.dao.DeviceDao
@@ -46,6 +47,8 @@ class ReceiveDidAttributesReader internal constructor(
     private val pendingOldOf: suspend (String) -> String? = { null },
     /** Our ring key under a DID of ours in a group, null while it has none. */
     private val ringKeyOf: suspend (groupId: String, did: String) -> ByteArray? = { _, _ -> null },
+    /** [CallDevices.mayCall]: a DID of a linked device that no call is taken from is advertised as none to ring. */
+    private val mayCall: suspend (ourRoot: String, did: String) -> Boolean = { _, _ -> true },
     private val now: () -> Long,
 ) {
     @Inject
@@ -56,12 +59,14 @@ class ReceiveDidAttributesReader internal constructor(
         mailboxDids: MailboxDids,
         ringKeys: GroupRingKeyDao,
         maxAnonymity: MaxAnonymityMode,
+        calls: dagger.Lazy<CallDevices>,
     ) : this(
         conversationDao,
         groupMemberDao,
         deviceDao::thisDeviceRootOf,
         mailboxDids::pendingOldOf,
         ringKeyOf = { groupId, did -> if (maxAnonymity.isOn()) null else ringKeys.keyOf(groupId, did) },
+        mayCall = { ourRoot, did -> calls.get().mayCall(ourRoot, did) },
         now = System::currentTimeMillis,
     )
 
@@ -96,22 +101,26 @@ class ReceiveDidAttributesReader internal constructor(
 
     /** Our DID on a DIRECT conversation, or our group DID: its attributes, or null when it receives nothing any more. */
     private suspend fun stored(deviceOrRoot: String): AdvertiseAttrs? {
-        val did = rootOfThisDevice(deviceOrRoot) ?: pendingOldOf(deviceOrRoot) ?: deviceOrRoot
-        ownRow(did, ConversationType.DIRECT)?.let { row -> return direct(row) }
+        val linkedRoot = rootOfThisDevice(deviceOrRoot)
+        val did = linkedRoot ?: pendingOldOf(deviceOrRoot) ?: deviceOrRoot
+        val isRefused = linkedRoot != null && !mayCall(linkedRoot, deviceOrRoot)
+        ownRow(did, ConversationType.DIRECT)?.let { row -> return direct(row, isRefused) }
         val groupId = groupMemberDao.findAllRowsByGroupDid(did).firstOrNull { it.isSelf }?.groupId ?: return null
         val group = conversationDao.getConversationById(groupId) ?: return null
         val attrs = AdvertiseAttrs.of(DidClass.CHAT, muted = group.mutedUntil == Conversation.MUTED_ALWAYS)
         // Read under the advertised DID itself, which on a linked device is its own: the new DID of an unconfirmed move has no key. Without
         // one the DID says `call: false`, since a missing member would leave the verifier of a key taken back in force
-        val ringKey = ringKeyOf(groupId, deviceOrRoot) ?: return attrs.copy(call = false)
+        val ringKey = ringKeyOf(groupId, deviceOrRoot).takeUnless { isRefused } ?: return attrs.copy(call = false)
         // A group call's ring is all that reaches this DID by its verifier: while none may ring here nobody is to pay for one
         if (attrs.wake.isEmpty() || !GroupCallRules.rings(group.mutedUntil, group.isHidden, groupMemberDao.getMemberCount(groupId), now())) return attrs.copy(call = false)
         return attrs.copy(call = true, callAuth = GroupRingToken.verifierOf(ringKey, deviceOrRoot), wake = attrs.wake + WakeType.RING)
     }
 
     /** ACTIVE: `chat`; PENDING while the inviter can still accept: `connection`; anything else receives nothing. */
-    private fun direct(row: Conversation): AdvertiseAttrs? = when (row.status) {
-        ConversationStatus.ACTIVE -> callable(row, AdvertiseAttrs.of(DidClass.CHAT, muted = row.mutedUntil == Conversation.MUTED_ALWAYS || row.blocked))
+    private fun direct(row: Conversation, isRefused: Boolean = false): AdvertiseAttrs? = when (row.status) {
+        ConversationStatus.ACTIVE -> AdvertiseAttrs.of(DidClass.CHAT, muted = row.mutedUntil == Conversation.MUTED_ALWAYS || row.blocked).let { chat ->
+            if (isRefused) chat.copy(call = false) else callable(row, chat)
+        }
         ConversationStatus.PENDING -> if (now() - row.createdAt <= AppConstants.Invite.PENDING_REQUEST_TTL_MS) {
             AdvertiseAttrs.of(DidClass.CONNECTION)
         } else {

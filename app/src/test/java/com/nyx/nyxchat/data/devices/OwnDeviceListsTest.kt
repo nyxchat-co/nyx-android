@@ -69,9 +69,11 @@ class OwnDeviceListsTest {
     private val peerDevices = mutableListOf<String>()
     private var ringTokensFail = false
     private var ringTokensLost = false
+    private var atMaximum = false
+    private var mailboxDids = emptySet<String>()
 
-    /** How much the wire had carried when ring tokens were last asked for. */
-    private var sentBeforeRings = 0
+    /** What was queued for the device when ring tokens were last asked for it. */
+    private var queuedBeforeRings = emptyList<String>()
     private val store = RecordingStore()
     private val ringsGiven = mutableListOf<Triple<String, String, List<String>>>()
     private var signFails = false
@@ -135,7 +137,7 @@ class OwnDeviceListsTest {
             { 5L },
             ringTokens = { device, root, peers ->
                 if (ringTokensFail) throw SQLiteFullException("database or disk is full (code 13 SQLITE_FULL)")
-                sentBeforeRings = wire.sent.size
+                queuedBeforeRings = database.deviceDao().syncItemsOf(device).map { it.item }
                 ringsGiven += Triple(device, root, peers)
                 !ringTokensLost
             },
@@ -144,6 +146,8 @@ class OwnDeviceListsTest {
             transaction = watched(database.transactionRunner()),
             // With whether the row was still live when its sessions went
             forgetDevice = { did -> forgotten += did to (database.deviceDao().getDevice(did)?.retiredAt == null) },
+            isMailbox = { it in mailboxDids },
+            isMaximum = { atMaximum },
         )
     }
 
@@ -152,7 +156,7 @@ class OwnDeviceListsTest {
         database.close()
     }
 
-    private fun keys(did: String = DEVICE, root: String = ROOT) = DeviceKeys(root, did, ByteArray(32) { 9 }, listOf(DeviceKeyBundle(did, PEER, ByteArray(32) { 4 }, ByteArray(1184) { 5 }, 0)))
+    private fun keys(did: String = DEVICE, root: String = ROOT, mailbox: Boolean = false) = DeviceKeys(root, did, ByteArray(32) { 9 }, listOf(DeviceKeyBundle(did, PEER, ByteArray(32) { 4 }, ByteArray(1184) { 5 }, 0)), mailbox)
 
     private suspend fun owedToPeer() = database.messageControlOutboxDao().getAll().filter { it.kind == ControlOutboxKind.DEVICES.name }
 
@@ -183,6 +187,75 @@ class OwnDeviceListsTest {
 
         assertEquals(1, signedVersions.size)
         assertEquals(1, wire.sent.size)
+    }
+
+    @Test
+    fun `at Maximum a report under a root on a mailbox is filed only from a device whose pair is one too`() = runTest {
+        class Case(val name: String, val maximum: Boolean, val mailboxes: Set<String>, val isFiled: Boolean)
+        val cases = listOf(
+            Case("pair is none", true, setOf(ROOT), false),
+            Case("pair is a mailbox", true, setOf(ROOT, linkedRow.linkOurDid), true),
+            Case("below Maximum", false, setOf(ROOT), true),
+        )
+        for (case in cases) {
+            atMaximum = case.maximum
+            mailboxDids = case.mailboxes
+
+            wire.sent.clear()
+
+            lists.takeKeys(linkedRow, keys())
+
+            assertEquals(case.name, case.isFiled, database.deviceDao().getDevice(DEVICE) != null)
+            // The device is told of the root only with its DID filed
+            assertEquals(case.name, case.isFiled, wire.sent.isNotEmpty())
+            database.deviceDao().deleteDevice(DEVICE)
+            database.deviceDao().deleteList(ROOT)
+        }
+    }
+
+    @Test
+    fun `at Maximum no ring token of a root on a mailbox is queued for a device whose pair is none, given again or at a move`() = runTest {
+        lists.takeKeys(linkedRow, keys())
+        lists.giveRingTokensAgain("d1")
+        ringsGiven.clear()
+        atMaximum = true
+        mailboxDids = setOf(ROOT)
+
+        database.deviceDao().dropRev("rings-again:d1")
+        lists.giveRingTokensAgain("d1")
+        lists.giveRingTokensOfMove(ROOT, listOf(PEER))
+        assertEquals(emptyList<Any>(), ringsGiven)
+
+        // A pair that is a mailbox hears of both
+        mailboxDids = setOf(ROOT, linkedRow.linkOurDid)
+        database.deviceDao().dropRev("rings-again:d1")
+        lists.giveRingTokensAgain("d1")
+        lists.giveRingTokensOfMove(ROOT, listOf(PEER))
+        assertEquals(List(2) { Triple("d1", ROOT, listOf(PEER)) }, ringsGiven)
+    }
+
+    @Test
+    fun `a report held until its chat moved is not filed under the new mailbox for a device whose pair is none`() = runTest {
+        atMaximum = true
+        lists.takeKeys(linkedRow, keys(mailbox = true))
+        mailboxDids = setOf(MOVED)
+        move(ROOT, MOVED)
+
+        assertNull(database.deviceDao().getDevice(DEVICE))
+        assertEquals(emptyList<Any>(), database.deviceDao().syncItemsOf("d1"))
+        assertEquals(emptyList<Any>(), ringsGiven)
+    }
+
+    @Test
+    fun `at Maximum a removal queues the lists of the other devices and sends nothing`() = runTest {
+        database.deviceDao().putOwnDevice(linkedRow.copy(id = "d2", linkOurDid = "did:peer:l3", linkPeerDid = "did:peer:l4"))
+        database.deviceDao().putDevice(DeviceEntity(OTHER_DEVICE, ROOT, ByteArray(32) { 9 }, ownerDeviceId = "d2"))
+        atMaximum = true
+
+        lists.withdraw("d2")
+
+        assertEquals(emptyList<Any>(), wire.sent)
+        assertEquals(1, database.deviceDao().syncItemsOf("d1").size)
     }
 
     @Test
@@ -283,7 +356,10 @@ class OwnDeviceListsTest {
         lists.moved(MOVED, MOVED_AGAIN)
 
         assertEquals(listOf(Triple("d1", MOVED_AGAIN, listOf(PEER))), ringsGiven)
-        assertEquals(sent + 1, sentBeforeRings)
+        assertEquals(LinkItems.LISTS, queuedBeforeRings.map { SyncWire.parseItem(it)?.t }.last())
+        assertEquals(sent, wire.sent.size)
+        lists.afterMoved()
+        assertEquals(sent + 1, wire.sent.size)
 
         // The move stands when the tokens cannot be queued, and the device is then given all of them again
         ringTokensFail = true
@@ -446,6 +522,7 @@ class OwnDeviceListsTest {
         val participants = listOf(Participant(to, "me", null, ParticipantRole.MEMBER, 0L, true), Participant(PEER, "them", null, ParticipantRole.MEMBER, 0L, false))
         database.conversationDao().updateParticipants("c1", ConversationMapper.serializeParticipants(participants))
         lists.moved(from, to)
+        lists.afterMoved()
     }
 
     @Test

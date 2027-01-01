@@ -94,6 +94,7 @@ class DidRebindSenderTest {
     private val groupRemoveOutbox: GroupRemoveOutboxDao = mock()
     private val groupMemberDao: GroupMemberDao = mock()
     private val lists: RebindLists = mock()
+    private var isWriting = false
     private var now = START
 
     private var main = true
@@ -127,7 +128,14 @@ class DidRebindSenderTest {
         groupRemoveOutbox,
         groupMemberDao,
         object : DatabaseTransactionRunner {
-            override suspend fun <R> invoke(block: suspend () -> R): R = block()
+            override suspend fun <R> invoke(block: suspend () -> R): R {
+                isWriting = true
+                try {
+                    return block()
+                } finally {
+                    isWriting = false
+                }
+            }
         },
         RosterLock(),
         dagger.Lazy { groups },
@@ -845,9 +853,14 @@ class DidRebindSenderTest {
         whenever(naviaManager.awaitsRatchetSession(NEW, PEER)).thenReturn(false)
         whenever(naviaManager.awaitsRatchetSession(NEW, PEER_2)).thenReturn(true)
         whenever(groupMemberDao.getMembersForGroupSnapshot(GROUP)).thenReturn(listOf(selfRow(NEW)))
+        // Whether the group's write was open at each call: the devices' part of a move is queued in it and sent after it
+        val inTheWrite = mutableListOf<Pair<String, Boolean>>()
+        whenever(lists.moved(OLD, NEW)).thenAnswer { inTheWrite.add("moved" to isWriting).let { } }
+        whenever(lists.afterMoved()).thenAnswer { inTheWrite.add("after" to isWriting).let { } }
 
         sender.settle()
 
+        assertEquals(listOf("moved" to true, "after" to false), inTheWrite)
         verify(groupMemberDao).renameMemberDid(GROUP, OLD, NEW)
         verify(messageDao).reassignWireSender(GROUP, OLD, NEW)
         verify(messageDao).reassignReactor(GROUP, listOf(OLD), NEW)

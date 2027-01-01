@@ -207,12 +207,13 @@ class CallFrameHandlerTest {
 
     @Test
     fun `should end the ring of a frame dropped before the call, quietly for a blocked contact only`() = runTest {
-        data class Case(val name: String, val body: String, val told: Boolean?, val chat: Boolean = true, val blocked: Boolean = false, val from: List<String> = listOf("did:peer:2.EzPhone"), val link: Boolean = false, val named: Boolean = true)
+        data class Case(val name: String, val body: String, val told: Boolean?, val chat: Boolean = true, val blocked: Boolean = false, val from: List<String> = listOf("did:peer:2.EzPhone"), val link: Boolean = false, val named: Boolean = true, val refused: Boolean = false)
         whenever(runtime.state).thenReturn(MutableStateFlow(CallState()))
         whenever(navia.isMailboxDidIfOpen(any())).thenReturn(false)
         for (case in listOf(
             Case("no chat for the pair", callBody, told = true, chat = false),
             Case("a blocked contact", callBody, told = false, chat = false, blocked = true),
+            Case("a DID no call is taken from, which the main device takes", callBody, told = false, chat = false, refused = true),
             Case("another device has the call", callBody, told = true, from = listOf("did:peer:2.EzPhone", "did:peer:2.EzTablet")),
             Case("unreadable signal", "[]", told = true),
             Case("handed to the call", callBody, told = null),
@@ -223,6 +224,7 @@ class CallFrameHandlerTest {
             val handler = CallFrameHandler(navia, CallSignalCodec(), peers, Provider { runtime }, Provider { announcer })
             whenever(peers.inbound(any(), any())).thenReturn(CallPeer("c1", "did:peer:2.EzOwnDid", "did:peer:2.EzPeerDid").takeIf { case.chat })
             whenever(peers.blocked(any(), any())).thenReturn(case.blocked)
+            whenever(peers.refuses(any())).thenReturn(case.refused)
             val raw = if (case.named) ringing else frame
 
             for (from in case.from) {

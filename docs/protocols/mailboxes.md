@@ -7,8 +7,17 @@ this document applies.
 A device linked below Maximum has no such pair and gets one only by being linked again. The main device asks the person
 before a move to Maximum, or once if it is at Maximum already, and unlinks such a device on a yes and the PIN, only while
 Maximum is in force and stored. No chat moves until the person has answered, or while such an unlink is still to be done.
-With no yes the device stays, and Linked devices says so. The list of a move from a root that is no mailbox to a mailbox
-names no linked device, so a device that stayed has no DID in a chat once it has moved.
+With no yes the device stays, and Linked devices says so. The sheet that asks comes up unasked, so it takes no tap in its
+first second in front; only its buttons answer it, and one closed any other way asks again at the next open. The list of a
+move from a root that is no mailbox to a mailbox names no linked device, so a device that stayed has no DID in a chat once it
+has moved.
+
+At Maximum the main device tells a device whose link pair is no mailbox nothing of a root that is a mailbox: no `contact`
+item, ring token or list of that chat goes to it, and a DID it reports under such a root is not filed. A pair not known to be
+a mailbox counts as none.
+
+A removal at Maximum writes the link pair of the removed device alone, at once. The lists the other devices of the account get
+are queued and leave behind a user frame or at a connect.
 
 ## Nothing on two mailboxes at once
 
@@ -250,10 +259,17 @@ new list without writing any of their mailboxes for it.
 At a move from a root that is no mailbox to one that is, every linked device stays behind: the main device sends each the old
 root's list signed anew and naming no device. A linked device forgets and closes a DID of its own that a newer list of its root
 named before and names no more: the chat is not set up there until it is asked for, which makes a new DID. The lists of a move are
-queued by the write that moves, and at Maximum they wait for their pair's own link.
+queued by the write that moves, and at Maximum they, and the ring tokens of the move, wait as a report does: for a link-up of
+their pair that the sweep dialled, or any link-up once they are 3 to 5 days old. Neither a wake, nor a frame that came on the
+pair, nor the person's own linking action sends them.
 
-At Maximum the main device files a reported DID only under a root that is a mailbox. A report for any other root is kept, and
-taken once the chat has moved or the level is lower; the answer to one taken so waits for the pair's own link too.
+A `device-keys` item of a DID that is a mailbox says so with the member `mailbox: true`; for any other DID the member is absent,
+as from an app before 1.0.3. At Maximum the main device keeps a report that says so when its root is no mailbox yet, and takes it
+once the chat has moved or the level is lower; the answer to one taken so waits for the pair's own link too. A report without the
+member is not kept: its DID is filed where the root is then, and stays behind at a move.
+
+A linked device at Maximum neither reports nor reuses a DID that is no mailbox, as one it made below Maximum: a report of it that
+still waits is dropped with the DID, and asking for the chat drops the DID and makes a mailbox.
 
 ### A chat that is not set up
 
@@ -270,7 +286,8 @@ At Maximum, on a linked device whose link pair is a mailbox and whose main devic
 `groups.md`), the person may ask for one chat that does not work there yet. Elsewhere the chat only says that it is not set up. The
 app says first what it costs: the DID is made, reported and answered one right after another, so the mediator can tell that the
 chats asked for belong to one person, and probably those the device set up by itself. That word comes up at the first opening of
-such a chat and from the chat's menu, never by itself after it was closed once.
+such a chat and from the chat's menu. Once a word that offered the chat was closed it does not come up by itself again; one that
+could only say that the chat is not set up comes up at each opening until the offer can be made.
 
 On a yes the device makes the chat's DID if it has none, reports it unless a list already names it (a report that waits, or one
 that has no answer, goes again), and neither the report nor the new mailbox waits: no first hours, and the mailbox is dialled as

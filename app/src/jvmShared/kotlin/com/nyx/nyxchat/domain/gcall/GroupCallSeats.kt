@@ -10,6 +10,9 @@ interface GroupCallSeats {
     /** The DID this device sits under in a call of a group where our root is [root]; null on a linked device that has none under it yet, or none that may write. */
     suspend fun ours(root: String): String?
 
+    /** The DID this device has under [root], whether or not a call may be joined from it now: the seat a call that is on was joined from. */
+    suspend fun standing(root: String): String?
+
     /** The seats the members [roots] may take, as seat DID to root. */
     suspend fun of(roots: List<String>): Map<String, String>
 

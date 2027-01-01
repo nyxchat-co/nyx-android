@@ -55,7 +55,7 @@ class RingTokens internal constructor(
     private val store: RingTokenStore,
     private val directory: DeviceDirectory,
     private val derive: suspend (ourRoot: String, callee: String) -> ByteArray,
-    private val queue: suspend (SyncItem) -> Unit,
+    private val queue: suspend (ourRoot: String, SyncItem) -> Unit,
     private val queueFor: suspend (ownDeviceId: String, items: List<SyncItem>) -> Unit,
 ) {
 
@@ -64,7 +64,7 @@ class RingTokens internal constructor(
         store,
         directory,
         { root, callee -> navia.callTokenIfOpen(root, callee) },
-        { outbox.get().queueQuiet(it) },
+        { root, item -> outbox.get().queueQuietAbout(root, item) },
         { id, items -> outbox.get().queueQuietFor(id, items) },
     )
 
@@ -83,13 +83,13 @@ class RingTokens internal constructor(
     suspend fun take(token: RingToken) = store.put(token.callee, token.token)
 
     /**
-     * The main device hands the tokens that ring [callees] from our root [ourRoot] to every linked device. The items are queued and leave
-     * behind a user frame or at a connect, never at once: this runs inside a receive, and a frame on a link pair timed right after a chat
-     * frame would link the two.
+     * The main device hands the tokens that ring [callees] from our root [ourRoot] to every linked device that may be told of that root
+     * ([mayBeTold]). The items are queued and leave behind a user frame or at a connect, never at once: this runs inside a receive, and a
+     * frame on a link pair timed right after a chat frame would link the two.
      */
     suspend fun give(ourRoot: String, callees: List<String>) {
         if (!directory.isMain()) return
-        for (item in itemsFor(ourRoot, callees)) queue(item)
+        for (item in itemsFor(ourRoot, callees)) queue(ourRoot, item)
     }
 
     /**

@@ -39,7 +39,7 @@ fun interface ChatSetups {
     /** The person wants [conversationId] to work on this device now. False when nothing could be done for it: then nothing says it was asked. */
     suspend fun ask(conversationId: String): Boolean = false
 
-    /** Whether the person has closed the word on [conversationId] that its first opening shows. */
+    /** Whether the person has closed an offer of [conversationId], after which its word does not come up by itself. */
     suspend fun isExplained(conversationId: String): Boolean = true
 
     suspend fun explained(conversationId: String) = Unit

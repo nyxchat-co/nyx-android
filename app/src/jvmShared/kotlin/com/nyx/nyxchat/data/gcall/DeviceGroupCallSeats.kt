@@ -28,9 +28,11 @@ class DeviceGroupCallSeats @Inject constructor(
 
     /** A new mailbox that writes nothing yet is no seat: the keys of a room are sealed under the seat's DID. Nor is a DID no call is taken from ([CallDevices.mayCall]). */
     override suspend fun ours(root: String): String? {
-        val own = devices.thisDeviceOf(root) ?: return root.takeIf { devices.isMain() }
+        val own = devices.thisDeviceOf(root) ?: return standing(root)
         return own.takeUnless { waits?.get()?.holdsSealing(it) == true || calls?.get()?.mayCall(root, it) == false }
     }
+
+    override suspend fun standing(root: String): String? = devices.thisDeviceOf(root) ?: root.takeIf { devices.isMain() }
 
     override suspend fun of(roots: List<String>): Map<String, String> = directory.fanOut(roots)
 

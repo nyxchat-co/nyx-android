@@ -49,7 +49,7 @@ class RingTokensTest {
             check(callee !in failFor) { "no key" }
             "$root>$callee".toByteArray().copyOf(RingToken.BYTES)
         },
-        { queued += it },
+        { _, item -> queued += item },
         { id, items -> queuedFor += id to items },
     )
 
@@ -93,7 +93,7 @@ class RingTokensTest {
             store,
             directory,
             { _, callee -> if (callee == "did:peer:2.EzBroken") throw failure else ByteArray(RingToken.BYTES) },
-            { queued += it },
+            { _, item -> queued += item },
             { id, items -> queuedFor += id to items },
         )
         val callees = listOf("did:peer:2.EzA", "did:peer:2.EzBroken")
@@ -106,7 +106,7 @@ class RingTokensTest {
 
     @Test
     fun `tokens a closing Navia cannot derive are not passed over`() = runTest {
-        val closing = RingTokens(store, directory, { _, _ -> throw NaviaClosedException() }, { queued += it }, { id, items -> queuedFor += id to items })
+        val closing = RingTokens(store, directory, { _, _ -> throw NaviaClosedException() }, { _, item -> queued += item }, { id, items -> queuedFor += id to items })
 
         assertTrue(runCatching { closing.give("did:peer:2.EzRoot", listOf("did:peer:2.EzA")) }.exceptionOrNull() is NaviaClosedException)
     }

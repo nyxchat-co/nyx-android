@@ -42,7 +42,7 @@ class OwedUnlinksTest {
     private val device = OwnDevice("d1", "Desk", "desktop", main = false, linkOurDid = "did:peer:ours", linkPeerDid = "did:peer:desk")
     private val book = Book().also { it.rows[device.id] = device }
     private val transport: LinkTransport = mock { onBlocking { send(any(), any(), any(), any()) } doReturn WireResult.ACKED }
-    private val queue: SyncQueue = mock { onBlocking { queueForPerson(any(), any(), any()) } doReturn true }
+    private val queue: SyncQueue = mock { onBlocking { queueForAlone(any(), any()) } doReturn true }
     private val mainLevel: MainDeviceLevel = mock()
 
     private fun unlinking() = UnlinkDeviceUseCase(book, DeviceWithdrawal { emptyList() }, queue, transport, mainLevel)

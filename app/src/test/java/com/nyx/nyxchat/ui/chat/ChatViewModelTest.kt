@@ -1253,7 +1253,7 @@ class ChatViewModelTest {
     }
 
     @Test
-    fun `a chat that is not set up here is explained as it is first opened, and no more once the word was closed`() = runTest {
+    fun `a chat that is not set up here is explained as it is first opened, and no more once an offer of it was closed`() = runTest {
         // what the chat says, whether it can be asked for, whether the word comes up by itself
         for ((setup, offered, shows) in listOf(
             Triple(ChatSetup.NOT_SET_UP, true, true),
@@ -1275,9 +1275,10 @@ class ChatViewModelTest {
             advanceUntilIdle()
             assertFalse(first.uiState.value.showChatSetup)
 
+            // One that could only explain comes up again, so that the offer is seen once it can be made
             val second = createViewModel()
             advanceUntilIdle()
-            assertFalse("$setup offered=$offered, opened again", second.uiState.value.showChatSetup)
+            assertEquals("$setup offered=$offered, opened again", !offered, second.uiState.value.showChatSetup)
         }
     }
 

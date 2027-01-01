@@ -126,6 +126,7 @@ class DeviceGroupCallSeatsTest {
 
         asDesktop()
         assertNull(seats.ours(OUR))
+        assertEquals("a call that is on keeps its seat", DESKTOP, seats.standing(OUR))
         mailbox = true
         assertEquals(DESKTOP, seats.ours(OUR))
         mailbox = false

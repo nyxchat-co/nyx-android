@@ -1,6 +1,7 @@
 package com.nyx.nyxchat.domain.devices
 
 import com.nyx.nyxchat.TEST_PEER_BUNDLE
+import com.nyx.nyxchat.domain.sync.SyncItem
 import com.nyx.nyxchat.domain.tor.MaxAnonymityMode
 import com.nyx.nyxchat.domain.tor.model.PrivacyLevel
 import com.nyx.nyxchat.domain.whistle.MailboxDids
@@ -81,7 +82,7 @@ class DeviceMinterTest {
     }
 
     @Test
-    fun `a new mailbox waits from before anything can name it, and one that is none does not`() = runTest {
+    fun `a new mailbox waits from before anything can name it and its report says it is one, and at Maximum no other DID is reported`() = runTest {
         // What the DID is decides, not what the level says once it is made
         for ((maximum, mailbox) in listOf(true to true, false to true, true to false, false to false)) {
             val order = mutableListOf<String>()
@@ -96,8 +97,10 @@ class DeviceMinterTest {
                 onBlocking { mintBundle(any()) } doReturn TEST_PEER_BUNDLE
             }
             val outbox: SyncQueue = mock {
-                onBlocking { queueQuiet(any()) } doAnswer { order += "named" }
-                onBlocking { queue(any()) } doAnswer { order += "named" }
+                onBlocking { queueQuiet(any()) } doAnswer { call ->
+                    val report = LinkItems.parseDeviceKeys(call.arguments[0] as SyncItem.Other)
+                    order += if (report?.mailbox == true) "named a mailbox" else "named"
+                }
             }
             val mode = object : MaxAnonymityMode {
                 override fun isOn() = maximum
@@ -109,7 +112,12 @@ class DeviceMinterTest {
 
             DeviceMinter({ listOf(RootChat("did:peer:root", "c1", emptyList(), isNew = true)) }, transport, devices, outbox, mode, mailboxes = dagger.Lazy { dids }).mintAll()
 
-            assertEquals("maximum=$maximum mailbox=$mailbox", if (mailbox) listOf("waits", "named") else listOf("named"), order)
+            val expected = when {
+                mailbox -> listOf("waits", "named a mailbox")
+                maximum -> emptyList()
+                else -> listOf("named")
+            }
+            assertEquals("maximum=$maximum mailbox=$mailbox", expected, order)
         }
     }
 
@@ -121,6 +129,7 @@ class DeviceMinterTest {
             Case("its report waits", "did:peer:mine", true, false, listOf("release", "noted", "send")),
             Case("reported and not answered", "did:peer:mine", false, false, listOf("release", "kept", "waits", "report", "release", "noted", "send")),
             Case("named by a list", "did:peer:mine", false, true, listOf("noted")),
+            Case("a DID that is no mailbox, made below Maximum", "did:peer:plain", false, false, listOf("drop", "mint", "release", "kept", "waits", "report", "release", "noted", "send")),
         )
         for (case in cases) {
             val steps = mutableListOf<String>()
@@ -133,6 +142,7 @@ class DeviceMinterTest {
                     call.getArgument<suspend () -> Unit>(3).invoke()
                 }
                 onBlocking { holdNewMailbox(any()) } doAnswer { steps += "waits" }
+                onBlocking { dropThisDevice("did:peer:plain") } doAnswer { steps += "drop" }
             }
             val transport: LinkTransport = mock {
                 onBlocking { mintDeviceDid(any()) } doAnswer { call -> "did:peer:mine".also { steps += "mint".takeIf { call.arguments[0] == "c2" } ?: "another chat" } }
@@ -143,7 +153,7 @@ class DeviceMinterTest {
                 onBlocking { queueQuiet(any()) } doAnswer { steps += "report" }
                 onBlocking { sendAsked() } doAnswer { steps += "send" }
             }
-            val mailbox: MailboxDids = mock { onBlocking { isMailbox(any()) } doReturn true }
+            val mailbox: MailboxDids = mock { onBlocking { isMailbox(any()) } doAnswer { it.arguments[0] != "did:peer:plain" } }
             val roots = RootChats { listOf("c1", "c2").map { RootChat("did:peer:root-$it", it, emptyList()) } }
             val minter = DeviceMinter(roots, transport, devices, outbox, maximumMode { true }, mailboxes = dagger.Lazy { mailbox })
 

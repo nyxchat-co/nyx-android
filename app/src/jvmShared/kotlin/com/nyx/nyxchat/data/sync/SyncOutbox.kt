@@ -1,6 +1,7 @@
 package com.nyx.nyxchat.data.sync
 
 import com.nyx.nyxchat.data.devices.DeviceDirectory
+import com.nyx.nyxchat.data.devices.mayBeTold
 import com.nyx.nyxchat.data.local.database.dao.DeviceDao
 import com.nyx.nyxchat.data.local.database.entity.OwnDeviceEntity
 import com.nyx.nyxchat.data.local.database.entity.SyncOutboxEntity
@@ -39,6 +40,7 @@ import com.nyx.nyxchat.utils.logging.Logger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -52,9 +54,18 @@ import java.util.Locale
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.random.Random
 import kotlin.random.asKotlinRandom
+
+/**
+ * What is queued under it came of a move. At Maximum it leaves as a report does, on a link-up the sweep dialled and not on one a wake
+ * caused, so that no frame of the link pair follows the move ([SyncOutbox]).
+ */
+internal object QueuedAtMove : CoroutineContext.Element, CoroutineContext.Key<QueuedAtMove> {
+    override val key: CoroutineContext.Key<*> get() = this
+}
 
 /** The chats this device made since it was paired, as `contact` rows. */
 interface ContactSource {
@@ -415,7 +426,18 @@ class SyncOutbox internal constructor(
     }
 
     /** [queueFor] for what the person just asked for: at Maximum it may dial that device's link pair when it is a mailbox. [onQueued] runs before the send. */
-    suspend fun queueForByPerson(ownDeviceId: String, items: List<SyncItem>, onQueued: () -> Unit = {}): Boolean = keeping { kept ->
+    suspend fun queueForByPerson(ownDeviceId: String, items: List<SyncItem>, onQueued: () -> Unit = {}): Boolean = byPerson(ownDeviceId, items, onQueued, only = null)
+
+    /** [queueForByPerson] where at Maximum no other device's pair is written: a device being removed is told at once, and nothing goes to the others behind it. */
+    suspend fun queueForAlone(ownDeviceId: String, items: List<SyncItem>): Boolean = byPerson(ownDeviceId, items, {}, only = ownDeviceId.takeIf { routes.perConversation() })
+
+    /** [queueFor] that sends nothing now: the items leave behind a user frame or at a connect. */
+    suspend fun queueForLater(ownDeviceId: String, items: List<SyncItem>): Boolean = keeping { kept ->
+        queueQuietFor(ownDeviceId, items)
+        kept()
+    }
+
+    private suspend fun byPerson(ownDeviceId: String, items: List<SyncItem>, onQueued: () -> Unit, only: String?): Boolean = keeping { kept ->
         queueQuietFor(ownDeviceId, items)
         kept()
         snapshot?.takeIf { it.ownDeviceId == ownDeviceId }?.let {
@@ -424,7 +446,7 @@ class SyncOutbox internal constructor(
             snapshot = null
         }
         onQueued()
-        linking(Trigger.Person(ownDeviceId))
+        linking(Trigger.Person(ownDeviceId), only)
     }
 
     /**
@@ -564,6 +586,14 @@ class SyncOutbox internal constructor(
         for (piece in pieces(item)) enqueue(piece)
     }
 
+    /** [queueQuiet] of an item about our root [root], for the devices that may be told of it ([mayBeTold]). */
+    suspend fun queueQuietAbout(root: String, item: SyncItem) {
+        val targets = dao.ownDevices().filter { mayBeToldOf(it, root) }
+        for (piece in pieces(item)) enqueue(piece, targets = targets)
+    }
+
+    private suspend fun mayBeToldOf(device: OwnDeviceEntity, root: String?) = root == null || mayBeTold(device, root, routes.perConversation(), mailboxes::isMailbox)
+
     /**
      * A user frame that is not a send went out. With one link pair every owed item may leave behind it; at Maximum it belongs to one
      * chat the outbox does not know here, so nothing leaves and the items wait for a send of their chat or a connect.
@@ -598,9 +628,9 @@ class SyncOutbox internal constructor(
     /** Sends the items of linking; those of the chats go with them only where all share the link pair. A request at Maximum would otherwise write to the mailbox of every chat at once. */
     suspend fun flushLinking() = guarded { linking(Trigger.Owed(linkingOnly = true)) }
 
-    private suspend fun linking(trigger: Trigger) {
+    private suspend fun linking(trigger: Trigger, only: String? = null) {
         announceContacts(null)
-        pass(trigger)
+        pass(trigger, only)
     }
 
     /**
@@ -741,7 +771,8 @@ class SyncOutbox internal constructor(
         if (dao.revOf(scope) != null) return
         if (!counted) {
             val row = contacts.rows(conv) ?: return
-            enqueue(LinkItems.contact(listOf(row)), targets = dao.ownDevices().filter { which(it) && !comesWithSnapshot(it, conv) })
+            val root = store.ourDid(conv)
+            enqueue(LinkItems.contact(listOf(row)), targets = dao.ownDevices().filter { which(it) && mayBeToldOf(it, root) && !comesWithSnapshot(it, conv) })
         }
         dao.putRev(SyncRevEntity(scope, 1))
     }
@@ -790,7 +821,7 @@ class SyncOutbox internal constructor(
         }
         // Read once, and only when a chat has no mailboxes of its own any more
         var kept: Map<String, Via>? = null
-        val reports = reportsOf(device, trigger, dao.syncItemsOfNoChat(device.id))
+        val reports = reportsOf(device, trigger, dao.syncItemsOfNoChat(device.id).filterNot { droppedAsPlain(it) })
         for (waiting in waitingOn(device.id)) {
             val conversation = waiting.conversation
             if (conversation != null && awaitsSnapshot) continue
@@ -815,7 +846,7 @@ class SyncOutbox internal constructor(
             // A note to self dials the pair too, which is the person's doing as much as an ask of linking. A link that is up is not
             // dialled, and a mark left for it would be read at a later link-up
             if (held && dial && !mailboxes.goesNow(pair.first)) dials.forPerson(pair.first)
-            var rows = (waiting.rows ?: dao.syncItemsIn(device.id, checkNotNull(conversation))).filterNot { it.id in reports.waiting }
+            var rows = (waiting.rows ?: dao.syncItemsIn(device.id, checkNotNull(conversation))).filterNot { it.id in reports.waiting || awaitsSweep(it, trigger) }
             // A report whose own time has come goes also when the clock was set back since it was queued
             if (held && trigger is Trigger.LinkUp) rows = rows.filter { it.queuedAt <= trigger.queuedBy || it.id == reports.leaving }
             // A held mailbox that is down holds its own items only
@@ -863,6 +894,26 @@ class SyncOutbox internal constructor(
             null
         }
         return Reports(leaving, ruled.mapTo(HashSet()) { it.first }.apply { remove(leaving) })
+    }
+
+    /**
+     * At Maximum a report of a DID that is no mailbox, queued below it, does not leave: the main device would name that DID beside the
+     * chat's mailbox. It goes with its DID, which the chat is asked for again. True when [row] was such a one.
+     */
+    private suspend fun droppedAsPlain(row: SyncOutboxEntity): Boolean {
+        if (!isKeysReport(row)) return false
+        val keys = (SyncWire.parseItem(row.item) as? SyncItem.Other)?.let(LinkItems::parseDeviceKeys) ?: return false
+        if (keys.mailbox || mailboxes.isMailbox(keys.did)) return false
+        dao.removeSyncItem(row.id)
+        dao.deleteDevice(keys.did)
+        return true
+    }
+
+    /** Whether [row], which a move queued ([QueuedAtMove]), still waits for a link-up the sweep dialled, as a report does. */
+    private fun awaitsSweep(row: SyncOutboxEntity, trigger: Trigger): Boolean {
+        if (SWEEP_BY !in row.item) return false
+        val lateAt = JSONObject(row.item).optLong(SWEEP_BY)
+        return lateAt != 0L && !carriesReports(trigger, late = lateAt <= clock())
     }
 
     private fun isAsked(row: SyncOutboxEntity): Boolean = ASKED in row.item && JSONObject(row.item).optBoolean(ASKED)
@@ -1018,7 +1069,12 @@ class SyncOutbox internal constructor(
     /** Writes the row of [item] for one device, at Maximum with the chat's queue capped; false for the copy of a message that is gone here. */
     private suspend fun insert(ownDeviceId: String, item: SyncItem, json: String, relayed: Boolean = false): Boolean {
         val queuedAt = clock()
-        val kept = if (keepsRules(item)) stamped(JSONObject(json), releaseFor(queuedAt)).toString() else json
+        val kept = when {
+            keepsRules(item) -> stamped(JSONObject(json), releaseFor(queuedAt)).toString()
+            routes.perConversation() && currentCoroutineContext()[QueuedAtMove] != null ->
+                JSONObject(json).put(SWEEP_BY, queuedAt + REPORT_LATE_MIN_MS + random.nextLong(REPORT_LATE_SPREAD_MS)).toString()
+            else -> json
+        }
         val row = SyncOutboxEntity(ownDeviceId = ownDeviceId, item = kept, queuedAt = queuedAt)
         val capped = conversationOf(item)?.takeIf { routes.perConversation() }
         return dao.enqueueSyncUnless(row, capped, MAX_CHAT_ITEMS, MAX_CHAT_BYTES) { isGoneCopy(item, relayed) || isOfGoneChat(item) }
@@ -1175,7 +1231,10 @@ class SyncOutbox internal constructor(
         /** Kept with a queued leave and never sent: the member it hands the group to, for a leave that is cut off and finished later. */
         private const val KEPT_SUCCESSOR = "kept_successor"
 
-        private val LOCAL_KEYS = listOf(VIA, HELD, NOT_BEFORE, LATE_AFTER, ASKED, RELAYED, KEPT_SUCCESSOR)
+        /** Kept with a row a move queued at Maximum and never sent: when it stops waiting for a link-up of the sweep. */
+        private const val SWEEP_BY = "sweep_by"
+
+        private val LOCAL_KEYS = listOf(VIA, HELD, NOT_BEFORE, LATE_AFTER, ASKED, RELAYED, KEPT_SUCCESSOR, SWEEP_BY)
 
         /** What the main device does not pass on as a linked device sent it: it has a path of its own, or none is allowed. */
         private val OWN_PATHS = setOf(DidCommTypes.GROUP_REMOVE, DidCommTypes.GROUP_LEAVE, DidCommTypes.GROUP_MEMBERS, DidCommTypes.GCALL_HANDLED)
