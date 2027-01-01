@@ -7,12 +7,11 @@ import androidx.room.Query
 import com.nyx.nyxchat.data.local.database.entity.GroupPendingRemovalEntity
 
 /**
- * Data Access Object for the removals that arrived before we knew the group's creator
+ * Data Access Object for the removals from somebody we do not know to be the group's admin
  * (`docs/protocols/groups.md`, "Leaving and removal").
  *
- * Rows are written by a `group-remove` that cannot be checked yet, and all of a group's rows go at
- * once: when a roster records the creator (the creator's are applied, the rest discarded), or when
- * the group is no longer ours.
+ * Rows are written by a `group-remove` that cannot be applied yet. A row goes when its sender is the admin and it is applied,
+ * when its sender is no longer a member, when it is too old, or when the group is no longer ours.
  */
 @Dao
 interface GroupPendingRemovalDao {
@@ -63,6 +62,14 @@ interface GroupPendingRemovalDao {
      */
     @Query("SELECT * FROM group_pending_removals WHERE group_id = :groupId ORDER BY id ASC")
     suspend fun getForGroup(groupId: String): List<GroupPendingRemovalEntity>
+
+    /** Drops the removal [id], once it was applied or can never be. */
+    @Query("DELETE FROM group_pending_removals WHERE id = :id")
+    suspend fun delete(id: Long)
+
+    /** Drops the removals of every group received before [cutoff]. */
+    @Query("DELETE FROM group_pending_removals WHERE received_at < :cutoff")
+    suspend fun deleteReceivedBefore(cutoff: Long): Int
 
     /**
      * Drop every removal kept for [groupId].

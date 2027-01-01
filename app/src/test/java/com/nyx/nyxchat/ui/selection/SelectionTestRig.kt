@@ -4,12 +4,15 @@ import com.nyx.nyxchat.domain.conversation.usecase.ChangeConversationsUseCase
 import com.nyx.nyxchat.domain.conversation.usecase.DeleteConversationUseCase
 import com.nyx.nyxchat.domain.devices.ChatSetups
 import com.nyx.nyxchat.domain.devices.ObserveChatSetupUseCase
+import com.nyx.nyxchat.domain.group.usecase.GetGroupMembersUseCase
+import com.nyx.nyxchat.domain.group.usecase.ObserveGroupAdminUseCase
 import com.nyx.nyxchat.domain.hidden.usecase.IsHiddenCodeSetUseCase
 import com.nyx.nyxchat.domain.hidden.usecase.MatchHiddenCodeUseCase
 import com.nyx.nyxchat.domain.hidden.usecase.SetHiddenCodeUseCase
 import com.nyx.nyxchat.domain.model.Conversation
 import com.nyx.nyxchat.domain.model.ConversationStatus
 import com.nyx.nyxchat.domain.model.ConversationType
+import com.nyx.nyxchat.domain.model.GroupAdmin
 import com.nyx.nyxchat.domain.model.Participant
 import com.nyx.nyxchat.domain.model.ParticipantRole
 import com.nyx.nyxchat.domain.model.Result
@@ -22,6 +25,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.flowOf
 import org.mockito.kotlin.any
+import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import kotlin.random.Random
@@ -33,7 +37,7 @@ import kotlin.random.Random
  */
 class SelectionTestRig(dispatcher: CoroutineDispatcher, isCodeSet: Boolean = true, maximum: Boolean = false, notReady: Set<String> = emptySet()) {
     val deleteConversation: DeleteConversationUseCase = mock {
-        onBlocking { invoke(any(), any()) } doReturn DeleteConversationUseCase.Result.Success
+        onBlocking { invoke(any(), any(), anyOrNull()) } doReturn DeleteConversationUseCase.Result.Success
     }
     val closeWhistle: CloseWhistleUseCase = mock {
         onBlocking { invoke(any(), any()) } doReturn Result.Success(Unit)
@@ -47,6 +51,8 @@ class SelectionTestRig(dispatcher: CoroutineDispatcher, isCodeSet: Boolean = tru
     }
     val stepUpKit = PinStepUpTestKit()
     val errorHandler: ErrorHandler = mock()
+    val groupMembers: GetGroupMembersUseCase = mock { on { invoke(any()) } doReturn flowOf(emptyList()) }
+    val groupAdmin: ObserveGroupAdminUseCase = mock { on { invoke(any()) } doReturn flowOf(GroupAdmin()) }
 
     val factory = ConversationSelectionFactory(
         deleteConversation = deleteConversation,
@@ -61,6 +67,8 @@ class SelectionTestRig(dispatcher: CoroutineDispatcher, isCodeSet: Boolean = tru
         ioDispatcher = dispatcher,
         appScope = CoroutineScope(SupervisorJob() + dispatcher),
         spacing = ChatSpacing({ maximum }, Random(1)),
+        groupMembers = groupMembers,
+        groupAdmin = groupAdmin,
         chatSetup = ObserveChatSetupUseCase(
             object : ChatSetups {
                 override fun observe(conversationId: String) = flowOf(null)

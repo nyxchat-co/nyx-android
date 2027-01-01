@@ -64,7 +64,7 @@ class ArchivedListPaneTest {
         val repository = mock<MessageRepository>()
         whenever(repository.getConversations()).thenReturn(chats)
         val selection = ConversationSelectionFactory(
-            mock(), mock(), mock(), mock(), mock(), mock(), PinStepUp(mock()), mock(), mock(), Dispatchers.Unconfined, CoroutineScope(Dispatchers.Unconfined), ChatSpacing.None, ObserveChatSetupUseCase { flowOf(null) },
+            mock(), mock(), mock(), mock(), mock(), mock(), PinStepUp(mock()), mock(), mock(), Dispatchers.Unconfined, CoroutineScope(Dispatchers.Unconfined), ChatSpacing.None, ObserveChatSetupUseCase { flowOf(null) }, mock(), mock(),
         )
         viewModel = ArchivedChatsViewModel(SavedStateHandle(), GetConversationsUseCase(repository), navigation, selection)
         setContent {

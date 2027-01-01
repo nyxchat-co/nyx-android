@@ -41,13 +41,11 @@ import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
-import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.dialog
 import androidx.navigation.compose.rememberNavController
-import androidx.navigation.navArgument
 import androidx.savedstate.read
 import com.nyx.nyxchat.R
 import com.nyx.nyxchat.desktop.call.CallOverlay
@@ -77,6 +75,7 @@ import com.nyx.nyxchat.di.LocalViewModelFactory
 import com.nyx.nyxchat.domain.onboarding.model.StartDestination
 import com.nyx.nyxchat.resources.LocalResourceLocale
 import com.nyx.nyxchat.resources.layoutDirectionOf
+import com.nyx.nyxchat.ui.groupMembersArguments
 import com.nyx.nyxchat.ui.AppBanners
 import com.nyx.nyxchat.ui.Destinations
 import com.nyx.nyxchat.ui.attachmentViewerDestination
@@ -100,7 +99,6 @@ import com.nyx.nyxchat.ui.conversationMediaDestination
 import com.nyx.nyxchat.ui.devices.MainReplacedScreen
 import com.nyx.nyxchat.ui.devices.MainReplacedViewModel
 import com.nyx.nyxchat.ui.groupmembers.GroupMembersScreen
-import com.nyx.nyxchat.ui.groupmembers.GroupMembersViewModel
 import com.nyx.nyxchat.ui.hiddenChatsDestination
 import com.nyx.nyxchat.ui.inapp.LocalInAppNotifier
 import com.nyx.nyxchat.ui.inapp.NyxNotificationHost
@@ -294,7 +292,7 @@ internal fun NavGraphBuilder.paneDestinations(navigationHandler: NavigationHandl
     // A panel over the chat, which stays on the screen behind it. Like pastPin, it draws nothing while the app is locked
     dialog(
         route = Destinations.GROUP_MEMBERS_ROUTE,
-        arguments = listOf(navArgument(GroupMembersViewModel.ARG_GROUP_ID) { type = NavType.StringType }),
+        arguments = groupMembersArguments(),
         dialogProperties = DialogProperties(usePlatformDefaultWidth = false, scrimColor = Color.Transparent),
     ) {
         if (!LocalAppLocked.current) GroupMembersScreen()

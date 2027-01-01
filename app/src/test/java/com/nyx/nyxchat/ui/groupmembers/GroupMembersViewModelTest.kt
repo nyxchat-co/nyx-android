@@ -6,6 +6,7 @@ import com.nyx.nyxchat.R
 import com.nyx.nyxchat.domain.chats.usecase.GetConversationsUseCase
 import com.nyx.nyxchat.domain.group.GroupFailure
 import com.nyx.nyxchat.domain.group.usecase.GetGroupInviteStandingUseCase
+import com.nyx.nyxchat.domain.group.usecase.GetGroupMembersUseCase
 import com.nyx.nyxchat.domain.group.usecase.SendGroupInviteUseCase
 import com.nyx.nyxchat.domain.model.AppError
 import com.nyx.nyxchat.domain.model.AvatarRef
@@ -15,10 +16,12 @@ import com.nyx.nyxchat.domain.model.ConversationType
 import com.nyx.nyxchat.domain.model.GroupInvite
 import com.nyx.nyxchat.domain.model.GroupInviteStanding
 import com.nyx.nyxchat.domain.model.GroupInviteStatus
+import com.nyx.nyxchat.domain.model.GroupMember
 import com.nyx.nyxchat.domain.model.Participant
 import com.nyx.nyxchat.domain.model.ParticipantRole
 import com.nyx.nyxchat.domain.websocket.usecase.RequireConnectionUseCase
 import com.nyx.nyxchat.domain.whistle.ChatSpacing
+import com.nyx.nyxchat.ui.Destinations
 import com.nyx.nyxchat.ui.inapp.InAppNotifier
 import com.nyx.nyxchat.ui.inapp.NoticeTone
 import com.nyx.nyxchat.ui.navigation.NavigationHandler
@@ -61,6 +64,7 @@ class GroupMembersViewModelTest {
     private val getConversationsUseCase: GetConversationsUseCase = mock()
     private val getGroupInviteStandingUseCase: GetGroupInviteStandingUseCase = mock()
     private val sendGroupInviteUseCase: SendGroupInviteUseCase = mock()
+    private val getGroupMembersUseCase: GetGroupMembersUseCase = mock()
     private val navigationHandler: NavigationHandler = mock()
     private val notifier: InAppNotifier = mock()
 
@@ -71,13 +75,17 @@ class GroupMembersViewModelTest {
         const val CAROL_DID = "did:peer:carol"
     }
 
-    private fun viewModel(spacing: ChatSpacing = ChatSpacing({ false }, Random(1))) = GroupMembersViewModel(
+    private fun viewModel(
+        spacing: ChatSpacing = ChatSpacing({ false }, Random(1)),
+        saved: SavedStateHandle = SavedStateHandle(mapOf(GroupMembersViewModel.ARG_GROUP_ID to GROUP_ID)),
+    ) = GroupMembersViewModel(
         getConversationsUseCase = getConversationsUseCase,
         getGroupInviteStandingUseCase = getGroupInviteStandingUseCase,
         sendGroupInviteUseCase = sendGroupInviteUseCase,
+        getGroupMembersUseCase = getGroupMembersUseCase,
         navigationHandler = navigationHandler,
         notifier = notifier,
-        savedStateHandle = SavedStateHandle(mapOf(GroupMembersViewModel.ARG_GROUP_ID to GROUP_ID)),
+        savedStateHandle = saved,
         spacing = spacing,
         appScope = CoroutineScope(mainDispatcherRule.testDispatcher),
     )
@@ -582,6 +590,25 @@ class GroupMembersViewModelTest {
     }
 
     @Test
+    fun `should start a new group with the same members with our contacts among them picked, and keep a restored selection`() = runTest {
+        // Bob is a contact and was a member of the old group, Alice is a contact who was not, Dave was a member we have no chat with
+        whenever(getConversationsUseCase()).thenReturn(flowOf(listOf(directConversation("c1", ALICE_DID, "Alice"), directConversation("c2", BOB_DID, "Bob"))))
+        whenever(getGroupMembersUseCase("group-old")).thenReturn(flowOf(listOf(GroupMember("Bob", "did:key:zBob", chatId = "c2"), GroupMember("Dave", "did:key:zDave"))))
+
+        val cases = listOf<Pair<ArrayList<String>?, Set<String>>>(null to setOf(BOB_DID), arrayListOf(ALICE_DID) to setOf(ALICE_DID))
+        for ((restored, picked) in cases) {
+            val saved = mutableMapOf<String, Any?>(GroupMembersViewModel.ARG_GROUP_ID to GROUP_ID, Destinations.SAME_MEMBERS_ARG to "group-old")
+            restored?.let { saved[GroupMembersViewModel.KEY_SELECTED_DIDS] = it }
+
+            val vm = viewModel(saved = SavedStateHandle(saved))
+            advanceUntilIdle()
+
+            assertEquals(picked, vm.uiState.first().selectedDids)
+            assertTrue(vm.uiState.first().contactsOnly)
+        }
+    }
+
+    @Test
     fun `should drop a restored selection of somebody already in the group`() = runTest {
         // Given - Bob was selected before process death, and turns out to be in the group
         whenever(getGroupInviteStandingUseCase(GROUP_ID)).thenReturn(GroupInviteStanding(memberPairwiseDids = setOf(BOB_DID)))
@@ -594,6 +621,7 @@ class GroupMembersViewModelTest {
             getConversationsUseCase = getConversationsUseCase,
             getGroupInviteStandingUseCase = getGroupInviteStandingUseCase,
             sendGroupInviteUseCase = sendGroupInviteUseCase,
+            getGroupMembersUseCase = getGroupMembersUseCase,
             navigationHandler = navigationHandler,
             notifier = notifier,
             savedStateHandle = SavedStateHandle(
@@ -656,6 +684,7 @@ class GroupMembersViewModelTest {
             getConversationsUseCase = getConversationsUseCase,
             getGroupInviteStandingUseCase = getGroupInviteStandingUseCase,
             sendGroupInviteUseCase = sendGroupInviteUseCase,
+            getGroupMembersUseCase = getGroupMembersUseCase,
             navigationHandler = navigationHandler,
             notifier = notifier,
             savedStateHandle = SavedStateHandle(

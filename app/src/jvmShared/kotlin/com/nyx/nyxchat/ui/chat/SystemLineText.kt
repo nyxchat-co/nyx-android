@@ -65,6 +65,12 @@ internal object SystemLineText {
     private fun memberChanged(context: PlatformContext, event: SystemLine.MemberEvent, memberName: String, byName: String, byOwn: Boolean): String = when (event) {
         SystemLine.MemberEvent.JOINED -> context.getString(R.string.group_member_joined, memberName)
         SystemLine.MemberEvent.LEFT -> context.getString(R.string.group_member_left, memberName)
+        SystemLine.MemberEvent.ADMIN ->
+            if (byOwn) {
+                context.getString(R.string.group_member_admin_you)
+            } else {
+                context.getString(R.string.group_member_admin, memberName)
+            }
         SystemLine.MemberEvent.REMOVED ->
             if (byOwn) {
                 context.getString(R.string.group_member_removed_you, memberName)

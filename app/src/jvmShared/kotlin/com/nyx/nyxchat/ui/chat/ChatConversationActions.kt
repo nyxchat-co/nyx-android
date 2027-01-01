@@ -9,16 +9,18 @@ import com.nyx.nyxchat.domain.group.usecase.GetGroupMembersUseCase
 import com.nyx.nyxchat.domain.group.usecase.GetGroupSendersUseCase
 import com.nyx.nyxchat.domain.group.usecase.GetGroupsWeWereRemovedFromUseCase
 import com.nyx.nyxchat.domain.group.usecase.LeaveGroupUseCase
-import com.nyx.nyxchat.domain.group.usecase.ObserveIsGroupCreatorUseCase
+import com.nyx.nyxchat.domain.group.usecase.ObserveGroupAdminUseCase
 import com.nyx.nyxchat.domain.group.usecase.RemoveGroupMemberUseCase
 import com.nyx.nyxchat.domain.group.usecase.RenameGroupUseCase
 import com.nyx.nyxchat.domain.model.ChatMenuAction
+import com.nyx.nyxchat.domain.model.GroupAdmin
 import com.nyx.nyxchat.domain.model.MuteDuration
 import com.nyx.nyxchat.domain.model.Result
 import com.nyx.nyxchat.domain.user.ProfilePictureRepository
 import com.nyx.nyxchat.domain.user.usecase.SetGroupPictureUseCase
 import com.nyx.nyxchat.domain.whistle.usecase.CloseWhistleUseCase
 import com.nyx.nyxchat.ui.Destinations
+import com.nyx.nyxchat.ui.NewConversationRoutes
 import com.nyx.nyxchat.ui.chat.ChatViewModel.Companion.TAG
 import com.nyx.nyxchat.ui.modal.GlobalModalManager
 import com.nyx.nyxchat.ui.navigation.NavigationHandler
@@ -47,12 +49,13 @@ internal class ChatConversationActions(
     private val setGroupPictureUseCase: SetGroupPictureUseCase,
     private val getGroupMembersUseCase: GetGroupMembersUseCase,
     private val getGroupSendersUseCase: GetGroupSendersUseCase,
-    private val observeIsGroupCreatorUseCase: ObserveIsGroupCreatorUseCase,
+    private val observeGroupAdminUseCase: ObserveGroupAdminUseCase,
     private val getGroupsWeWereRemovedFromUseCase: GetGroupsWeWereRemovedFromUseCase,
     private val observeChatSetupUseCase: ObserveChatSetupUseCase,
     private val profilePictures: ProfilePictureRepository,
     private val setChatTimerUseCase: SetChatTimerUseCase,
     private val globalModalManager: GlobalModalManager,
+    private val newConversationRoutes: NewConversationRoutes,
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
     /**
@@ -95,13 +98,13 @@ internal class ChatConversationActions(
         // Who may remove a member, and why a closed group closed (`docs/protocols/groups.md`, "Leaving and removal"). Both
         // say no for a one-to-one chat, which has no member rows.
         chat.scope.launch {
-            observeIsGroupCreatorUseCase(chat.conversationId)
+            observeGroupAdminUseCase(chat.conversationId)
                 .catch { throwable ->
-                    Logger.w(TAG, "Group creator stream failed: ${throwable.javaClass.simpleName}")
-                    emit(false)
+                    Logger.w(TAG, "Group admin stream failed: ${throwable.javaClass.simpleName}")
+                    emit(GroupAdmin())
                 }
-                .collect { isCreator ->
-                    chat.state.update { it.copy(isGroupCreator = isCreator) }
+                .collect { admin ->
+                    chat.state.update { it.copy(groupAdmin = admin) }
                 }
         }
         chat.scope.launch {
@@ -150,6 +153,17 @@ internal class ChatConversationActions(
         navigationHandler.navigate(Destinations.groupMembersRoute(chat.conversationId)) {
             launchSingleTop = true
         }
+    }
+
+    /**
+     * "New group with the same members", from the member sheet of a group that has no admin: a new group of ours, whose dialog
+     * opens with this one's name and then offers our own contacts among its members. Nothing goes to the old group.
+     */
+    fun onNewGroupWithSameMembers() {
+        val name = chat.state.value.conversation?.name.orEmpty()
+        chat.state.update { it.copy(showMembersSheet = false) }
+        if (chat.conversationId.isBlank() || !chat.state.value.groupAdmin.isGone) return
+        chat.launchWithErrorHandling { newConversationRoutes.newGroup(name, sameMembersAs = chat.conversationId) }
     }
 
     /**
@@ -283,7 +297,12 @@ internal class ChatConversationActions(
     }
 
     fun onLeaveGroupDismissed() {
-        chat.state.update { it.copy(showLeaveGroupConfirmation = false) }
+        chat.state.update { it.copy(showLeaveGroupConfirmation = false, chosenSuccessorDid = null) }
+    }
+
+    /** The admin's leave sheet: [memberGroupDid] takes over. */
+    fun onSuccessorChosen(memberGroupDid: String) {
+        chat.state.update { it.copy(chosenSuccessorDid = memberGroupDid) }
     }
 
     /**
@@ -295,13 +314,16 @@ internal class ChatConversationActions(
      * a group that still delivers to them.
      */
     fun onLeaveGroupConfirmed() {
-        chat.state.update { it.copy(showLeaveGroupConfirmation = false) }
+        // Read before the sheet closes: what it showed as picked is what leaves
+        val asAdmin = chat.state.value.leaveAsAdmin
+        chat.state.update { it.copy(showLeaveGroupConfirmation = false, chosenSuccessorDid = null) }
+        if (asAdmin is LeaveAsAdmin.OnMainDevice) return
 
         if (chat.conversationId.isBlank() || !chat.state.value.canLeaveGroup) return
 
         chat.launchWithErrorHandling {
             chat.state.update { it.copy(isLeavingGroup = true) }
-            val result = leaveGroupUseCase(chat.conversationId)
+            val result = leaveGroupUseCase(chat.conversationId, (asAdmin as? LeaveAsAdmin.Choose)?.chosen)
             chat.state.update { it.copy(isLeavingGroup = false) }
             if (result.isSuccess) {
                 chat.showMessage(R.string.group_left_toast)
@@ -394,7 +416,7 @@ internal class ChatConversationActions(
     }
 
     fun onDeleteConfirmationDismissed() {
-        chat.state.update { it.copy(showDeleteConfirmation = false) }
+        chat.state.update { it.copy(showDeleteConfirmation = false, chosenSuccessorDid = null) }
     }
 
     fun onDeleteUnreachableDismissed() {
@@ -424,13 +446,15 @@ internal class ChatConversationActions(
      * deletes nothing and offers a retry, or a delete on this phone only.
      */
     fun onDeleteConfirmed(alsoOnOtherSide: Boolean) {
-        chat.state.update { it.copy(showChatMenu = false, showDeleteConfirmation = false, showDeleteUnreachable = false) }
+        // Who takes over a group we are the admin of, as the dialog showed it
+        val successor = (chat.state.value.leaveAsAdmin as? LeaveAsAdmin.Choose)?.chosen
+        chat.state.update { it.copy(showChatMenu = false, showDeleteConfirmation = false, showDeleteUnreachable = false, chosenSuccessorDid = null) }
 
         if (chat.conversationId.isBlank()) return
 
         chat.launchWithErrorHandling {
             deleting = true
-            when (val result = deleteConversationUseCase(chat.conversationId, forEveryone = alsoOnOtherSide)) {
+            when (val result = deleteConversationUseCase(chat.conversationId, forEveryone = alsoOnOtherSide, successor = successor)) {
                 is DeleteConversationUseCase.Result.Success -> navigationHandler.navigateUp()
                 is DeleteConversationUseCase.Result.Asked -> {
                     globalModalManager.showDeleteAsked(result.name)
@@ -439,6 +463,10 @@ internal class ChatConversationActions(
                 is DeleteConversationUseCase.Result.Unreachable -> {
                     deleting = false
                     chat.state.update { it.copy(showDeleteUnreachable = true) }
+                }
+                is DeleteConversationUseCase.Result.AdminOnMainDevice -> {
+                    deleting = false
+                    chat.showMessage(R.string.group_leave_on_main)
                 }
                 is DeleteConversationUseCase.Result.Error -> {
                     deleting = false

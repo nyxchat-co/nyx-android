@@ -388,6 +388,7 @@
     <string name="content_desc_new_conversation">Начать новый разговор</string>
     <string name="group_members_picker_title">Добавить участников</string>
     <string name="group_members_picker_subtitle">Приглашать можно только тех, с кем вы уже общаетесь.</string>
+    <string name="group_members_picker_contacts_only">Пригласить можно только свои контакты.</string>
     <string name="group_members_picker_search_placeholder">Поиск по чатам</string>
     <string name="group_members_picker_invite">Пригласить</string>
     <string name="group_members_picker_skip">Пропустить</string>
@@ -422,9 +423,13 @@
     <string name="group_leave_action">Выйти из группы</string>
     <string name="group_leave_confirm_title">Выйти из этой группы?</string>
     <string name="group_leave_confirm_body">Вы перестанете получать сообщения этой группы. История останется на этом устройстве, а вернуться можно будет, только если вас снова пригласят.</string>
-    <string name="group_leave_confirm_body_creator">Вы перестанете получать сообщения этой группы. История останется на этом устройстве, а вернуться можно будет, только если вас снова пригласят. Эту группу создали вы: после вашего выхода никто не сможет удалять участников и переименовывать её.</string>
     <string name="group_leave_confirm_confirm">Выйти</string>
     <string name="group_leave_confirm_cancel">Отмена</string>
+    <string name="group_admin_choose">Выберите следующего админа. Только админ может удалять участников и переименовывать группу.</string>
+    <string name="group_admin_unlisted">Участников, не обновивших Nyx, в списке нет.</string>
+    <string name="group_admin_automatic">В группах, где вы админ, админом становится участник, который состоит в группе дольше всех и может принять её.</string>
+    <string name="group_admin_nobody">Пока никто не может принять группу. После вашего выхода в ней не останется админа.</string>
+    <string name="group_leave_on_main">Вы админ этой группы. Чтобы выбрать следующего админа, выйдите из неё на основном устройстве.</string>
     <string name="group_left_banner">Вы вышли из этой группы. Читать можно, отправлять — уже нет.</string>
     <string name="group_left_toast">Вы вышли из группы.</string>
     <string name="group_leave_failed">Не удалось выйти из группы. Попробуйте ещё раз.</string>
@@ -434,6 +439,9 @@
     <string name="group_remove_confirm_body">Участник перестанет получать сообщения этой группы, и об этом узнают все в группе. Вернуться можно только по новому приглашению.</string>
     <string name="group_remove_confirm_confirm">Удалить</string>
     <string name="group_remove_confirm_cancel">Отмена</string>
+    <string name="group_remove_confirm_old_members">Участники со старой версией Nyx, возможно, по-прежнему видят этого человека и пишут ему.</string>
+    <string name="group_no_admin">В этой группе нет админа.</string>
+    <string name="group_same_members">Новая группа с теми же участниками</string>
     <string name="group_removed_toast">Удалён из группы.</string>
     <string name="group_remove_failed">Не удалось удалить участника. Попробуйте ещё раз.</string>
     <string name="group_removed_banner">Вас удалили из этой группы. Читать можно, отправлять — уже нет.</string>
@@ -442,6 +450,8 @@
     <string name="group_member_left">%1$s вышел(ла) из группы.</string>
     <string name="group_member_removed_you">Вы удалили %1$s из группы.</string>
     <string name="group_member_removed_other">%1$s удалил(а) %2$s из группы.</string>
+    <string name="group_member_admin">%1$s теперь админ.</string>
+    <string name="group_member_admin_you">Теперь вы админ.</string>
     <!-- Connection pairing confirmations, shown as a toast (see GlobalModalManager) -->
     <string name="invite_accepted_confirmation">Подключено. Открываем чат.</string>
     <string name="invite_connection_active">Ваше приглашение принято. Теперь можно общаться.</string>

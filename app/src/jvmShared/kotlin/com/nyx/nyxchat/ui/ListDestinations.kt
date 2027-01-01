@@ -58,11 +58,21 @@ fun NavGraphBuilder.conversationMediaDestination() {
     }
 }
 
+/** What the member picker's route carries, for both apps. */
+fun groupMembersArguments() = listOf(
+    navArgument(GroupMembersViewModel.ARG_GROUP_ID) { type = NavType.StringType },
+    navArgument(Destinations.SAME_MEMBERS_ARG) {
+        type = NavType.StringType
+        nullable = true
+        defaultValue = null
+    },
+)
+
 /** The member picker of a group; the group id arrives through the saved state. */
 fun NavGraphBuilder.groupMembersDestination() {
     pastPin(
         route = Destinations.GROUP_MEMBERS_ROUTE,
-        arguments = listOf(navArgument(GroupMembersViewModel.ARG_GROUP_ID) { type = NavType.StringType }),
+        arguments = groupMembersArguments(),
     ) {
         GroupMembersScreen()
     }

@@ -33,7 +33,7 @@ class LeaveGroupUseCaseTest {
         val result = useCase("  ")
 
         assertTrue(result.isFailure)
-        verify(groupRepository, never()).leaveGroup(any(), any(), anyOrNull())
+        verify(groupRepository, never()).leaveGroup(any(), any(), anyOrNull(), anyOrNull())
         verify(flush, never()).invoke(anyOrNull())
     }
 
@@ -49,6 +49,13 @@ class LeaveGroupUseCaseTest {
             verify(flush).invoke(argThat { this is FlushCause.Chat && conversationId == "group-1" })
             verify(groupRepository).leaveGroup("group-1")
         }
+    }
+
+    @Test
+    fun `should hand the repository the member the admin named to take over`() = runTest {
+        whenever(groupRepository.leaveGroup("group-1", successor = "did:key:zBob")).thenReturn(Result.success(GroupFanOutResult(sent = 1, queued = 0)))
+
+        assertTrue(useCase("group-1", successor = "did:key:zBob").isSuccess)
     }
 
     @Test

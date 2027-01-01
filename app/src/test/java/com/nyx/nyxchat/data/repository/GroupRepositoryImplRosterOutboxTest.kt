@@ -12,6 +12,7 @@ import com.nyx.nyxchat.data.local.database.transaction.DatabaseTransactionRunner
 import com.nyx.nyxchat.data.navia.MediatorAuthAdvertiser
 import com.nyx.nyxchat.data.navia.NaviaManager
 import com.nyx.nyxchat.domain.model.GroupFanOutResult
+import com.nyx.nyxchat.domain.model.GroupMemberLeftReason
 import com.nyx.nyxchat.domain.repository.NaviaRepository
 import com.nyx.nyxchat.domain.repository.UserRepository
 import com.nyx.nyxchat.domain.repository.WebSocketRepository
@@ -631,6 +632,14 @@ class GroupRepositoryImplRosterOutboxTest {
 
         override suspend fun repointAdmin(groupId: String, from: String, to: String): Int = 0
 
+        override suspend fun nameSuccessor(groupId: String, groupDid: String, named: String): Int = 0
+
+        override suspend fun recordsAsAdmin(ourDid: String, did: String): Boolean = false
+
+        override suspend fun markKnowsUsAdmin(ourDid: String, did: String): Int = 0
+
+        override suspend fun getLeftBefore(before: Long): List<GroupMemberEntity> = rows.filter { !it.isSelf && it.leftReason == GroupMemberLeftReason.LEFT.name && (it.leftAt ?: before) < before }
+
         override suspend fun retireInto(groupId: String, from: String, to: String, at: Long): Int = 0
 
         override suspend fun repointAccepter(groupId: String, from: String, to: String): Int = 0
@@ -706,7 +715,6 @@ class GroupRepositoryImplRosterOutboxTest {
         override fun getMembersForGroup(groupId: String): Flow<List<GroupMemberEntity>> = offRosterPath()
         override fun getMembersIncludingLeft(groupId: String): Flow<List<GroupMemberEntity>> = offRosterPath()
         override fun getLeftMembers(): Flow<List<GroupMemberEntity>> = offRosterPath()
-        override fun observeIsCreator(groupId: String): Flow<Boolean?> = offRosterPath()
         override suspend fun findMemberByGroupDid(groupDid: String): GroupMemberEntity? = offRosterPath()
         override suspend fun findAllRowsByGroupDid(groupDid: String): List<GroupMemberEntity> = offRosterPath()
         override suspend fun findGroupIdByOurDid(groupDid: String): String? = offRosterPath()

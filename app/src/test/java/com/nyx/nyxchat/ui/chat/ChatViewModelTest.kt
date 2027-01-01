@@ -57,7 +57,7 @@ import com.nyx.nyxchat.domain.group.usecase.GetGroupMembersUseCase
 import com.nyx.nyxchat.domain.group.usecase.GetGroupSendersUseCase
 import com.nyx.nyxchat.domain.group.usecase.GetGroupsWeWereRemovedFromUseCase
 import com.nyx.nyxchat.domain.group.usecase.LeaveGroupUseCase
-import com.nyx.nyxchat.domain.group.usecase.ObserveIsGroupCreatorUseCase
+import com.nyx.nyxchat.domain.group.usecase.ObserveGroupAdminUseCase
 import com.nyx.nyxchat.domain.group.usecase.RemoveGroupMemberUseCase
 import com.nyx.nyxchat.domain.group.usecase.RenameGroupUseCase
 import com.nyx.nyxchat.domain.keyboard.usecase.GetIncognitoKeyboardEnabledUseCase
@@ -67,6 +67,7 @@ import com.nyx.nyxchat.domain.model.ChatMenuAction
 import com.nyx.nyxchat.domain.model.Conversation
 import com.nyx.nyxchat.domain.model.ConversationStatus
 import com.nyx.nyxchat.domain.model.ConversationType
+import com.nyx.nyxchat.domain.model.GroupAdmin
 import com.nyx.nyxchat.domain.model.GroupMember
 import com.nyx.nyxchat.domain.model.LinkPreview
 import com.nyx.nyxchat.domain.model.Message
@@ -89,6 +90,7 @@ import com.nyx.nyxchat.domain.websocket.model.UpdateRequired
 import com.nyx.nyxchat.domain.websocket.usecase.ObserveUpdateRequiredUseCase
 import com.nyx.nyxchat.domain.whistle.usecase.CloseWhistleUseCase
 import com.nyx.nyxchat.ui.Destinations
+import com.nyx.nyxchat.ui.NewConversationRoutes
 import com.nyx.nyxchat.ui.chat.components.line
 import com.nyx.nyxchat.ui.error.ErrorHandler
 import com.nyx.nyxchat.ui.modal.GlobalModalManager
@@ -196,12 +198,13 @@ class ChatViewModelTest {
     private val renameGroupUseCase: RenameGroupUseCase = mock()
     private val setGroupPictureUseCase: SetGroupPictureUseCase = mock()
     private val profilePictures: ProfilePictureRepository = mock { on { observeOwn() } doReturn flowOf(null) }
-    private val observeIsGroupCreatorUseCase: ObserveIsGroupCreatorUseCase = mock()
+    private val observeGroupAdminUseCase: ObserveGroupAdminUseCase = mock()
+    private val newConversationRoutes: NewConversationRoutes = mock()
     private val getGroupsWeWereRemovedFromUseCase: GetGroupsWeWereRemovedFromUseCase = mock()
 
     // What the repository says about the group: whether we created it, and the groups whose
     // creator removed us
-    private val isGroupCreator = MutableStateFlow(false)
+    private val groupAdmin = MutableStateFlow(GroupAdmin())
     private val groupsWeWereRemovedFrom = MutableStateFlow<Set<String>>(emptySet())
 
     @Mock
@@ -261,7 +264,7 @@ class ChatViewModelTest {
         // Empty for one-to-one chats; the ViewModel subscribes regardless of conversation type.
         whenever(getGroupMembersUseCase(any())).thenReturn(flowOf(emptyList()))
         whenever(getGroupSendersUseCase(any())).thenReturn(flowOf(emptyList()))
-        whenever(observeIsGroupCreatorUseCase(any())).thenReturn(isGroupCreator)
+        whenever(observeGroupAdminUseCase(any())).thenReturn(groupAdmin)
         whenever(getGroupsWeWereRemovedFromUseCase()).thenReturn(groupsWeWereRemovedFrom)
         // Nothing stored for any peer: the attach control waits, which these tests do not look at.
         // No attachment message of this process has failed, until a test says one has
@@ -299,7 +302,8 @@ class ChatViewModelTest {
         renameGroupUseCase,
         setGroupPictureUseCase,
         profilePictures,
-        observeIsGroupCreatorUseCase,
+        observeGroupAdminUseCase,
+        newConversationRoutes,
         getGroupsWeWereRemovedFromUseCase,
         ObserveChatSetupUseCase { chatSetup },
         sendAttachmentsUseCase,
@@ -1754,7 +1758,7 @@ class ChatViewModelTest {
         val state = testViewModel.uiState.first()
         assertFalse(state.showChatMenu)
         assertTrue(state.showLeaveGroupConfirmation)
-        verify(leaveGroupUseCase, never()).invoke(any())
+        verify(leaveGroupUseCase, never()).invoke(any(), anyOrNull())
     }
 
     @Test
@@ -1769,7 +1773,7 @@ class ChatViewModelTest {
 
         // Then
         assertFalse(testViewModel.uiState.first().showLeaveGroupConfirmation)
-        verify(leaveGroupUseCase, never()).invoke(any())
+        verify(leaveGroupUseCase, never()).invoke(any(), anyOrNull())
     }
 
     @Test
@@ -1829,7 +1833,7 @@ class ChatViewModelTest {
         // Then neither asks, and nothing is left
         assertFalse(direct.uiState.first().showLeaveGroupConfirmation)
         assertFalse(left.uiState.first().showLeaveGroupConfirmation)
-        verify(leaveGroupUseCase, never()).invoke(any())
+        verify(leaveGroupUseCase, never()).invoke(any(), anyOrNull())
     }
 
     @Test
@@ -1878,7 +1882,7 @@ class ChatViewModelTest {
     @Test
     fun `the creator is offered the removal of every other member, and never of themselves`() = runTest {
         // Given we created the group
-        isGroupCreator.value = true
+        groupAdmin.value = GroupAdmin(isUs = true)
 
         // When
         val testViewModel = groupViewModelWithMembers()
@@ -1892,7 +1896,7 @@ class ChatViewModelTest {
     @Test
     fun `a member who did not create the group is offered no removal, and the action does nothing`() = runTest {
         // Given we joined somebody else's group
-        isGroupCreator.value = false
+        groupAdmin.value = GroupAdmin()
         val testViewModel = groupViewModelWithMembers()
 
         // When the action is asked for anyway
@@ -1911,7 +1915,7 @@ class ChatViewModelTest {
     @Test
     fun `the remove action closes the member sheet and asks first, naming the member`() = runTest {
         // Given the creator has the member sheet open
-        isGroupCreator.value = true
+        groupAdmin.value = GroupAdmin(isUs = true)
         val testViewModel = groupViewModelWithMembers()
         testViewModel.onHeaderClicked()
 
@@ -1929,7 +1933,7 @@ class ChatViewModelTest {
     @Test
     fun `the remove action is not offered on our own row`() = runTest {
         // Given
-        isGroupCreator.value = true
+        groupAdmin.value = GroupAdmin(isUs = true)
         val testViewModel = groupViewModelWithMembers()
 
         // When
@@ -1942,7 +1946,7 @@ class ChatViewModelTest {
     @Test
     fun `cancelling the removal keeps the member`() = runTest {
         // Given
-        isGroupCreator.value = true
+        groupAdmin.value = GroupAdmin(isUs = true)
         val testViewModel = groupViewModelWithMembers()
         testViewModel.onRemoveMemberClicked(PEER_GROUP_DID)
 
@@ -1958,7 +1962,7 @@ class ChatViewModelTest {
     @Test
     fun `confirming removes the member and says so`() = runTest {
         // Given
-        isGroupCreator.value = true
+        groupAdmin.value = GroupAdmin(isUs = true)
         whenever(removeGroupMemberUseCase(conversationId, PEER_GROUP_DID)).thenReturn(Result.success(Unit))
         val testViewModel = groupViewModelWithMembers()
         val toasts = toastsOf(testViewModel)
@@ -1979,7 +1983,7 @@ class ChatViewModelTest {
     @Test
     fun `a removal that fails says so`() = runTest {
         // Given
-        isGroupCreator.value = true
+        groupAdmin.value = GroupAdmin(isUs = true)
         whenever(removeGroupMemberUseCase(conversationId, PEER_GROUP_DID)).thenReturn(Result.failure(IllegalStateException("database locked")))
         val testViewModel = groupViewModelWithMembers()
         val toasts = toastsOf(testViewModel)
@@ -1992,6 +1996,66 @@ class ChatViewModelTest {
         // Then
         assertEquals(listOf(R.string.group_remove_failed), toasts)
         assertFalse(testViewModel.uiState.first().isRemovingMember)
+    }
+
+    @Test
+    fun `the admin's leave hands the group to the member picked, the longest standing one until then`() = runTest {
+        // Given we are the admin and the other member can take over
+        groupAdmin.value = GroupAdmin(isUs = true, successors = listOf(PEER_GROUP_DID))
+        whenever(leaveGroupUseCase(any(), anyOrNull())).thenReturn(Result.success(Unit))
+        val testViewModel = groupViewModelWithMembers()
+        testViewModel.onLeaveGroupClicked()
+        val sheet = testViewModel.uiState.first().leaveAsAdmin as LeaveAsAdmin.Choose
+        assertEquals(PEER_GROUP_DID, sheet.chosen)
+
+        // When
+        testViewModel.onLeaveGroupConfirmed()
+        advanceUntilIdle()
+
+        // Then
+        verify(leaveGroupUseCase).invoke(conversationId, PEER_GROUP_DID)
+    }
+
+    @Test
+    fun `the admin's delete of the group's chat hands the group to the member the dialog showed`() = runTest {
+        groupAdmin.value = GroupAdmin(isUs = true, successors = listOf(PEER_GROUP_DID))
+        whenever(deleteConversationUseCase(conversationId, successor = PEER_GROUP_DID)).thenReturn(DeleteConversationUseCase.Result.Success)
+        val testViewModel = groupViewModelWithMembers()
+
+        testViewModel.onDeleteConfirmed(false)
+        advanceUntilIdle()
+
+        verify(deleteConversationUseCase).invoke(conversationId, successor = PEER_GROUP_DID)
+    }
+
+    @Test
+    fun `a linked device's leave of a group it administers sends nothing`() = runTest {
+        // Given
+        groupAdmin.value = GroupAdmin(isUs = true, successors = listOf(PEER_GROUP_DID), onMainDevice = false)
+        val testViewModel = groupViewModelWithMembers()
+        testViewModel.onLeaveGroupClicked()
+
+        // When
+        testViewModel.onLeaveGroupConfirmed()
+        advanceUntilIdle()
+
+        // Then
+        assertEquals(LeaveAsAdmin.OnMainDevice, testViewModel.uiState.first().leaveAsAdmin)
+        verify(leaveGroupUseCase, never()).invoke(any(), anyOrNull())
+    }
+
+    @Test
+    fun `a group without an admin offers a new one with the same members`() = runTest {
+        // Given
+        groupAdmin.value = GroupAdmin(isGone = true)
+        val testViewModel = groupViewModelWithMembers()
+
+        // When
+        testViewModel.onNewGroupWithSameMembers()
+        advanceUntilIdle()
+
+        // Then
+        verify(newConversationRoutes).newGroup(groupConversation().name.orEmpty(), conversationId)
     }
 
     @Test

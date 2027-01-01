@@ -51,6 +51,7 @@ import com.nyx.nyxchat.ui.theme.NyxTheme
  * @param candidates who can be invited; null while there is no list to show
  * @param invitesOffered false at Maximum: the panel says where people are added instead
  * @param onCreate takes the chosen contacts' DIDs in our chats with them
+ * @param startsWith for a new group with another's members, our chats with them, picked until the person picks otherwise
  */
 @Composable
 internal fun ColumnScope.CreateGroupWindowContent(
@@ -62,9 +63,12 @@ internal fun ColumnScope.CreateGroupWindowContent(
     onGroupNameChange: (String) -> Unit,
     onCancel: () -> Unit,
     onCreate: (members: List<String>) -> Unit,
+    startsWith: Set<String>? = null,
 ) {
     var query by remember { mutableStateOf("") }
-    var selected by remember { mutableStateOf(emptySet<String>()) }
+    // Null until the person touches the list
+    var picked by remember { mutableStateOf<Set<String>?>(null) }
+    val selected = picked ?: candidates.orEmpty().filter { it.conversationId in startsWith.orEmpty() }.mapTo(mutableSetOf()) { it.pairwiseDid }
     // A chat that left the list while it was picked is no longer picked
     val chosen = candidates.orEmpty().map { it.pairwiseDid }.filter { it in selected }
     val canCreate = !isLoading && groupName.isNotBlank()
@@ -89,7 +93,7 @@ internal fun ColumnScope.CreateGroupWindowContent(
 
         if (invitesOffered) {
             Column(modifier = Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Explanation(stringResource(R.string.group_members_picker_subtitle))
+                Explanation(stringResource(if (startsWith == null) R.string.group_members_picker_subtitle else R.string.group_members_picker_contacts_only))
                 if (candidates != null && candidates.isEmpty()) {
                     Explanation(stringResource(R.string.group_members_picker_empty_title))
                 } else if (candidates != null) {
@@ -105,7 +109,7 @@ internal fun ColumnScope.CreateGroupWindowContent(
                                     name = candidate.displayName,
                                     seed = candidate.conversationId,
                                     isSelected = isSelected,
-                                    onToggle = { selected = if (isSelected) selected - candidate.pairwiseDid else selected + candidate.pairwiseDid },
+                                    onToggle = { picked = if (isSelected) selected - candidate.pairwiseDid else selected + candidate.pairwiseDid },
                                     avatarUrl = candidate.avatarUrl,
                                     avatar = candidate.avatar,
                                 )

@@ -23,7 +23,7 @@ mediator cannot route) and sends each invitee a `group-invite` over the existing
 
 **`group-invite`** body: `group_id`, `did` (the inviter's group DID), `nonce`, `group_name`, `inviter_name`,
 `invitee` (the pairwise DID the invite is addressed to, so a forwarded invite cannot be redirected), `rk` (the
-inviter group DID's ratchet bundle: `ik`, `otk`, `kem`, `caps`), optionally `admin_did` (the creator's group
+inviter group DID's ratchet bundle: `ik`, `otk`, `kem`, `caps`), optionally `admin_did` (the admin's group
 DID) and the group's disappearing-message timer. The receiver accepts an invite only from a proven DID it already
 has a direct chat with, compares `invitee` with its own DID when the device is already a member of the group (`invitee` and `admin_did` are optional), and prefers the name it already knows for
 the inviter over `inviter_name`. An invite whose `did` is the sender's pairwise DID, or is already in use on this
@@ -67,49 +67,103 @@ joins.
 
 ## Leaving and removal
 
-**`group-leave`**, from a group DID to every member it knows: `group_id`, and optionally `"erase": true` (the
-receiver first erases that member's messages in the group). Accepted when the sender is authenticated, we have our
+**`group-leave`**, from a group DID to every member it knows: `group_id`, optionally `"erase": true` (the
+receiver first erases that member's messages in the group), and on the admin's leave `admin`, the group DID of who takes
+over ([below](#handing-the-group-over)). Accepted when the sender is authenticated, we have our
 own record for the group, and the sender is a known member that is not us. The receiver marks the member as left;
 the row stays as a tombstone, so the DID never becomes valid again, and a stale roster cannot bring the member
 back.
 
 The leaver's conversation becomes `CLOSED` (sending off, history kept, still in the list), its member records are
 deleted, its unanswered invites are cancelled, and the group DID's keys are removed from the Navia store once
-nothing is owed from it (after a 60 s grace for the closing advertise). Deleting an active group leaves it first.
+nothing is owed from it (after a 60 s grace for the closing advertise). Deleting an active group leaves it first; the
+admin who does so on the main device hands the group on as a leave does ([below](#handing-the-group-over)).
 Inviting someone back after a leave makes a new group DID in the same conversation and brings it back to `ACTIVE`.
 
-**`group-remove`**: `group_id`, `did`, and `"left": true` when the creator passes on that a member left (below). Only the creator can remove a member. The creator is the group DID named
-in `admin_did` (carried by invites and marked `admin` in a roster, written once and never changed). The receiver
-accepts a removal when the sender is authenticated, is that creator and has not left or been removed, and `did` is
+**`group-remove`**: `group_id`, `did`, and `"left": true` when the admin passes on that a member left (below). Only the
+admin can remove a member. The admin is the group DID our own row holds in `admin_did`: at first the creator (carried by
+invites and marked `admin` in a roster, filled once while unknown), afterwards whoever the admin who left named. The
+receiver accepts a removal when the sender is authenticated, is that admin and has not left or been removed, and `did` is
 another member or ourselves. A removal of another member behaves like a leave with the reason `REMOVED`, or `LEFT`
 with `left`; an app that does not know `left` shows such a member as removed. A removal
-naming us closes the group like a leave and shows "You were removed from this group". Until a member knows the
-creator, removals that pass the other checks are held (up to 64 per member-sender and 16 from everyone else, per
-group) and applied when a roster names the creator.
+naming us closes the group like a leave and shows "You were removed from this group". One taken as it arrives (the
+relay's receive time within 10 s of our clock, either way) is answered with a `group-leave` to every current member but
+the admin who removed us, so that a member whose app does not take the removal learns that we are gone; these leave
+together after a wait of up to 30 s, so the answer does not follow the removal at once. One taken later owes it only to
+the members who joined through our invites. The admin sends the removed member's copy of a removal after everybody
+else's. A removal that passes the other checks is held while we know no admin, or when a current
+member who is not the admin sent it, as its sender may be the next admin and the leave that says so has not come. Up to
+64 are held per member-sender and 16 from everyone else, per group, for at most 30 days, and applied when a roster or a
+leave makes their sender the admin, or shows that the group went through them on its way to the admin.
 
-**A refused accept.** An accept the inviter refuses, because the group is full or because the creator removed the
+**A refused accept.** An accept the inviter refuses, because the group is full or because the admin removed the
 contact, is answered to the accepter's group DID alone (and their linked devices), once, and the inviter's own
 group does not change. An accept that matches no pending invite gets nothing. Taking the accepter in by a later
-invite drops an answer that has not gone yet. The creator answers with a `group-remove` naming that DID, which
+invite drops an answer that has not gone yet. The admin answers with a `group-remove` naming that DID, which
 closes the group there, on the first release too. Anybody else answers with `group-refused`.
 
 **`group-refused`**, from the inviter's group DID to the accepter alone: `group_id`. It is sealed and sent as a
 `group-leave` is, from the same outbox, and has its size. The receiver closes the group, as on a removal, when the
-sender is authenticated and is who invited them, the invite named somebody else as the creator, the device holds no
-row for that creator, and the other current members are exactly the sender: no roster came. Otherwise, for a group
+sender is authenticated and is who invited them, the invite named somebody else as the admin, the device holds no
+row for that admin, and the other current members are exactly the sender: no roster came. Otherwise, for a group
 it does not know and for one already closed, the frame does nothing. A `group-leave` never closes a group on its
 receiver. The first release does not know `group-refused` and drops it without telling anybody: it keeps the group,
 and a later invite to it is answered from the DID it already has.
 
 A group closed by `group-refused` shows "You were removed from this group" and is recorded as `NOT_TAKEN_IN`: unlike
-a removal, it lets any member invite that person again, and it hides no earlier removal. The creator's
-`group-remove` is a removal like any other, so after it only the creator may invite them back. The first release
+a removal, it lets any member invite that person again, and it hides no earlier removal. The admin's
+`group-remove` is a removal like any other, so after it only the admin may invite them back. The first release
 shows a restored `NOT_TAKEN_IN` as a leave.
 
 **Who a leave names.** The `to` of a `group-leave` lists more than its recipient only when all of them were members
 when the sender's membership ended. A leave that answers an accept that arrives after that end, and every
 `group-refused`, names its recipient alone, so that somebody who never was a member learns no other DID. A sender's
 own leave or removal drops any refusal still queued from a DID it ends.
+
+## Handing the group over
+
+The admin who leaves chooses the next one. The choice rides in the admin's own `group-leave` as `admin`, and there is no
+frame for it: a leave shows a line anyway, and every app in use drops a member of the body it does not know.
+
+```json
+{"type":"https://didcomm.org/navia/1.0/group-leave","from":"<A>","to":["<B>","<C>"],"body":{"group_id":"<uuid>","erase":true,"admin":"<B>"}}
+```
+
+**Who can take over.** A member whose app knows the handover says so without being asked. Every ratchet frame from a
+group DID to the DID it records as the admin carries `"adm": true` in its inner message, and no other frame does. The
+admin records it on that member's row. So `admin_did` means two things: on our own row, who the admin is; on
+another member's row, whom that member last called the admin. Only the own row is read for who administers the group. The
+leave sheet lists the members with the mark, the longest standing one picked, and says that others are not listed. A
+member who has sent nothing since updating is not listed yet. With nobody to list, the leave names nobody. Deleting the
+chat of an administered group asks the same. Deleting several chats at once asks nobody: each such group goes to the
+member who would have been picked, and the dialog says so.
+
+**Taking it.** `admin` counts only from the leaver's own phone: not in a copy from a linked device of theirs (`via`), and
+the copy a person's own devices get of a leave carries none. The receiver stores the name on the leaver's tombstone; the
+first name stays, and a name longer than a DID may be is not taken. Then it walks from the admin its own row records along the names on the tombstones of members who left,
+and stops at a member who is here, at a tombstone that names nobody, and at a name that is no member or one who was
+removed. It walks after every leave and every roster, so the order in which leaves and the roster that names the admin
+arrive does not matter; it also walks again when a member's DID moves, as a name may be the new one. On a new admin the
+chat shows "X is now the admin", the revisions of the group's name and picture start again (not on the new admin's own
+devices, which tell later joiners from them), and removals held from each admin the walk went through are applied. An admin who left and named nobody leaves the group
+without one: nobody can remove members or rename it. The member sheet says so and offers a new group with the same
+members, which is an ordinary new group with one's own contacts among them picked.
+
+**Sending it.** The leave rows and the name are written in one transaction, and the next admin is told first. The name is
+kept on the queued rows, so a retry carries it. Only the person's own leave on the main device names anybody. A linked
+device of an admin cannot leave, or delete, an administered group with other members: it says to do it on the main
+device. A member who can no longer take over by the time the leave is written is not named, and the leave goes on. When a
+linked device carries out a leave its main device made, it holds its own frames of it for 10 minutes, so that the leave
+that names the next admin reaches the members first. Where the linked device's leave of the admin arrives first all the
+same, the receiver keeps its session with the admin until the admin's own leave has been taken, or for 30 days, and that
+leave hands the group on although the admin is already shown as gone.
+
+**What the new admin sends.** What the person does: a removal, a new name or picture, invites. What an admin sends by
+itself, the removals repeated to a new or a returning member, goes only to members with the mark, as an app without the
+handover shows it as an empty "New message". A member's first mark brings them the removals made in the group, as they may
+have joined through somebody who had not applied them. An admin was handed the group when it did not create it; what
+another member's leave says does not make it so. Before a removal, such an admin is told on the main device when a member
+without the mark may still see the person and write to them.
 
 ## Reliability
 
@@ -192,7 +246,7 @@ with the id and time it came with; a linked device passes nothing on.
   the invites to it that still wait there become accepted.
 - The main device sends the others its member list once a member got it, and they add the members it names under the
   rules above. A list from a linked device is dropped: it decides who may write in the group.
-- A new name or picture of a group we created goes to the others behind the first member's copy; the higher revision wins.
+- A new name or picture of a group we administer goes to the others behind the first member's copy; the higher revision wins.
 - A removal naming a member this device never met leaves a tombstone, so no later roster adds them; at most 100 in a
   group, and none for a DID in use here.
 - At Maximum the items of a group travel on the group's own mailbox, which closes with a leave. The other devices are
@@ -263,10 +317,11 @@ the meantime. The members notice when it is back: the first frame a session open
 `init`) after 29 days without one is the sign. In the transaction that takes that frame, a main device that knows of
 a change the member may have missed queues for it (`GroupCatchUp`):
 
-- the roster, when somebody joined or moved to a new DID, from the creator and from about ten of the other members,
+- the roster, when somebody joined or moved to a new DID, from the admin and from about ten of the other members,
   drawn at random;
-- from the creator alone, a `group-remove` for each member removed and, with `left`, for each who left. A member who
-  moved and is gone since is named by the DID it moved from, which is the one the returning member knows.
+- from the admin alone, a `group-remove` for each member removed and, with `left`, for each who left. A member who
+  moved and is gone since is named by the DID it moved from, which is the one the returning member knows. An admin who
+  was handed the group sends these only to a member with the mark ([above](#handing-the-group-over)).
 
 A member who only reads sends nothing, its receipts included, because a receipt travels behind a message of its own.
 Its silence therefore looks the same as an absence, and nothing on the other devices tells the two apart: receipts
@@ -287,24 +342,37 @@ does for the receipts they send each other.
 
 A roster must not reach a removed member, so a device that may have missed a removal itself gives none: one that
 joined before its own last absence of 29 days or its own restore. Older versions kept no note of an absence, so a
-device that updates counts as away until 29 days before the update, and in a group older than that only the creator
-answers. The creator makes every removal and is exempt, except on a restored device. A device that does not know who
-the creator is stays silent, and so does a linked device: the main one answers for the account. Nobody answers for a
+device that updates counts as away until 29 days before the update, and in a group older than that only the admin
+answers. The admin is exempt, except on a restored device. A device that does not know who
+the admin is stays silent, and so does a linked device: the main one answers for the account. Nobody answers for a
 silence that was the device's own absence.
 
 The receiver takes these frames as any other roster and removal. It honours `left` only within 31 days after an
-absence of its own; at any other time the member is shown as removed, so a creator cannot pass a removal off as a
+absence of its own; at any other time the member is shown as removed, so an admin cannot pass a removal off as a
 leave.
 
 ## Known gaps
 
 - What a member missed while away reaches it only from members whose app does the above. Removals and leaves need
-  the creator: when the creator has left, is away or is the one who is back, the returning member keeps showing and
+  the admin: when the group has none, or the admin is away or is the one who is back, the returning member keeps showing and
   writing to members who are gone. A member who moved to a new DID meanwhile appears as a new member beside the old
   one. Changes of the group's name and picture are not sent again.
 
 - First write wins: a malicious member of group A can register a DID in A before another group learns it and so
   redirect that DID's traffic into A. Closing this needs a `group_id` in group message frames.
+- Three cases leave a member with the old admin, who is gone, so the new one is not taken there: the admin's device was
+  destroyed while the leave was going out; the member was away for more than 30 days; the member's app did not know the
+  handover when the admin left, and reads "This group has no admin" once updated. Only the admin who left could prove the
+  choice to them.
+- An admin who was handed the group is exempt from the rule that a device which may have missed a removal gives no
+  roster, although it did not make the removals before its own.
+- A leave the app finishes after it died at Maximum names no next admin.
+- Telling every member after a removal of us needs our clock within 10 s of the relay's: a device whose clock is further
+  off tells only the members it invited.
+- A linked device that was taken from its owner can still make the account leave a group until it is unlinked
+  ([above](#between-a-persons-own-devices)).
+- A restored device has the marks its backup held: a member who updated since then is not listed until they write again.
+- A member without the mark may show an empty "New message" when the new admin renames the group or changes its picture.
 - A leave made offline at Maximum stays on the device it was made on: the person leaves the group on the others by hand.
 - An invite sent for a linked device is not marked as sent there, and a new name or picture given before anyone joined
   stays on its device until somebody does.

@@ -128,9 +128,10 @@ object Destinations {
     fun chatRouteWithMessage(conversationId: String, messageId: String) = "$CHAT/$conversationId?messageId=$messageId"
 
     /**
-     * Member picker for a group. The group id doubles as the group conversation id.
+     * Member picker for a group. The group id doubles as the group conversation id. With [sameMembersAs], another group, our
+     * contacts among its members are picked already.
      */
-    fun groupMembersRoute(groupId: String) = "$GROUP_MEMBERS/$groupId"
+    fun groupMembersRoute(groupId: String, sameMembersAs: String? = null) = "$GROUP_MEMBERS/$groupId" + sameMembersAs?.let { "?$SAME_MEMBERS_ARG=$it" }.orEmpty()
 
     /** One organisation from the signed directory, addressed by its directory id. */
     fun orgDetailRoute(orgId: String) = "$ORG_DETAIL/$orgId"
@@ -143,7 +144,8 @@ object Destinations {
 
     const val CHAT_ROUTE_WITH_MESSAGE = "$CHAT/{conversationId}?messageId={messageId}"
     const val ARCHIVED_CHATS_ROUTE = "$ARCHIVED_CHATS/{whistles}"
-    const val GROUP_MEMBERS_ROUTE = "$GROUP_MEMBERS/{groupId}"
+    const val SAME_MEMBERS_ARG = "sameMembersAs"
+    const val GROUP_MEMBERS_ROUTE = "$GROUP_MEMBERS/{groupId}?$SAME_MEMBERS_ARG={$SAME_MEMBERS_ARG}"
     const val PAYWALL_REASON_ARG = "reason"
     const val PAYWALL_ROUTE = "$PAYWALL/{$PAYWALL_REASON_ARG}"
     const val ORG_DETAIL_ROUTE = "$ORG_DETAIL/{orgId}"

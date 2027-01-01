@@ -8,6 +8,7 @@ import com.nyx.nyxchat.domain.model.ConversationType
 import com.nyx.nyxchat.domain.model.MessageStatus
 import com.nyx.nyxchat.ui.ComposeSemanticsHost
 import com.nyx.nyxchat.ui.chat.GroupMemberUi
+import com.nyx.nyxchat.ui.chat.LeaveAsAdmin
 import com.nyx.nyxchat.ui.components.ChatItem
 import com.nyx.nyxchat.ui.components.MenuItemsList
 import com.nyx.nyxchat.ui.theme.MyApplicationTheme
@@ -68,7 +69,6 @@ class LeaveGroupUiTest {
         ComposeSemanticsHost {
             MyApplicationTheme {
                 LeaveGroupConfirmationContent(
-                    isCreator = false,
                     onConfirm = { answers += "leave" },
                     onDismiss = { answers += "cancel" },
                 )
@@ -90,19 +90,69 @@ class LeaveGroupUiTest {
     }
 
     @Test
-    fun `should tell the creator that nobody takes over the group`() {
+    fun `should ask the admin who takes over, with the ones who can and what the others miss`() {
+        val chosen = mutableListOf<String>()
+        val candidates = listOf(GroupMemberUi(groupDid = "did:bob", name = "Bojan", isSelf = false), GroupMemberUi(groupDid = "did:caca", name = "Caca", isSelf = false))
         ComposeSemanticsHost {
             MyApplicationTheme {
-                LeaveGroupConfirmationContent(isCreator = true, onConfirm = {}, onDismiss = {})
+                LeaveGroupConfirmationContent(
+                    onConfirm = {},
+                    onDismiss = {},
+                    asAdmin = LeaveAsAdmin.Choose(candidates, chosen = "did:bob", someNotListed = true),
+                    onSuccessorChosen = { chosen += it },
+                )
             }
         }.use { host ->
-            assertTrue(
-                host.hasText(
-                    "You will stop receiving this group's messages. Its history stays on this device, " +
-                        "and you can only come back if someone invites you again. " +
-                        "You created this group: after you leave, nobody can remove members or rename it.",
-                ),
-            )
+            assertTrue(host.hasText("Choose the next admin. Only the admin can remove members and rename the group."))
+            assertTrue(host.hasText("Members who have not updated Nyx are not listed."))
+
+            host.click(host.nodeWithText("Caca"))
+
+            assertEquals(listOf("did:caca"), chosen)
+        }
+    }
+
+    @Test
+    fun `should say when nobody can take over, and offer a linked device nothing but closing`() {
+        var left = false
+        var closed = false
+        ComposeSemanticsHost {
+            MyApplicationTheme {
+                LeaveGroupConfirmationContent(onConfirm = {}, onDismiss = {}, asAdmin = LeaveAsAdmin.Choose(emptyList(), chosen = null, someNotListed = true))
+            }
+        }.use { host ->
+            assertTrue(host.hasText("Nobody here can take over yet. After you leave, this group will have no admin."))
+            assertTrue(host.hasText("Leave"))
+        }
+        ComposeSemanticsHost {
+            MyApplicationTheme {
+                LeaveGroupConfirmationContent(onConfirm = { left = true }, onDismiss = { closed = true }, asAdmin = LeaveAsAdmin.OnMainDevice)
+            }
+        }.use { host ->
+            assertTrue(host.hasText("You are this group's admin. Leave it on your main device to choose the next admin."))
+            assertFalse(host.hasText("Leave"))
+            assertFalse(host.hasText("Cancel"))
+
+            host.click(host.nodeWithText("Close"))
+
+            assertTrue(closed)
+            assertFalse(left)
+        }
+    }
+
+    @Test
+    fun `should say that a group has no admin and offer a new one with the same members`() {
+        var asked = false
+        ComposeSemanticsHost {
+            MyApplicationTheme {
+                GroupMembersSheetContent(members = emptyList(), onAddMembersClick = null, hasNoAdmin = true, onNewGroupWithSameMembersClick = { asked = true })
+            }
+        }.use { host ->
+            assertTrue(host.hasText("This group has no admin."))
+
+            host.click(host.nodeWithText("New group with the same members"))
+
+            assertTrue(asked)
         }
     }
 

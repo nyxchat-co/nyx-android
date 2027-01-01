@@ -243,6 +243,10 @@ interface ConversationDao {
     @Query("UPDATE conversations SET share_avatar = :share WHERE id = :conversationId")
     suspend fun setShareAvatar(conversationId: String, share: Boolean)
 
+    /** Starts the revisions of a group's name and picture again, for a new admin whose changes count from their own. */
+    @Query("UPDATE conversations SET name_rev = 0, avatar_rev = 0 WHERE id = :conversationId")
+    suspend fun resetProfileRevs(conversationId: String)
+
     /** Sets a group's name and the revision it was set at. */
     @Query("UPDATE conversations SET display_name = :name, name_rev = :rev WHERE id = :conversationId")
     suspend fun setGroupName(conversationId: String, name: String, rev: Long)

@@ -49,6 +49,9 @@ fun ConversationSelectionDialogs(
             hazeState = hazeState,
             count = state.count,
             alsoDelete = if (state.deleteReachesOtherSide) alsoDeleteChoice(state.count, state.soleType, state.soleName) else null,
+            asAdmin = state.asAdmin,
+            onSuccessorChosen = selection::onSuccessorChosen,
+            passesAdminOn = state.passesAdminOn,
         )
         ConversationAction.CLOSE_WHISTLE -> CloseWhistleConfirmationModal(
             onConfirm = { selection.onConfirm() },

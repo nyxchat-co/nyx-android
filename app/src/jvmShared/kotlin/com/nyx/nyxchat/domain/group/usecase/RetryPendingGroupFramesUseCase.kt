@@ -9,7 +9,9 @@ import com.nyx.nyxchat.domain.repository.canSendFrom
 import com.nyx.nyxchat.domain.whistle.MailboxHold
 import com.nyx.nyxchat.utils.logging.Logger
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.util.concurrent.ConcurrentHashMap
@@ -134,9 +136,14 @@ class RetryPendingGroupFramesUseCase @Inject constructor(
      * running, which may have read the queues before that time.
      */
     suspend fun sweepWhenDue() {
-        catchUps.due().collect { dueAt ->
-            delay(dueAt - System.currentTimeMillis() + 1)
-            sweepLock.withLock { sweepOrNothing() }
+        coroutineScope {
+            catchUps.due().collect { dueAt ->
+                // Each waits by itself: a leave held for minutes does not hold back what is due in seconds
+                launch {
+                    delay(dueAt - System.currentTimeMillis() + 1)
+                    sweepLock.withLock { sweepOrNothing() }
+                }
+            }
         }
     }
 
@@ -245,6 +252,13 @@ class RetryPendingGroupFramesUseCase @Inject constructor(
                 // The connection changed under the sweep; that says nothing about this group.
                 attempts.restoreBudget(groupId, spent)
                 throw e
+            }
+
+            // All that is left waits for its time, which [sweepWhenDue] comes back for: that is no failed attempt
+            if (outcome != null && outcome.held > 0 && outcome.queued == outcome.held) {
+                attempts.restoreBudget(groupId, spent)
+                tally.attempted--
+                continue
             }
 
             if (outcome?.isComplete == true) {

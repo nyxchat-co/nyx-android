@@ -8,6 +8,7 @@ import com.nyx.nyxchat.domain.model.AppError
 import com.nyx.nyxchat.domain.model.Conversation
 import com.nyx.nyxchat.domain.model.ConversationStatus
 import com.nyx.nyxchat.domain.model.ConversationType
+import com.nyx.nyxchat.domain.model.GroupAdmin
 import com.nyx.nyxchat.domain.model.GroupFanOutResult
 import com.nyx.nyxchat.domain.repository.ConversationLeftovers
 import com.nyx.nyxchat.domain.repository.FlushCause
@@ -33,6 +34,7 @@ import org.junit.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.argThat
+import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
@@ -49,7 +51,7 @@ class DeleteConversationUseCaseTest {
     val mainDispatcherRule = MainDispatcherRule()
 
     private val messageRepository: MessageRepository = mock()
-    private val groupRepository: GroupRepository = mock()
+    private val groupRepository: GroupRepository = mock { on { observeGroupAdmin(any()) } doReturn flowOf(GroupAdmin()) }
     private val whistleRepository: WhistleRepository = mock()
     private val messageDeletion: MessageDeletionRepository = mock()
     private val flush: FlushControlOutboxUseCase = mock()
@@ -116,12 +118,30 @@ class DeleteConversationUseCaseTest {
         assertTrue(here("group-1", true) is DeleteConversationUseCase.Result.Success)
 
         verify(messageRepository).deleteConversation("group-1")
-        verify(groupRepository, never()).leaveGroup(any(), any(), anyOrNull())
+        verify(groupRepository, never()).leaveGroup(any(), any(), anyOrNull(), anyOrNull())
         verifyNoInteractions(messageDeletion)
         verifyNoInteractions(flush)
     }
 
     // Groups (docs/protocols/groups.md, "Leaving and removal")
+
+    @Test
+    fun `should pass a group we administer to the longest-standing member who can take over, or to the one chosen`() = runTest {
+        whenever(messageRepository.getConversationById("group-1")).thenReturn(group(ConversationStatus.ACTIVE))
+        whenever(groupRepository.getOurGroupDid("group-1")).thenReturn("did:key:zOurs")
+        whenever(groupRepository.observeGroupAdmin("group-1")).thenReturn(flowOf(GroupAdmin(isUs = true, successors = listOf("did:key:zOld", "did:key:zNew"))))
+        whenever(groupRepository.leaveGroup(any(), any(), anyOrNull(), anyOrNull())).thenReturn(Result.success(GroupFanOutResult(sent = 2, queued = 0)))
+
+        // With several chats at once nobody is asked
+        useCase("group-1")
+        verify(groupRepository).leaveGroup("group-1", successor = "did:key:zOld")
+
+        useCase("group-1", successor = "did:key:zNew")
+        verify(groupRepository).leaveGroup("group-1", successor = "did:key:zNew")
+
+        useCase("group-1", forEveryone = true, successor = "did:key:zNew")
+        verify(groupRepository).leaveGroup("group-1", eraseMine = true, successor = "did:key:zNew")
+    }
 
     @Test
     fun `should leave an active group before deleting it`() = runTest {
@@ -175,6 +195,17 @@ class DeleteConversationUseCaseTest {
     }
 
     @Test
+    fun `should keep a group only the main device leaves, and say that it was that`() = runTest {
+        whenever(messageRepository.getConversationById("group-1")).thenReturn(group(ConversationStatus.ACTIVE))
+        whenever(groupRepository.getOurGroupDid("group-1")).thenReturn("did:key:zOurs")
+        whenever(groupRepository.leaveGroup("group-1")).thenReturn(Result.failure(GroupFailure.AdminOnMainDevice()))
+
+        assertEquals(DeleteConversationUseCase.Result.AdminOnMainDevice, useCase("group-1"))
+
+        verify(messageRepository, never()).deleteConversation(any(), any())
+    }
+
+    @Test
     fun `should delete a group whose leave committed even when its leave reported a failure`() = runTest {
         // Given - The first read sees an ACTIVE group; once the leave ran it is CLOSED
         whenever(messageRepository.getConversationById("group-1"))
@@ -200,7 +231,7 @@ class DeleteConversationUseCaseTest {
 
         // Then
         assertTrue(result is DeleteConversationUseCase.Result.Success)
-        verify(groupRepository, never()).leaveGroup(any(), any(), anyOrNull())
+        verify(groupRepository, never()).leaveGroup(any(), any(), anyOrNull(), anyOrNull())
         verify(messageRepository).deleteConversation("group-1")
     }
 
@@ -215,7 +246,7 @@ class DeleteConversationUseCaseTest {
 
         // Then
         assertTrue(result is DeleteConversationUseCase.Result.Success)
-        verify(groupRepository, never()).leaveGroup(any(), any(), anyOrNull())
+        verify(groupRepository, never()).leaveGroup(any(), any(), anyOrNull(), anyOrNull())
         verify(messageRepository).deleteConversation("group-1")
     }
 

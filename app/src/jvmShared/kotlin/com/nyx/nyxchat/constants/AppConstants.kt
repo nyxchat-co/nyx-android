@@ -826,6 +826,24 @@ object AppConstants {
          */
         const val MAX_PENDING_REMOVALS_FROM_NON_MEMBERS = 16
 
+        /** How long a kept `group-remove` waits for its sender to turn out to be the group's admin: as long as the mediator holds a queued leave. */
+        const val PENDING_REMOVAL_MAX_AGE_MS = 30L * 24 * 60 * 60 * 1000
+
+        /**
+         * How long a linked device holds its own `group-leave` of a group the account administers, when it leaves because its main
+         * device did. Only the main device's frames name the next admin, so they have to land first.
+         */
+        const val LINKED_ADMIN_LEAVE_HOLD_MS = 10L * 60 * 1000
+
+        /** How far the mediator's time of a removal of us may be from our clock, either way, for it to count as taken as it arrived. */
+        const val LIVE_REMOVAL_WINDOW_MS = 10L * 1000
+
+        /** The longest wait before the members are told that we were removed, when the removal was taken as it arrived. */
+        const val REMOVED_ANSWER_MAX_DELAY_MS = 30L * 1000
+
+        /** How long the session with an admin who left from a linked device waits for their own phone. */
+        const val KEPT_SESSION_MAX_AGE_MS = 30L * 24 * 60 * 60 * 1000
+
         /**
          * The most chat and attachment frames one group keeps for senders its roster does not name
          * yet. A frame past the bound pushes out the oldest one of the sender who holds the most

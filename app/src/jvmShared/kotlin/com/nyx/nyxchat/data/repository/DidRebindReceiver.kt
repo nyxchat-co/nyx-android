@@ -24,6 +24,7 @@ import com.nyx.nyxchat.domain.rebind.ChatMoves
 import com.nyx.nyxchat.domain.rebind.DidRebind
 import com.nyx.nyxchat.domain.rebind.GroupMoveLeave
 import com.nyx.nyxchat.domain.repository.DeviceListsRepository
+import com.nyx.nyxchat.domain.repository.GroupRepository
 import com.nyx.nyxchat.domain.repository.MediatorDidRepository
 import com.nyx.nyxchat.domain.repository.NaviaRepository
 import com.nyx.nyxchat.utils.Base64Url
@@ -81,6 +82,7 @@ class DidRebindReceiver @Inject constructor(
     private val deviceLists: DeviceListsRepository,
     private val chatMoves: dagger.Lazy<ChatMoves>,
     private val advertiser: dagger.Lazy<MediatorAuthAdvertiser>,
+    private val groups: dagger.Lazy<GroupRepository>,
     private val backup: BackupOutdated = BackupOutdated.None,
 ) : DidRebind {
 
@@ -166,15 +168,21 @@ class DidRebindReceiver @Inject constructor(
      * retired set that rosters, which are add-only, are checked against, so a member who has not heard of the move cannot bring
      * the old DID back as a ghost. What the member sent, and what is queued for them, moves with the row.
      */
-    private suspend fun applyGroupMove(group: Conversation, ourDid: String, oldDid: String, newDid: String, bundle: PeerBundle, devices: ByteArray?) = rosterLock.mutex.withLock {
+    private suspend fun applyGroupMove(group: Conversation, ourDid: String, oldDid: String, newDid: String, bundle: PeerBundle, devices: ByteArray?) {
+        // Outside the lock, which it takes itself: a leave that named the new DID before we knew it hands the group on now
+        if (moveMember(group, ourDid, oldDid, newDid, bundle, devices)) groups.get().settleAdmin(group.id)
+    }
+
+    /** @return whether the member's row moved */
+    private suspend fun moveMember(group: Conversation, ourDid: String, oldDid: String, newDid: String, bundle: PeerBundle, devices: ByteArray?): Boolean = rosterLock.mutex.withLock {
         val groupId = group.id
         val member = groupMemberDao.getMember(groupId, oldDid)
         // `to` is either DID of our own move while it is pending or just made: the member may have applied it before our flip, or write to O after
-        if (member == null || member.isSelf || member.leftAt != null || !addressesUs(groupId, ourDid)) return@withLock drop("unknown group member")
-        if (!PeerDid.isWellFormed(newDid)) return@withLock drop("bad did")
+        if (member == null || member.isSelf || member.leftAt != null || !addressesUs(groupId, ourDid)) return@withLock refuse("unknown group member")
+        if (!PeerDid.isWellFormed(newDid)) return@withLock refuse("bad did")
         // A roster from a member who applied the move may have named the new DID first: the same member, and the old row becomes the tombstone
         val sameMember = groupMemberDao.getMember(groupId, newDid)?.let { it.leftAt == null && !it.isSelf } == true
-        if (newDid == ourDid || newDid == oldDid || isServerDid(newDid) || isInUse(newDid, groupId, sameMember)) return@withLock drop("did already in use")
+        if (newDid == ourDid || newDid == oldDid || isServerDid(newDid) || isInUse(newDid, groupId, sameMember)) return@withLock refuse("did already in use")
 
         val moved = naviaRepository.rebindRatchetPeer(ourDid, oldDid, newDid, bundle) {
             groupMemberDao.moveDid(groupId, oldDid, newDid, System.currentTimeMillis())
@@ -187,10 +195,11 @@ class DidRebindReceiver @Inject constructor(
             rebuildGroupParticipants(conversationDao, groupMemberDao, groupId, oldDid, newDid)
             deviceLists.applyRebound(ourDid, oldDid, newDid, devices)
         }
-        if (moved is Result.Error && moved.exception is AppError.ValidationError) return@withLock drop("bundle refused")
+        if (moved is Result.Error && moved.exception is AppError.ValidationError) return@withLock refuse("bundle refused")
         if (moved !is Result.Success) throw IllegalStateException("The ratchet session could not be moved")
         backup.mark()
         Logger.i(TAG, "A group member moved to a new DID")
+        true
     }
 
     private suspend fun isServerDid(did: String): Boolean = did == BuildConfig.FIXED_MEDIATOR_DID || did == mediatorDidRepository.getOwnMediatorDid()
@@ -212,6 +221,11 @@ class DidRebindReceiver @Inject constructor(
 
     private fun drop(why: String) {
         Logger.w(TAG, "did-rebind dropped: $why")
+    }
+
+    private fun refuse(why: String): Boolean {
+        drop(why)
+        return false
     }
 
     private companion object {

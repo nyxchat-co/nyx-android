@@ -5,6 +5,7 @@ import com.nyx.nyxchat.domain.model.AvatarRef
 import com.nyx.nyxchat.domain.model.Conversation
 import com.nyx.nyxchat.domain.model.ConversationStatus
 import com.nyx.nyxchat.domain.model.ConversationType
+import com.nyx.nyxchat.domain.model.GroupAdmin
 import com.nyx.nyxchat.domain.model.GroupMember
 import com.nyx.nyxchat.domain.model.MessageText
 import com.nyx.nyxchat.domain.model.Participant
@@ -500,5 +501,13 @@ class ChatUiStateTest {
         const val OPENER_DID = "did:peer:2.opener"
         const val THREAD_DID = "did:peer:2.thread"
         const val LOGO_URL = "https://mediator.example/orgs/org_demo/logo.png"
+    }
+
+    @Test
+    fun `a linked device, which never learns who takes a removal from us, warns of nobody`() {
+        val handed = GroupAdmin(isUs = true, handedToUs = true, unable = listOf("did:key:zCarol"))
+
+        assertTrue(ChatUiState(groupAdmin = handed).removalMissesSomeone)
+        assertFalse(ChatUiState(groupAdmin = handed.copy(onMainDevice = false)).removalMissesSomeone)
     }
 }

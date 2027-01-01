@@ -696,45 +696,45 @@ class IncomingGroupMessageHandlerTest {
     @Test
     fun `should record the leave of a sender for the group named in the body`() = runTest {
         // Given
-        whenever(groupRepository.recordMemberLeft(any(), any(), any())).thenReturn(Result.success(GroupLeaveOutcome.LEFT))
+        whenever(groupRepository.recordMemberLeft(any(), any(), any(), anyOrNull(), any())).thenReturn(Result.success(GroupLeaveOutcome.LEFT))
 
         // When
         val handled = handler.handleMessage(groupLeaveMessage())
 
         // Then the sender is the member who leaves, and nobody else
         assertTrue(handled)
-        verify(groupRepository).recordMemberLeft(eq(GROUP_ID), eq(LEAVER_GROUP_DID), any())
+        verify(groupRepository).recordMemberLeft(eq(GROUP_ID), eq(LEAVER_GROUP_DID), any(), anyOrNull(), any())
     }
 
     @Test
     fun `should leave the group here too when our other device left it, and take the roster our main device sent the group as our own`() = runTest {
-        whenever(groupRepository.leaveGroup(any(), any(), any())).thenReturn(Result.success(GroupFanOutResult(sent = 1, queued = 0)))
+        whenever(groupRepository.leaveGroup(any(), any(), any(), anyOrNull())).thenReturn(Result.success(GroupFanOutResult(sent = 1, queued = 0)))
         whenever(groupRepository.updateGroupMembers(any(), any(), any(), any(), any())).thenReturn(Result.success(Unit))
 
         handler.handleMessage(JSONObject(groupLeaveMessage(from = "did:key:zOurGroup0000000", erase = true)).put("sync_conv", GROUP_ID).put("id", "l1").put("received_at", 1_800_000_000_000L).toString())
         handler.handleMessage(JSONObject(groupMembersMessage(GROUP_ID, listOf("Me" to "did:key:zOurGroup0000000"))).put("sync_conv", GROUP_ID).toString())
 
         verify(groupRepository).leaveGroup(GROUP_ID, true, HeardAction("l1", 1_800_000_000_000L))
-        verify(groupRepository, never()).recordMemberLeft(any(), any(), any())
+        verify(groupRepository, never()).recordMemberLeft(any(), any(), any(), anyOrNull(), any())
         verify(groupRepository).updateGroupMembers(eq(GROUP_ID), any(), any(), any(), eq(true))
     }
 
     @Test
     fun `should erase the leaver's messages first when the leave asks for it, and only for a current member of that group`() = runTest {
-        whenever(groupRepository.recordMemberLeft(any(), any(), any())).thenReturn(Result.success(GroupLeaveOutcome.LEFT))
+        whenever(groupRepository.recordMemberLeft(any(), any(), any(), anyOrNull(), any())).thenReturn(Result.success(GroupLeaveOutcome.LEFT))
         whenever(groupRepository.findGroupIdByMemberDid(LEAVER_GROUP_DID)).thenReturn(GROUP_ID)
 
         handler.handleMessage(groupLeaveMessage(erase = true))
 
         org.mockito.kotlin.inOrder(messageDeletion, groupRepository) {
             verify(messageDeletion).applyDeleteAllFrom(GROUP_ID, LEAVER_GROUP_DID)
-            verify(groupRepository).recordMemberLeft(eq(GROUP_ID), eq(LEAVER_GROUP_DID), any())
+            verify(groupRepository).recordMemberLeft(eq(GROUP_ID), eq(LEAVER_GROUP_DID), any(), anyOrNull(), any())
         }
     }
 
     @Test
     fun `should erase nothing without the flag, or when the sender is no current member of the group`() = runTest {
-        whenever(groupRepository.recordMemberLeft(any(), any(), any())).thenReturn(Result.success(GroupLeaveOutcome.LEFT))
+        whenever(groupRepository.recordMemberLeft(any(), any(), any(), anyOrNull(), any())).thenReturn(Result.success(GroupLeaveOutcome.LEFT))
         whenever(groupRepository.findGroupIdByMemberDid(LEAVER_GROUP_DID)).thenReturn("another-group")
 
         handler.handleMessage(groupLeaveMessage(erase = false))
@@ -742,7 +742,7 @@ class IncomingGroupMessageHandlerTest {
         handler.handleMessage(groupLeaveMessage(erase = null))
 
         verify(messageDeletion, never()).applyDeleteAllFrom(any(), any())
-        verify(groupRepository, times(3)).recordMemberLeft(any(), any(), any())
+        verify(groupRepository, times(3)).recordMemberLeft(any(), any(), any(), anyOrNull(), any())
     }
 
     @Test
@@ -754,7 +754,7 @@ class IncomingGroupMessageHandlerTest {
         // Then
         assertTrue(noGroup)
         assertTrue(noSender)
-        verify(groupRepository, never()).recordMemberLeft(any(), any(), any())
+        verify(groupRepository, never()).recordMemberLeft(any(), any(), any(), anyOrNull(), any())
     }
 
     @Test
@@ -762,7 +762,7 @@ class IncomingGroupMessageHandlerTest {
         for (outcome in GroupLeaveOutcome.entries) {
             // Given
             ShadowLog.reset()
-            whenever(groupRepository.recordMemberLeft(any(), any(), any())).thenReturn(Result.success(outcome))
+            whenever(groupRepository.recordMemberLeft(any(), any(), any(), anyOrNull(), any())).thenReturn(Result.success(outcome))
 
             // When
             val handled = handler.handleMessage(groupLeaveMessage())
@@ -783,7 +783,7 @@ class IncomingGroupMessageHandlerTest {
     @Test
     fun `should rethrow a group-leave the repository failed to record and log only the error type`() = runTest {
         // Given
-        whenever(groupRepository.recordMemberLeft(any(), any(), any()))
+        whenever(groupRepository.recordMemberLeft(any(), any(), any(), anyOrNull(), any()))
             .thenReturn(Result.failure(IllegalStateException("$LEAVER_GROUP_DID in $GROUP_ID")))
 
         // When - the journal keeps the frame, so the leave is applied by a later run
@@ -801,7 +801,7 @@ class IncomingGroupMessageHandlerTest {
     @Test
     fun `should not retry a group-leave the repository refused`() = runTest {
         // Given - a leave from a sender the group does not list: the same on every run
-        whenever(groupRepository.recordMemberLeft(any(), any(), any()))
+        whenever(groupRepository.recordMemberLeft(any(), any(), any(), anyOrNull(), any()))
             .thenReturn(Result.failure(GroupFailure.SenderNotGroupMember()))
 
         // When
@@ -814,7 +814,7 @@ class IncomingGroupMessageHandlerTest {
     @Test
     fun `should rethrow cancellation while recording a group-leave`() = runTest {
         // Given
-        whenever(groupRepository.recordMemberLeft(any(), any(), any()))
+        whenever(groupRepository.recordMemberLeft(any(), any(), any(), anyOrNull(), any()))
             .thenThrow(CancellationException("inbound pipeline stopped"))
 
         // When / Then
@@ -828,14 +828,14 @@ class IncomingGroupMessageHandlerTest {
     @Test
     fun `should record the removal of a sender for the group and member named in the body`() = runTest {
         // Given
-        whenever(groupRepository.recordMemberRemoved(any(), any(), any(), any(), any())).thenReturn(Result.success(GroupRemoveOutcome.REMOVED))
+        whenever(groupRepository.recordMemberRemoved(any(), any(), any(), any(), any(), anyOrNull())).thenReturn(Result.success(GroupRemoveOutcome.REMOVED))
 
         // When
         val handled = handler.handleMessage(groupRemoveMessage())
 
         // Then the sender is who the repository checks against the creator, the body names the member
         assertTrue(handled)
-        verify(groupRepository).recordMemberRemoved(eq(GROUP_ID), eq(CREATOR_GROUP_DID), eq(LEAVER_GROUP_DID), any(), eq(false))
+        verify(groupRepository).recordMemberRemoved(eq(GROUP_ID), eq(CREATOR_GROUP_DID), eq(LEAVER_GROUP_DID), any(), eq(false), anyOrNull())
     }
 
     @Test
@@ -849,7 +849,7 @@ class IncomingGroupMessageHandlerTest {
         assertTrue(noGroup)
         assertTrue(noMember)
         assertTrue(noSender)
-        verify(groupRepository, never()).recordMemberRemoved(any(), any(), any(), any(), any())
+        verify(groupRepository, never()).recordMemberRemoved(any(), any(), any(), any(), any(), anyOrNull())
     }
 
     @Test
@@ -857,7 +857,7 @@ class IncomingGroupMessageHandlerTest {
         for (outcome in GroupRemoveOutcome.entries) {
             // Given
             ShadowLog.reset()
-            whenever(groupRepository.recordMemberRemoved(any(), any(), any(), any(), any())).thenReturn(Result.success(outcome))
+            whenever(groupRepository.recordMemberRemoved(any(), any(), any(), any(), any(), anyOrNull())).thenReturn(Result.success(outcome))
 
             // When
             val handled = handler.handleMessage(groupRemoveMessage())
@@ -882,7 +882,7 @@ class IncomingGroupMessageHandlerTest {
     @Test
     fun `should rethrow a group-remove the repository failed to record and log only the error type`() = runTest {
         // Given
-        whenever(groupRepository.recordMemberRemoved(any(), any(), any(), any(), any()))
+        whenever(groupRepository.recordMemberRemoved(any(), any(), any(), any(), any(), anyOrNull()))
             .thenReturn(Result.failure(IllegalStateException("$LEAVER_GROUP_DID in $GROUP_ID")))
 
         // When

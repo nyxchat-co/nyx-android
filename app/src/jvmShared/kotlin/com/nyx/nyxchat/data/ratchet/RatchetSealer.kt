@@ -53,7 +53,8 @@ class RatchetSealer @Inject constructor(
         val ratchet = service.get()
         // Kept queued like a message with no session, and nothing is asked of the peer: the pair has one
         if (ratchet.isHeld(from, to)) throw RatchetNoSessionException()
-        val inner = RatchetWire.innerBytes(message.id, message.msgType, message.body, System.currentTimeMillis(), sentAt, devices.listTag(devices.rootOf(to)))
+        // The admin of a group learns which members can take it over from this mark, which nobody else is sent
+        val inner = RatchetWire.innerBytes(message.id, message.msgType, message.body, System.currentTimeMillis(), sentAt, devices.listTag(devices.rootOf(to)), ratchet.recordsAsAdmin(from, to))
         val ct = try {
             ratchet.encrypt(from, to, inner)
         } catch (e: RatchetNoSessionException) {

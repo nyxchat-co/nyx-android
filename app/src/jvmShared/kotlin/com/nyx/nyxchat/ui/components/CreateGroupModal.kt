@@ -66,6 +66,7 @@ fun CreateGroupModal(
     onCreate: (members: List<String>) -> Unit,
     modifier: Modifier = Modifier,
     hazeState: HazeState? = null,
+    sameMembersAs: String? = null,
 ) {
     val pickPicture = rememberImagePicker { uri -> uri?.let(onPictureChosen) }
     BottomSheetModal(
@@ -79,6 +80,7 @@ fun CreateGroupModal(
         if (LocalModalLook.current.isWindow) {
             val viewModel = hiltViewModel<NewGroupViewModel>()
             val candidates by viewModel.candidates.collectAsStateWithLifecycle(null)
+            val sameMembers by remember(sameMembersAs) { viewModel.chatsWithMembersOf(sameMembersAs) }.collectAsStateWithLifecycle(emptySet())
             CreateGroupWindowContent(
                 groupName = groupName,
                 candidates = candidates,
@@ -88,6 +90,7 @@ fun CreateGroupModal(
                 onGroupNameChange = onGroupNameChange,
                 onCancel = onCancel,
                 onCreate = onCreate,
+                startsWith = if (sameMembersAs == null) null else sameMembers,
             )
         } else {
             CreateGroupModalContent(

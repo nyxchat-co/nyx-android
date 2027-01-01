@@ -26,6 +26,7 @@ import com.nyx.nyxchat.domain.rebind.ChatMove
 import com.nyx.nyxchat.domain.rebind.ChatMoves
 import com.nyx.nyxchat.domain.rebind.GroupMoveLeave
 import com.nyx.nyxchat.domain.repository.DeviceListsRepository
+import com.nyx.nyxchat.domain.repository.GroupRepository
 import com.nyx.nyxchat.domain.repository.MediatorDidRepository
 import com.nyx.nyxchat.domain.repository.NaviaRepository
 import kotlinx.coroutines.test.runTest
@@ -60,6 +61,7 @@ class DidRebindReceiverTest {
     private val mediatorDids: MediatorDidRepository = mock()
     private val deviceLists: DeviceListsRepository = mock()
     private val advertiser: MediatorAuthAdvertiser = mock()
+    private val groups: GroupRepository = mock()
     private var moves: GroupMoveLeave = GroupMoveLeave.None
     private var unanswered: ChatMove? = null
     private val events = mutableListOf<String>()
@@ -73,7 +75,7 @@ class DidRebindReceiverTest {
             events += "give up"
         }
     }
-    private val receiver = DidRebindReceiver(conversationDao, contactDao, messageDao, groupMemberDao, groupInviteDao, mock<GroupRosterOutboxDao>(), mock<GroupLeaveOutboxDao>(), mock<GroupRemoveOutboxDao>(), dagger.Lazy { moves }, mock<PayFunding>(), RosterLock(), naviaRepository, mediatorDids, deviceLists, dagger.Lazy<ChatMoves> { chatMoves }, dagger.Lazy { advertiser }, { backupMarks++ })
+    private val receiver = DidRebindReceiver(conversationDao, contactDao, messageDao, groupMemberDao, groupInviteDao, mock<GroupRosterOutboxDao>(), mock<GroupLeaveOutboxDao>(), mock<GroupRemoveOutboxDao>(), dagger.Lazy { moves }, mock<PayFunding>(), RosterLock(), naviaRepository, mediatorDids, deviceLists, dagger.Lazy<ChatMoves> { chatMoves }, dagger.Lazy { advertiser }, dagger.Lazy { groups }, { backupMarks++ })
 
     private suspend fun givenChat(ours: String = OURS) {
         val chat = Conversation(
@@ -300,6 +302,8 @@ class DidRebindReceiverTest {
         assertEquals(OLD, tombstone.firstValue.groupDid)
         assertEquals("MOVED", tombstone.firstValue.leftReason)
         verify(messageDao).reassignWireSender(GROUP, OLD, NEW)
+        // A leave may have named the new DID as the admin before it was known here
+        verify(groups).settleAdmin(GROUP)
         verify(conversationDao).updateConversation(any())
     }
 
