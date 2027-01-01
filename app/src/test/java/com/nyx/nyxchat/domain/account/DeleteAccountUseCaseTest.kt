@@ -281,6 +281,7 @@ class DeleteAccountUseCaseTest {
             whenever(handOver.anyLeft(any())).doSuspendableAnswer { it.getArgument<List<AdminGroup>>(0) == listOf(shown) }
 
             assertEquals(what, outcome, useCase()())
+            assertEquals("$what: advertising goes on", "stop:false", steps.last())
         }
     }
 
