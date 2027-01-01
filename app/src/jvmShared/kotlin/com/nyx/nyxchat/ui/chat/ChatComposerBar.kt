@@ -30,6 +30,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -96,6 +97,17 @@ import com.nyx.nyxchat.ui.theme.MaskInk
 import com.nyx.nyxchat.ui.theme.NyxTheme
 import com.nyx.nyxchat.ui.theme.chatTextSize
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+
+private val NoVoiceMeter: StateFlow<VoiceMeter> = MutableStateFlow(VoiceMeter())
+
+/** The strip in a scope of its own: each sample of [meter] recomposes it and not the composer. */
+@Composable
+private fun LiveRecordingStrip(meter: StateFlow<VoiceMeter>, locked: Boolean, slide: Float, onDiscard: () -> Unit, modifier: Modifier) {
+    val now by meter.collectAsState()
+    RecordingStrip(RecordingUi(now.elapsedMs, now.levels, locked, slide, onDiscard), modifier)
+}
 
 /**
  * Message input section at the bottom.
@@ -155,11 +167,11 @@ import kotlinx.coroutines.delay
  *   you" in a whistle thread; null elsewhere.
  * @param showsVoiceRecorder the hold-to-record mic stands where Send does (docs/protocols/attachments.md, "On the device"):
  *   the draft is empty with nothing selected and the conversation takes a voice note.
- * @param voiceRecordingMs the time a recording under way has run, which the strip shows over
- *   the field; null while nothing is recorded.
+ * @param recorderStarted a recording is under way, which the strip shows over the field once the
+ *   press has lasted.
  * @param voiceCapture how the recording is held; locked, the strip gains its bin and Send takes
  *   the mic's place.
- * @param voiceLevels how loud the recording has been so far, for the strip's waveform.
+ * @param voiceMeter the recording's time and levels, which the strip alone reads.
  * @param onEditLast Up in an empty field on the desktop: the user's last message opens for editing.
  * @param onScheduleClick a long press on Send: the draft's time is picked and it is sent then; null where the chat takes no scheduled message, and Send has no long press.
  * @param onVoicePress the mic was pressed: the caller checks the microphone grant and starts.
@@ -217,9 +229,9 @@ internal fun MessageInputSection(
     onVoiceSpeedCycle: () -> Unit = {},
     voiceNoteWarning: String? = null,
     showsVoiceRecorder: Boolean = false,
-    voiceRecordingMs: Long? = null,
+    recorderStarted: Boolean = false,
     voiceCapture: VoiceCapture = VoiceCapture.IDLE,
-    voiceLevels: List<Int> = emptyList(),
+    voiceMeter: StateFlow<VoiceMeter> = NoVoiceMeter,
     onVoicePress: () -> Unit = {},
     onVoiceRelease: () -> Unit = {},
     onVoiceCancel: () -> Unit = {},
@@ -250,12 +262,13 @@ internal fun MessageInputSection(
     val voiceLocked = voiceCapture == VoiceCapture.LOCKED
     // The recorder starts on press, but the strip shows a recording only once the press has lasted
     // as long as a long press: a tap shows the hint alone
-    val recorderStarted = voiceRecordingMs != null
     val holdTimeoutMs = LocalViewConfiguration.current.longPressTimeoutMillis
     var holdConfirmed by remember { mutableStateOf(false) }
     LaunchedEffect(recorderStarted) {
         holdConfirmed = false
         if (recorderStarted) {
+            // Undo passes the input transformation by: it would put earlier text back under the strip, and send it as the note's caption
+            fieldState.undoState.clearHistory()
             delay(holdTimeoutMs)
             holdConfirmed = true
         }
@@ -534,9 +547,12 @@ internal fun MessageInputSection(
                                 },
                             )
 
-                            if (isRecording && voiceRecordingMs != null) {
-                                RecordingStrip(
-                                    RecordingUi(voiceRecordingMs, voiceLevels, voiceLocked, voiceSlide, onVoiceCancel),
+                            if (isRecording) {
+                                LiveRecordingStrip(
+                                    voiceMeter,
+                                    voiceLocked,
+                                    voiceSlide,
+                                    onVoiceCancel,
                                     // Over the field, which a touch here must not reach
                                     Modifier.fillMaxWidth().pointerInput(Unit) {},
                                 )

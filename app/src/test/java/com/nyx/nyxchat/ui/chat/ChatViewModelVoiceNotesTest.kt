@@ -98,6 +98,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -354,10 +355,14 @@ class ChatViewModelVoiceNotesTest {
         advanceUntilIdle()
 
         // Then - recording, and the time follows the recorder
-        assertEquals(0L, vm.uiState.value.voiceRecordingMs)
+        assertTrue(vm.uiState.value.isRecordingVoice)
+        assertEquals(0L, vm.voiceMeter.value.elapsedMs)
+        val screen = vm.uiState.value
         recording.value = VoiceRecordingState.Recording(3_050)
         advanceUntilIdle()
-        assertEquals(3_050L, vm.uiState.value.voiceRecordingMs)
+        assertEquals(3_050L, vm.voiceMeter.value.elapsedMs)
+        // A sample is the strip's alone: the screen's state, and so the screen, stays as it was
+        assertSame(screen, vm.uiState.value)
         assertTrue(vm.uiState.value.showsVoiceRecorder)
         assertFalse(vm.uiState.value.canSendDraft)
 
@@ -366,7 +371,8 @@ class ChatViewModelVoiceNotesTest {
         advanceUntilIdle()
 
         // Then - the note is held, Send replaces the mic, and nothing was discarded
-        assertNull(vm.uiState.value.voiceRecordingMs)
+        assertFalse(vm.uiState.value.isRecordingVoice)
+        assertEquals(VoiceMeter(), vm.voiceMeter.value)
         assertEquals(held(draft), vm.uiState.value.pendingVoiceNote)
         assertFalse(vm.uiState.value.showsVoiceRecorder)
         assertTrue(vm.uiState.value.canSendDraft)
@@ -421,7 +427,7 @@ class ChatViewModelVoiceNotesTest {
         assertEquals(VoiceCapture.LOCKED, vm.uiState.value.voiceCapture)
         recording.value = VoiceRecordingState.Recording(2_000, level = 0.25f)
         advanceUntilIdle()
-        assertEquals(listOf((0.5f * MAX_LEVEL).toInt()), vm.uiState.value.voiceLevels)
+        assertEquals(listOf((0.5f * MAX_LEVEL).toInt()), vm.voiceMeter.value.levels)
 
         vm.onVoiceRecordSent()
         advanceUntilIdle()
@@ -433,7 +439,7 @@ class ChatViewModelVoiceNotesTest {
             verify(sendAttachmentsUseCase).invoke(any())
         }
         assertEquals(VoiceCapture.IDLE, vm.uiState.value.voiceCapture)
-        assertTrue(vm.uiState.value.voiceLevels.isEmpty())
+        assertTrue(vm.voiceMeter.value.levels.isEmpty())
         assertNull(vm.uiState.value.pendingVoiceNote)
     }
 

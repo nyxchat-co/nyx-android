@@ -547,6 +547,9 @@ class ChatViewModel @Inject constructor(
     fun onRemoveAttachment(item: PendingAttachment) = attachments.onRemoveAttachment(item)
     fun onSendAsFileChanged(item: PendingAttachment, sendAsFile: Boolean) = attachments.onSendAsFileChanged(item, sendAsFile)
 
+    /** The recording's time and levels, for the strip alone. */
+    val voiceMeter: StateFlow<VoiceMeter> get() = voice.meter
+
     fun onVoiceRecordPressed() = voice.onVoiceRecordPressed()
     fun onVoiceRecordReleased() = voice.onVoiceRecordReleased()
     fun onVoiceRecordCancelled() = voice.onVoiceRecordCancelled()

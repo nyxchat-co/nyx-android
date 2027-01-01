@@ -19,6 +19,7 @@ import com.nyx.nyxchat.domain.attachment.model.AttachmentSendAvailability
 import com.nyx.nyxchat.ui.ComposeSemanticsHost
 import com.nyx.nyxchat.ui.stateDescription
 import com.nyx.nyxchat.ui.theme.MyApplicationTheme
+import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -147,19 +148,20 @@ class ComposerRecordingStripUiTest {
     /** What the screen holds of a recording, and what the composer reported. */
     private class Composer {
         val text = TextFieldState()
-        var elapsedMs by mutableStateOf<Long?>(null)
+        var started by mutableStateOf(false)
+        val meter = MutableStateFlow(VoiceMeter(12_000, listOf(20, 200)))
         var capture by mutableStateOf(VoiceCapture.IDLE)
         var cancelled = 0
         var sent = 0
         var images = 0
 
         fun recording(held: VoiceCapture) {
-            elapsedMs = 12_000
+            started = true
             capture = held
         }
 
         fun ended() {
-            elapsedMs = null
+            started = false
             capture = VoiceCapture.IDLE
         }
     }
@@ -181,9 +183,9 @@ class ComposerRecordingStripUiTest {
                     onFooterHeightChange = {},
                     attachAvailability = AttachmentSendAvailability.Available,
                     showsVoiceRecorder = true,
-                    voiceRecordingMs = composer.elapsedMs,
+                    recorderStarted = composer.started,
                     voiceCapture = composer.capture,
-                    voiceLevels = listOf(20, 200),
+                    voiceMeter = composer.meter,
                     onVoiceCancel = { composer.cancelled++ },
                     onVoiceSend = { composer.sent++ },
                     focusRequest = if (focus) 1 else 0,
