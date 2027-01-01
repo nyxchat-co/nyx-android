@@ -3,8 +3,8 @@ package com.nyx.nyxchat.ui.platform
 import androidx.compose.runtime.Composable
 import com.nyx.nyxchat.resources.LocalResourceLocale
 import com.nyx.nyxchat.utils.PlatformContext
-import java.text.DateFormat
 import java.text.NumberFormat
+import java.text.SimpleDateFormat
 import java.time.Instant
 import java.time.ZoneId
 import java.time.chrono.IsoChronology
@@ -57,9 +57,9 @@ private fun shortName(unit: DurationUnit): String = when (unit) {
     DurationUnit.WEEK -> "wk"
 }
 
-fun formatRelativeMinutes(millis: Long, nowMillis: Long): String = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, formatLocale()).format(Date(millis))
+fun formatRelativeMinutes(millis: Long, nowMillis: Long): String = formatDateAndTime(millis)
 
-fun formatShortDateTime(context: PlatformContext, millis: Long): String = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, formatLocale()).format(Date(millis))
+fun formatShortDateTime(context: PlatformContext, millis: Long): String = formatDateAndTime(millis)
 
 fun formatShortDateWithYear(context: PlatformContext, millis: Long): String = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(formatLocale()).format(Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()))
 
@@ -83,9 +83,31 @@ private val quoted = Regex("'[^']*'")
 /** The day and what follows it up to the next field. */
 private val dayField = Regex("d+(?:'[^']*'|[^yML'])*")
 
-fun formatTimeOfDay(context: PlatformContext, millis: Long): String = DateFormat.getTimeInstance(DateFormat.SHORT, formatLocale()).format(Date(millis))
+fun formatTimeOfDay(context: PlatformContext, millis: Long): String = formatLocale().let { SimpleDateFormat(timePattern(it), it).format(Date(millis)) }
 
-fun is24HourClock(context: PlatformContext): Boolean = !DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(0)).contains(Regex("(?i)am|pm"))
+fun is24HourClock(context: PlatformContext): Boolean = countsTo24(shortTimePattern(ProcessLocale.computerFormats))
+
+/** The short time of [language] on the clock of [computer]: the language says how a time is written, the computer whether it counts to 12 or to 24. */
+internal fun timePattern(language: Locale, computer: Locale = ProcessLocale.computerFormats): String {
+    val own = shortTimePattern(language)
+    val to24 = countsTo24(shortTimePattern(computer))
+    return when {
+        countsTo24(own) == to24 -> own
+        to24 -> "HH:mm"
+        language.language == "ja" || language.language == "zh" -> "ah:mm"
+        else -> "h:mm a"
+    }
+}
+
+private fun formatDateAndTime(millis: Long): String {
+    val locale = formatLocale()
+    val pattern = DateTimeFormatterBuilder.getLocalizedDateTimePattern(FormatStyle.MEDIUM, FormatStyle.SHORT, IsoChronology.INSTANCE, locale)
+    return SimpleDateFormat(pattern.replace(shortTimePattern(locale), timePattern(locale)), locale).format(Date(millis))
+}
+
+private fun shortTimePattern(locale: Locale): String = DateTimeFormatterBuilder.getLocalizedDateTimePattern(null, FormatStyle.SHORT, IsoChronology.INSTANCE, locale)
+
+private fun countsTo24(pattern: String): Boolean = pattern.replace(quoted, "").any { it == 'H' || it == 'k' }
 
 /** The desktop's date picker reads the process's default locale: there is no configuration to give it another. */
 @Composable

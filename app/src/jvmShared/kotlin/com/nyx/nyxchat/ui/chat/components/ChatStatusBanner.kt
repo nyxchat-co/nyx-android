@@ -1,14 +1,15 @@
 package com.nyx.nyxchat.ui.chat.components
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.nyx.nyxchat.R
 import com.nyx.nyxchat.domain.model.PendingConnectionState
 import com.nyx.nyxchat.domain.whistle.model.WhistleNotice
+import com.nyx.nyxchat.ui.platform.formatTimeOfDay
 import com.nyx.nyxchat.ui.whistles.components.WhistleBanner
 import com.nyx.nyxchat.ui.whistles.components.WhistleBannerAction
+import com.nyx.nyxchat.utils.rememberPlatformContext
 
 /**
  * What the chat says under its header about a conversation that takes no new messages, or none
@@ -46,7 +47,7 @@ fun ChatStatusBanner(
         // A busy newsroom or a Tor that is not ready explains why nothing has gone yet, so it
         // comes before the plain "waiting for the organisation" text
         whistleNotice is WhistleNotice.Busy -> WhistleBanner(
-            message = stringResource(R.string.whistles_busy_banner, whistleBusyTime(whistleNotice.retryAtMs)),
+            message = stringResource(R.string.whistles_busy_banner, formatTimeOfDay(rememberPlatformContext(), whistleNotice.retryAtMs)),
             modifier = modifier,
         )
         whistleNotice is WhistleNotice.WaitingForTor && !isWhistleClosed -> WhistleBanner(
@@ -72,10 +73,4 @@ fun ChatStatusBanner(
             modifier = modifier,
         )
     }
-}
-
-/** The time the open is tried again, as the phone writes a short time. */
-@Composable
-private fun whistleBusyTime(retryAtMs: Long): String = remember(retryAtMs) {
-    java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date(retryAtMs))
 }
