@@ -584,6 +584,7 @@ class NoFirebaseBeforePinTest {
             "domain/tor/usecase/SetPrivacyLevelUseCase.kt",
             "domain/tor/usecase/ChooseInitialPrivacyLevelUseCase.kt",
             "domain/websocket/usecase/MainSocketDemand.kt",
+            "data/gcall/GroupRingKeys.kt",
             "desktop/di/PortsModule.kt",
             "desktop/ports/NoPlatformServices.kt",
         )
@@ -593,7 +594,8 @@ class NoFirebaseBeforePinTest {
          * removal at logout, the registrar's sync on a connection, and the
          * privacy level change, which turns the push off at the Maximum level and picks its transport when it is left
          * (the first choice, on the step after the PIN, picks it the same way),
-         * (a push wake is a clearnet path through Google), and the main socket's demand, which stays while an unregister is owed. The desktop binds a registration that does nothing.
+         * (a push wake is a clearnet path through Google), and the main socket's demand, which stays while an unregister is owed. The group
+         * ring keys read whether this platform has push at all, which asks nobody. The desktop binds a registration that does nothing.
          * The play module binds the token client.
          * Nothing runs at a PIN, so a PIN alone asks Firebase for nothing.
          */
@@ -603,6 +605,7 @@ class NoFirebaseBeforePinTest {
             "domain/tor/usecase/SetPrivacyLevelUseCase.kt" to setOf("PushRegistrationRepository"),
             "domain/tor/usecase/ChooseInitialPrivacyLevelUseCase.kt" to setOf("PushRegistrationRepository"),
             "domain/websocket/usecase/MainSocketDemand.kt" to setOf("PushRegistrationRepository"),
+            "data/gcall/GroupRingKeys.kt" to setOf("PushRegistrationRepository"),
             "di/PlayModule.kt" to setOf("FirebasePushTokenClient", "PushTokenClient"),
             "desktop/di/PortsModule.kt" to setOf("PushRegistrationRepository"),
             "desktop/ports/NoPlatformServices.kt" to setOf("PushRegistrationRepository"),
