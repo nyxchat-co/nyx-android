@@ -64,7 +64,7 @@ class OwnDeviceLists internal constructor(
     private val spares: SpareSource,
     private val usedLocally: suspend (String) -> Boolean,
     private val clock: () -> Long,
-    private val ringTokens: suspend (ownDeviceId: String, ourRoot: String, peers: List<String>) -> Unit = { _, _, _ -> },
+    private val ringTokens: suspend (ownDeviceId: String, ourRoot: String, peers: List<String>) -> Boolean = { _, _, _ -> true },
     private val devicesOf: suspend (peerRoot: String) -> List<String> = { listOf(it) },
     private val release: suspend (conversationId: String, recipient: String) -> Unit = { _, _ -> },
     private val transaction: DatabaseTransactionRunner = InPlace,
@@ -118,6 +118,44 @@ class OwnDeviceLists internal constructor(
     /** Where the spares of the peers come from, so the book is tested without a ratchet. */
     internal interface SpareSource {
         suspend fun take(ourDid: String, peerDid: String): SpareHandOver?
+    }
+
+    /**
+     * Linked device [ownDeviceId] runs 1.0.3, and one linked earlier may have lost what it was told: it is queued the account's name and
+     * level as they are, then once more the ring tokens of every chat it has a DID in, as when it reported that DID. A chat it has no
+     * DID in gets them with the DID ([takeKeys]). All of it leaves behind a user frame or at a connect. The mark follows, so a try
+     * that was cut short, or that storage failed, is made again.
+     */
+    suspend fun giveRingTokensAgain(ownDeviceId: String) {
+        val mark = "$RINGS_AGAIN_SCOPE$ownDeviceId"
+        if (dao.revOf(mark) != null) return
+        // Ahead of the tokens, so that it is not behind one in the queue
+        outbox.queueSettingsAgain(ownDeviceId)
+        var all = true
+        for (row in dao.devicesOfOwn(ownDeviceId)) {
+            val chat = roots.of(row.rootDid) ?: continue
+            if (!ringTokens(ownDeviceId, chat.root, chat.peers)) all = false
+        }
+        if (all) dao.putRev(SyncRevEntity(mark, 1))
+    }
+
+    /**
+     * A move made the pairs of [ourRoot] and [peers] new, so the tokens a linked device holds ring nobody there: each one that has a
+     * DID under [ourRoot] is queued the new ones. Only one heard to run 1.0.3 ([giveRingTokensAgain]): an older one may keep none and
+     * loses what comes behind one, and is given all of them when it is heard. The move stands when this fails, and a device whose
+     * tokens were not queued is given all of them when next heard.
+     */
+    suspend fun giveRingTokensOfMove(ourRoot: String, peers: List<String>) {
+        try {
+            val given = dao.linkedDevicesOf(ourRoot).mapNotNull { it.ownerDeviceId }.distinct().filter { dao.revOf(RINGS_AGAIN_SCOPE + it) != null }
+            // Each mark goes first and comes back once its tokens are queued, so that a try that failed or was cut short leaves none
+            given.forEach { dao.dropRev(RINGS_AGAIN_SCOPE + it) }
+            for (device in given) if (ringTokens(device, ourRoot, peers)) dao.putRev(SyncRevEntity(RINGS_AGAIN_SCOPE + device, 1))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Logger.w(TAG, "The ring tokens of a move were not queued (${e.javaClass.simpleName})")
+        }
     }
 
     /**
@@ -252,6 +290,8 @@ class OwnDeviceLists internal constructor(
         }
         // At Maximum it waits for its pair's own link: sent behind the move, it would be tied to it in time
         if (lists.isNotEmpty() && !isMaximum()) outbox.flushLinking()
+        // Behind the list in the queue, and queued alone
+        if (own.any { !it.main }) roots.of(new)?.let { giveRingTokensOfMove(it.root, it.peers) }
         takeHeld()
     }
 
@@ -366,5 +406,8 @@ class OwnDeviceLists internal constructor(
 
         /** How many moves of one root are followed. */
         const val MAX_MOVES = 32
+
+        /** The scope prefix in `sync_revs` that marks a linked device given its ring tokens again: `rings-again:<own device id>`. */
+        const val RINGS_AGAIN_SCOPE = "rings-again:"
     }
 }

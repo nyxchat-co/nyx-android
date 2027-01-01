@@ -1,13 +1,19 @@
 package com.nyx.nyxchat.data.gcall
 
 import androidx.room.Room
+import com.nyx.nyxchat.data.call.DirectoryCallDevices
 import com.nyx.nyxchat.data.devices.DeviceDirectory
 import com.nyx.nyxchat.data.devices.NewMailboxWait
+import com.nyx.nyxchat.data.devices.RingTokens
 import com.nyx.nyxchat.data.local.database.TestAppDatabase
 import com.nyx.nyxchat.data.local.database.entity.DeviceEntity
 import com.nyx.nyxchat.data.local.database.entity.DeviceListEntity
 import com.nyx.nyxchat.data.local.database.entity.OwnDeviceEntity
 import com.nyx.nyxchat.data.local.database.entity.RatchetPeerEntity
+import com.nyx.nyxchat.data.whistle.NoMailboxDids
+import com.nyx.nyxchat.domain.devices.MainDeviceLevel
+import com.nyx.nyxchat.domain.tor.MaxAnonymityMode
+import com.nyx.nyxchat.domain.whistle.MailboxDids
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -99,6 +105,31 @@ class DeviceGroupCallSeatsTest {
 
         assertNull(seats.ours(OUR))
         held = false
+        assertEquals(DESKTOP, seats.ours(OUR))
+    }
+
+    @Test
+    fun `at Maximum a linked device has a seat only under a mailbox of its own`() = runTest {
+        var maximum = true
+        var mailbox = false
+        val directory = DeviceDirectory(database.deviceDao())
+        val mode = object : MaxAnonymityMode {
+            override fun isOn() = maximum
+            override val isLevelChosen = true
+        }
+        val mailboxes = object : MailboxDids by NoMailboxDids {
+            override suspend fun isMailbox(did: String) = mailbox && did == DESKTOP
+        }
+        val calls = DirectoryCallDevices(directory, mock<RingTokens>(), mode, dagger.Lazy { mailboxes }, dagger.Lazy { mock<MainDeviceLevel>() })
+        val seats = DeviceGroupCallSeats(directory, database.deviceDao(), database.ratchetDao(), calls = dagger.Lazy { calls })
+        assertEquals("the main device", OUR, seats.ours(OUR))
+
+        asDesktop()
+        assertNull(seats.ours(OUR))
+        mailbox = true
+        assertEquals(DESKTOP, seats.ours(OUR))
+        mailbox = false
+        maximum = false
         assertEquals(DESKTOP, seats.ours(OUR))
     }
 

@@ -96,7 +96,8 @@ class CallSignalSender @Inject constructor(
         val encoded = codec.encode(signal) as? CallSignalEncodeResult.Encoded ?: return RelayOutcome.Failed(CallFailure.MEDIA, mayHaveBeenQueued = false)
         if (signal is CallSignal.Offer) routes.placed(signal.callId)
         val from = peer.wireDid
-        if (waits?.get()?.holdsSealing(from) == true) return RelayOutcome.Failed(CallFailure.UNAVAILABLE, mayHaveBeenQueued = false)
+        // Asked again here: the level may have been raised since the call had its peer
+        if (waits?.get()?.holdsSealing(from) == true || !devices.get().mayCall(peer.ourDid, from)) return RelayOutcome.Failed(CallFailure.UNAVAILABLE, mayHaveBeenQueued = false)
         if (signal is CallSignal.Offer && !reaches(from, peer)) return RelayOutcome.Failed(CallFailure.UNAVAILABLE, mayHaveBeenQueued = false)
         val targets = targetsOf(peer, signal)
         if (targets.isEmpty()) return RelayOutcome.Acked

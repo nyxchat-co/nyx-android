@@ -115,6 +115,8 @@ class RoomChatSetupsTest {
 
     private suspend fun notReady() = setups().observeNotReady().first()
 
+    private suspend fun noCall() = setups().observeNoCall().first()
+
     private suspend fun linked(holds: Boolean = true) {
         database.deviceDao().putOwnDevice(OwnDeviceEntity("phone", "Phone", "android", main = true, linkOurDid = "did:peer:a", linkPeerDid = "did:peer:b"))
         if (holds) database.deviceDao().putRev(SyncRevEntity(MAIN_HOLDS_SCOPE, 1))
@@ -312,6 +314,25 @@ class RoomChatSetupsTest {
         listed("did:peer:our-mail", "did:peer:mine-mail")
         assertEquals("at once, whatever is left of its wait", null, of("mail"))
         assertEquals(emptySet<String>(), notReady())
+    }
+
+    @Test
+    fun `at Maximum a chat a linked device speaks in from no mailbox takes messages and no call`() = runTest {
+        chat("c")
+        made("did:peer:our-c", "did:peer:mine")
+        listed("did:peer:our-c", "did:peer:mine")
+        assertEquals("the main device", emptySet<String>(), noCall())
+
+        linked()
+        assertEquals(emptySet<String>(), notReady())
+        assertEquals(setOf("c"), noCall())
+
+        level.value = PrivacyLevel.TOR
+        assertEquals("below Maximum", emptySet<String>(), noCall())
+
+        level.value = PrivacyLevel.MAXIMUM
+        mailboxDids += "did:peer:mine"
+        assertEquals(emptySet<String>(), noCall())
     }
 
     @Test

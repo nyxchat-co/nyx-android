@@ -1,6 +1,7 @@
 package com.nyx.nyxchat.data.sync
 
 import com.nyx.nyxchat.data.devices.DeviceDirectory
+import com.nyx.nyxchat.data.devices.OwnDeviceLists
 import com.nyx.nyxchat.data.local.database.dao.DeviceDao
 import com.nyx.nyxchat.data.local.database.dao.MAIN_HOLDS_SCOPE
 import com.nyx.nyxchat.data.local.database.entity.OwnDeviceEntity
@@ -13,6 +14,7 @@ import com.nyx.nyxchat.domain.sync.SyncItem
 import com.nyx.nyxchat.domain.sync.SyncRules
 import com.nyx.nyxchat.domain.sync.SyncWire
 import com.nyx.nyxchat.utils.logging.Logger
+import kotlinx.coroutines.CancellationException
 import org.json.JSONObject
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -35,7 +37,8 @@ fun interface OtherSyncItems {
  * The items of linking, calls and payments reach [others] ([OtherSyncItems]) and are not applied here.
  *
  * On the main device, what it took of a linked device's item goes on to the other linked ones ([SyncOutbox.passOn]):
- * an item that was refused or changed nothing does not.
+ * an item that was refused or changed nothing does not. A linked device whose item shows it runs 1.0.3 is given its ring
+ * tokens once more ([com.nyx.nyxchat.data.devices.OwnDeviceLists.giveRingTokensAgain]).
  */
 @Singleton
 class SyncApplier internal constructor(
@@ -49,6 +52,7 @@ class SyncApplier internal constructor(
     private val takeName: suspend (String, Long?) -> Boolean = { name, rev -> store.setDisplayName(name, rev) },
     private val passOn: suspend (String, SyncItem, suspend () -> SyncItem?) -> Unit = { _, _, apply -> apply() },
     private val tellPicture: suspend (String?) -> Unit = {},
+    private val heard103: suspend (ownDeviceId: String) -> Unit = {},
     private val others: suspend (OwnDeviceEntity, SyncItem.Other) -> Unit,
 ) : SyncFrameApplier {
 
@@ -62,6 +66,7 @@ class SyncApplier internal constructor(
         mainReplaced: MainReplacedGuard,
         words: dagger.Lazy<OwnDeviceCallWords>,
         outbox: dagger.Lazy<SyncOutbox>,
+        lists: dagger.Lazy<OwnDeviceLists>,
     ) : this(
         dao,
         directory,
@@ -72,6 +77,7 @@ class SyncApplier internal constructor(
         takeName = { name, rev -> outbox.get().takeName(name, rev) },
         passOn = { from, item, apply -> outbox.get().passOn(from, item, apply) },
         tellPicture = { conversationId -> outbox.get().pictureChanged(conversationId) },
+        heard103 = { ownDeviceId -> lists.get().giveRingTokensAgain(ownDeviceId) },
         others = { device, item -> others.get().take(device, item) },
     )
 
@@ -95,7 +101,8 @@ class SyncApplier internal constructor(
         val receiverIsMain = directory.isMain()
         val late = LinkedHashSet<String>()
         var untaken: LevelNotTaken? = null
-        for (item in SyncWire.parse(body)) {
+        val items = SyncWire.parse(body)
+        for (item in items) {
             if (!SyncRules.mayTravel(item.t, senderIsMain = device.main, receiverIsMain = receiverIsMain)) {
                 Logger.d(TAG, "Sync item dropped: its sender may not send it")
                 continue
@@ -115,6 +122,7 @@ class SyncApplier internal constructor(
             }
         }
         if (late.isNotEmpty()) store.tellOfLate(late)
+        if (!device.main) noteVersion(device.id, items)
         // Thrown with the rest of the frame in: the journal runs the frame again, a bounded number of times, and every item is idempotent
         untaken?.let { throw it }
     }
@@ -129,7 +137,8 @@ class SyncApplier internal constructor(
         val receiverIsMain = directory.isMain()
         val sender = via?.takeIf { receiverIsMain }?.let { dao.getDevice(it)?.ownerDeviceId }
         val late = LinkedHashSet<String>()
-        for (item in SyncWire.parse(body)) {
+        val items = SyncWire.parse(body)
+        for (item in items) {
             val conv = when (item) {
                 is SyncItem.Sent -> item.conv
                 is SyncItem.Recv -> item.conv
@@ -151,6 +160,19 @@ class SyncApplier internal constructor(
             take(null, item, sender)?.let(late::add)
         }
         if (late.isNotEmpty()) store.tellOfLate(late)
+        sender?.let { noteVersion(it, items) }
+    }
+
+    /** [items] came from the linked device [ownDeviceId]. What could not be done for it here is tried again at its next such item. */
+    private suspend fun noteVersion(ownDeviceId: String, items: List<SyncItem>) {
+        if (items.none(SyncWire::isOf103)) return
+        try {
+            heard103(ownDeviceId)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Logger.w(TAG, "A linked device was not given its ring tokens again (${e.javaClass.simpleName})")
+        }
     }
 
     /**

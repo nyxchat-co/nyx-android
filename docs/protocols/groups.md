@@ -238,6 +238,9 @@ with the id and time it came with; a linked device passes nothing on.
   a linked device for a chat it has not moved to a mailbox yet, and takes it once it has (`mailboxes.md`). A linked device
   that has read it once keeps that, whatever the item's `rev`, and offers to ask for a chat only then. The member is absent
   from a linked device's items and from an app that does not keep reports; any value but `true` counts as absent.
+  A device linked earlier reads it from the item the main device queues for it once more (`queueSettingsAgain`), which goes
+  even where there is neither a name nor a level to tell again, under `rev` 0 where none was ever told. An app that does not
+  know the member reads past it, and such an item changes nothing there but the `rev` it holds.
 - A `settings` item that carries a `name` carries `name_rev` too, the profile revision of that name, which an app before
   1.0.3 does not send. The device that takes the name does all of a local rename but the frames to contacts, which the
   device that renamed owes: the account's name and `name_rev`, its own member row and participant entry in every group,

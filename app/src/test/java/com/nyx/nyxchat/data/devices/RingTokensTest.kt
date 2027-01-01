@@ -11,6 +11,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -19,6 +20,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import uniffi.navia_core.DidCommException
 import java.util.concurrent.Executor
 
 /** The call ring tokens of a multi-device account (protocol 7.7, `ring`): only the main device derives them, a linked device keeps what it is given. */
@@ -83,6 +85,23 @@ class RingTokensTest {
         assertEquals(listOf("own-1"), queuedFor.map { it.first })
         assertEquals(listOf("did:peer:2.EzA"), calleesOf(queuedFor.single().second))
         assertEquals(emptyList<SyncItem>(), queued)
+    }
+
+    @Test
+    fun `a token that storage failed under is told apart from one the keys cannot make, and the others are queued either way`() = runTest {
+        fun failing(failure: Exception) = RingTokens(
+            store,
+            directory,
+            { _, callee -> if (callee == "did:peer:2.EzBroken") throw failure else ByteArray(RingToken.BYTES) },
+            { queued += it },
+            { id, items -> queuedFor += id to items },
+        )
+        val callees = listOf("did:peer:2.EzA", "did:peer:2.EzBroken")
+
+        assertFalse(failing(DidCommException.DatabaseException("locked")).giveTo("own-1", "did:peer:2.EzRoot", callees))
+        assertTrue(failing(DidCommException.PackingException("no key")).giveTo("own-1", "did:peer:2.EzRoot", callees))
+
+        assertEquals(listOf(listOf("did:peer:2.EzA"), listOf("did:peer:2.EzA")), queuedFor.map { calleesOf(it.second) })
     }
 
     @Test

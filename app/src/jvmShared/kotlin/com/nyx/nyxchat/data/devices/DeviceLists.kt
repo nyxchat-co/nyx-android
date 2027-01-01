@@ -46,6 +46,7 @@ class DeviceLists internal constructor(
     private val verify: suspend (ByteArray, String) -> VerifiedDeviceList,
     private val clock: () -> Long,
     private val peerDevicesChanged: suspend (ourRoot: String, devices: List<String>) -> Unit = { _, _ -> },
+    private val peerMoved: suspend (ourRoot: String, newRoot: String) -> Unit = { _, _ -> },
 ) : DeviceListsRepository {
 
     @Inject
@@ -60,6 +61,7 @@ class DeviceLists internal constructor(
         navia: dagger.Lazy<NaviaManager>,
         clock: StorageClock,
         rings: dagger.Lazy<RingTokens>,
+        lists: dagger.Lazy<OwnDeviceLists>,
     ) : this(
         dao,
         devices,
@@ -71,6 +73,7 @@ class DeviceLists internal constructor(
         verify = { blob, root -> navia.get().verifyDeviceListIfOpen(blob, root) },
         clock = clock::nowMillis,
         peerDevicesChanged = { ourRoot, callees -> rings.get().give(ourRoot, callees) },
+        peerMoved = { ourRoot, newRoot -> lists.get().giveRingTokensOfMove(ourRoot, listOf(newRoot)) },
     )
 
     override suspend fun applyRow(ourDid: String, root: String, frame: DevicesFrame): Boolean {
@@ -87,11 +90,14 @@ class DeviceLists internal constructor(
             dao.deleteList(oldRoot)
             dao.moveDevices(oldRoot, newRoot)
         }
-        if (list != null && apply(ourDid, newRoot, list, vouchedBy = null) != null) return
-        for (device in dao.linkedDevicesOf(newRoot)) {
-            dao.retireDevice(device.deviceDid, clock())
-            ratchet.get().forgetPeer(ourDid, device.deviceDid)
+        if (list == null || apply(ourDid, newRoot, list, vouchedBy = null) == null) {
+            for (device in dao.linkedDevicesOf(newRoot)) {
+                dao.retireDevice(device.deviceDid, clock())
+                ratchet.get().forgetPeer(ourDid, device.deviceDid)
+            }
         }
+        // Behind what the list told: the devices it retired are gone by now
+        peerMoved(devices.rootOf(ourDid), newRoot)
     }
 
     override suspend fun keepSpare(ourDid: String, ownerDid: String, spare: SpareFrame) {
