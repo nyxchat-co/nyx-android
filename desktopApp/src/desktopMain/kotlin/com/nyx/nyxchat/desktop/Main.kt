@@ -1,5 +1,6 @@
 package com.nyx.nyxchat.desktop
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -10,6 +11,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowPosition
@@ -38,6 +40,7 @@ import com.nyx.nyxchat.desktop.shell.ShortcutMenuBar
 import com.nyx.nyxchat.desktop.shell.SystemSession
 import com.nyx.nyxchat.desktop.window.CaptureExclusion
 import com.nyx.nyxchat.desktop.window.ScreenShareStopWindow
+import com.nyx.nyxchat.desktop.window.zoomByHeader
 import com.nyx.nyxchat.utils.logging.Logger
 import com.nyx.nyxchat.desktop.shell.WindowClose
 import com.nyx.nyxchat.resources.AndroidResources
@@ -292,17 +295,19 @@ fun main(args: Array<String>) {
                 window.addWindowFocusListener(focus)
                 onDispose { window.removeWindowFocusListener(focus) }
             }
-            DesktopRoot(
-                component = component,
-                startRoute = startRoute,
-                topInset = if (mac) MacTitleBarHeight else 0.dp,
-                onSmallWindow = { wanted ->
-                    if (wanted != small) {
-                        small = wanted
-                        windowState.resizeFor(wanted)
-                    }
-                },
-            )
+            Box(if (mac && !small) Modifier.zoomByHeader(windowState) else Modifier) {
+                DesktopRoot(
+                    component = component,
+                    startRoute = startRoute,
+                    topInset = if (mac) MacTitleBarHeight else 0.dp,
+                    onSmallWindow = { wanted ->
+                        if (wanted != small) {
+                            small = wanted
+                            windowState.resizeFor(wanted)
+                        }
+                    },
+                )
+            }
         }
         ScreenShareStopWindow(component)
     }
