@@ -14,7 +14,6 @@
     <string name="gcall_error_gone">انتهت هذه المكالمة الجماعية</string>
     <string name="gcall_error_rate_limited">محاولات مكالمات جماعية كثيرة جدًا، حاول لاحقًا</string>
     <string name="gcall_error_busy">أنت في مكالمة بالفعل</string>
-    <string name="gcall_main_device_only">المكالمات الجماعية تعمل على جهازك الرئيسي</string>
     <string name="gcall_muted">مكتوم</string>
     <string name="gcall_microphone_off">الميكروفون لديك مغلق</string>
     <string name="gcall_view_grid">عرض الشبكة</string>

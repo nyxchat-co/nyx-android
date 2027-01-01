@@ -14,7 +14,6 @@
     <string name="gcall_error_gone">Questa chiamata di gruppo è terminata</string>
     <string name="gcall_error_rate_limited">Troppi tentativi di chiamata di gruppo, riprova più tardi</string>
     <string name="gcall_error_busy">Sei già in una chiamata</string>
-    <string name="gcall_main_device_only">Le chiamate di gruppo funzionano sul tuo dispositivo principale</string>
     <string name="gcall_muted">Microfono spento</string>
     <string name="gcall_microphone_off">Il tuo microfono è spento</string>
     <string name="gcall_view_grid">Vista a griglia</string>

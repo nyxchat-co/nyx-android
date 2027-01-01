@@ -110,9 +110,6 @@ enum class GroupCallFailure {
     /** This device is in another call. */
     BUSY,
 
-    /** Only the main device starts a group call. */
-    MAIN_DEVICE_ONLY,
-
     /** This linked device has no DID of its own in the group yet, so it has no seat to sit under. */
     NOT_READY,
 

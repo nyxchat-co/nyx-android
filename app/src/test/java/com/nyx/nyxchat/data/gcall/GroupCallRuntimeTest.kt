@@ -13,7 +13,6 @@ import com.nyx.nyxchat.domain.auth.AuthenticationStateManager
 import com.nyx.nyxchat.domain.auth.SessionUsableCheck
 import com.nyx.nyxchat.domain.call.CallHandledHow
 import com.nyx.nyxchat.domain.call.CallHandledSync
-import com.nyx.nyxchat.domain.devices.rootAccess
 import com.nyx.nyxchat.domain.gcall.GroupCall
 import com.nyx.nyxchat.domain.gcall.GroupCallFailure
 import com.nyx.nyxchat.domain.gcall.GroupCallFrameKeys
@@ -277,7 +276,6 @@ class GroupCallRuntimeTest {
         media: GroupCallMediaPort = mock(),
         system: CallSystem = mock { on { audio } doReturn emptyFlow() },
         engagement: CallEngagement = CallEngagement(),
-        main: Boolean = true,
         tor: MutableStateFlow<Boolean> = MutableStateFlow(false),
         locked: Boolean = false,
         rings: GroupRingSender = mock(),
@@ -313,7 +311,6 @@ class GroupCallRuntimeTest {
             },
             conversations = { mock() },
             sightings = sightings,
-            roots = { rootAccess(main) },
             auth = { auth },
             session = { SessionUsableCheck(usable) },
             seats = { seats },
@@ -562,28 +559,93 @@ class GroupCallRuntimeTest {
     }
 
     @Test
-    fun `a linked device starts no call and joins one under its own DID, or says that the group is not ready on it`() = runTest {
+    fun `a linked device with no DID of its own in the group neither starts nor joins a call, and says that it is not ready`() = runTest {
         whenever(calls.get("live")).thenReturn(liveCall("live", ageMs = 0, secret = ByteArray(32) { 1 }))
         val gate: GroupCallGatePort = mock()
-        val unready = runtime(RecordingOutbox(), gate, Room(), main = false, seats = Seats(own = null))
+        val unready = runtime(RecordingOutbox(), gate, Room(), seats = Seats(own = null))
 
-        assertEquals(GroupCallFailure.MAIN_DEVICE_ONLY, unready.start(GROUP_ID, video = false, warned = true))
+        assertEquals(GroupCallFailure.NOT_READY, unready.start(GROUP_ID, video = false, warned = true))
         assertEquals(GroupCallFailure.NOT_READY, unready.join(GroupCallJoin("live", GroupCallOrigin.STRIP), warned = true))
         runCurrent()
 
         verifyNoInteractions(gate)
         assertEquals(GroupCallPhase.IDLE, unready.state.value.phase)
+    }
 
+    @Test
+    fun `a linked device joins a call under its own DID once its members were asked to know it`() = runTest {
+        whenever(calls.get("live")).thenReturn(liveCall("live", ageMs = 0, secret = ByteArray(32) { 1 }))
         val room = Room()
-        // Its members are told of the device before it takes its place among them
         val introductions: Introductions = mock { onBlocking { ensure(any(), any()) } doReturn true }
-        val ready = runtime(RecordingOutbox(), Gate(grant), room, main = false, seats = Seats(own = OUR_DEVICE), introductions = introductions)
+        val ready = runtime(RecordingOutbox(), Gate(grant), room, seats = Seats(own = OUR_DEVICE), introductions = introductions)
         assertNull(ready.join(GroupCallJoin("live", GroupCallOrigin.STRIP)))
         verify(introductions).ensure(GROUP_ID, 3_000L)
         runCurrent()
 
         assertEquals(GroupCallPhase.ACTIVE, ready.state.value.phase)
         assertEquals(OUR_DEVICE, GroupCallSecrets.memberOf(ByteArray(32) { 1 }, room.ownPid!!, setOf(OUR_DEVICE, OUR_GROUP_DID)))
+    }
+
+    @Test
+    fun `a linked device's start opens the room with its own DID, and its members are asked to know it before the start leaves`() = runTest {
+        val outbox = RecordingOutbox()
+        val opened = mutableListOf<String>()
+        val gate = object : Gate(grant) {
+            override suspend fun open(ourDid: String, room: String, roomAuth: String): GroupCallOpenResult = GroupCallOpenResult.Opened.also { opened += ourDid }
+        }
+        val introductions: Introductions = mock {
+            onBlocking { ensure(any(), any()) } doAnswer {
+                outbox.asked += "announce"
+                true
+            }
+        }
+        val room = Room()
+        val runtime = runtime(outbox, gate, room, seats = Seats(own = OUR_DEVICE), introductions = introductions)
+
+        assertNull(runtime.start(GROUP_ID, video = false, warned = true))
+        runCurrent()
+
+        assertEquals(listOf(OUR_DEVICE), opened)
+        assertEquals(listOf("start", "announce", "flush"), outbox.asked)
+        verify(introductions).ensure(GROUP_ID, 3_000L)
+        assertEquals(OUR_DEVICE, GroupCallSecrets.memberOf(outbox.start!!.secret, room.ownPid!!, setOf(OUR_DEVICE, OUR_GROUP_DID)))
+        runtime.hangUp()
+        runCurrent()
+    }
+
+    @Test
+    fun `a start that never got its room asks for no list, which would reach the members with nothing behind it`() = runTest {
+        val refused = object : Gate(grant) {
+            override suspend fun open(ourDid: String, room: String, roomAuth: String): GroupCallOpenResult = GroupCallOpenResult.Failed(GroupCallFailure.NEEDS_SUBSCRIPTION)
+        }
+        val introductions: Introductions = mock()
+        val runtime = runtime(RecordingOutbox(), refused, Room(), seats = Seats(own = OUR_DEVICE), introductions = introductions)
+
+        assertNull(runtime.start(GROUP_ID, video = false, warned = true))
+        runCurrent()
+
+        assertEquals(GroupCallFailure.NEEDS_SUBSCRIPTION, runtime.state.value.failure)
+        verifyNoInteractions(introductions)
+    }
+
+    @Test
+    fun `a call a linked device started names the member whose app cannot hear it`() = runTest {
+        val outbox = RecordingOutbox()
+        val room = Room()
+        val seats = Seats(own = OUR_DEVICE).apply { devices.value = mapOf(OUR_DEVICE to OUR_GROUP_DID) }
+        val runtime = runtime(outbox, Gate(grant), room, seats = seats)
+        assertNull(runtime.start(GROUP_ID, video = false, warned = true))
+        runCurrent()
+
+        room.emitted.emit(GroupCallMediaEvent.RemotePresent(GroupCallSecrets.newPid(outbox.start!!.secret, MEMBER_DID), existing = false))
+        runCurrent()
+        advanceTimeBy(GroupCallRules.OUTDATED_AFTER_MS + 1_000)
+        runCurrent()
+
+        assertEquals("Member", runtime.state.value.needsUpdate?.name)
+        assertEquals(GroupCallPhase.ACTIVE, runtime.state.value.phase)
+        runtime.hangUp()
+        runCurrent()
     }
 
     @Test
@@ -1166,7 +1228,7 @@ class GroupCallRuntimeTest {
     }
 
     /** A join of a call in the group, its room connected, with what comes to it from the room. */
-    private inner class Joined(val scope: TestScope, seats: GroupCallSeats, main: Boolean = true, val outbox: RecordingOutbox = RecordingOutbox()) {
+    private inner class Joined(val scope: TestScope, seats: GroupCallSeats, val outbox: RecordingOutbox = RecordingOutbox()) {
         val secret = ByteArray(32) { 1 }
         val room = Room()
         val runtime: GroupCallRuntime
@@ -1174,7 +1236,7 @@ class GroupCallRuntimeTest {
         init {
             val call = liveCall("live", ageMs = 0, secret = secret)
             runBlocking { whenever(calls.get("live")).thenReturn(call) }
-            runtime = scope.runtime(outbox, Gate(grant), room, seats = seats, main = main)
+            runtime = scope.runtime(outbox, Gate(grant), room, seats = seats)
         }
 
         suspend fun join(): Joined {
@@ -1282,7 +1344,7 @@ class GroupCallRuntimeTest {
         val member = GroupMember("Member", MEMBER_DID)
         val members = MutableSharedFlow<List<GroupMember>>(replay = 1).apply { tryEmit(listOf(member, GroupMember("Us", OUR_GROUP_DID))) }
         whenever(groups.getGroupMembers(any())).thenReturn(members)
-        val call = Joined(this, Seats(own = OUR_DEVICE), main = false).join()
+        val call = Joined(this, Seats(own = OUR_DEVICE)).join()
 
         whenever(groups.getOurGroupDid(GROUP_ID)).thenReturn(MOVED_GROUP_DID)
         members.emit(listOf(member, GroupMember("Us", MOVED_GROUP_DID)))
@@ -1334,7 +1396,7 @@ class GroupCallRuntimeTest {
                 emitAll(updates)
             }
         }
-        val call = Joined(this, Seats(own = OUR_DEVICE), main = false).join()
+        val call = Joined(this, Seats(own = OUR_DEVICE)).join()
 
         // Two moves, the set of the first read when the second is already stored
         stored = listOf(member, GroupMember("Us", MOVED_GROUP_DID))
@@ -1417,7 +1479,7 @@ class GroupCallRuntimeTest {
         ).forEach { case ->
             runTest {
                 val seats = Seats(own = case.own).apply { devices.value = mapOf(MEMBER_DEVICE to MEMBER_DID, OUR_DEVICE to OUR_GROUP_DID) }
-                val call = Joined(this, seats, main = case.own == OUR_GROUP_DID).join()
+                val call = Joined(this, seats).join()
                 call.appears(case.asked)
                 call.pass(GroupCallRules.OUTDATED_AFTER_MS + 1_000)
 
@@ -1443,7 +1505,7 @@ class GroupCallRuntimeTest {
                     devices.value = mapOf(OUR_DEVICE to OUR_GROUP_DID)
                     keys.value = mapOf(MEMBER_DID to "before")
                 }
-                val call = Joined(this, seats, main = false).join()
+                val call = Joined(this, seats).join()
                 call.appears(MEMBER_DID)
                 call.pass(GroupCallRules.OUTDATED_AFTER_MS + 1_000)
                 assertEquals(case.name, "Member", call.runtime.state.value.needsUpdate?.name)

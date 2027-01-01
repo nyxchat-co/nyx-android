@@ -20,7 +20,6 @@ import com.nyx.nyxchat.domain.call.CallClock
 import com.nyx.nyxchat.domain.call.CallHandledHow
 import com.nyx.nyxchat.domain.call.CallHandledSync
 import com.nyx.nyxchat.domain.call.CallRoute
-import com.nyx.nyxchat.domain.devices.RootAccess
 import com.nyx.nyxchat.domain.gcall.GroupCall
 import com.nyx.nyxchat.domain.gcall.GroupCallController
 import com.nyx.nyxchat.domain.gcall.GroupCallEffect
@@ -108,7 +107,6 @@ class GroupCallRuntime @Inject constructor(
     private val routeStore: MediatorRouteStore,
     private val conversations: dagger.Lazy<ConversationDao>,
     private val sightings: GroupCallSightings,
-    private val roots: dagger.Lazy<RootAccess>,
     private val auth: dagger.Lazy<AuthenticationStateManager>,
     private val rings: dagger.Lazy<GroupRingSender>,
     private val session: dagger.Lazy<SessionUsableCheck>,
@@ -279,8 +277,6 @@ class GroupCallRuntime @Inject constructor(
         }
     }
 
-    override suspend fun worksHere(): Boolean = roots.get().isMain()
-
     override suspend fun callOf(callId: String): GroupCall? = calls.get(callId)
 
     override suspend fun groupName(groupId: String): String? = conversations.get().getConversationById(groupId)?.let { ConversationMapper.toDomainModel(it).displayName }
@@ -310,11 +306,10 @@ class GroupCallRuntime @Inject constructor(
     override suspend fun start(groupId: String, video: Boolean, warned: Boolean): GroupCallFailure? = start(groupId, video, warned, replaces = null)
 
     private suspend fun start(groupId: String, video: Boolean, warned: Boolean, replaces: String?): GroupCallFailure? = lock.withLock {
-        if (!worksHere()) return GroupCallFailure.MAIN_DEVICE_ONLY
         refusal(replaces)?.let { return it }
         val ourDid = groups.get().getOurGroupDid(groupId)
         if (ourDid == null || groups.get().getOtherMemberDids(groupId).isEmpty()) return GroupCallFailure.UNAVAILABLE
-        val seat = seats.get().ours(ourDid) ?: return GroupCallFailure.UNAVAILABLE
+        val seat = seats.get().ours(ourDid) ?: return GroupCallFailure.NOT_READY
         if (needsWarning(groupId) && !warned) return GroupCallFailure.NOT_CONFIRMED
         val secret = GroupCallSecrets.newSecret()
         val start = GroupCallStart(groupId, UUID.randomUUID().toString(), secret, if (video) GroupCallMedia.VIDEO else GroupCallMedia.AUDIO)
@@ -459,7 +454,14 @@ class GroupCallRuntime @Inject constructor(
                 // A start is a waking frame: it leaves now, not with whatever next flushes the outbox. One that does not
                 // leave stays owed, and the next connect sends it.
                 if (outbox.get().startGroupCall(effect.start)) {
-                    scope.launch { guarded("Group call start not sent yet", failed = Unit) { outbox.get().flush(FlushCause.Chat(effect.start.groupId)) } }
+                    scope.launch {
+                        guarded("Group call start not sent yet", failed = Unit) {
+                            // A member drops a start and a ring from a device no list of ours names to it. Asked only now, so
+                            // a start that fails sends no list that would wake a contact for nothing.
+                            introductions?.get()?.ensure(effect.start.groupId, ANNOUNCE_WAIT_MS)
+                            outbox.get().flush(FlushCause.Chat(effect.start.groupId))
+                        }
+                    }
                 }
             }
             is GroupCallEffect.AnnounceEnd -> {

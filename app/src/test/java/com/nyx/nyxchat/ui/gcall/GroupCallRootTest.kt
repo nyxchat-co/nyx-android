@@ -48,7 +48,6 @@ class GroupCallRootTest {
 
     private val controller: GroupCallController = mock {
         on { state } doReturn MutableStateFlow(GroupCallState())
-        onBlocking { worksHere() } doReturn true
         onBlocking { callOf(any()) } doAnswer { call(it.getArgument(0)) }
         onBlocking { needsWarning("group of asked") } doReturn true
         onBlocking { needsWarning("group of direct") } doReturn false

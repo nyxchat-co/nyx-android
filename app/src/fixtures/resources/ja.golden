@@ -812,7 +812,6 @@ s gcall_error_needs_subscription=グループ通話を始めるにはサブス�
 s gcall_error_rate_limited=グループ通話の試行が多すぎます。時間をおいてもう一度お試しください
 s gcall_error_unavailable=グループ通話は現在利用できません
 s gcall_join=参加
-s gcall_main_device_only=グループ通話はメインデバイスで利用できます
 s gcall_microphone_off=マイクがオフになっています
 s gcall_muted=ミュート中
 s gcall_needs_update=このデバイスで互いの声を聞くには、%1$sがNyxを更新する必要があります。

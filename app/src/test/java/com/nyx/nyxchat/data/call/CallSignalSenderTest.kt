@@ -359,6 +359,31 @@ class CallSignalSenderTest {
     }
 
     @Test
+    fun `a linked device sends its group ring and cancel from its own DID, and rings nobody from a mailbox`() = runTest {
+        val device = "did:peer:2.EzOurDesktop"
+        val member = "did:peer:2.EzMemberGroupDid"
+        val ring = GroupRingSender.Ring("g", "c", peer.ourDid, member, ByteArray(32))
+        val devices = object : CallDevices by CallDevices.None {
+            override suspend fun ownDevice(ourRoot: String): String = device
+        }
+        for (mailbox in listOf(false, true)) {
+            val control: MediatorControlClient = mock()
+            whenever(control.request(any(), any(), any(), any(), anyOrNull(), any())).thenReturn(ControlResult.Acked)
+            whenever(links.owns(any())).thenAnswer { mailbox && it.getArgument<String>(0) == device }
+            val navia: NaviaManager = mock()
+            // It holds no key of the root, so a pack from it fails as the real one does
+            whenever(navia.packDirectIfOpen(any(), eq(peer.ourDid), any())).thenThrow(IllegalStateException("no key"))
+            whenever(navia.packDirectIfOpen(any(), eq(device), eq(member))).thenReturn("""{"protected":"x"}""")
+            val sender = CallSignalSender(control, navia, CallSignalCodec(), PayFunding.None, dagger.Lazy { links }, FakeUiState(), dagger.Lazy { devices })
+
+            assertEquals("mailbox=$mailbox", !mailbox, sender.ringGroup(ring, ttlS = 31))
+            sender.cancelGroupRing(ring) { true }
+
+            verify(control, times(if (mailbox) 0 else 2)).request(any(), any(), any(), any(), anyOrNull(), any())
+        }
+    }
+
+    @Test
     fun `a group ring's cancel goes again as the same frame while it is wanted and nobody answers`() = runTest {
         val lost = ControlResult.ConnectionLost
         val offline = ControlResult.NotSent(ControlResult.NotSent.Reason.NOT_CONNECTED)

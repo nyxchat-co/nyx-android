@@ -14,7 +14,6 @@
     <string name="gcall_error_gone">此群组通话已结束</string>
     <string name="gcall_error_rate_limited">群组通话尝试次数过多，请稍后再试</string>
     <string name="gcall_error_busy">您已在通话中</string>
-    <string name="gcall_main_device_only">群组通话可在主设备上使用</string>
     <string name="gcall_muted">已静音</string>
     <string name="gcall_microphone_off">您的麦克风已关闭</string>
     <string name="gcall_view_grid">网格视图</string>

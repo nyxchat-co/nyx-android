@@ -14,7 +14,6 @@
     <string name="gcall_error_gone">Этот групповой звонок завершён</string>
     <string name="gcall_error_rate_limited">Слишком много попыток группового звонка, повторите позже</string>
     <string name="gcall_error_busy">Вы уже в звонке</string>
-    <string name="gcall_main_device_only">Групповые звонки работают на основном устройстве</string>
     <string name="gcall_muted">Микрофон выключен</string>
     <string name="gcall_microphone_off">Ваш микрофон выключен</string>
     <string name="gcall_view_grid">Сетка</string>

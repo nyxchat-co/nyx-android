@@ -812,7 +812,6 @@ s gcall_error_needs_subscription=Для группового звонка нуж
 s gcall_error_rate_limited=Слишком много попыток группового звонка, повторите позже
 s gcall_error_unavailable=Групповой звонок сейчас недоступен
 s gcall_join=Присоединиться
-s gcall_main_device_only=Групповые звонки работают на основном устройстве
 s gcall_microphone_off=Ваш микрофон выключен
 s gcall_muted=Микрофон выключен
 s gcall_needs_update=%1$s: нужно обновить Nyx, чтобы вы слышали друг друга на этом устройстве.

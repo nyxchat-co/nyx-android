@@ -14,7 +14,6 @@
     <string name="gcall_error_gone">Dieser Gruppenanruf ist beendet</string>
     <string name="gcall_error_rate_limited">Zu viele Gruppenanrufversuche, versuche es später noch einmal</string>
     <string name="gcall_error_busy">Du bist bereits in einem Anruf</string>
-    <string name="gcall_main_device_only">Gruppenanrufe funktionieren auf deinem Hauptgerät</string>
     <string name="gcall_muted">Stumm</string>
     <string name="gcall_microphone_off">Dein Mikrofon ist aus</string>
     <string name="gcall_view_grid">Rasteransicht</string>

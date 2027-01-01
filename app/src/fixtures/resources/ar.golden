@@ -812,7 +812,6 @@ s gcall_error_needs_subscription=بدء مكالمة جماعية يتطلب ا�
 s gcall_error_rate_limited=محاولات مكالمات جماعية كثيرة جدًا، حاول لاحقًا
 s gcall_error_unavailable=المكالمة الجماعية غير متاحة الآن
 s gcall_join=انضم
-s gcall_main_device_only=المكالمات الجماعية تعمل على جهازك الرئيسي
 s gcall_microphone_off=الميكروفون لديك مغلق
 s gcall_muted=مكتوم
 s gcall_needs_update=يحتاج %1$s إلى تحديث Nyx ليسمع كل منكما الآخر على هذا الجهاز.

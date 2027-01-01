@@ -40,8 +40,9 @@ All of this is on a connection whose session lists `gcall/1`. A whistle's sessio
 
 A message wake shows a notification and cannot ring, so the starter rings each member as a 1:1 call does. Once a member's `gcall-start`
 is ACKed, the starter sends that DID a `call-relay` with `wake: {"kind": "ring"}`, `ttl_s` = `max(0, 45 - age)` with the age of
-the start in whole seconds, and as `json` a direct pack (no ratchet) of a `gcall-ring` with the body `{group_id, call_id}` from our
-group DID: the root group DID the start went from, never a linked device's DID. Only for a group of at most 8 members, a start
+the start in whole seconds, and as `json` a direct pack (no ratchet) of a `gcall-ring` with the body `{group_id, call_id}` from the
+starter's seat DID (see "Seats"): the root group DID on the main device, and on a linked one, which holds no key of the root, the
+device's own DID, which a receiver leads back to the member by the member's device list. Only for a group of at most 8 members, a start
 queued less than 45 s ago, a call that has not ended here, never to a DID whose root is ours and never from a mailbox DID. One
 attempt: `not_callable` ends it, `payment_required` funds the DID's `ring` mark and sends once more.
 
@@ -57,7 +58,8 @@ counts is the group frame. Without a connection or an answer the same frame goes
 live; a refusal ends it. A session held for the end of the call is held for the cancels too, within the same 5 s.
 
 `auth` is the ring token of the DID: HKDF-SHA256 of the ring key that DID handed us, empty salt, info `navia/gcall-ring/2`
-followed by the DID, 32 bytes. A DID that handed us no key is not rung. The ring key is 32 random bytes and an `n`
+followed by the DID, 32 bytes. A DID that handed us no key is not rung. A member's key reaches a linked device quietly, behind a frame
+of that member to it, so a call such a device starts may ring only some members. The ring key is 32 random bytes and an `n`
 (`max(now_ms, previous n + 1)`) that a phone makes for each group DID it advertises, never a mailbox DID and never on a linked device. It goes in a quiet
 `gcall-ring-key` to every DID a start would fan out to, only in a group of at most 8 members, and is made again when a DID it went
 to leaves the roster, so a member who left cannot ring. Android makes none for a larger group, and keeps it when a member only moved to
@@ -275,14 +277,11 @@ Every refusal is one sentence:
 | Any other refusal or silence of the mediator (`forbidden`, `invalid`, no session, no answer), a 404 on the starter's own new room, a group with nobody else in it | The group call is not available right now |
 | The media did not connect over a relay | The call could not be connected |
 | No `room` token to spend | Starting a group call needs a subscription, then the paywall |
-| A start on a linked device | Group calls work on your main device |
-| A join on a linked device that has no DID of its own in the group yet, or none that may write ([mailboxes](mailboxes.md)) | This group is not ready on this device yet. Join from your main device. |
+| A start or a join on a linked device that has no DID of its own in the group yet, or none that may write ([mailboxes](mailboxes.md)) | This group is not ready on this device yet. Join from your main device. |
 | The IP sheet was not confirmed, or Tor came on after it was not needed | The sheet, again |
 
 A start or a join reads the lock again at the moment the room is entered: after a lock, or past its deadline, the call is not
 available, though a backup or a transfer may still hold the session open. A call that was joined reconnects and changes rooms as before.
-
-A linked device joins a call and starts none. A start says so before a room is named or a mark is funded.
 
 ### Ring
 
@@ -341,7 +340,8 @@ the pid and the pair session are the seat's. A member can be in the call on two 
   asks for the chat (`announce`, `{conv, at}`), or a message of that contact that names an older list reached the mediator within
   10 s of the main device's clock, and the list goes right behind it, once for each recipient and list. A linked device sends a
   contact it has not heard from, by a frame or an `init`, no `init` and no call until the chat is announced: it asks when a message
-  waits for a session, when it places a call and before it joins a group call, and a call waits 3 s for the answer. What waits is
+  waits for a session, when it places a call, before it joins a group call and before the start of a call it made leaves. A
+  call waits 3 s for the answer. What waits is
   found in the stored messages, at each connect, so a closed or locked device loses none, and a message that waits looks unsent.
   The answer is `{"announced": …}`, naming the asked chat, with `"owed": [did, …]` for the recipients whose list cannot leave yet.
   The asking device takes an answer with `announced` also when it no longer waits for the ask, as after a lock, in an open session
@@ -356,6 +356,11 @@ the pid and the pair session are the seat's. A member can be in the call on two 
   which counts as announced, as it sends the list at linking. A linked device asks a waiting contact for a session again no sooner
   than a day later while the chat is a day old or less, and a week later after that, and asks nothing for a pair of no chat. A main
   device that removes a device sends the new list at once below Maximum.
+- **A start on a linked device.** The room is opened with the device's seat DID, which takes the `room` mark, and the
+  `gcall-start`, the `gcall-end` and the `gcall-ring` go from that DID. A receiver takes each as the member's, so the call, its
+  line and its ring name the person. The chat is announced only once the device is in its room, right before the start leaves, so
+  a start that fails sends no list that would wake a member for nothing. The account's other devices get the start as a `sent`
+  item: a call of their own, with its line and no ring or notification.
 - **A start from a member with an old list.** A main device that receives a `gcall-start` whose `dl` is stale relays
   the start to its linked devices, as it relays a message, so their ring is counted from when the main device received
   it; an app up to 1.0.2 drops that relay. It owes the sender the list and, below Maximum, sends it at once, only for a

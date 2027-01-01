@@ -812,7 +812,6 @@ s gcall_error_needs_subscription=Iniciar una llamada grupal requiere una suscrip
 s gcall_error_rate_limited=Demasiados intentos de llamada grupal, inténtalo de nuevo más tarde
 s gcall_error_unavailable=La llamada grupal no está disponible ahora
 s gcall_join=Unirse
-s gcall_main_device_only=Las llamadas grupales funcionan en tu dispositivo principal
 s gcall_microphone_off=Tu micrófono está apagado
 s gcall_muted=Silenciado
 s gcall_needs_update=%1$s debe actualizar Nyx para que puedan oírse en este dispositivo.

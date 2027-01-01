@@ -812,7 +812,6 @@ s gcall_error_needs_subscription=그룹 통화를 시작하려면 구독이 필�
 s gcall_error_rate_limited=그룹 통화 시도가 너무 많습니다. 나중에 다시 시도하세요
 s gcall_error_unavailable=지금은 그룹 통화를 사용할 수 없습니다
 s gcall_join=참여
-s gcall_main_device_only=그룹 통화는 주 기기에서 사용할 수 있습니다
 s gcall_microphone_off=마이크가 꺼져 있습니다
 s gcall_muted=음소거됨
 s gcall_needs_update=이 기기에서 서로의 목소리를 들으려면 %1$s님이 Nyx를 업데이트해야 합니다.
