@@ -4,6 +4,7 @@ import com.nyx.nyxchat.R
 import com.nyx.nyxchat.domain.control.usecase.SetChatTimerUseCase
 import com.nyx.nyxchat.domain.conversation.usecase.DeleteConversationUseCase
 import com.nyx.nyxchat.domain.conversation.usecase.SetConversationMutedUseCase
+import com.nyx.nyxchat.domain.devices.ObserveChatSetupUseCase
 import com.nyx.nyxchat.domain.group.usecase.GetGroupMembersUseCase
 import com.nyx.nyxchat.domain.group.usecase.GetGroupSendersUseCase
 import com.nyx.nyxchat.domain.group.usecase.GetGroupsWeWereRemovedFromUseCase
@@ -48,6 +49,7 @@ internal class ChatConversationActions(
     private val getGroupSendersUseCase: GetGroupSendersUseCase,
     private val observeIsGroupCreatorUseCase: ObserveIsGroupCreatorUseCase,
     private val getGroupsWeWereRemovedFromUseCase: GetGroupsWeWereRemovedFromUseCase,
+    private val observeChatSetupUseCase: ObserveChatSetupUseCase,
     private val profilePictures: ProfilePictureRepository,
     private val setChatTimerUseCase: SetChatTimerUseCase,
     private val globalModalManager: GlobalModalManager,
@@ -100,6 +102,16 @@ internal class ChatConversationActions(
                 }
                 .collect { isCreator ->
                     chat.state.update { it.copy(isGroupCreator = isCreator) }
+                }
+        }
+        chat.scope.launch {
+            observeChatSetupUseCase(chat.conversationId)
+                .catch { throwable ->
+                    // What was last read stays: the source itself answers a failed read with a closed composer
+                    Logger.w(TAG, "Chat setup stream failed: ${throwable.javaClass.simpleName}")
+                }
+                .collect { setup ->
+                    chat.state.update { it.copy(chatSetup = setup) }
                 }
         }
         chat.scope.launch {

@@ -104,6 +104,11 @@ class GroupRingKeysTest {
         runCurrent()
         assertEquals(listOf("reconcile g1"), taken())
 
+        // A session made of what came over a link pair sends nothing of its own
+        sessions.emit(SessionReady("ours", "stranger", quiet = true))
+        runCurrent()
+        assertEquals(emptyList<String>(), taken())
+
         owedAgain.value = listOf("g1 b")
         runCurrent()
         assertEquals("a member handed us a new key", listOf("reconcile g1"), taken())

@@ -2,6 +2,8 @@ package com.nyx.nyxchat.ui.selection
 
 import com.nyx.nyxchat.domain.conversation.usecase.ChangeConversationsUseCase
 import com.nyx.nyxchat.domain.conversation.usecase.DeleteConversationUseCase
+import com.nyx.nyxchat.domain.devices.ChatSetups
+import com.nyx.nyxchat.domain.devices.ObserveChatSetupUseCase
 import com.nyx.nyxchat.domain.hidden.usecase.IsHiddenCodeSetUseCase
 import com.nyx.nyxchat.domain.hidden.usecase.MatchHiddenCodeUseCase
 import com.nyx.nyxchat.domain.hidden.usecase.SetHiddenCodeUseCase
@@ -18,6 +20,7 @@ import com.nyx.nyxchat.ui.security.PinStepUpTestKit
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.flowOf
 import org.mockito.kotlin.any
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
@@ -28,7 +31,7 @@ import kotlin.random.Random
  * [ConversationSelectionFactory] over them: what the chat list, the Whistles list and the hidden
  * list view models are built with in their tests.
  */
-class SelectionTestRig(dispatcher: CoroutineDispatcher, isCodeSet: Boolean = true, maximum: Boolean = false) {
+class SelectionTestRig(dispatcher: CoroutineDispatcher, isCodeSet: Boolean = true, maximum: Boolean = false, notReady: Set<String> = emptySet()) {
     val deleteConversation: DeleteConversationUseCase = mock {
         onBlocking { invoke(any(), any()) } doReturn DeleteConversationUseCase.Result.Success
     }
@@ -58,6 +61,12 @@ class SelectionTestRig(dispatcher: CoroutineDispatcher, isCodeSet: Boolean = tru
         ioDispatcher = dispatcher,
         appScope = CoroutineScope(SupervisorJob() + dispatcher),
         spacing = ChatSpacing({ maximum }, Random(1)),
+        chatSetup = ObserveChatSetupUseCase(
+            object : ChatSetups {
+                override fun observe(conversationId: String) = flowOf(null)
+                override fun observeNotReady() = flowOf(notReady)
+            },
+        ),
     )
 
     companion object {

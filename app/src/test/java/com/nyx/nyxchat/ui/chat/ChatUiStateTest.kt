@@ -1,5 +1,6 @@
 package com.nyx.nyxchat.ui.chat
 
+import com.nyx.nyxchat.domain.devices.ChatSetup
 import com.nyx.nyxchat.domain.model.AvatarRef
 import com.nyx.nyxchat.domain.model.Conversation
 import com.nyx.nyxchat.domain.model.ConversationStatus
@@ -317,6 +318,15 @@ class ChatUiStateTest {
     }
 
     // Leaving a group
+
+    @Test
+    fun `a chat that is not set up on this device has no composer, no reply and no retry`() {
+        for (setup in ChatSetup.entries) {
+            val state = ChatUiState(conversation = chatOf(), chatSetup = setup)
+
+            assertEquals("$setup", listOf(false, false, false, false), listOf(state.showsComposer, state.canSendMessage, state.canReply, state.canRetrySend))
+        }
+    }
 
     @Test
     fun `leaving is offered on an active group only`() {

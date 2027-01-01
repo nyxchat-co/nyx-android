@@ -145,9 +145,10 @@ class RatchetSessionsImpl internal constructor(
                 // The session is something of that mailbox: it writes no other
                 withContext(MailboxReach(mailboxes.wireDidOf(ready.ourDid))) {
                     // No timer writes a held mailbox: a resend put off stays owed until its link is next up
-                    if (mailboxes.goesNow(ready.ourDid)) serve(ratchet, ready.ourDid, ready.peerDid)
+                    if (!ready.quiet && mailboxes.goesNow(ready.ourDid)) serve(ratchet, ready.ourDid, ready.peerDid)
                     if (!ratchet.isHeld(ready.ourDid, ready.peerDid)) directory.parkSpare(ready.ourDid, ready.peerDid) { ratchet.mintBundle(ready.ourDid) }
-                    onSessionReady(ready.ourDid to ready.peerDid)
+                    // A quiet one waits for the mailbox's own link-up, with what waits for it
+                    if (!ready.quiet) onSessionReady(ready.ourDid to ready.peerDid)
                 }
             }
         }

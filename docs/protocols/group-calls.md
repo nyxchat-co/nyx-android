@@ -276,7 +276,7 @@ Every refusal is one sentence:
 | The media did not connect over a relay | The call could not be connected |
 | No `room` token to spend | Starting a group call needs a subscription, then the paywall |
 | A start on a linked device | Group calls work on your main device |
-| A join on a linked device that has no DID of its own in the group yet | This group is not ready on this device yet. Join from your main device. |
+| A join on a linked device that has no DID of its own in the group yet, or none that may write ([mailboxes](mailboxes.md)) | This group is not ready on this device yet. Join from your main device. |
 | The IP sheet was not confirmed, or Tor came on after it was not needed | The sheet, again |
 
 A start or a join reads the lock again at the moment the room is entered: after a lock, or past its deadline, the call is not

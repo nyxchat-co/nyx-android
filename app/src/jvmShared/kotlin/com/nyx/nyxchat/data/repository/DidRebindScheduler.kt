@@ -1,6 +1,8 @@
 package com.nyx.nyxchat.data.repository
 
+import com.nyx.nyxchat.data.devices.NewMailboxWait
 import com.nyx.nyxchat.data.local.preferences.AutoDownloadPreferences
+import com.nyx.nyxchat.data.sync.PairPacing
 import com.nyx.nyxchat.di.WebSocketScope
 import com.nyx.nyxchat.domain.devices.DeviceMinter
 import com.nyx.nyxchat.domain.tor.MaxAnonymityMode
@@ -12,10 +14,11 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import java.security.SecureRandom
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.math.ln
-import kotlin.random.Random
+import kotlin.random.asKotlinRandom
 
 /**
  * Moves the existing chats to mailboxes one at a time while a session is open (`docs/protocols/mailboxes.md`):
@@ -32,17 +35,21 @@ class DidRebindScheduler @Inject constructor(
     private val minter: DeviceMinter,
     private val mode: MaxAnonymityMode,
     @WebSocketScope private val scope: CoroutineScope,
+    private val pacing: dagger.Lazy<PairPacing>? = null,
+    private val mailboxWaits: dagger.Lazy<NewMailboxWait>? = null,
 ) {
     private var jobs: List<Job> = emptyList()
-    private val random = Random.Default
+    private val random = SecureRandom().asKotlinRandom()
 
     fun start() {
         if (jobs.any { it.isActive }) return
         jobs = listOf(
             scope.launch {
+                guarded { pacing?.get()?.sessionStarted() }
                 while (isActive) {
                     delay(SETTLE_EVERY_MS)
                     guarded { sender.settle() }
+                    guarded { if (mode.isLevelChosen && mode.isOn()) pacing?.get()?.tick(SETTLE_EVERY_MS) }
                 }
             },
             scope.launch { sender.arrivals().collect { guarded { sender.onArrival(it.ourDid, it.peerDid) } } },
@@ -54,7 +61,7 @@ class DidRebindScheduler @Inject constructor(
     private suspend fun moveChats() {
         while (currentCoroutineContext().isActive) {
             val back = !mode.isOn()
-            val waiting = guardedCount { sender.waiting() }
+            val waiting = guardedCount { sender.waiting() } ?: 0
             if (waiting == 0) {
                 delay(SETTLE_EVERY_MS)
                 continue
@@ -77,19 +84,32 @@ class DidRebindScheduler @Inject constructor(
     }
 
     /**
-     * Makes the DIDs a linked device still has to make. At Maximum that is the mailbox of one chat at a time, on the same exponential gaps
-     * as the chat moves. Below it the join left them only when it could not make them all, or the mediator refused more that day: they are
+     * Makes the DIDs a linked device still has to make. At Maximum that is the mailbox of one new chat at a time, on the same exponential gaps
+     * as the chat moves, and a wait drawn is kept only while a chat waits: one left over would make the next new chat's mailbox as soon as
+     * the chat came. Below it the join left them only when it could not make them all, or the mediator refused more that day: they are
      * made at once, and a pass that got nowhere waits longer each time.
      */
     private suspend fun mintDeviceDids() {
+        // What an earlier version kept its wait under
+        if (!preferences.getString(KEY_EARLIER_MINT).isNullOrEmpty()) preferences.putString(KEY_EARLIER_MINT, "")
         var wait = SETTLE_EVERY_MS
         while (currentCoroutineContext().isActive) {
+            if (mode.isLevelChosen && !mode.isOn()) {
+                guarded { pacing?.get()?.lowered() }
+                guarded { mailboxWaits?.get()?.endAll() }
+            }
+            // A count that could not be read keeps the wait drawn
             val waiting = if (mode.isLevelChosen) guardedCount { minter.pending() } else 0
+            if (waiting == null) {
+                delay(SETTLE_EVERY_MS)
+                continue
+            }
+            if (waiting == 0 || !mode.isOn()) forgetMintWait()
             when {
                 waiting == 0 -> delay(SETTLE_EVERY_MS)
                 mode.isOn() -> mintOnSchedule(waiting)
                 else -> {
-                    wait = if (guardedCount { minter.mintAll() } > 0) SETTLE_EVERY_MS else (wait * 2).coerceAtMost(MAX_MINT_WAIT_MS)
+                    wait = if ((guardedCount { minter.mintAll() } ?: 0) > 0) SETTLE_EVERY_MS else (wait * 2).coerceAtMost(MAX_MINT_WAIT_MS)
                     delay(wait)
                 }
             }
@@ -97,23 +117,93 @@ class DidRebindScheduler @Inject constructor(
     }
 
     private suspend fun mintOnSchedule(waiting: Int) {
+        preferences.getString(KEY_MINT_OWED)?.toLongOrNull()?.let { return mintOwed(it) }
         val now = System.currentTimeMillis()
-        val due = stored(KEY_NEXT_MINT, now, LONGEST_GAP_MS)
-            ?: (now + gapMs(waiting, random.nextDouble()).coerceAtMost(LONGEST_GAP_MS)).also { preferences.putString(KEY_NEXT_MINT, it.toString()) }
-        if (due > now) delay(due - now)
-        guarded { minter.mintAll(1) }
-        preferences.putString(KEY_NEXT_MINT, "")
+        val kept = stored(KEY_NEXT_MINT, now, LONGEST_GAP_MS)
+        // Overdue: the session has just opened, and a mailbox made beside its first dials would be tied to them
+        if (kept != null && kept <= now) {
+            val owed = OVERDUE_MIN_MS + (OVERDUE_SPREAD_MS * random.nextDouble()).toLong()
+            preferences.putString(KEY_NEXT_MINT, "")
+            return mintOwed(owed)
+        }
+        val due = kept ?: (now + mintGap(waiting)).also { preferences.putString(KEY_NEXT_MINT, it.toString()) }
+        if (waitWhileOn(maxOf(due - now, openFloor()))) mintWhenPairsAreQuiet()
+    }
+
+    /** The half hour is added to the draw, and one past the longest wait is drawn again: at neither end is there a wait that many share. */
+    private fun mintGap(waiting: Int): Long = generateSequence { MIN_MINT_GAP_MS + gapMs(waiting, random.nextDouble()) }.first { it <= LONGEST_GAP_MS }
+
+    /**
+     * Counts [owed], the time the app still has to be open, down while this session is, and mints when it is used up. A session takes off
+     * at least [SESSION_TAKES_MS], so that short ones get there too, and none mints in its first minutes.
+     */
+    private suspend fun mintOwed(owed: Long) {
+        val atStart = owed.coerceIn(0L, OVERDUE_MIN_MS + OVERDUE_SPREAD_MS)
+        val target = maxOf(atStart, openFloor())
+        fun left(open: Long) = (atStart - maxOf(open, SESSION_TAKES_MS)).coerceAtLeast(0L)
+        var open = 0L
+        preferences.putString(KEY_MINT_OWED, left(open).toString())
+        while (open < target) {
+            val step = (target - open).coerceAtMost(SETTLE_EVERY_MS)
+            delay(step)
+            if (!mode.isOn()) return
+            open += step
+            preferences.putString(KEY_MINT_OWED, left(open).toString())
+        }
+        mintWhenPairsAreQuiet()
+    }
+
+    /** The least a mint waits after it was taken up, so that none is made beside the first dials of a session. */
+    private fun openFloor(): Long = OPEN_FLOOR_MIN_MS + (OPEN_FLOOR_SPREAD_MS * random.nextDouble()).toLong()
+
+    /** Waits [ms] in steps that read the level again; false when it is below Maximum, which ends the wait. */
+    private suspend fun waitWhileOn(ms: Long): Boolean {
+        var left = ms
+        while (left > 0L) {
+            val step = left.coerceAtMost(SETTLE_EVERY_MS)
+            delay(step)
+            if (!mode.isOn()) return false
+            left -= step
+        }
+        return true
+    }
+
+    /** A mailbox made soon after a link pair authenticated would be tied to it: the mint waits until the pairs have been left 10 to 40 minutes. */
+    private suspend fun mintWhenPairsAreQuiet() {
+        val quietFor = PairPacing.QUIET_MIN_MS + (PairPacing.QUIET_SPREAD_MS * random.nextDouble()).toLong()
+        val pacing = pacing?.get()
+        // A read that failed counts as busy
+        while (pacing != null && guardedCount { if (pacing.pairBusy(quietFor)) 1 else 0 } != 0) {
+            guarded { pacing.mintWaitsForPair() }
+            delay(SETTLE_EVERY_MS)
+            if (!mode.isOn()) return
+        }
+        guarded { pacing?.beforeMint() }
+        guardedCount { minter.mintAll(1) }
+        forgetMintWait()
+    }
+
+    private fun forgetMintWait() {
+        for (key in listOf(KEY_NEXT_MINT, KEY_MINT_OWED)) {
+            if (!preferences.getString(key).isNullOrEmpty()) preferences.putString(key, "")
+        }
+        try {
+            pacing?.get()?.releasePairs()
+        } catch (e: Exception) {
+            Logger.w(TAG, "The link pairs were not released (${e.javaClass.simpleName})")
+        }
     }
 
     /** The due time kept under [key]; none when it lies further ahead than any gap is, which a clock set back leaves. */
     private fun stored(key: String, now: Long, longest: Long): Long? = preferences.getString(key)?.toLongOrNull()?.takeIf { it - now <= longest }
 
-    private suspend fun guardedCount(count: suspend () -> Int): Int = try {
+    /** Null when the count could not be read. */
+    private suspend fun guardedCount(count: suspend () -> Int): Int? = try {
         count()
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
-        0
+        null
     }
 
     fun stop() {
@@ -135,7 +225,25 @@ class DidRebindScheduler @Inject constructor(
         const val TAG = "DidRebindScheduler"
         const val KEY_NEXT_MOVE = "rebind_next_move_at"
         const val KEY_NEXT_MOVE_BACK = "rebind_next_move_back_at"
-        const val KEY_NEXT_MINT = "device_next_mint_at"
+        const val KEY_NEXT_MINT = "device_next_new_mint_at"
+        const val KEY_EARLIER_MINT = "device_next_mint_at"
+
+        /** The time the app still has to be open before a mint that was overdue is made. */
+        const val KEY_MINT_OWED = "device_new_mint_owed_ms"
+
+        /** No wait for a new chat's mailbox is drawn shorter than this. */
+        const val MIN_MINT_GAP_MS = 30L * 60 * 1000
+
+        /** The time the app has to be open before a mint that was overdue when a session opened: at least this, and up to the spread more. */
+        const val OVERDUE_MIN_MS = 5L * 60 * 1000
+        const val OVERDUE_SPREAD_MS = 35L * 60 * 1000
+
+        /** The least a session takes off the time owed. */
+        const val SESSION_TAKES_MS = 3L * 60 * 1000
+
+        /** The least a session is open before it mints: at least this, and up to the spread more. */
+        const val OPEN_FLOOR_MIN_MS = 2L * 60 * 1000
+        const val OPEN_FLOOR_SPREAD_MS = 60L * 1000
         const val SETTLE_EVERY_MS = 15_000L
         const val MAX_MINT_WAIT_MS = 60L * 60 * 1000
         const val SPREAD_MS = 7L * 24 * 60 * 60 * 1000

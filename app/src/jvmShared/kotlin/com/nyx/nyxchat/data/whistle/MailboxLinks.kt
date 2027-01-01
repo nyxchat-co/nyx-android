@@ -480,6 +480,14 @@ class MailboxLinks internal constructor(
         links[mailboxDid]?.release()
     }
 
+    /** Takes the socket of [mailboxDid] away, a pinned one too: the link-up that follows is a new one ([WhistleLink.drop]). */
+    fun drop(mailboxDid: String) {
+        links[mailboxDid]?.drop()
+    }
+
+    /** Whether a call holds the link of [mailboxDid]. */
+    fun isInCall(mailboxDid: String): Boolean = mailboxDid in callPins
+
     /** Where the link of [mailboxDid] stands. */
     fun state(mailboxDid: String): Flow<WhistleLinkState> = linkFor(mailboxDid).state
 

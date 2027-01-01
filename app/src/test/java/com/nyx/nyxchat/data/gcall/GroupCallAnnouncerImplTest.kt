@@ -1,6 +1,8 @@
 package com.nyx.nyxchat.data.gcall
 
 import com.nyx.nyxchat.data.call.CallEngagement
+import com.nyx.nyxchat.data.local.database.dao.ConversationDao
+import com.nyx.nyxchat.data.local.database.entity.ConversationEntity
 import com.nyx.nyxchat.domain.call.GenericRingPort
 import com.nyx.nyxchat.domain.gcall.GroupCall
 import com.nyx.nyxchat.domain.gcall.GroupCallGatePort
@@ -8,12 +10,15 @@ import com.nyx.nyxchat.domain.gcall.GroupCallMedia
 import com.nyx.nyxchat.domain.gcall.GroupCallPeek
 import com.nyx.nyxchat.domain.gcall.GroupCallRinger
 import com.nyx.nyxchat.domain.gcall.GroupCallRules
+import com.nyx.nyxchat.domain.gcall.GroupCallSeats
 import com.nyx.nyxchat.domain.gcall.GroupCallStatus
 import com.nyx.nyxchat.domain.gcall.RING_PEEK_MAX_MS
 import com.nyx.nyxchat.domain.model.Conversation
 import com.nyx.nyxchat.domain.model.ConversationType
 import com.nyx.nyxchat.domain.notification.model.NotificationKind
+import com.nyx.nyxchat.domain.repository.GroupRepository
 import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runTest
@@ -86,6 +91,27 @@ class GroupCallAnnouncerImplTest {
 
             verify(ringer, if (row.rings) times(1) else never()).ring(any())
             assertEquals(row.case, row.shown, shown)
+        }
+    }
+
+    @Test
+    fun `a device with no seat in the group does not ring`() = runTest {
+        for (seat in listOf(null, "did:peer:2.mine")) {
+            val ringer: GroupCallRinger = mock()
+            val conversations: ConversationDao = mock { onBlocking { getConversationById("g") } doReturn ConversationEntity(id = "g", displayName = "G", participants = "[]", timestamp = 0, type = "GROUP") }
+            val groups: GroupRepository = mock {
+                on { getGroupMembers("g") } doReturn flowOf(listOf(mock(), mock(), mock()))
+                onBlocking { getOurGroupDid("g") } doReturn "did:peer:2.ours"
+            }
+            val seats: GroupCallSeats = mock { onBlocking { ours("did:peer:2.ours") } doReturn seat }
+            val engagement = CallEngagement()
+            val announcer = GroupCallAnnouncerImpl({ groups }, { conversations }, ringer, { true }, engagement, Mediator(GroupCallPeek(null)), takeover(ringer, engagement), mock(), backgroundScope, { seats }) { now + testScheduler.currentTime }
+
+            val shown = announcer.started(call)
+
+            verify(ringer, if (seat == null) never() else times(1)).ring(any())
+            assertEquals(if (seat == null) NotificationKind.CHAT else null, shown)
+            announcer.stopRing(call.callId)
         }
     }
 

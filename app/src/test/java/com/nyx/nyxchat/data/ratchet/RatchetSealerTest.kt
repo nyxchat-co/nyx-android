@@ -1,6 +1,7 @@
 package com.nyx.nyxchat.data.ratchet
 
 import com.nyx.nyxchat.data.devices.DeviceDirectory
+import com.nyx.nyxchat.data.devices.NewMailboxWait
 import com.nyx.nyxchat.data.local.database.dao.DeviceDao
 import com.nyx.nyxchat.data.local.database.entity.DeviceEntity
 import com.nyx.nyxchat.data.local.database.entity.DeviceListEntity
@@ -20,6 +21,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
@@ -47,6 +49,24 @@ class RatchetSealerTest {
             assertSame(bare, sealer.seal(bare, "did:a", "did:b"))
         }
         verify(service, never()).encrypt(any(), any(), any())
+    }
+
+    @Test
+    fun `nothing leaves a new mailbox that may not write yet, the bare init included`() = runTest {
+        val waits: NewMailboxWait = mock { onBlocking { holdsSealing("did:a") } doReturn true }
+        val silent = RatchetSealer(dagger.Lazy { service }, DeviceDirectory(dao), dagger.Lazy { waits })
+
+        for (type in RatchetWire.BARE_SEND_TYPES + DidCommTypes.INVITE) {
+            try {
+                silent.seal(message(type), "did:a", "did:b")
+                fail(type)
+            } catch (e: RatchetNoSessionException) {
+                // Kept queued, and nothing is asked of the peer
+            }
+        }
+        assertTrue(silent.awaits("did:a", "did:b"))
+        verify(service, never()).encrypt(any(), any(), any())
+        verify(service, never()).requestReset(any(), any(), any(), anyOrNull())
     }
 
     @Test
@@ -188,7 +208,7 @@ class RatchetSealerTest {
         val spare = SpareInEntity("did:a", "did:b-linked", ByteArray(32) { 4 }, ByteArray(1184) { 5 }, 1, 9L)
         whenever(dao.takeSpareIn("did:a", "did:b-linked")).thenReturn(spare)
         whenever(service.pinnedKey("did:a", "did:b-linked")).thenReturn(ik)
-        whenever(service.startOutbound(any(), any(), any())).thenReturn(true)
+        whenever(service.startOutbound(any(), any(), any(), any())).thenReturn(true)
         var sessions = 0
         whenever(service.encrypt(any(), any(), any())).thenAnswer { if (sessions++ == 0) throw RatchetNoSessionException() else "ciphertext".toByteArray() }
 
@@ -196,7 +216,7 @@ class RatchetSealerTest {
 
         assertEquals(RatchetWire.TYPE_MSG, sealed.msgType)
         val bundle = org.mockito.kotlin.argumentCaptor<PeerBundle>()
-        verify(service).startOutbound(eq("did:a"), eq("did:b-linked"), bundle.capture())
+        verify(service).startOutbound(eq("did:a"), eq("did:b-linked"), bundle.capture(), eq(false))
         assertArrayEquals(ik, bundle.firstValue.ik)
         assertArrayEquals(spare.otk, bundle.firstValue.otk)
         verify(service, never()).requestReset(any(), any(), any(), anyOrNull())

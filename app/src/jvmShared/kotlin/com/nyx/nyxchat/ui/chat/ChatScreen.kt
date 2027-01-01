@@ -146,7 +146,7 @@ fun ChatScreen(
         }
     }
     // Items another app shared into this chat go to the composer, never straight out
-    SharedContentClaim(conversationId = conversationId, onClaimed = viewModel::onSharedIn)
+    SharedContentClaim(conversationId = conversationId, onClaimed = viewModel::onShareClaimed)
     ComposerDrops(onFiles = viewModel::onSharedIn, onImages = viewModel::onImagesReceived)
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val viewerRequests = hiltViewModel<ChatViewerRequestsViewModel>().requests
@@ -173,23 +173,25 @@ fun ChatScreen(
     val callMailbox by produceState(false, ownDid) { value = callViewModel.isMailbox(ownDid) }
     val groupCallViewModel: ChatGroupCallViewModel = hiltViewModel()
     val isGroupChat = uiState.conversation?.let { it.type == ConversationType.GROUP && it.status == ConversationStatus.ACTIVE } == true
+    // No call is started or joined in a chat this device cannot write in yet; the rows of past calls stay
+    val takesGroupCalls = isGroupChat && uiState.takesActions
     val groupListed by groupCallViewModel.listed.collectAsStateWithLifecycle()
-    val groupCallable by produceState(false, conversationId, isGroupChat) { value = isGroupChat && groupCallViewModel.canCall(conversationId) }
+    val groupCallable by produceState(false, conversationId, takesGroupCalls) { value = takesGroupCalls && groupCallViewModel.canCall(conversationId) }
     val groupEntry = groupCallViewModel.entry(groupCallable, groupListed, callTor, callMailbox)
     val startGroupCall = rememberGroupCallStarter(groupCallViewModel)
     val startCall = rememberCallStarter(callViewModel)
-    val liveGroupCall by remember(conversationId, isGroupChat) { if (isGroupChat) groupCallViewModel.live(conversationId) else flowOf(null) }.collectAsStateWithLifecycle(null)
-    val engagedGroupCall by remember(conversationId, isGroupChat) { if (isGroupChat) groupCallViewModel.engagedCallIdIn(conversationId) else flowOf(null) }.collectAsStateWithLifecycle(null)
+    val liveGroupCall by remember(conversationId, takesGroupCalls) { if (takesGroupCalls) groupCallViewModel.live(conversationId) else flowOf(null) }.collectAsStateWithLifecycle(null)
+    val engagedGroupCall by remember(conversationId, takesGroupCalls) { if (takesGroupCalls) groupCallViewModel.engagedCallIdIn(conversationId) else flowOf(null) }.collectAsStateWithLifecycle(null)
     val groupAsking by groupCallViewModel.asking.collectAsStateWithLifecycle()
     // A look that joins no call has nothing to say while the rooms are still asked
     val groupStrip = liveGroupCall != null || (groupAsking && LocalChatLook.current.liveGroupStrip == null)
-    val groupHeader = if (isGroupChat) groupCallHeader(groupEntry, liveGroupCall, engagedGroupCall) else GroupCallHeader.Hidden
+    val groupHeader = if (takesGroupCalls) groupCallHeader(groupEntry, liveGroupCall, engagedGroupCall) else GroupCallHeader.Hidden
     val headerJoin = groupHeader as? GroupCallHeader.Join
     // A group whose call is on keeps the starts: a tap on either joins that call
     val callEntry = if (isGroupChat) {
         if (groupHeader == GroupCallHeader.Hidden) ChatCallEntry.Hidden else ChatCallEntry.Ready
     } else {
-        callViewModel.entry(uiState.conversation?.canBeCalled() == true, callListed, callTor, callMailbox)
+        callViewModel.entry(uiState.actingConversation?.canBeCalled() == true, callListed, callTor, callMailbox)
     }
     val notifier = LocalInAppNotifier.current
     val scope = rememberCoroutineScope()
@@ -300,8 +302,8 @@ fun ChatScreen(
     val selectedMessages = remember(sortedMessages, selection.selectedIds) {
         sortedMessages.filter { it.id in selection.selectedIds }
     }
-    val selectionActions = remember(selectedMessages, uiState.conversation, uiState.canReply, currentUserDid, pinnedIds) {
-        MessageSelectionRules.actionsOf(selectedMessages, uiState.conversation, uiState.canReply, isOwn = { isOwnMessage(it.senderId, currentUserDid) }, pinnedIds = pinnedIds)
+    val selectionActions = remember(selectedMessages, uiState.conversation, uiState.takesActions, uiState.canReply, currentUserDid, pinnedIds) {
+        MessageSelectionRules.actionsOf(selectedMessages, uiState.conversation, uiState.canReply, isOwn = { isOwnMessage(it.senderId, currentUserDid) }, pinnedIds = pinnedIds, takesActions = uiState.takesActions)
     }
     val reactionsViewModel: MessageReactionsViewModel = hiltViewModel()
     val reactions by reactionsViewModel.reactions.collectAsStateWithLifecycle()
@@ -318,7 +320,7 @@ fun ChatScreen(
     val onDoubleTap: (String) -> Unit = { id ->
         sortedMessages.firstOrNull { it.id == id }?.let { message ->
             val isOwn = isOwnMessage(message.senderId, currentUserDid)
-            when (val outcome = DoubleTapRules.resolve(doubleTap, message, uiState.conversation, uiState.canReply, isOwn)) {
+            when (val outcome = DoubleTapRules.resolve(doubleTap, message, uiState.actingConversation, uiState.canReply, isOwn)) {
                 null -> Unit
                 else -> {
                     haptics.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -331,11 +333,11 @@ fun ChatScreen(
             }
         }
     }
-    val reactionTarget = remember(selectedMessages, uiState.conversation) {
-        MessageSelectionRules.reactionTarget(selectedMessages, uiState.conversation)
+    val reactionTarget = remember(selectedMessages, uiState.actingConversation) {
+        MessageSelectionRules.reactionTarget(selectedMessages, uiState.actingConversation)
     }
-    val canDeleteForEveryone = remember(selectedMessages, uiState.conversation, currentUserDid) {
-        MessageSelectionRules.canDeleteForEveryone(selectedMessages, uiState.conversation) { isOwnMessage(it.senderId, currentUserDid) }
+    val canDeleteForEveryone = remember(selectedMessages, uiState.actingConversation, currentUserDid) {
+        MessageSelectionRules.canDeleteForEveryone(selectedMessages, uiState.actingConversation) { isOwnMessage(it.senderId, currentUserDid) }
     }
     // A selected message that expired or was deleted by its author is dropped from the selection
     LaunchedEffect(sortedMessages) {
@@ -404,6 +406,7 @@ fun ChatScreen(
                 onMoreReactions = { moreReactionsFor = id },
                 onAction = { action -> onMessageAction(action, listOf(message)) },
                 onSelect = { selectionViewModel.start(id) },
+                takesActions = uiState.takesActions,
             )
         }
     }
@@ -535,6 +538,7 @@ fun ChatScreen(
                         isWhistleClosed = uiState.isWhistleClosed,
                         isGroupLeft = uiState.isGroupLeft,
                         isGroupRemoved = uiState.isGroupRemoved,
+                        chatSetup = uiState.chatSetup.takeUnless { uiState.isBlocked },
                         pendingConnection = uiState.pendingConnection,
                         whistleNotice = uiState.whistleNotice,
                         onOpenTorSettings = { navigationHandler.navigate(Destinations.TOR_SETTINGS) { launchSingleTop = true } },
@@ -561,7 +565,7 @@ fun ChatScreen(
                                 onReply = viewModel::startReply,
                                 onQuoteClick = viewModel::jumpToMessage,
                                 onPinLineClick = viewModel::jumpToRef,
-                                onLiveCallClick = if (isGroupChat) ({ joinGroupCall(GroupCallJoin(it, GroupCallOrigin.STRIP)) }) else null,
+                                onLiveCallClick = if (takesGroupCalls) ({ joinGroupCall(GroupCallJoin(it, GroupCallOrigin.STRIP)) }) else null,
                                 onNeedsSubscriptionClick = payViewModel::openPaywall,
                                 onLinkClick = openLink,
                                 onLinkCopy = copyLink,
@@ -571,7 +575,7 @@ fun ChatScreen(
                                 onSelectToggle = selectionViewModel::toggle,
                                 onScheduledClick = scheduledViewModel::openMenu,
                                 reactions = reactionStrips,
-                                onReactionClick = reactionsViewModel::react,
+                                onReactionClick = { id, emoji -> if (uiState.takesActions) reactionsViewModel.react(id, emoji) },
                                 onDoubleTap = onDoubleTap.takeIf { doubleTap.kind != DoubleTapKind.OFF },
                                 onShowReactors = reactionsViewModel::showReactors,
                                 bottomPadding = if (look.listEndsAtComposer) Dimensions.spacingSmall else listBottomPadding,
@@ -615,7 +619,7 @@ fun ChatScreen(
                         viewModel.jumpToMessage(banner.pin.messageId)
                         pinsViewModel.showNextPin()
                     },
-                    onUnpinClick = if (PinRules.takesPins(uiState.conversation)) ({ pinsViewModel.offerUnpin(banner.pin.messageId) }) else null,
+                    onUnpinClick = if (PinRules.takesPins(uiState.actingConversation)) ({ pinsViewModel.offerUnpin(banner.pin.messageId) }) else null,
                     modifier = Modifier
                         .align(Alignment.TopCenter)
                         .offset { IntOffset(0, listTopPx) }
@@ -796,7 +800,7 @@ fun ChatScreen(
         SelectTextSheet(text = text, onDismiss = { selectableText = null }, hazeState = modalHazeState)
     }
     // Shut once the message is gone or takes no reaction any more
-    moreReactionsFor?.takeIf { id -> MessageSelectionRules.reactionTarget(sortedMessages.filter { it.id == id }, uiState.conversation) != null }?.let { targetId ->
+    moreReactionsFor?.takeIf { id -> MessageSelectionRules.reactionTarget(sortedMessages.filter { it.id == id }, uiState.actingConversation) != null }?.let { targetId ->
         ReactionPickerSheet(
             recent = recentReactions,
             onPick = { emoji ->

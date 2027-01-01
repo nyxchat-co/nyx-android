@@ -485,6 +485,25 @@ class WhistleLinkTest {
     }
 
     @Test
+    fun `a dropped link of a chat on screen closes its socket and dials again, on a link-up of its own`() = runTest {
+        stubNavia()
+        val link = link()
+        link.pin()
+        authenticate(link)
+
+        link.drop()
+        assertFalse("at once, so nobody takes the link that went for the next one", link.isAuthenticated)
+        assertEquals(WhistleLinkState.Idle, link.state.value)
+        // What OkHttp does for a cancelled socket
+        sockets.listeners[0].onFailure(sockets.sockets[0], java.io.IOException("cancelled"), null)
+        advanceTimeBy(AppConstants.Whistle.REDIAL_MAX_MS)
+        runCurrent()
+
+        assertTrue(sockets.sockets[0].cancelled)
+        assertEquals(2, sockets.attempts.size)
+    }
+
+    @Test
     fun `going to the background closes the socket and keeps the pins`() = runTest {
         stubNavia()
         val link = link()

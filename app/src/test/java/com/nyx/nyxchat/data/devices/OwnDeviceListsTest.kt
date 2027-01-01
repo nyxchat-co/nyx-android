@@ -289,6 +289,27 @@ class OwnDeviceListsTest {
         assertTrue(owedToPeer().isEmpty())
     }
 
+    /** The direct chat moves to [to], as a confirmed rebind records it. */
+    private suspend fun move(from: String, to: String) {
+        val participants = listOf(Participant(to, "me", null, ParticipantRole.MEMBER, 0L, true), Participant(PEER, "them", null, ParticipantRole.MEMBER, 0L, false))
+        database.conversationDao().updateParticipants("c1", ConversationMapper.serializeParticipants(participants))
+        lists.moved(from, to)
+    }
+
+    @Test
+    fun `a report for a root that moved since is filed under where the chat is now, and writes no contact at once`() = runTest {
+        move(ROOT, "did:peer:second-root")
+        move("did:peer:second-root", "did:peer:third-root")
+
+        lists.takeKeys(linkedRow, keys(root = ROOT))
+
+        assertEquals("did:peer:third-root", database.deviceDao().getDevice(DEVICE)!!.rootDid)
+        val handed = LinkItems.parseLists(wire.sent.single().items.single() as SyncItem.Other)!!
+        assertEquals("did:peer:third-root", handed.lists.single().root)
+        assertEquals(PEER, owedToPeer().single().recipientDid)
+        assertTrue(released.isEmpty())
+    }
+
     @Test
     fun `keys for a DID in use here, for a root with no chat, for a DID of another device and past four devices change nothing`() = runTest {
         inUseHere = true

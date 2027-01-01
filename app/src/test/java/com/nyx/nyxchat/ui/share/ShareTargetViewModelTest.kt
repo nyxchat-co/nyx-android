@@ -8,6 +8,8 @@ import com.nyx.nyxchat.domain.auth.KeyGate
 import com.nyx.nyxchat.domain.auth.KeyGateClosedException
 import com.nyx.nyxchat.domain.chats.usecase.GetConversationsUseCase
 import com.nyx.nyxchat.domain.conversation.usecase.OpenNoteToSelfUseCase
+import com.nyx.nyxchat.domain.devices.ChatSetups
+import com.nyx.nyxchat.domain.devices.ObserveChatSetupUseCase
 import com.nyx.nyxchat.domain.model.AppError
 import com.nyx.nyxchat.domain.model.Conversation
 import com.nyx.nyxchat.domain.model.ConversationStatus
@@ -82,9 +84,17 @@ class ShareTargetViewModelTest {
         avatarUrl = null,
     )
 
+    /** The chats this device cannot write in yet. */
+    private var notReady = emptySet<String>()
+
+    private val setups = object : ChatSetups {
+        override fun observe(conversationId: String) = flowOf(null)
+        override fun observeNotReady() = flowOf(notReady)
+    }
+
     private suspend fun viewModel(vararg conversations: Conversation): ShareTargetViewModel {
         whenever(getConversations.invoke()).thenReturn(flowOf(conversations.toList()))
-        return ShareTargetViewModel(getConversations, FilterShareTargetsUseCase(), store, navigationHandler, NewConversationRoutes(navigationHandler, mock(), openNote, PaywallGate.Open), openNote, shareToChats, notifier, rig.factory)
+        return ShareTargetViewModel(getConversations, FilterShareTargetsUseCase(), store, navigationHandler, NewConversationRoutes(navigationHandler, mock(), openNote, PaywallGate.Open), openNote, shareToChats, notifier, rig.factory, ObserveChatSetupUseCase(setups))
     }
 
     @Test
@@ -99,6 +109,15 @@ class ShareTargetViewModelTest {
         assertFalse(vm.uiState.value.isLoading)
         assertEquals(listOf("a"), vm.uiState.value.targets.chats.map { it.id })
         assertTrue(vm.uiState.value.targets.whistles.isEmpty())
+    }
+
+    @Test
+    fun `should offer no chat that this device cannot write in yet`() = runTest {
+        notReady = setOf("waits")
+        val vm = viewModel(conversation("a", "Family"), conversation("waits", "Work"))
+        advanceUntilIdle()
+
+        assertEquals(listOf("a"), vm.uiState.value.targets.chats.map { it.id })
     }
 
     @Test

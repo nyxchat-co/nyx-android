@@ -3,6 +3,7 @@ package com.nyx.nyxchat.data.ratchet
 import androidx.room.Room
 import androidx.room.withTransaction
 import com.nyx.nyxchat.constants.AppConstants
+import com.nyx.nyxchat.data.devices.RatchetSpareSessions
 import com.nyx.nyxchat.data.gcall.RatchetPairCipher
 import com.nyx.nyxchat.data.local.database.TestAppDatabase
 import com.nyx.nyxchat.data.local.database.dao.GroupRingKeyDao
@@ -1217,6 +1218,14 @@ class RatchetServiceTest {
         verify(b.sender).sendHello(B, C)
         assertEquals(listOf(B to A, B to C), ready)
         assertEquals(listOf<String?>(B), reaches)
+
+        // One made on a spare from the link pair writes nothing by itself, link up or not: its mailbox's own link-up does
+        val d = "did:peer:2.EzD"
+        RatchetSpareSessions { b.service }.start(B, d, Device("d", setOf(d to B)).service.mintBundle(d))
+        runCurrent()
+
+        assertEquals(listOf(B to A, B to C), ready)
+        verify(b.messages, never()).flushAwaitingSession(B, d)
         job.cancelAndJoin()
         main.cancelAndJoin()
     }

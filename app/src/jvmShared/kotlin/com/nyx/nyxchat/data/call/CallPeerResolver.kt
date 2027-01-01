@@ -1,5 +1,6 @@
 package com.nyx.nyxchat.data.call
 
+import com.nyx.nyxchat.data.devices.NewMailboxWait
 import com.nyx.nyxchat.data.local.database.dao.ConversationDao
 import com.nyx.nyxchat.data.local.database.entity.ConversationEntity
 import com.nyx.nyxchat.data.local.database.mapper.ConversationMapper
@@ -11,13 +12,16 @@ import javax.inject.Singleton
 
 /**
  * Which conversation a call belongs to, and who is on its other end (`docs/protocols/calls.md`, "The call protocol `navia-call/1.0`"). Only an
- * `ACTIVE` `DIRECT` conversation qualifies: a whistle thread, a group and a pending invite never do.
+ * `ACTIVE` `DIRECT` conversation qualifies: a whistle thread, a group and a pending invite never do. Nor, on a linked device,
+ * does a chat whose new mailbox writes nothing yet ([NewMailboxWait.holdsSealing]): it does not ring and starts no call here,
+ * as any word of a call would be written from it. The account's other devices ring.
  */
 @Singleton
 class CallPeerResolver @Inject constructor(
     private val conversations: dagger.Lazy<ConversationDao>,
     private val mailboxes: dagger.Lazy<MailboxDids>,
     private val devices: dagger.Lazy<CallDevices> = dagger.Lazy { CallDevices.None },
+    private val waits: dagger.Lazy<NewMailboxWait>? = null,
 ) {
     /**
      * A call peer for a call-lane signal from [fromDid] to [toDid], or null when the calls protocol checks fail, a block included.
@@ -26,7 +30,7 @@ class CallPeerResolver @Inject constructor(
      */
     suspend fun inbound(fromDid: String, toDid: String): CallPeer? {
         val (entity, ourRoot, peerRoot) = chatOf(fromDid, toDid) ?: return null
-        if (entity.blocked) return null
+        if (entity.blocked || held(toDid)) return null
         return CallPeer(entity.id, ourDid = ourRoot, peerDid = peerRoot, hidden = entity.isHidden, mailbox = mailboxes.get().isMailboxOrUnknown(toDid), muted = ConversationMapper.toDomainModel(entity).isMutedAt(System.currentTimeMillis()))
     }
 
@@ -58,8 +62,11 @@ class CallPeerResolver @Inject constructor(
         if (entity.type != DIRECT || entity.status != ACTIVE || entity.blocked) return refused("chat not callable")
         val ours = ConversationMapper.currentUserIds(entity.participants).singleOrNull() ?: return refused("participants without exactly one own DID")
         val peer = ConversationMapper.participantIds(entity.participants).singleOrNull { it != ours } ?: return refused("participants without exactly one peer DID")
+        if (held(devices.get().ownDevice(ours))) return refused("chat not set up yet")
         return CallPeer(entity.id, ourDid = ours, peerDid = peer, hidden = entity.isHidden, mailbox = mailboxes.get().isMailboxOrUnknown(ours))
     }
+
+    private suspend fun held(ourWireDid: String): Boolean = waits?.get()?.holdsSealing(ourWireDid) == true
 
     private fun refused(reason: String): CallPeer? {
         Logger.w(TAG, "Outgoing call has no peer: $reason")

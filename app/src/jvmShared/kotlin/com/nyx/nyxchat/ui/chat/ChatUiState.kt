@@ -8,6 +8,7 @@ import com.nyx.nyxchat.domain.attachment.model.AttachmentSendAvailability
 import com.nyx.nyxchat.domain.attachment.model.AttachmentSendFailure
 import com.nyx.nyxchat.domain.attachment.model.PeerAttachmentSupport
 import com.nyx.nyxchat.domain.chat.ScheduleRules
+import com.nyx.nyxchat.domain.devices.ChatSetup
 import com.nyx.nyxchat.domain.model.AvatarRef
 import com.nyx.nyxchat.domain.model.Conversation
 import com.nyx.nyxchat.domain.model.ConversationStatus
@@ -107,6 +108,8 @@ data class ChatUiState(
     // removed us, the member whose removal waits for its confirmation, and the removal it starts
     val isGroupCreator: Boolean = false,
     val wasRemovedFromGroup: Boolean = false,
+    /** Why this linked device cannot write in the chat yet, or null ([com.nyx.nyxchat.domain.devices.ChatSetups]). */
+    val chatSetup: ChatSetup? = null,
     val memberPendingRemoval: GroupMemberUi? = null,
     val isRemovingMember: Boolean = false,
     /**
@@ -323,7 +326,7 @@ data class ChatUiState(
      * left, which take nothing new. Their failed messages stay FAILED, with no retry offered.
      */
     val canRetrySend: Boolean
-        get() = !isWhistleClosed && !isGroupLeft
+        get() = !isWhistleClosed && !isGroupLeft && chatSetup == null
 
     /**
      * Whether the composer accepts anything.
@@ -335,7 +338,7 @@ data class ChatUiState(
      * refuses this build ([updateRequired]).
      */
     val canSendMessage: Boolean
-        get() = !isWhistlePending && !isWhistleClosed && !isGroupLeft && !isBlocked && pendingConnection == null && !updateRequired
+        get() = !isWhistlePending && !isWhistleClosed && !isGroupLeft && !isBlocked && chatSetup == null && pendingConnection == null && !updateRequired
 
     /**
      * Whether the composer is on screen at all.
@@ -347,13 +350,14 @@ data class ChatUiState(
      * False for a closed whistle and for a group we left. Nothing can be sent there again, so the
      * field and its character counter leave rather than sit inert under the thread; the banner
      * says why, and the message list takes their room back. A pending whistle keeps its composer, disabled through
-     * [canSendMessage], because acceptance opens it.
+     * [canSendMessage], because acceptance opens it. False too while a linked device cannot write in the chat yet ([chatSetup]); its
+     * draft is kept meanwhile.
      *
      * The predicate tests the row rather than [isLoadingConversation] because the chat data
      * observation's `stateIn` initial value clears both loading flags before any row arrives.
      */
     val showsComposer: Boolean
-        get() = conversation != null && !isWhistleClosed && !isGroupLeft && !isBlocked
+        get() = conversation != null && !isWhistleClosed && !isGroupLeft && !isBlocked && chatSetup == null
 
     /**
      * Whether a swipe or an action may start a reply: the conversation takes a message and the
@@ -505,11 +509,23 @@ data class ChatUiState(
         get() = isWhistle && pendingVoiceNote != null
 
     /**
+     * Whether anything that tells the other side may be offered. Not in a chat this linked device cannot write in yet ([chatSetup]): a
+     * reaction, a pin, a delete for everyone, a leave or a call would look done there and reach nobody. What only reads, and a delete
+     * here, stay.
+     */
+    val takesActions: Boolean
+        get() = chatSetup == null
+
+    /** The conversation as the rules of those actions read it: none where they are not offered. */
+    val actingConversation: Conversation?
+        get() = conversation.takeIf { takesActions }
+
+    /**
      * The disappearing-messages timer is offered in a live direct chat or group; never in a
      * whistle thread or the note to self, and not once a group is left or the chat closed.
      */
     val canSetTimer: Boolean
-        get() = conversation?.let { (it.type == ConversationType.DIRECT || it.type == ConversationType.GROUP) && it.status == ConversationStatus.ACTIVE } == true
+        get() = actingConversation?.let { (it.type == ConversationType.DIRECT || it.type == ConversationType.GROUP) && it.status == ConversationStatus.ACTIVE } == true
 
     /** The chat's timer in seconds, 0 for off. */
     val timerSecs: Int
@@ -547,7 +563,7 @@ data class ChatUiState(
 
     /** Leaving is offered on an ACTIVE group only — a group we left has nothing left to leave. */
     val canLeaveGroup: Boolean
-        get() = isGroup && conversation?.status == ConversationStatus.ACTIVE && !isLeavingGroup
+        get() = isGroup && actingConversation?.status == ConversationStatus.ACTIVE && !isLeavingGroup
 
     /**
      * Removing a member is offered to the group's creator only, in an ACTIVE group, and not while a
@@ -555,14 +571,14 @@ data class ChatUiState(
      */
     val canRemoveMembers: Boolean
         get() = isGroup &&
-            conversation?.status == ConversationStatus.ACTIVE &&
+            actingConversation?.status == ConversationStatus.ACTIVE &&
             isGroupCreator &&
             !isLeavingGroup &&
             !isRemovingMember
 
     /** Renaming is offered to the group's creator only, in an ACTIVE group (`group-info`). */
     val canRenameGroup: Boolean
-        get() = isGroup && conversation?.status == ConversationStatus.ACTIVE && isGroupCreator && !isLeavingGroup
+        get() = isGroup && actingConversation?.status == ConversationStatus.ACTIVE && isGroupCreator && !isLeavingGroup
 
     /**
      * Our own DID inside this conversation. For a group that is our per-group DID, which is what

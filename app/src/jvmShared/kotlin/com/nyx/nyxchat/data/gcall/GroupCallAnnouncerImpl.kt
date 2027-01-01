@@ -13,6 +13,7 @@ import com.nyx.nyxchat.domain.gcall.GroupCallAnnouncer
 import com.nyx.nyxchat.domain.gcall.GroupCallGatePort
 import com.nyx.nyxchat.domain.gcall.GroupCallRinger
 import com.nyx.nyxchat.domain.gcall.GroupCallRules
+import com.nyx.nyxchat.domain.gcall.GroupCallSeats
 import com.nyx.nyxchat.domain.gcall.GroupRingFrame
 import com.nyx.nyxchat.domain.gcall.watchRing
 import com.nyx.nyxchat.domain.model.Conversation
@@ -49,6 +50,8 @@ fun interface Interruptions {
  * whoever takes it out is the one to say so. A start that did not ring has its plain notification and is never a missed call as well.
  *
  * A call the phone was already rung for by a push is left to [GroupRingTakeover].
+ *
+ * A device with no seat in the group's calls ([GroupCallSeats.ours]) does not ring, as it could not join.
  */
 @Singleton
 class GroupCallAnnouncerImpl internal constructor(
@@ -61,6 +64,7 @@ class GroupCallAnnouncerImpl internal constructor(
     private val takeover: GroupRingTakeover,
     private val notifier: IncomingNotifier,
     private val scope: CoroutineScope,
+    private val seats: dagger.Lazy<GroupCallSeats>? = null,
     private val clock: () -> Long,
 ) : GroupCallAnnouncer,
     AppLockCleanup {
@@ -74,8 +78,10 @@ class GroupCallAnnouncerImpl internal constructor(
         gate: GroupCallGatePort,
         takeover: GroupRingTakeover,
         notifier: IncomingNotifier,
+        // Not last: a lambda behind the scope is the clock of the constructor above, and a Lazy would take it as well
+        seats: dagger.Lazy<GroupCallSeats>,
         @ApplicationScope scope: CoroutineScope,
-    ) : this(groups, conversations, ringer, interruptions, engagement, gate, takeover, notifier, scope, System::currentTimeMillis)
+    ) : this(groups, conversations, ringer, interruptions, engagement, gate, takeover, notifier, scope, seats, System::currentTimeMillis)
 
     private val watches = ConcurrentHashMap<String, Job>()
 
@@ -97,9 +103,15 @@ class GroupCallAnnouncerImpl internal constructor(
         val chat = conversations.get().getConversationById(call.groupId)?.let { ConversationMapper.toDomainModel(it) }
         val members = if (chat != null && !chat.isMuted && !chat.isHidden) groups.get().getGroupMembers(call.groupId).firstOrRefusal().size else 0
         // A call already on takes no ring over it: the start is the plain chat notification
-        val interrupting = mayRing && interruptions.allowed() && !engagement.isCallEngaged.value
+        val interrupting = mayRing && interruptions.allowed() && !engagement.isCallEngaged.value && hasSeat(call.groupId)
         // Asked after the announcing, which may look into the room: a word of another device can come meanwhile
         return announce(call, chat, clock(), interrupting, members).takeUnless { takeover.isHandledElsewhere(call) }
+    }
+
+    private suspend fun hasSeat(groupId: String): Boolean {
+        val seats = seats?.get() ?: return true
+        val ours = groups.get().getOurGroupDid(groupId) ?: return true
+        return seats.ours(ours) != null
     }
 
     override fun stopRing(callId: String) {

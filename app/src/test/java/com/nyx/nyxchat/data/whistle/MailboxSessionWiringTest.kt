@@ -1,7 +1,9 @@
 package com.nyx.nyxchat.data.whistle
 
+import com.nyx.nyxchat.data.devices.NewMailboxWait
 import com.nyx.nyxchat.data.local.database.dao.AccountDao
 import com.nyx.nyxchat.data.local.database.dao.MailboxWakeRow
+import com.nyx.nyxchat.data.sync.PairDials
 import com.nyx.nyxchat.data.wake.MailboxActivity
 import com.nyx.nyxchat.data.wake.MailboxDialer
 import com.nyx.nyxchat.data.wake.MailboxScheduler
@@ -33,13 +35,17 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.argumentCaptor
+import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
+import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import kotlin.random.Random
@@ -89,6 +95,8 @@ class MailboxSessionWiringTest {
     private var maximum = false
     private val stayConnected = FakeStayConnectedRepository()
     private val dialer = RecordingDialer(mapOf(KEY_A to BOX_A))
+    private val dials = PairDials()
+    private val waits: NewMailboxWait = mock { onBlocking { holds(any(), any()) } doReturn false }
 
     private fun TestScope.wiring(): MailboxSessionWiring {
         whenever(links.authentications).thenReturn(authentications)
@@ -107,6 +115,8 @@ class MailboxSessionWiringTest {
             },
             stayConnected, wakeJob, dagger.Lazy { accountDao }, dagger.Lazy { messages }, dagger.Lazy { unlinks }, dagger.Lazy { invites }, { outbox }, mock(), backgroundScope, StandardTestDispatcher(testScheduler), dagger.Lazy { retries }, dagger.Lazy { ratchet },
             StorageClock { testScheduler.currentTime },
+            dials = dials,
+            waits = dagger.Lazy { waits },
         )
             .also { it.start() }
     }
@@ -172,7 +182,7 @@ class MailboxSessionWiringTest {
 
         verify(unlinks).run(BOX_A)
         // Its own items go with its outbox, as a chat's do
-        verify(outbox).flush(eq(BOX_A), any())
+        verify(outbox).flush(eq(BOX_A), any(), eq(false))
     }
 
     @Test
@@ -312,11 +322,82 @@ class MailboxSessionWiringTest {
         advanceTimeBy(3_001L)
         runCurrent()
         assertEquals(listOf(BOX_A), dialer.dialed)
-        org.mockito.kotlin.verify(store, org.mockito.kotlin.never()).settle(any())
+        verify(store, never()).settle(any())
 
         authentications.emit(BOX_A)
         runCurrent()
 
         verify(store).settle(WakeSlot.id(KEY_A))
+        // A link-up a wake caused carries no report, and a new mailbox does not write first on it
+        verify(outbox).flush(eq(BOX_A), any(), eq(false))
+        verify(waits).holds(BOX_A, false)
+    }
+
+    @Test
+    fun `only a link-up the sweep dialled may carry a report, and only once`() = runTest {
+        wiring()
+        runCurrent()
+
+        dials.sweeping(BOX_A)
+        authentications.emit(BOX_A)
+        runCurrent()
+        verify(outbox).flush(eq(BOX_A), any(), eq(true))
+
+        authentications.emit(BOX_A)
+        runCurrent()
+        verify(outbox).flush(eq(BOX_A), any(), eq(false))
+    }
+
+    @Test
+    fun `nothing is written on a new mailbox while it waits, and all of it on a link-up of the sweep's after that`() = runTest {
+        whenever(registry.conversationOf(BOX_A)).thenReturn(CONVERSATION)
+        // As the wait answers once its time is over: a link-up nobody asked for still writes nothing
+        whenever(waits.holds(eq(BOX_A), eq(false))).thenReturn(true)
+        wiring()
+        runCurrent()
+
+        authentications.emit(BOX_A)
+        runCurrent()
+
+        verify(messages, never()).flushMailboxQueue(any(), any())
+        verify(outbox, never()).flush(any(), any(), any())
+        verify(retries, never()).fromMailbox(any())
+
+        dials.sweeping(BOX_A)
+        authentications.emit(BOX_A)
+        runCurrent()
+
+        verify(messages).flushMailboxQueue(CONVERSATION, BOX_A)
+        verify(outbox).flush(eq(BOX_A), any(), eq(true))
+
+        dials.opening(BOX_A)
+        authentications.emit(BOX_A)
+        runCurrent()
+
+        verify(messages, times(2)).flushMailboxQueue(CONVERSATION, BOX_A)
+        // The opening of a chat carries no report
+        verify(outbox).flush(eq(BOX_A), any(), eq(false))
+    }
+
+    @Test
+    fun `the opening of a chat writes nothing on a new mailbox behind a wake`() = runTest {
+        whenever(registry.conversationOf(BOX_A)).thenReturn(CONVERSATION)
+        whenever(registry.wakeKeyOf(BOX_A)).thenReturn(KEY_A)
+        whenever(store.read()).thenReturn(WakeState(pending = setOf(WakeSlot.id(KEY_A))))
+        whenever(waits.holds(eq(BOX_A), eq(false))).thenReturn(true)
+        val wiring = wiring()
+        runCurrent()
+
+        dials.opening(BOX_A)
+        authentications.emit(BOX_A)
+        runCurrent()
+
+        verify(waits).holds(BOX_A, false)
+        verify(messages, never()).flushMailboxQueue(any(), any())
+
+        // And no mark outlives its session
+        dials.opening(BOX_A)
+        wiring.stop()
+        assertFalse(dials.opened(BOX_A))
     }
 }

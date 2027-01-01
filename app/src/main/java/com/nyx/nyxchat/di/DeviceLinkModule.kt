@@ -12,12 +12,14 @@ import com.nyx.nyxchat.data.devices.MonotonicLinkClock
 import com.nyx.nyxchat.data.devices.NaviaLinkTransport
 import com.nyx.nyxchat.data.devices.NaviaListSigner
 import com.nyx.nyxchat.data.devices.NewContactRingsImpl
+import com.nyx.nyxchat.data.devices.NewMailboxWait
 import com.nyx.nyxchat.data.devices.OutboxSyncQueue
 import com.nyx.nyxchat.data.devices.OwnDeviceLists
 import com.nyx.nyxchat.data.devices.OwnRootChats
 import com.nyx.nyxchat.data.devices.PreferenceJoinMarker
 import com.nyx.nyxchat.data.devices.PreferencePendingLink
 import com.nyx.nyxchat.data.devices.RatchetSpareSessions
+import com.nyx.nyxchat.data.devices.RoomChatSetups
 import com.nyx.nyxchat.data.devices.RoomDeviceBook
 import com.nyx.nyxchat.data.devices.RoomDeviceReceiveDids
 import com.nyx.nyxchat.data.devices.RoomLinkedDevices
@@ -33,6 +35,7 @@ import com.nyx.nyxchat.domain.devices.AccountDeleteNotice
 import com.nyx.nyxchat.domain.devices.AccountLinkEnvironment
 import com.nyx.nyxchat.domain.devices.AccountRootOps
 import com.nyx.nyxchat.domain.devices.AndroidLinkDevice
+import com.nyx.nyxchat.domain.devices.ChatSetups
 import com.nyx.nyxchat.domain.devices.DeviceBook
 import com.nyx.nyxchat.domain.devices.DeviceLeaver
 import com.nyx.nyxchat.domain.devices.DeviceReceiveDids
@@ -50,6 +53,7 @@ import com.nyx.nyxchat.domain.devices.LinkTransport
 import com.nyx.nyxchat.domain.devices.LinkedDevices
 import com.nyx.nyxchat.domain.devices.LinkedRootMover
 import com.nyx.nyxchat.domain.devices.ListSigner
+import com.nyx.nyxchat.domain.devices.MailboxWaits
 import com.nyx.nyxchat.domain.devices.MainDeviceLevel
 import com.nyx.nyxchat.domain.devices.MainReplacedGuard
 import com.nyx.nyxchat.domain.devices.NetworkChanges
@@ -177,11 +181,18 @@ abstract class DeviceLinkModule {
 
     @Binds
     @Singleton
+    abstract fun bindChatSetups(impl: RoomChatSetups): ChatSetups
+
+    @Binds
+    @Singleton
     abstract fun bindPrivacyLevelFollower(impl: SetPrivacyLevelUseCase): PrivacyLevelFollower
 
     @Binds
     @Singleton
     abstract fun bindDeviceBook(impl: RoomDeviceBook): DeviceBook
+
+    @Binds
+    abstract fun bindMailboxWaits(impl: NewMailboxWait): MailboxWaits
 
     @Binds
     @Singleton

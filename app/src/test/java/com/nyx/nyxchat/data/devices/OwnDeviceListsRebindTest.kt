@@ -9,6 +9,7 @@ import com.nyx.nyxchat.data.local.database.mapper.ConversationMapper
 import com.nyx.nyxchat.data.sync.RecordingStore
 import com.nyx.nyxchat.data.sync.RecordingWire
 import com.nyx.nyxchat.data.sync.SyncOutbox
+import com.nyx.nyxchat.data.sync.deviceListBlob
 import com.nyx.nyxchat.domain.devices.LinkItems
 import com.nyx.nyxchat.domain.devices.ListSigner
 import com.nyx.nyxchat.domain.devices.SignedList
@@ -56,14 +57,16 @@ class OwnDeviceListsRebindTest {
     private val signer = object : ListSigner {
         override suspend fun sign(root: String, version: Long, devices: List<Pair<String, ByteArray>>): SignedList {
             signed += Signed(root, version, devices.map { it.first })
-            return SignedList("list-$root-${signed.size}".toByteArray(), "tag")
+            return SignedList(deviceListBlob(root, devices.map { it.first }, version.toInt()), "tag")
         }
 
         override suspend fun tag(blob: ByteArray) = "tag"
     }
 
     @Before
-    fun setUp() = runTest {
+    fun setUp() = runTest { build() }
+
+    private suspend fun build() {
         val direct = Executor { it.run() }
         database = Room.inMemoryDatabaseBuilder(RuntimeEnvironment.getApplication(), TestAppDatabase::class.java)
             .allowMainThreadQueries()
@@ -142,14 +145,26 @@ class OwnDeviceListsRebindTest {
     }
 
     @Test
-    fun `a move with no list signed changes no device and sends nothing`() = runTest {
-        givenLinkedDevice()
+    fun `a device reported between the list of a move and its answer follows the chat, in a list signed anew`() = runTest {
+        for (listSigned in listOf(false, true)) {
+            database.close()
+            build()
+            givenLinkedDevice()
+            if (listSigned) lists.listFor(OLD, NEW)
+            database.deviceDao().putDevice(DeviceEntity("did:peer:device-2", OLD, ByteArray(32) { 3 }, ownerDeviceId = LAPTOP))
+            signed.clear()
+            wire.sent.clear()
+            // The chat has moved by the time the lists are asked to follow it
+            val moved = listOf(Participant(NEW, "me", null, ParticipantRole.MEMBER, 0L, true), Participant(PEER, "them", null, ParticipantRole.MEMBER, 0L, false))
+            database.conversationDao().updateParticipants("c1", ConversationMapper.serializeParticipants(moved))
 
-        lists.moved(OLD, NEW)
+            lists.moved(OLD, NEW)
 
-        assertEquals(OLD, database.deviceDao().getDevice(D1)!!.rootDid)
-        assertNotNull(database.deviceDao().getList(OLD))
-        assertTrue(wire.sent.isEmpty())
+            assertEquals("signed before: $listSigned", listOf(NEW), database.deviceDao().linkedDevicesOf(NEW).map { it.rootDid }.distinct())
+            assertEquals(setOf(D1, "did:peer:device-2"), signed.single().devices.toSet())
+            assertArrayEquals(database.deviceDao().getList(NEW)!!.blob, LinkItems.parseLists(wire.sent.single().items.single() as SyncItem.Other)!!.lists.single().blob)
+            assertEquals(PEER, database.messageControlOutboxDao().getAll().single().recipientDid)
+        }
     }
 
     @Test

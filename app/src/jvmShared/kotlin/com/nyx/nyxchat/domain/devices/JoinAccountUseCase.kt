@@ -469,13 +469,16 @@ class JoinAccountUseCase @Inject constructor(
         if (complete) progress.set(JoinStep.DONE) else startOver()
     }
 
-    /** Mints the DIDs of the roots this linked device has none under yet; the main device has nothing to mint. */
+    /**
+     * Mints the DIDs of the roots this linked device has none under yet; the main device has nothing to mint. At Maximum nothing is minted
+     * here: a mailbox made as a chat arrives over the link pair would tie that chat to the account for the mediator, so it waits for the
+     * schedule ([com.nyx.nyxchat.data.repository.DidRebindScheduler]).
+     */
     suspend fun mintNew() {
         if (devices.isMain()) return
         try {
-            // At Maximum each DID is a mailbox: the most recent chat gets its own now, so the device is not mute in it, and the rest one at a time
-            // on the schedule of the chat moves ([com.nyx.nyxchat.data.repository.DidRebindScheduler])
-            minter.mintAll(if (env.level() == PrivacyLevel.MAXIMUM) DeviceMinter.CHATS_AT_MAXIMUM else DeviceMinter.MAX_PER_PASS)
+            if (env.level() == PrivacyLevel.MAXIMUM) return
+            minter.mintAll()
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

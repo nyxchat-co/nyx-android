@@ -7,7 +7,7 @@ import kotlinx.coroutines.flow.Flow
  * DID in that group, every other device under its own device DID. Only the signed device lists say which DID is whose.
  */
 interface GroupCallSeats {
-    /** The DID this device sits under in a call of a group where our root is [root]; null on a linked device that has none under it yet. */
+    /** The DID this device sits under in a call of a group where our root is [root]; null on a linked device that has none under it yet, or none that may write. */
     suspend fun ours(root: String): String?
 
     /** The seats the members [roots] may take, as seat DID to root. */

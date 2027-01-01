@@ -97,7 +97,8 @@ internal fun ReactorsSheetHost(
     val lines = remember(reactions, messageId, uiState.conversation, uiState.groupMembers, uiState.groupSenders, currentUserDid, youLabel, unknownLabel) {
         reactorsOf(reactions, messageId.orEmpty()).map { reaction ->
             val own = reaction.reactorDid == currentUserDid
-            ReactorLine(if (own) youLabel else uiState.senderNameFor(reaction.reactorDid) ?: unknownLabel, reaction.emoji, own)
+            // Our own is taken back by a tap, where the chat takes it
+            ReactorLine(if (own) youLabel else uiState.senderNameFor(reaction.reactorDid) ?: unknownLabel, reaction.emoji, own && uiState.takesActions)
         }
     }
     val tab by reactionsViewModel.reactorsTab.collectAsStateWithLifecycle()

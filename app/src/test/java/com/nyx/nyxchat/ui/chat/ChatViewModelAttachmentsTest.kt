@@ -42,6 +42,8 @@ import com.nyx.nyxchat.domain.chat.usecase.MarkMessagesAsReadUseCase
 import com.nyx.nyxchat.domain.chat.usecase.SendMessageUseCase
 import com.nyx.nyxchat.domain.conversation.usecase.DeleteConversationUseCase
 import com.nyx.nyxchat.domain.conversation.usecase.SetConversationMutedUseCase
+import com.nyx.nyxchat.domain.devices.ChatSetup
+import com.nyx.nyxchat.domain.devices.ObserveChatSetupUseCase
 import com.nyx.nyxchat.domain.group.usecase.GetGroupMembersUseCase
 import com.nyx.nyxchat.domain.group.usecase.GetGroupSendersUseCase
 import com.nyx.nyxchat.domain.group.usecase.GetGroupsWeWereRemovedFromUseCase
@@ -186,6 +188,9 @@ class ChatViewModelAttachmentsTest {
         Dispatchers.resetMain()
     }
 
+    /** What the chat still lacks on this device; null where it is set up. */
+    private var chatSetup: ChatSetup? = null
+
     private fun viewModel(): ChatViewModel = ChatViewModel(
         getChatMessagesUseCase,
         getConversationByIdUseCase,
@@ -206,6 +211,7 @@ class ChatViewModelAttachmentsTest {
         profilePictures,
         observeIsGroupCreatorUseCase,
         getGroupsWeWereRemovedFromUseCase,
+        ObserveChatSetupUseCase { flowOf(chatSetup) },
         sendAttachmentsUseCase,
         observeWhistleAttachmentSupportUseCase,
         hasSentWhistleImageUseCase,
@@ -572,6 +578,22 @@ class ChatViewModelAttachmentsTest {
 
         assertEquals("see\nhttps://example.com", vm.uiState.value.messageInput)
         assertTrue(vm.uiState.value.pendingAttachments.isEmpty())
+    }
+
+    @Test
+    fun `should take nothing shared into a chat this device cannot write in yet, and hand the share back`() = runTest {
+        chatSetup = ChatSetup.NOT_SET_UP
+        val vm = directViewModel()
+        vm.updateMessageInput("see")
+        var handedBack = 0
+
+        vm.onShareClaimed(SharedContent(media = listOf(PHOTO), text = "https://example.com")) { handedBack++ }
+        advanceUntilIdle()
+
+        assertEquals("see", vm.uiState.value.messageInput)
+        assertTrue(vm.uiState.value.pendingAttachments.isEmpty())
+        assertEquals(1, handedBack)
+        verifyNoInteractions(classifyPickedAttachmentsUseCase)
     }
 
     @Test

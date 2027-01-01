@@ -22,6 +22,8 @@ import com.nyx.nyxchat.domain.attachment.usecase.OpenAttachmentPlayerUseCase
 import com.nyx.nyxchat.domain.chat.usecase.DeleteMessagesUseCase
 import com.nyx.nyxchat.domain.chat.usecase.GetChatMessagesUseCase
 import com.nyx.nyxchat.domain.chat.usecase.GetConversationByIdUseCase
+import com.nyx.nyxchat.domain.devices.ChatSetup
+import com.nyx.nyxchat.domain.devices.ObserveChatSetupUseCase
 import com.nyx.nyxchat.domain.model.Conversation
 import com.nyx.nyxchat.domain.model.ConversationStatus
 import com.nyx.nyxchat.domain.model.ConversationType
@@ -350,6 +352,19 @@ class AttachmentViewerViewModelTest {
             ),
             offered,
         )
+    }
+
+    @Test
+    fun `should offer nothing that tells the other side in a chat this device cannot write in yet`() = runTest {
+        val offered = listOf(null, ChatSetup.NOT_SET_UP).map { setup ->
+            chatSetup = setup
+            givenConversation(messages = listOf(message(attachment(AttachmentKind.IMAGE, TransferState.UPLOADED), senderId = OWN_DID)))
+            val viewModel = viewModel()
+            advanceUntilIdle()
+            viewModel.uiState.value.message!!.run { listOf(canReply, canReact, canDeleteForEveryone, canDelete, canForward) }
+        }
+
+        assertEquals(listOf(listOf(true, true, true, true, true), listOf(false, false, false, true, true)), offered)
     }
 
     @Test
@@ -767,6 +782,9 @@ class AttachmentViewerViewModelTest {
         }
     }
 
+    /** What the chat still lacks on this device; null where it is set up. */
+    private var chatSetup: ChatSetup? = null
+
     private val AttachmentViewerUiState.player: Player? get() = (video as Media3Video?)?.player
 
     private fun viewModel(conversationId: String = CONVERSATION, attachmentId: String = ATTACHMENT) = AttachmentViewerViewModel(
@@ -781,6 +799,7 @@ class AttachmentViewerViewModelTest {
         deleteMessagesUseCase,
         chatRequests,
         viewOnceCapture,
+        ObserveChatSetupUseCase { flowOf(chatSetup) },
         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Unconfined),
         navigationHandler,
         SavedStateHandle(

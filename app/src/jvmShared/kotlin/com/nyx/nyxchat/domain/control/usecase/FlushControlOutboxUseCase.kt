@@ -46,7 +46,7 @@ class FlushControlOutboxUseCase @Inject constructor(
     }
 
     /** The link of the mailbox [did] came up: what is owed from it goes on that link, and no sync item does. */
-    suspend fun fromMailbox(did: String, queuedBy: Long): ControlFlushSummary = guarded { repository.flushFrom(did, queuedBy).also { sync.get().fromMailbox(did, queuedBy) } }
+    suspend fun fromMailbox(did: String, queuedBy: Long, reports: Boolean = false): ControlFlushSummary = guarded { repository.flushFrom(did, queuedBy).also { sync.get().fromMailbox(did, queuedBy, reports) } }
 
     private suspend fun flushWith(syncStep: suspend () -> Unit): ControlFlushSummary = guarded { repository.flush().also { syncStep() } }
 

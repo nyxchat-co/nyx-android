@@ -1,6 +1,7 @@
 package com.nyx.nyxchat.data.call
 
 import androidx.room.Room
+import com.nyx.nyxchat.data.devices.NewMailboxWait
 import com.nyx.nyxchat.data.local.database.TestAppDatabase
 import com.nyx.nyxchat.data.local.database.entity.ConversationEntity
 import com.nyx.nyxchat.data.local.database.mapper.ConversationMapper
@@ -16,6 +17,8 @@ import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.kotlin.doAnswer
+import org.mockito.kotlin.mock
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
@@ -96,6 +99,23 @@ class CallPeerResolverDevicesTest {
         assertEquals(inPlay, resolver().live(TABLET, PHONE, listOf(inPlay)))
         assertNull(resolver().live(TABLET, PHONE, listOf(CallPeer("c1", MOVING_TO, PEER))))
         assertNull(resolver().live(TABLET, PHONE, emptyList()))
+    }
+
+    @Test
+    fun `a chat whose new mailbox writes nothing yet neither rings nor starts a call here`() = runTest {
+        var held = true
+        val waits: NewMailboxWait = mock { onBlocking { holdsSealing(PHONE) } doAnswer { held } }
+        val linked = object : CallDevices by devices {
+            override suspend fun ownDevice(ourRoot: String) = PHONE
+        }
+        val resolver = CallPeerResolver(dagger.Lazy { database.conversationDao() }, dagger.Lazy { NoMailboxDevices }, dagger.Lazy { linked }, dagger.Lazy { waits })
+
+        assertNull(resolver.inbound(TABLET, PHONE))
+        assertNull(resolver.outbound("c1"))
+
+        held = false
+        assertEquals("c1", resolver.inbound(TABLET, PHONE)?.conversationId)
+        assertEquals("c1", resolver.outbound("c1")?.conversationId)
     }
 
     @Test
