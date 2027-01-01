@@ -414,6 +414,10 @@ abstract class DeviceDao {
     @Query("SELECT * FROM devices WHERE owner_device_id = :ownDeviceId AND retired_at IS NULL")
     abstract suspend fun devicesOfOwn(ownDeviceId: String): List<DeviceEntity>
 
+    /** [devicesOfOwn] with the retired rows. */
+    @Query("SELECT * FROM devices WHERE owner_device_id = :ownDeviceId")
+    abstract suspend fun everyDeviceOfOwn(ownDeviceId: String): List<DeviceEntity>
+
     /** Whether the linked device [ownDeviceId] is in the list we signed for our DID in the group [groupId]. */
     @Query(
         """

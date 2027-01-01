@@ -28,6 +28,7 @@ import com.nyx.nyxchat.domain.devices.SpareHandOver
 import com.nyx.nyxchat.domain.rebind.RebindLists
 import com.nyx.nyxchat.domain.repository.ControlOutboxRepository
 import com.nyx.nyxchat.domain.storage.StorageClock
+import com.nyx.nyxchat.domain.whistle.MailboxHold
 import com.nyx.nyxchat.utils.logging.Logger
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -40,7 +41,8 @@ import javax.inject.Singleton
  * device ([withdraw]) signs the next version without it and owes the peers that, quietly, the same way.
  *
  * A root that moves to a new DID with `did-rebind` gets a fresh list under the new root ([listFor]), and the devices follow it
- * once the chat has moved ([moved]).
+ * once the chat has moved ([moved]). No device follows from a root that is no mailbox onto a mailbox: it has no DID in the chat
+ * from then on.
  *
  * Only the main device calls this: it is the one device that holds the keys of the roots.
  */
@@ -59,6 +61,7 @@ class OwnDeviceLists internal constructor(
     private val release: suspend (conversationId: String, recipient: String) -> Unit = { _, _ -> },
     private val transaction: DatabaseTransactionRunner = InPlace,
     private val forgetDevice: suspend (deviceDid: String) -> Unit = {},
+    private val isMailbox: suspend (did: String) -> Boolean = { false },
 ) : RebindLists {
 
     @Inject
@@ -77,6 +80,7 @@ class OwnDeviceLists internal constructor(
         controlRepository: dagger.Lazy<ControlOutboxRepository>,
         routes: SyncRoutes,
         transaction: DatabaseTransactionRunner,
+        mailboxes: dagger.Lazy<MailboxHold>,
     ) : this(
         dao,
         roots,
@@ -98,6 +102,7 @@ class OwnDeviceLists internal constructor(
         { conversationId, recipient -> if (!routes.perConversation()) controlRepository.get().releaseDevices(conversationId, recipient) },
         transaction,
         { deviceDid -> ratchet.get().forgetDevice(deviceDid) },
+        { did -> mailboxes.get().isMailbox(did) },
     )
 
     /** Where the spares of the peers come from, so the book is tested without a ratchet. */
@@ -160,7 +165,8 @@ class OwnDeviceLists internal constructor(
      * The roots that changed are returned.
      */
     suspend fun withdraw(ownDeviceId: String): List<String> {
-        val gone = dao.devicesOfOwn(ownDeviceId)
+        // Retired rows too: a removal that ended part way left them out of the table's list but maybe not out of the signed one
+        val gone = dao.everyDeviceOfOwn(ownDeviceId)
         val changed = ArrayList<String>()
         for (row in gone) {
             // One write: a frame of the device is opened before it, and what that stored goes here, or after it, and finds the row retired
@@ -168,9 +174,10 @@ class OwnDeviceLists internal constructor(
                 forgetDevice(row.deviceDid)
                 dao.retireDevice(row.deviceDid, clock())
             }
+            // A root with no chat is told to nobody, and its keys may be gone: it is not signed
+            val chat = roots.of(row.rootDid) ?: continue
             val list = sign(row.rootDid) ?: continue
             changed += row.rootDid
-            val chat = roots.of(row.rootDid) ?: continue
             for (peer in chat.peers) owe(chat.conversationId, peer, DevicesFrame(list.blob, emptyList())).forEach { release(chat.conversationId, it) }
         }
         val remaining = dao.ownDevices().filter { it.id != ownDeviceId }
@@ -184,26 +191,33 @@ class OwnDeviceLists internal constructor(
     /**
      * The list that goes with the `did-rebind` from [old] to [new]. The new root has no list yet, so it starts at a version
      * of its own, which also keeps the old and the new root from being matched by number. Signed once and kept: every
-     * repeat of the rebind carries the same bytes.
+     * repeat of the rebind carries the same bytes, until the devices it names are no longer the ones there are.
      */
     override suspend fun listFor(old: String, new: String): ByteArray? {
-        dao.getList(new)?.takeIf { it.own }?.let { return it.blob }
-        val linked = dao.linkedDevicesOf(old).mapNotNull { row -> row.ik?.let { row.deviceDid to it } }
-        if (linked.isEmpty()) return null
-        val version = ListVersions.next(null) ?: return null
-        val signed = signer.sign(new, version, linked)
-        dao.putList(DeviceListEntity(new, own = true, version = version, tag = signed.tag, blob = signed.blob))
-        return signed.blob
+        val kept = dao.getList(new)?.takeIf { it.own }
+        // Under [new] already: what a device has reported for it, or all of them once the chat has moved
+        val linked = keys((if (staysBehind(old, new)) emptyList() else dao.linkedDevicesOf(old)) + dao.linkedDevicesOf(new))
+        if (kept == null && linked.isEmpty()) return null
+        if (kept != null) {
+            if (names(kept, linked)) return kept.blob
+            // The peer may have the one before, and takes no second rebind: [follow] owes it this one
+            dao.putRev(SyncRevEntity(RESIGNED_SCOPE + new, 1))
+        }
+        return sign(new, linked)?.blob
     }
+
+    /** Whether the linked devices of [old] stay behind at a move to [new]. */
+    private suspend fun staysBehind(old: String, new: String) = isMailbox(new) && !isMailbox(old)
 
     override suspend fun moved(old: String, new: String) {
         val own = dao.ownDevices()
-        val blob = transaction { follow(old, new, linked = own.any { !it.main }) } ?: return
+        val behind = staysBehind(old, new)
+        val blob = transaction { follow(old, new, behind, linked = own.any { !it.main }) } ?: return
         for (device in own) outbox.queueFor(device.id, listOf(LinkItems.lists(OwnLists(listOf(OwnList(new, blob)), emptyList()))))
     }
 
     /** Takes the devices and the list of [old] to [new], in one write; the list the other devices of ours are to get, null when there is none. */
-    private suspend fun follow(old: String, new: String, linked: Boolean): ByteArray? {
+    private suspend fun follow(old: String, new: String, behind: Boolean, linked: Boolean): ByteArray? {
         // Kept for a linked device that has no DID under [old] yet, and will report one for it
         if (linked) {
             val from = "$MOVED_ROOT_SCOPE$old "
@@ -212,24 +226,47 @@ class OwnDeviceLists internal constructor(
         }
         val signed = dao.getList(new)?.takeIf { it.own }
         if (signed == null && dao.linkedDevicesOf(old).isEmpty()) return null
-        dao.moveDevices(old, new)
+        // Retired where they are: a report that names one again is refused, and no list under [new] ever does
+        if (behind) dao.linkedDevicesOf(old).forEach { dao.retireDevice(it.deviceDid, clock()) } else dao.moveDevices(old, new)
         dao.deleteList(old)
-        // A device reported between the list of this move and its answer is filed, and is in no list of the new root yet
-        val named = signed?.let { DeviceListBlob.devicesOf(it.blob) }.orEmpty()
-        if (dao.linkedDevicesOf(new).none { it.ik != null && it.deviceDid !in named }) return signed?.blob
-        val anew = sign(new) ?: return signed?.blob
-        roots.of(new)?.let { chat -> for (peer in chat.peers) owe(chat.conversationId, peer, DevicesFrame(anew.blob, emptyList())) }
-        return anew.blob
+        // A device reported between the list of this move and its answer is filed and not named yet; one removed since is still named
+        val now = keys(dao.linkedDevicesOf(new))
+        val resigned = takeResigned(new)
+        val current = when {
+            signed == null && now.isEmpty() -> return null
+            signed != null && names(signed, now) -> signed.also { if (resigned) owePeers(new, it.blob) }
+            else -> sign(new)?.also { owePeers(new, it.blob) }
+        }
+        // A list that names none of our devices is nothing to them
+        return (current ?: signed)?.blob?.takeIf { now.isNotEmpty() }
     }
 
     override suspend fun dropped(new: String) {
         dao.getList(new)?.takeIf { it.own }?.let { dao.deleteList(new) }
+        takeResigned(new)
     }
 
-    private suspend fun sign(root: String): DeviceListEntity? {
-        val linked = dao.linkedDevicesOf(root).mapNotNull { row -> row.ik?.let { row.deviceDid to it } }
+    /** Whether the list of a move to [new] was signed a second time, which is forgotten here. */
+    private suspend fun takeResigned(new: String): Boolean {
+        val from = RESIGNED_SCOPE + new
+        val resigned = dao.scopeBetween(from, "$from!") != null
+        if (resigned) dao.dropScopesBetween(from, "$from!")
+        return resigned
+    }
+
+    private suspend fun owePeers(root: String, list: ByteArray) {
+        val chat = roots.of(root) ?: return
+        for (peer in chat.peers) owe(chat.conversationId, peer, DevicesFrame(list, emptyList()))
+    }
+
+    private fun keys(rows: List<DeviceEntity>): List<Pair<String, ByteArray>> = rows.mapNotNull { row -> row.ik?.let { row.deviceDid to it } }.distinctBy { it.first }
+
+    private fun names(list: DeviceListEntity, linked: List<Pair<String, ByteArray>>) = DeviceListBlob.devicesOf(list.blob).toSet() == linked.map { it.first }.toSet()
+
+    private suspend fun sign(root: String, linked: List<Pair<String, ByteArray>>? = null): DeviceListEntity? {
+        val named = linked ?: keys(dao.linkedDevicesOf(root))
         val version = ListVersions.next(dao.getList(root)?.takeIf { it.own }?.version) ?: return null.also { Logger.w(TAG, "A list version ran out of range") }
-        val signed = signer.sign(root, version, linked)
+        val signed = signer.sign(root, version, named)
         return DeviceListEntity(root, own = true, version = version, tag = signed.tag, blob = signed.blob).also { dao.putList(it) }
     }
 
@@ -262,6 +299,7 @@ class OwnDeviceLists internal constructor(
 
     private companion object {
         const val TAG = "DEVICE_LINK"
+        const val RESIGNED_SCOPE = "list-resigned:"
 
         /** How many moves of one root are followed. */
         const val MAX_MOVES = 32

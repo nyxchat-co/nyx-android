@@ -26,6 +26,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nyx.nyxchat.R
+import com.nyx.nyxchat.domain.devices.RelinkNeed
 import com.nyx.nyxchat.domain.push.model.GooglePush
 import com.nyx.nyxchat.domain.tor.model.PrivacyLevel
 import com.nyx.nyxchat.domain.tor.model.TorFailure
@@ -40,6 +41,7 @@ import com.nyx.nyxchat.ui.components.glassRing
 import com.nyx.nyxchat.ui.navigation.NavigationHandler
 import com.nyx.nyxchat.ui.platform.openBatterySettings
 import com.nyx.nyxchat.ui.privacylevel.descriptionRes
+import com.nyx.nyxchat.ui.security.PinStepUpHost
 import com.nyx.nyxchat.ui.settings.components.ChoiceRow
 import com.nyx.nyxchat.ui.settings.components.SettingsCard
 import com.nyx.nyxchat.ui.settings.components.SettingsDefaults
@@ -78,6 +80,7 @@ fun TorSettingsScreen(
 /** What the level screen does while it is up, whatever draws it. */
 @Composable
 internal fun TorSettingsEffects(state: TorSettingsUiState, viewModel: TorSettingsViewModel) {
+    PinStepUpHost(viewModel.stepUp)
     val context = rememberPlatformContext()
 
     LaunchedEffect(state.batteryPromptPending) {
@@ -133,7 +136,7 @@ internal fun TorSettingsContent(
 
     state.pendingLevel?.let { level ->
         BottomSheetModal(title = stringResource(R.string.max_anonymity_title), onDismiss = onLevelDismiss) {
-            MaxAnonymityOptions(entering = level.maxAnonymity, onConfirm = onLevelConfirm, onCancel = onLevelDismiss)
+            MaxAnonymityOptions(entering = level.maxAnonymity, onConfirm = onLevelConfirm, onCancel = onLevelDismiss, relink = state.relink)
         }
     }
 
@@ -241,6 +244,7 @@ internal fun MaxAnonymityOptions(
     onConfirm: () -> Unit,
     onCancel: () -> Unit,
     modifier: Modifier = Modifier,
+    relink: RelinkNeed = RelinkNeed(),
 ) {
     Column(
         modifier = modifier
@@ -252,6 +256,15 @@ internal fun MaxAnonymityOptions(
             modifier = Modifier.padding(bottom = Dimensions.sectionGap - Dimensions.spacingMedium),
             verticalArrangement = Arrangement.spacedBy(Dimensions.paragraphGap),
         ) {
+            // First, since it is what is lost
+            if (entering) {
+                val unlinked = when {
+                    relink.devices.isNotEmpty() -> stringResource(R.string.max_anonymity_relink_devices, relink.devices.joinToString { it.name })
+                    relink.thisDevice -> stringResource(R.string.max_anonymity_relink_this)
+                    else -> null
+                }
+                unlinked?.let { Text(text = it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface) }
+            }
             val lines = if (entering) {
                 listOf(
                     // How often a phone looks for messages says nothing about a computer

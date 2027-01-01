@@ -24,6 +24,7 @@ import com.nyx.nyxchat.domain.backup.BackupOutdated
 import com.nyx.nyxchat.domain.devices.DeviceReceiveDids
 import com.nyx.nyxchat.domain.devices.LinkedDevices
 import com.nyx.nyxchat.domain.devices.PeerDevices
+import com.nyx.nyxchat.domain.devices.RelinkHold
 import com.nyx.nyxchat.domain.invite.repository.InviteRepository
 import com.nyx.nyxchat.domain.model.Conversation
 import com.nyx.nyxchat.domain.model.ConversationStatus
@@ -110,6 +111,7 @@ class DidRebindSender @Inject constructor(
     private val deviceDids: DeviceReceiveDids = DeviceReceiveDids.None,
     private val engagedCall: EngagedCallHook = NoEngagedCallHook(),
     private val backup: BackupOutdated = BackupOutdated.None,
+    private val relink: dagger.Lazy<RelinkHold> = dagger.Lazy { RelinkHold { false } },
 ) : RebindProgressSource,
     GroupMoveLeave,
     ChatMoves {
@@ -127,6 +129,8 @@ class DidRebindSender @Inject constructor(
     suspend fun moveNext(): Boolean = starting.withLock {
         // Only the main device moves chats: a linked device speaks as device DIDs, and a `did-rebind` from it would carry the wrong list and key
         if (!account.isMain() || engagedCall.isCallEngaged.value) return@withLock false
+        // A move takes the list of the linked devices with it: not while one is on the way out, or the person has yet to say
+        if (relink.get().holdsMoves()) return@withLock false
         val back = !receiveDids.usesMailboxes()
         val next = (if (back) unmovedBack() else unmoved()).shuffled(random).firstOrNull() ?: return@withLock false
         start(next, back)
