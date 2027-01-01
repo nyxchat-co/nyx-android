@@ -667,6 +667,7 @@ class SyncOutbox internal constructor(
                 dao.removeRunOutRelayed(clock(), ChatTimerCodec.MIN_SECS)
                 dao.removeSyncStateOfGoneChatsBefore(clock() - COPY_MAX_AGE_MS)
                 dao.removeMarksOfGoneChats()
+                dao.removeRingKeyTimesOfGoneChats()
                 dao.removeMovedRootsOfGoneChats()
                 dao.removeMailboxWaitsOfGoneDids()
                 for (device in dao.ownDevices()) {

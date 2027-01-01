@@ -81,10 +81,15 @@ class GroupRingKeys @Inject internal constructor(
     }
 
     private suspend fun reconcileAll() {
+        val seats = LinkedHashMap<String, String>()
         for (groupId in members.get().getOurGroups()) {
             val ours = seatOf(members.get().getOurGroupDid(groupId) ?: continue) ?: continue
-            if (mailboxes.isMailboxOrUnknown(ours)) continue
-            if (outbox.get().reconcileGroupRingKey(groupId)) advertiser.get().advertiseLater(ours)
+            if (!mailboxes.isMailboxOrUnknown(ours)) seats[groupId] = ours
+        }
+        // The outbox picks the one whose number is raised among all that this pass reconciles
+        val among = seats.keys.toList()
+        for ((groupId, ours) in seats) {
+            if (outbox.get().reconcileGroupRingKey(groupId, among)) advertiser.get().advertiseLater(ours)
         }
     }
 

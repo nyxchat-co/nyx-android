@@ -66,9 +66,41 @@ interface GroupRingKeyDao {
     @Query("INSERT INTO group_ring_keys (group_id, did, sent_n) VALUES (:groupId, :did, :n) ON CONFLICT(group_id, did) DO UPDATE SET sent_n = excluded.sent_n")
     suspend fun markSent(groupId: String, did: String, n: Long)
 
-    /** What was queued to [did] will not be sent. */
-    @Query("UPDATE group_ring_keys SET sent_n = NULL WHERE group_id = :groupId AND did = :did")
+    /** What was queued to [did] was refused: it is owed again. Not NULL, as [did] may hold our key from before, and its leaving has to show. */
+    @Query("UPDATE group_ring_keys SET sent_n = 0 WHERE group_id = :groupId AND did = :did")
     suspend fun markUnsent(groupId: String, did: String)
+
+    /** Our key in [groupId] goes on under [n]; who was sent it stays noted. */
+    @Query("UPDATE group_ring_keys SET n = :n WHERE group_id = :groupId AND did = :did")
+    suspend fun renumber(groupId: String, did: String, n: Long)
+
+    /** Whether a linked device of ours was ever listed under [root], one unlinked since included. */
+    @Query("SELECT EXISTS(SELECT 1 FROM devices WHERE root_did = :root AND this_device = 0)")
+    suspend fun hadDevices(root: String): Boolean
+
+    /** When the `n` of our key in [groupId] is next to be raised, or null before the first draw. */
+    @Query("SELECT rev FROM sync_revs WHERE scope = 'ring-key:' || :groupId")
+    suspend fun raiseDue(groupId: String): Long?
+
+    @Query("INSERT OR REPLACE INTO sync_revs (scope, rev) VALUES ('ring-key:' || :groupId, :due)")
+    suspend fun setRaiseDue(groupId: String, due: Long)
+
+    /** Since when [groupId] has waited for a raise that went to another group, or null. */
+    @Query("SELECT rev FROM sync_revs WHERE scope = 'ring-key-wait:' || :groupId")
+    suspend fun raiseWaiting(groupId: String): Long?
+
+    @Query("INSERT OR REPLACE INTO sync_revs (scope, rev) VALUES ('ring-key-wait:' || :groupId, :since)")
+    suspend fun setRaiseWaiting(groupId: String, since: Long)
+
+    @Query("DELETE FROM sync_revs WHERE scope = 'ring-key-wait:' || :groupId")
+    suspend fun dropRaiseWaiting(groupId: String)
+
+    /** When the account last raised the `n` of a group's key, or null before the first raise. */
+    @Query("SELECT rev FROM sync_revs WHERE scope = 'ring-key-last'")
+    suspend fun lastRaise(): Long?
+
+    @Query("INSERT OR REPLACE INTO sync_revs (scope, rev) VALUES ('ring-key-last', :at)")
+    suspend fun setLastRaise(at: Long)
 
     /** [did] has a new session with us, so what it was sent before may never have been read. Returns how many groups owe it our key again. */
     @Query("UPDATE group_ring_keys SET sent_n = NULL WHERE did = :did AND sent_n IS NOT NULL")

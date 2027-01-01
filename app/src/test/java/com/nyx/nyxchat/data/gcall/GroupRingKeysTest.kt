@@ -11,18 +11,22 @@ import com.nyx.nyxchat.domain.push.repository.PushRegistrationRepository
 import com.nyx.nyxchat.domain.repository.ControlOutboxRepository
 import com.nyx.nyxchat.domain.tor.model.PrivacyLevel
 import com.nyx.nyxchat.domain.whistle.MailboxDids
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.mock
 
 /** When the ring keys of our groups are reconciled, advertised and taken back (`docs/protocols/group-calls.md`, "Ring wake"). */
@@ -41,6 +45,12 @@ class GroupRingKeysTest {
     /** Every reconcile, advertise and withdrawal, in order. */
     private val done = mutableListOf<String>()
     private var renews = true
+
+    /** The groups each reconcile was told its pass is over. */
+    private val among = mutableSetOf<List<String>>()
+
+    /** A pass waits for this inside its write, which a cancel does not stop. */
+    private var writing: CompletableDeferred<Unit>? = null
 
     /** [seat] is the DID this install speaks as where a group names a root of ours; [boxed] is the one of them on a mailbox. */
     private fun TestScope.started(push: Boolean = true, boxed: String = "did of boxed", seat: (String) -> String? = { it }) = GroupRingKeys(
@@ -64,8 +74,13 @@ class GroupRingKeysTest {
         },
         outbox = {
             mock<ControlOutboxRepository> {
-                onBlocking { reconcileGroupRingKey(any()) } doAnswer {
-                    done += "reconcile ${it.getArgument<String>(0)}"
+                onBlocking { reconcileGroupRingKey(any(), any()) } doSuspendableAnswer {
+                    val group = it.getArgument<String>(0)
+                    among += it.getArgument<List<String>>(1)
+                    withContext(NonCancellable) {
+                        writing?.await()
+                        done += "reconcile $group"
+                    }
                     renews
                 }
             }
@@ -93,6 +108,7 @@ class GroupRingKeysTest {
         val keys = started()
         advanceTimeBy(SETTLED)
         assertEquals(listOf("reconcile g1", "advertise did of g1"), taken())
+        assertEquals("a raise goes to one of the groups the pass reconciles", setOf(listOf("g1")), among)
 
         renews = false
         rosters.value = listOf("g1 a", "g1 b")
@@ -141,6 +157,22 @@ class GroupRingKeysTest {
         level.value = PrivacyLevel.TOR
         advanceTimeBy(SETTLED)
         assertEquals(listOf("reconcile g1", "advertise did of g1"), taken())
+    }
+
+    @Test
+    fun `a level that goes up while a key is being written has it taken back once the write is done`() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        writing = gate
+        started()
+        advanceTimeBy(SETTLED)
+
+        level.value = PrivacyLevel.MAXIMUM
+        runCurrent()
+        assertEquals(emptyList<String>(), taken())
+
+        gate.complete(Unit)
+        runCurrent()
+        assertEquals(listOf("reconcile g1", "withdraw"), taken().filterNot { it.startsWith("advertise") })
     }
 
     @Test
