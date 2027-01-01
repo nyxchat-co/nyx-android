@@ -6,7 +6,7 @@
     <string name="qr_scan_error_validation_failed">Le code n\'a pas pu être vérifié. Réessayez.</string>
     <string name="qr_scan_error_parse_failed">Le code n\'a pas pu être lu. Scannez-le à nouveau.</string>
     <string name="qr_scan_error_setup_failed">La connexion n\'a pas pu être établie. Réessayez.</string>
-    <string name="qr_scan_error_chat_create_failed">Le chat n\'a pas pu être créé. Réessayez.</string>
+    <string name="qr_scan_error_chat_create_failed">La discussion n\'a pas pu être créée. Réessayez.</string>
     <string name="qr_scan_error_invite_send_failed">L\'invitation n\'a pas pu être envoyée. Réessayez.</string>
     <string name="qr_scan_invite_sent">Invitation envoyée.</string>
 
@@ -19,18 +19,18 @@
     <string name="error_session_start_failed">La session sécurisée n\'a pas pu démarrer.</string>
 
     <!-- Chat list -->
-    <string name="error_chats_load_failed">Vos chats n\'ont pas pu être chargés.</string>
+    <string name="error_chats_load_failed">Vos discussions n\'ont pas pu être chargées.</string>
     <string name="chats_search_failed_title">La recherche a échoué</string>
 
     <!-- Chat actions -->
-    <string name="error_conversation_delete_failed">Le chat n\'a pas pu être supprimé. Réessayez.</string>
+    <string name="error_conversation_delete_failed">La discussion n\'a pas pu être supprimée. Réessayez.</string>
     <string name="error_conversation_update_failed">La modification n\'a pas pu être enregistrée. Réessayez.</string>
-    <string name="error_whistle_close_failed">Le whistle n\'a pas pu être fermé. Réessayez.</string>
+    <string name="error_whistle_close_failed">Le signalement n\'a pas pu être clôturé. Réessayez.</string>
 
     <!-- Chat -->
     <string name="chat_send_failed_draft_restored">Le message n\'a pas pu être envoyé. Votre texte est revenu dans la zone de saisie.</string>
     <string name="chat_search_failed">La recherche n\'a pas pu aboutir.</string>
-    <string name="chat_resend_whistle_failed">Le signalement n\'a pas pu être envoyé. Réessaie.</string>
+    <string name="chat_resend_whistle_failed">Le signalement n\'a pas pu être envoyé. Réessayez.</string>
 
     <!-- Onboarding -->
     <string name="about_you_save_failed">Votre nom n\'a pas pu être enregistré. Réessayez.</string>
@@ -48,9 +48,9 @@
 
     <!-- The shared error state: a screen whose data could not load -->
     <string name="error_state_body_device">Un problème est survenu sur cet appareil. Réessayez.</string>
-    <string name="error_state_chats_title">Les chats n\'ont pas pu être chargés</string>
+    <string name="error_state_chats_title">Les discussions n\'ont pas pu être chargées</string>
     <string name="error_state_settings_title">Les paramètres n\'ont pas pu être chargés</string>
-    <string name="error_state_chat_title">Ce chat n\'a pas pu être chargé</string>
+    <string name="error_state_chat_title">Cette discussion n\'a pas pu être chargée</string>
     <string name="error_state_orgs_title">Les organisations n\'ont pas pu être chargées</string>
     <string name="error_state_org_title">Cette organisation n\'a pas pu être chargée</string>
 </resources>

@@ -31,7 +31,7 @@
     <string name="secret_code_status_set">Un code secret est défini. En enregistrer un nouveau le remplace.</string>
     <string name="secret_code_remove">Supprimer le code secret</string>
     <string name="secret_code_remove_confirm">Toutes les discussions masquées reviennent dans la liste. Supprimer le code secret ?</string>
-    <string name="secret_code_error_remove_failed">Le code n’a pas pu être supprimé. Réessaie.</string>
+    <string name="secret_code_error_remove_failed">Le code n’a pas pu être supprimé. Réessayez.</string>
     <string name="hidden_chats_row">Discussions masquées</string>
     <string name="hidden_chats_title">Discussions masquées</string>
     <string name="hidden_chats_empty">Aucune discussion masquée.</string>

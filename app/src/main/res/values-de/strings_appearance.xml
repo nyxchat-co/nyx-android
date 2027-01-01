@@ -6,8 +6,8 @@
     <string name="appearance_theme_dark">Dunkel</string>
     <string name="appearance_theme_light">Hell</string>
     <string name="appearance_theme_system">System</string>
-    <string name="appearance_setup_title">Wählen Sie, wie Nyx aussieht</string>
-    <string name="appearance_setup_subtitle">Dunkel ist die Voreinstellung. Sie können das jederzeit in den Einstellungen unter „Darstellung“ ändern.</string>
+    <string name="appearance_setup_title">Wähle, wie Nyx aussieht</string>
+    <string name="appearance_setup_subtitle">Dunkel ist die Voreinstellung. Du kannst das jederzeit in den Einstellungen unter „Darstellung“ ändern.</string>
     <string name="appearance_setup_continue">Weiter</string>
 
 </resources>

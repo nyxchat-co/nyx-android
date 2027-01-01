@@ -107,7 +107,7 @@
     <string name="change_pin_error_mismatch">PINが一致しません</string>
     <string name="change_pin_error_same_as_current">別のPINを選択してください</string>
     <string name="change_pin_error_invalid">PINは6桁必要です</string>
-    <string name="change_pin_error_locked_out">試行が多すぎます。後ほど</string>
+    <string name="change_pin_error_locked_out">試行が多すぎます。後でお試しください</string>
     <string name="change_pin_error_failed">PINを変更できません</string>
 
     <!-- Duress PIN -->
@@ -145,29 +145,29 @@
     <string name="settings_message_text_size_sample">メッセージはこのように表示されます。</string>
 
     <string name="settings_name_saved">名前を保存しました</string>
-    <string name="settings_closed_app_delivery_missing">メッセージは Nyx を開いている間だけ届きます。Nyx を閉じていても受け取るには、この端末に Google Play services か、ntfy などの UnifiedPush アプリが必要です。Maximum ではどちらも不要です。</string>
-    <string name="settings_closed_app_delivery_missing_push_app">メッセージは Nyx を開いている間だけ届きます。Nyx を閉じていても受け取るには、この端末に ntfy などの UnifiedPush アプリが必要です。Maximum では不要です。</string>
+    <string name="settings_closed_app_delivery_missing">メッセージは Nyx を開いている間だけ届きます。Nyx を閉じていても受け取るには、この端末に Google Play services か、ntfy などの UnifiedPush アプリが必要です。「最大」ではどちらも不要です。</string>
+    <string name="settings_closed_app_delivery_missing_push_app">メッセージは Nyx を開いている間だけ届きます。Nyx を閉じていても受け取るには、この端末に ntfy などの UnifiedPush アプリが必要です。「最大」では不要です。</string>
 
     <!-- Erase everything -->
     <string name="settings_account_section">あなたのデータ</string>
     <string name="settings_delete_account">すべてを消去</string>
-    <string name="settings_delete_account_description">メッセージの配信のためにサーバーが保持しているものをすべて消去し、この電話の Nyx も消去します。</string>
-    <string name="delete_account_body">メッセージの配信のためにサーバーが保持しているものすべてと、この電話の Nyx にあるすべて（メッセージ、連絡先、メディア、鍵）を消去します。元に戻せません。</string>
-    <string name="delete_account_limit_contacts">連絡先には通知されません。送信したメッセージは相手の電話に残ります。</string>
-    <string name="delete_account_limit_contacts_handover">あなたが管理者のグループ（非表示のものを含む）を除き、連絡先には通知されません。それらのグループは次の管理者に引き渡されます。送信したメッセージは相手の電話に残ります。</string>
+    <string name="settings_delete_account_description">メッセージの配信のためにサーバーが保持しているものをすべて消去し、このスマートフォンの Nyx も消去します。</string>
+    <string name="delete_account_body">メッセージの配信のためにサーバーが保持しているものすべてと、このスマートフォンの Nyx にあるすべて（メッセージ、連絡先、メディア、鍵）を消去します。元に戻せません。</string>
+    <string name="delete_account_limit_contacts">連絡先には通知されません。送信したメッセージは相手のスマートフォンに残ります。</string>
+    <string name="delete_account_limit_contacts_handover">あなたが管理者のグループ（非表示のものを含む）を除き、連絡先には通知されません。それらのグループは次の管理者に引き渡されます。送信したメッセージは相手のスマートフォンに残ります。</string>
     <string name="delete_account_limit_subscription">サブスクリプションは解約されません。先にストアで解約してください。</string>
     <string name="delete_account_limit_backups">書き出したバックアップファイルは消去されません。</string>
-    <string name="delete_account_limit_mailboxes">プライベートメールボックスとホイッスルはまとめて閉じられないため、あなたのものだと分かる手がかりは残りません。90 日以内に失効します。</string>
+    <string name="delete_account_limit_mailboxes">プライベートメールボックスと通報はまとめて閉じられないため、あなたのものだと分かる手がかりは残りません。90 日以内に失効します。</string>
     <string name="delete_account_action">すべてを消去</string>
     <string name="delete_account_confirm_title">すべてを消去しますか？</string>
-    <string name="delete_account_confirm_message">サーバーがあなたのために保持しているものと、この電話の Nyx にあるすべてが完全に失われます。</string>
+    <string name="delete_account_confirm_message">サーバーがあなたのために保持しているものと、このスマートフォンの Nyx にあるすべてが完全に失われます。</string>
     <string name="delete_account_step_up_subtitle">すべてを消去するには PIN を入力してください。</string>
     <string name="delete_account_progress">消去しています…</string>
-    <string name="delete_account_failed">Nyx はサーバー上のすべてを消去できませんでした。もう一度試すか、今すぐこの電話だけを消去してください。サーバーに残るものは 90 日以内に自然に失効します。</string>
-    <string name="delete_account_failed_groups_left">Nyx はサーバー上のすべてを消去できませんでしたが、管理者だったグループからはすでに退出しています。もう一度試すか、今すぐこの電話だけを消去してください。サーバーに残るものは 90 日以内に自然に失効します。</string>
+    <string name="delete_account_failed">Nyx はサーバー上のすべてを消去できませんでした。もう一度試すか、今すぐこのスマートフォンだけを消去してください。サーバーに残るものは 90 日以内に自然に失効します。</string>
+    <string name="delete_account_failed_groups_left">Nyx はサーバー上のすべてを消去できませんでしたが、管理者だったグループからはすでに退出しています。もう一度試すか、今すぐこのスマートフォンだけを消去してください。サーバーに残るものは 90 日以内に自然に失効します。</string>
     <string name="delete_account_retry">再試行</string>
-    <string name="delete_account_erase_only">この電話だけを消去</string>
-    <string name="delete_account_wipe_failed">サーバーにはもうあなたのために保持しているものはありませんが、Nyx はこの電話を消去できませんでした。今すぐ消去してください。</string>
+    <string name="delete_account_erase_only">このスマートフォンだけを消去</string>
+    <string name="delete_account_wipe_failed">サーバーにはもうあなたのために保持しているものはありませんが、Nyx はこのスマートフォンを消去できませんでした。今すぐ消去してください。</string>
     <string name="delete_account_how_it_works">消去のしくみ</string>
     <string name="delete_account_groups">あなたが管理者のグループ</string>
     <string name="delete_account_group_next">次の管理者: %1$s</string>

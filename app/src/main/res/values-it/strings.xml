@@ -3,9 +3,9 @@
 
     <!-- Welcome Screen -->
     <string name="welcome_chat_better">Chatta meglio.</string>
-    <string name="welcome_subtitle">Privatamente. Sicuro. Anonimo.</string>
+    <string name="welcome_subtitle">In privato. In sicurezza. In anonimato.</string>
     <string name="welcome_set_up">Configura</string>
-    <string name="clear_app_data_message">Nyx non è riuscita a cancellare i vecchi dati di questo telefono. Apri le impostazioni di sistema, vai su App, Nyx, Spazio di archiviazione e cancella i dati.</string>
+    <string name="clear_app_data_message">Nyx non è riuscito a cancellare i vecchi dati di questo telefono. Apri le impostazioni di sistema, vai su App, Nyx, Spazio di archiviazione e cancella i dati.</string>
 
     <!-- Language Selection -->
     <string name="search_languages">Cerca lingue</string>
@@ -13,7 +13,7 @@
     <!-- Invite Connection Modal -->
     <string name="invite_contact_name_placeholder">Mark Anderson</string>
     <string name="invite_modal_title">%s vuole connettersi con te. Inviagli un invito.</string>
-    <string name="invite_modal_description">Una volta che accettano, puoi iniziare a chattare</string>
+    <string name="invite_modal_description">Quando accetta, potrete iniziare a chattare</string>
     <string name="invite_modal_cancel">Annulla</string>
     <string name="invite_modal_invite">Invita</string>
 
@@ -28,7 +28,7 @@
     <string name="connection_status_expired">Scaduto</string>
     <string name="connection_waiting_banner">In attesa che la persona accetti il tuo invito. Potrai scrivere appena lo farà.</string>
     <string name="connection_expired_banner">Il tuo invito è scaduto prima di essere accettato. Scansiona di nuovo il suo codice per connetterti.</string>
-    <string name="invite_error_accept_failed">Non è stato possibile accettare l’invito. Riprovare.</string>
+    <string name="invite_error_accept_failed">Non è stato possibile accettare l’invito. Riprova.</string>
 
     <!-- PIN Code Setup Screen -->
 
@@ -39,8 +39,8 @@
     <string name="biometrics_prompt_subtitle">Usa la tua impronta digitale o il viso per sbloccare l\'app</string>
     <string name="biometrics_prompt_retry">Tocca di nuovo il sensore</string>
     <string name="biometrics_prompt_cancel">Annulla</string>
-    <string name="login_biometric_invalidated_notice">Biometria cambiata. Usi il PIN.</string>
-    <string name="login_biometric_failed_notice">Impronta fallita. Usi il PIN.</string>
+    <string name="login_biometric_invalidated_notice">Biometria cambiata. Usa il PIN.</string>
+    <string name="login_biometric_failed_notice">Impronta fallita. Usa il PIN.</string>
 
     <!-- About You Screen -->
     <string name="about_you_title">Scegli il tuo nome di visualizzazione</string>
@@ -99,16 +99,16 @@
     <string name="calls_title">Chiamate</string>
 
     <!-- Authentication Error Messages -->
-    <string name="error_pin_required">PIN è richiesto</string>
+    <string name="error_pin_required">Il PIN è obbligatorio</string>
     <string name="error_pin_invalid_length">Il PIN deve avere %d cifre</string>
-    <string name="error_authentication_failed_retry">Autenticazione non riuscita</string>
+    <string name="error_authentication_failed_retry">Autenticazione non riuscita. Riprova.</string>
     <string name="error_biometric_error">Errore di autenticazione biometrica</string>
 
     <!-- Validation Error Messages -->
-    <string name="error_display_name_required">Nome di visualizzazione è richiesto</string>
-    <string name="error_display_name_too_short">Nome di visualizzazione deve essere di almeno %d caratteri</string>
-    <string name="error_display_name_too_long">Nome di visualizzazione deve essere inferiore a %d caratteri</string>
-    <string name="error_display_name_invalid_chars">Nome di visualizzazione può contenere solo lettere, numeri, spazi, underscore e trattini</string>
+    <string name="error_display_name_required">Il nome di visualizzazione è obbligatorio</string>
+    <string name="error_display_name_too_short">Il nome di visualizzazione deve essere di almeno %d caratteri</string>
+    <string name="error_display_name_too_long">Il nome di visualizzazione deve essere inferiore a %d caratteri</string>
+    <string name="error_display_name_invalid_chars">Il nome di visualizzazione può contenere solo lettere, numeri, spazi, underscore e trattini</string>
     <string name="error_message_empty">Il messaggio non può essere vuoto</string>
     <string name="error_message_too_long">Il messaggio è troppo lungo</string>
     <string name="error_invalid_input">Input non valido. Controlla e riprova.</string>
@@ -152,7 +152,7 @@
 
     <!-- Login Screen -->
     <string name="login_touch_fingerprint_instruction">Tocca il sensore di impronte digitali qui sotto per verificare la tua impronta.</string>
-    <string name="login_use_pin_instead">Usa PIN invece</string>
+    <string name="login_use_pin_instead">Usa il PIN invece</string>
     <string name="login_enter_passcode_instruction">Inserisci il tuo codice di accesso per accedere.</string>
     <string name="login_pin_first">Inserisci il tuo PIN per completare l\'aggiornamento. Poi torna lo sblocco biometrico.</string>
 
@@ -162,8 +162,8 @@
     <string name="pin_setup_confirm_instruction">Conferma il PIN</string>
     <string name="pin_setup_mismatch_error">I PIN non corrispondono</string>
     <string name="pin_entry_continue">Continua</string>
-    <string name="pin_step_up_title">Inserisca il suo PIN</string>
-    <string name="pin_step_up_subtitle">Questa azione consegna le chiavi dei suoi messaggi, quindi Nyx le chiede di nuovo il PIN.</string>
+    <string name="pin_step_up_title">Inserisci il tuo PIN</string>
+    <string name="pin_step_up_subtitle">Questa azione consegna le chiavi dei tuoi messaggi, quindi Nyx ti chiede di nuovo il PIN.</string>
     <string name="pin_step_up_error_failed">Impossibile verificare il PIN</string>
 
     <!-- Wrong PIN Modal -->

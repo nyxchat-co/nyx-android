@@ -14,7 +14,7 @@
     <string name="backup_state_on">Attivo</string>
     <string name="backup_state_off">Disattivato</string>
     <string name="backup_create_title">Crea file di backup</string>
-    <string name="backup_create_subtitle">Le tue chat, i contatti e le impostazioni in un unico file cifrato. Le conversazioni Whistle non sono incluse.</string>
+    <string name="backup_create_subtitle">Le tue chat, i contatti e le impostazioni in un unico file cifrato. Le conversazioni delle segnalazioni non sono incluse.</string>
     <string name="backup_create_start">Continua</string>
     <string name="backup_phrase_title">La tua frase di recupero</string>
     <string name="backup_phrase_word_content_desc">Parola %1$d: %2$s</string>
@@ -73,7 +73,7 @@
     <string name="transfer_error_retire">Il nuovo telefono ha il tuo account, ma questo telefono non è stato cancellato. Riprova.</string>
     <string name="transfer_send_title">Trasferisci su un nuovo telefono</string>
     <string name="transfer_send_explainer_wifi">Collega entrambi i telefoni alla stessa rete Wi-Fi, oppure collega il nuovo all\'hotspot di questo.</string>
-    <string name="transfer_send_explainer_whistles">I whistle aperti vengono chiusi non appena inizia il trasferimento.</string>
+    <string name="transfer_send_explainer_whistles">Le segnalazioni aperte vengono chiuse non appena inizia il trasferimento.</string>
     <string name="transfer_send_explainer_erase">Questo telefono viene cancellato dopo il trasferimento.</string>
     <string name="transfer_send_start">Avvia trasferimento</string>
     <string name="transfer_send_starting">Preparazione…</string>
@@ -86,7 +86,7 @@
     <string name="transfer_send_digits_mismatch">Le cifre sono diverse, annulla</string>
     <string name="transfer_send_sending">Invio delle chat al nuovo telefono…</string>
     <string name="transfer_send_waiting">In attesa che il nuovo telefono finisca…</string>
-    <string name="transfer_send_closing_whistles">Chiusura dei whistle aperti…</string>
+    <string name="transfer_send_closing_whistles">Chiusura delle segnalazioni aperte…</string>
     <string name="transfer_send_erasing">Cancellazione di questo telefono…</string>
     <string name="transfer_send_keep_open">Tieni aperta questa schermata fino alla fine del trasferimento.</string>
     <string name="transfer_send_done_title">Fatto, questo telefono è stato cancellato</string>

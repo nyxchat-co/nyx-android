@@ -4,34 +4,34 @@
 
     <!-- Settings screen chrome -->
     <string name="settings_title">Einstellungen</string>
-    <string name="settings_loading">Ihre Einstellungen werden geladen …</string>
+    <string name="settings_loading">Deine Einstellungen werden geladen …</string>
     <string name="settings_content_desc_back">Zurück</string>
 
     <!-- Profile section -->
     <string name="settings_profile_section">Profil</string>
-    <string name="settings_profile_avatar_description">Ihr Profilbild</string>
+    <string name="settings_profile_avatar_description">Dein Profilbild</string>
     <string name="settings_profile_display_name_label">Anzeigename</string>
     <string name="settings_profile_display_name_placeholder">Anzeigename</string>
     <string name="settings_profile_edit">Anzeigenamen bearbeiten</string>
     <string name="settings_profile_save">Speichern</string>
     <string name="settings_profile_cancel">Abbrechen</string>
-    <string name="settings_profile_error_empty">Geben Sie einen Anzeigenamen ein.</string>
+    <string name="settings_profile_error_empty">Gib einen Anzeigenamen ein.</string>
     <string name="settings_profile_error_too_long">Dieser Anzeigename ist zu lang.</string>
-    <string name="settings_profile_error_failed">Ihr Anzeigename konnte nicht gespeichert werden.</string>
+    <string name="settings_profile_error_failed">Dein Anzeigename konnte nicht gespeichert werden.</string>
 
     <!-- Security section -->
     <string name="settings_security_section">Sicherheit</string>
     <string name="settings_security_change_pin">PIN ändern</string>
-    <string name="settings_security_change_pin_description">Wählen Sie eine neue PIN</string>
+    <string name="settings_security_change_pin_description">Wähle eine neue PIN</string>
     <string name="settings_security_biometric">Biometrische Entsperrung</string>
     <string name="settings_security_biometric_description">Nyx mit Fingerabdruck oder Gesicht entsperren</string>
     <string name="settings_security_biometric_state_on">Ein</string>
     <string name="settings_security_biometric_state_off">Aus</string>
-    <string name="settings_security_biometric_error">Ihre Einstellung für die biometrische Entsperrung konnte nicht geändert werden.</string>
+    <string name="settings_security_biometric_error">Deine Einstellung für die biometrische Entsperrung konnte nicht geändert werden.</string>
     <string name="settings_security_lock_after">Sperren nach</string>
     <string name="settings_security_lock_after_description">Wie lange Nyx im Hintergrund bleiben darf, bevor die PIN abgefragt wird</string>
     <string name="settings_security_no_screen_lock">Keine Bildschirmsperre</string>
-    <string name="settings_security_no_screen_lock_description">Dieses Telefon hat keine PIN, kein Muster und kein Passwort auf dem Sperrbildschirm, sodass jeder es öffnen kann, der es in die Hand nimmt. Richten Sie in den Telefoneinstellungen eine Sperre ein.</string>
+    <string name="settings_security_no_screen_lock_description">Dieses Telefon hat keine PIN, kein Muster und kein Passwort auf dem Sperrbildschirm, sodass jeder es öffnen kann, der es in die Hand nimmt. Richte in den Telefoneinstellungen eine Sperre ein.</string>
     <string name="settings_security_no_screen_lock_action">Sicherheitseinstellungen öffnen</string>
 
     <!-- Lock timeout picker -->
@@ -42,19 +42,19 @@
     <string name="settings_lock_timeout_15_minutes">15 Minuten</string>
     <string name="settings_lock_timeout_selected">Ausgewählt</string>
     <string name="settings_lock_timeout_not_selected">Nicht ausgewählt</string>
-    <string name="settings_lock_timeout_error">Ihre Sperrzeit konnte nicht gespeichert werden.</string>
+    <string name="settings_lock_timeout_error">Deine Sperrzeit konnte nicht gespeichert werden.</string>
 
     <!-- Privacy section -->
     <string name="settings_privacy_section">Datenschutz</string>
     <string name="settings_privacy_link_previews">Linkvorschauen</string>
-    <string name="settings_privacy_link_previews_description">Ihr Telefon lädt eine von Ihnen verlinkte Seite, um eine Vorschau zu erstellen. Empfangene Vorschauen werden weiterhin angezeigt. In Hinweisen wird nichts geladen: Links zeigen nur ihre Domain, die Website sieht Sie also nie.</string>
+    <string name="settings_privacy_link_previews_description">Dein Telefon lädt eine von dir verlinkte Seite, um eine Vorschau zu erstellen. Empfangene Vorschauen werden weiterhin angezeigt. In Hinweisen wird nichts geladen: Links zeigen nur ihre Domain, die Website sieht dich also nie.</string>
     <string name="settings_privacy_default_timer">Standard-Timer für neue Chats</string>
     <string name="settings_privacy_default_timer_sheet_explainer">Neue Chats und Gruppen, die du startest, nutzen diesen Timer: Ihre Nachrichten werden nach der gewählten Zeit auf jedem Telefon gelöscht, gerechnet ab dem Lesen.</string>
-    <string name="settings_privacy_default_timer_description">Neue Chats und Gruppen, die Sie erstellen, starten mit diesem Timer. Bestehende Chats, Meldungen und Notiz an mich behalten ihren.</string>
+    <string name="settings_privacy_default_timer_description">Neue Chats und Gruppen, die du erstellst, starten mit diesem Timer. Bestehende Chats, Hinweise und die Notiz an mich behalten ihren.</string>
     <string name="settings_privacy_link_previews_state_on">Ein</string>
     <string name="settings_privacy_link_previews_state_off">Aus</string>
     <string name="settings_privacy_incognito_keyboard">Inkognito-Tastatur</string>
-    <string name="settings_privacy_incognito_keyboard_description">Bittet Ihre Tastatur, nichts aus dem zu lernen, was Sie in Chats tippen, und schaltet dort die Autokorrektur aus. Ihre Tastatur kann die Bitte ignorieren.</string>
+    <string name="settings_privacy_incognito_keyboard_description">Bittet deine Tastatur, nichts aus dem zu lernen, was du in Chats tippst, und schaltet dort die Autokorrektur aus. Deine Tastatur kann die Bitte ignorieren.</string>
     <string name="settings_privacy_incognito_keyboard_state_on">Ein</string>
     <string name="settings_privacy_incognito_keyboard_state_off">Aus</string>
     <string name="settings_privacy_screen_security">Bildschirmsicherheit</string>
@@ -62,9 +62,9 @@
     <string name="settings_privacy_screen_security_state_on">Ein</string>
     <string name="settings_privacy_screen_security_state_off">Aus</string>
     <string name="settings_privacy_allow_notifications">Benachrichtigungen erlauben</string>
-    <string name="settings_privacy_allow_notifications_description">Benachrichtigungen sind für Nyx ausgeschaltet, daher kann Nyx Ihnen nicht melden, wenn eine Nachricht eintrifft. Erlauben Sie sie in den Android-Einstellungen.</string>
+    <string name="settings_privacy_allow_notifications_description">Benachrichtigungen sind für Nyx ausgeschaltet, daher kann Nyx dir nicht melden, wenn eine Nachricht eintrifft. Erlaube sie in den Android-Einstellungen.</string>
     <string name="settings_privacy_allow_full_screen">Anrufe im Vollbild erlauben</string>
-    <string name="settings_privacy_allow_full_screen_description">Android lässt Nyx eingehende Anrufe bei gesperrtem Telefon nicht im Vollbild anzeigen. Erlauben Sie es in den Android-Einstellungen.</string>
+    <string name="settings_privacy_allow_full_screen_description">Android lässt Nyx eingehende Anrufe bei gesperrtem Telefon nicht im Vollbild anzeigen. Erlaube es in den Android-Einstellungen.</string>
 
     <!-- Language section -->
     <string name="settings_language_section">Sprache</string>
@@ -76,7 +76,7 @@
     <string name="settings_about_version">Version</string>
     <string name="settings_about_version_value">%1$s (%2$d)</string>
     <string name="settings_about_terms">Nutzungsbedingungen und Datenschutz</string>
-    <string name="settings_about_terms_description">So geht Nyx mit Ihren Daten um und welche Regeln gelten</string>
+    <string name="settings_about_terms_description">So geht Nyx mit deinen Daten um und welche Regeln gelten</string>
     <string name="settings_about_licences">Lizenzen</string>
     <string name="settings_about_licences_description">Open-Source-Lizenzen und Hinweise zu der Software, die Nyx verwendet</string>
     <string name="licences_intro">Nyx steht unter der GNU Affero General Public License, Version 3. Es enthält die unten aufgeführte Software von Dritten. Die Lizenztexte sind in der Originalsprache.</string>
@@ -99,13 +99,13 @@
 
     <!-- Change PIN flow -->
     <string name="change_pin_verify_title">Aktuelle PIN eingeben</string>
-    <string name="change_pin_verify_subtitle">Bestätigen Sie Ihre Identität, bevor Sie eine neue PIN wählen.</string>
+    <string name="change_pin_verify_subtitle">Bestätige deine Identität, bevor du eine neue PIN wählst.</string>
     <string name="change_pin_new_title">Neue PIN wählen</string>
     <string name="change_pin_new_subtitle">Diese PIN wird bei jedem Öffnen von Nyx verwendet.</string>
-    <string name="change_pin_confirm_instruction">Wiederholen Sie Ihre neue PIN</string>
+    <string name="change_pin_confirm_instruction">Wiederhole deine neue PIN</string>
     <string name="change_pin_error_incorrect">Falsche PIN</string>
     <string name="change_pin_error_mismatch">PINs stimmen nicht überein</string>
-    <string name="change_pin_error_same_as_current">Wählen Sie eine andere PIN</string>
+    <string name="change_pin_error_same_as_current">Wähle eine andere PIN</string>
     <string name="change_pin_error_invalid">PIN muss 6 Ziffern haben</string>
     <string name="change_pin_error_locked_out">Zu viele Versuche. Bitte warten.</string>
     <string name="change_pin_error_failed">PIN nicht geändert</string>
@@ -114,13 +114,13 @@
     <string name="settings_security_duress_pin">Zwangs-PIN</string>
     <string name="settings_security_duress_pin_description">Eine zweite PIN, die Nyx auf diesem Telefon löscht</string>
     <string name="duress_pin_title">Zwangs-PIN festlegen</string>
-    <string name="duress_pin_explainer">Wenn Sie diese PIN statt Ihrer eigenen eingeben, wird Nyx auf diesem Telefon endgültig gelöscht und die App steht da wie neu installiert.</string>
-    <string name="duress_pin_biometric_note">Entsperren per Fingerabdruck oder Gesicht öffnet Nyx ohne PIN und überspringt daher die Zwangs-PIN. Schalten Sie es in den Einstellungen aus, wenn die Zwangs-PIN der einzige Zugang sein soll.</string>
-    <string name="duress_pin_step_up_subtitle">Geben Sie Ihre PIN ein, um die Zwangs-PIN festzulegen oder auszuschalten.</string>
+    <string name="duress_pin_explainer">Wenn du diese PIN statt deiner eigenen eingibst, wird Nyx auf diesem Telefon endgültig gelöscht und die App steht da wie neu installiert.</string>
+    <string name="duress_pin_biometric_note">Entsperren per Fingerabdruck oder Gesicht öffnet Nyx ohne PIN und überspringt daher die Zwangs-PIN. Schalte es in den Einstellungen aus, wenn die Zwangs-PIN der einzige Zugang sein soll.</string>
+    <string name="duress_pin_step_up_subtitle">Gib deine PIN ein, um die Zwangs-PIN festzulegen oder auszuschalten.</string>
     <string name="duress_pin_status_on">Zwangs-PIN ist festgelegt</string>
     <string name="duress_pin_turn_off">Ausschalten</string>
     <string name="duress_pin_error_same_as_pin">Muss von der PIN abweichen</string>
-    <string name="change_pin_duress_cleared">Ihre Zwangs-PIN wurde ausgeschaltet. Legen Sie in den Einstellungen eine neue fest, wenn Sie sie weiterhin möchten.</string>
+    <string name="change_pin_duress_cleared">Deine Zwangs-PIN wurde ausgeschaltet. Lege in den Einstellungen eine neue fest, wenn du sie weiterhin möchtest.</string>
 
     <!-- Chats: the media quality of the photos and videos that are sent (docs/protocols/attachments.md, "On the device") -->
     <string name="settings_chats_section">Chats</string>
@@ -142,7 +142,7 @@
     <string name="settings_message_text_size_normal">Normal</string>
     <string name="settings_message_text_size_large">Groß</string>
     <string name="settings_message_text_size_extra_large">Sehr groß</string>
-    <string name="settings_message_text_size_sample">So sehen Ihre Nachrichten aus.</string>
+    <string name="settings_message_text_size_sample">So sehen deine Nachrichten aus.</string>
 
     <string name="settings_name_saved">Name gespeichert</string>
     <string name="settings_closed_app_delivery_missing">Nachrichten kommen nur an, solange Nyx geöffnet ist. Um sie auch bei geschlossenem Nyx zu erhalten, braucht dieses Telefon Google Play services oder eine UnifiedPush-App wie ntfy. Maximum braucht keines von beiden.</string>
@@ -156,8 +156,8 @@
     <string name="delete_account_limit_contacts">Deine Kontakte werden nicht benachrichtigt. Nachrichten, die du gesendet hast, bleiben auf ihren Telefonen.</string>
     <string name="delete_account_limit_contacts_handover">Deine Kontakte werden nicht benachrichtigt, außer in Gruppen, in denen du Admin bist, auch versteckten: Diese gehen an den nächsten Admin. Nachrichten, die du gesendet hast, bleiben auf ihren Telefonen.</string>
     <string name="delete_account_limit_subscription">Ein Abo wird nicht gekündigt. Kündige es zuerst im Store.</string>
-    <string name="delete_account_limit_backups">Exportierte Backup-Dateien werden nicht gelöscht.</string>
-    <string name="delete_account_limit_mailboxes">Private Postfächer und Whistles werden nicht gemeinsam geschlossen, damit nichts zeigt, dass sie dir gehören. Sie laufen innerhalb von 90 Tagen ab.</string>
+    <string name="delete_account_limit_backups">Exportierte Sicherungsdateien werden nicht gelöscht.</string>
+    <string name="delete_account_limit_mailboxes">Private Postfächer und Hinweise werden nicht gemeinsam geschlossen, damit nichts zeigt, dass sie dir gehören. Sie laufen innerhalb von 90 Tagen ab.</string>
     <string name="delete_account_action">Alles löschen</string>
     <string name="delete_account_confirm_title">Alles löschen?</string>
     <string name="delete_account_confirm_message">Was der Server für dich speichert und alles in Nyx auf diesem Telefon ist dann endgültig weg.</string>

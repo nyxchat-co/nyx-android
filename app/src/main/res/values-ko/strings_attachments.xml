@@ -11,8 +11,8 @@
     <string name="attachment_whistle_keep_name_supporting">끄면 파일이 형식에 맞는 확장자의 “document”로 전송됩니다.</string>
     <string name="attachment_whistle_keep_name_state_on">켜짐</string>
     <string name="attachment_whistle_keep_name_state_off">꺼짐</string>
-    <string name="attachment_error_not_accepted">조직에서 이 파일을 받지 않습니다</string>
-    <string name="attachment_state_unopenable_by_organisation">조직에서 열 수 없었습니다</string>
+    <string name="attachment_error_not_accepted">기관에서 이 파일을 받지 않습니다</string>
+    <string name="attachment_state_unopenable_by_organisation">기관에서 열 수 없었습니다</string>
 
     <string name="attachment_fallback_photo">이 기기로 전달할 수 없는 사진을 보냈습니다. Nyx를 업데이트하면 도움이 될 수 있습니다.</string>
     <string name="attachment_fallback_video">이 기기로 전달할 수 없는 동영상을 보냈습니다. Nyx를 업데이트하면 도움이 될 수 있습니다.</string>

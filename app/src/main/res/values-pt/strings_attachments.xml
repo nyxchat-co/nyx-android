@@ -149,7 +149,7 @@
     <string name="view_once_toggle_label">Ver uma vez</string>
     <string name="view_once_toggle_on">Ativado</string>
     <string name="view_once_toggle_off">Desativado</string>
-    <string name="view_once_toggle_supporting">Abre-se uma única vez no telemóvel do destinatário e depois é apagada. Não pode ser guardada, partilhada nem reencaminhada.</string>
+    <string name="view_once_toggle_supporting">É aberta uma única vez no celular do destinatário e depois é apagada. Não pode ser guardada, compartilhada nem encaminhada.</string>
     <string name="attachment_viewer_view_once">Ver uma vez</string>
     <string name="editor_title">Editar foto</string>
     <string name="editor_crop">Cortar</string>
@@ -160,10 +160,10 @@
     <string name="editor_done">Concluído</string>
     <string name="editor_discard_title">Descartar as edições?</string>
     <string name="editor_discard_body">A foto volta a ficar como era antes de abrir o editor.</string>
-    <string name="editor_discard_keep">Continuar a editar</string>
+    <string name="editor_discard_keep">Continuar editando</string>
     <string name="editor_discard_confirm">Descartar</string>
-    <string name="editor_reset">Repor o corte</string>
-    <string name="editor_blur_hint">O desfoque é permanente: os píxeis por baixo perdem-se.</string>
+    <string name="editor_reset">Redefinir o corte</string>
+    <string name="editor_blur_hint">O desfoque é permanente: os pixels por baixo perdem-se.</string>
     <string name="editor_edit_item">Editar %1$s</string>
     <string name="editor_width_thin">Fino</string>
     <string name="editor_width_medium">Médio</string>

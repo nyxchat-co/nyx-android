@@ -2,7 +2,7 @@
 <resources>
 
     <!-- Authentication -->
-    <string name="error_pin_incorrect_retry">PIN incorrecto. Reintente.</string>
+    <string name="error_pin_incorrect_retry">PIN incorrecto. Reintenta.</string>
     <string name="error_biometric_failed">Falló la autenticación biométrica.</string>
 
     <!-- Biometric prompt -->
@@ -34,6 +34,6 @@
     <string name="error_general_operation_failed">Falló la operación. Por favor inténtalo de nuevo.</string>
 
     <!-- Tapjacking (TapjackProtection): another app covers the window, so the touches are dropped -->
-    <string name="tapjack_obscured_notice">Otra aplicación se muestra sobre Nyx, por eso se ignoran sus toques. Desactívela para continuar.</string>
+    <string name="tapjack_obscured_notice">Otra aplicación se muestra sobre Nyx, por eso se ignoran tus toques. Desactívala para continuar.</string>
 
 </resources>

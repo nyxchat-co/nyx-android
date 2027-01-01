@@ -34,6 +34,6 @@
     <string name="error_general_operation_failed">Falha na operação. Tente novamente.</string>
 
     <!-- Tapjacking (TapjackProtection): another app covers the window, so the touches are dropped -->
-    <string name="tapjack_obscured_notice">Outra aplicação está a sobrepor-se ao Nyx, por isso os seus toques são ignorados. Desative-a para continuar.</string>
+    <string name="tapjack_obscured_notice">Outro app está se sobrepondo ao Nyx, por isso seus toques são ignorados. Desative-o para continuar.</string>
 
 </resources>

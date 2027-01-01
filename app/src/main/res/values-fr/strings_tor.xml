@@ -18,7 +18,7 @@
     <string name="tor_failure_offline">Ce téléphone n\'a pas de connexion internet.</string>
     <string name="tor_failure_blocked">Tor semble bloqué sur ce réseau. Nyx continue d\'essayer d\'autres moyens de se connecter.</string>
     <string name="tor_failure_clock">La date ou l\'heure de ce téléphone est incorrecte. Corrigez-la dans les paramètres du téléphone.</string>
-    <string name="tor_failure_bridge">Le pont n\'a pas pu démarrer. Si tu as enregistré des lignes de pont, vérifie-les ou supprime-les.</string>
+    <string name="tor_failure_bridge">Le pont n\'a pas pu démarrer. Si vous avez enregistré des lignes de pont, vérifiez-les ou supprimez-les.</string>
     <string name="tor_failure_unavailable">Tor n\'a pas pu démarrer sur ce téléphone.</string>
     <string name="tor_failure_other">Une erreur s\'est produite. Réessayez dans un instant.</string>
     <string name="tor_failure_unreachable_snowflake">Nyx n\'a pas pu joindre Tor, ni directement ni via Snowflake. Il continue d\'essayer.</string>

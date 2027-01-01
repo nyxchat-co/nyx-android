@@ -50,7 +50,7 @@
     <plurals name="unread_messages_count">
         <item quantity="zero">لا توجد رسائل غير مقروءة</item>
         <item quantity="one">رسالة واحدة غير مقروءة</item>
-        <item quantity="two">رسالتان غير مقروءتين</item>
+        <item quantity="two">رسالتان غير مقروءتان</item>
         <item quantity="few">%d رسائل غير مقروءة</item>
         <item quantity="many">%d رسالة غير مقروءة</item>
         <item quantity="other">%d رسالة غير مقروءة</item>

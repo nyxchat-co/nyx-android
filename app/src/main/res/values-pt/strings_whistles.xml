@@ -60,7 +60,7 @@
     <string name="whistles_thread_error_too_long">Sua mensagem passa de %1$d caracteres.</string>
 
     <string name="whistles_anonymity_notice_title">Antes de escrever</string>
-    <string name="whistles_anonymity_notice">Uma identidade anônima nova é criada para esta denúncia, e o seu nome nunca é enviado. A organização vê apenas o que você escrever.\n\nAs mensagens vão criptografadas do seu aparelho até a caixa Nyx da organização.\n\nA infraestrutura da Nyx que transporta a mensagem consegue ver que o seu aparelho abriu uma denúncia com esta organização, mas não o que ela contém.\n\nLinks para o site da organização saem do Nyx. Abrir um deles mostra o seu endereço IP para esse site, e o Nyx não consegue esconder isso.</string>
+    <string name="whistles_anonymity_notice">Uma identidade anônima nova é criada para esta denúncia, e o seu nome nunca é enviado. A organização vê apenas o que você escrever.\n\nAs mensagens vão criptografadas do seu aparelho até a caixa Nyx da organização.\n\nA infraestrutura do Nyx que transporta a mensagem consegue ver que o seu aparelho abriu uma denúncia com esta organização, mas não o que ela contém.\n\nLinks para o site da organização saem do Nyx. Abrir um deles mostra o seu endereço IP para esse site, e o Nyx não consegue esconder isso.</string>
 
     <!-- Confirmation before a link leaves the app for the organisation's own site -->
     <string name="whistles_external_link_title">Sair do Nyx para abrir este link?</string>
@@ -73,7 +73,7 @@
     <string name="whistles_status_closed">Encerrada</string>
     <string name="whistles_pending_banner">Aguardando a organização aceitar. Você poderá escrever de novo quando ela aceitar.</string>
     <string name="whistles_closed_banner">Esta denúncia está encerrada. Você ainda pode ler, mas não pode enviar mais nada.</string>
-    <string name="whistles_waiting_for_tor_banner">Conectando pela Tor. Sua mensagem está salva e será enviada assim que a conexão estiver pronta.</string>
+    <string name="whistles_waiting_for_tor_banner">Conectando pelo Tor. Sua mensagem está salva e será enviada assim que a conexão estiver pronta.</string>
     <!-- %1$s is the time the open is tried again, as the phone writes a short time. -->
     <string name="whistles_busy_banner">A organização está ocupada neste momento. Sua denúncia está salva e será tentada de novo às %1$s.</string>
 

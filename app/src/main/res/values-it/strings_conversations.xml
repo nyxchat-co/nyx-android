@@ -11,7 +11,7 @@
     <string name="selection_count">Selezionate: %1$d</string>
     <string name="selection_select_all">Seleziona tutto</string>
     <string name="conversation_action_pin">Fissa</string>
-    <string name="conversation_action_unpin">Sblocca</string>
+    <string name="conversation_action_unpin">Rimuovi</string>
     <string name="conversation_action_mark_read">Segna come letta</string>
     <string name="conversation_action_mark_unread">Segna come non letta</string>
     <string name="conversation_action_unhide">Mostra</string>

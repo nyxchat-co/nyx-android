@@ -10,7 +10,7 @@
 <resources>
 
     <!-- Authentication -->
-    <string name="error_pin_incorrect_retry">PIN خاطئ. حاول مرة أخرى.</string>
+    <string name="error_pin_incorrect_retry">رمز PIN خاطئ. حاول مرة أخرى.</string>
     <string name="error_biometric_failed">فشل التحقق بالبصمة الحيوية.</string>
 
     <!-- Biometric prompt -->

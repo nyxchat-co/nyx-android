@@ -3,7 +3,7 @@
 
     <!-- Welcome Screen -->
     <string name="welcome_chat_better">Converse melhor.</string>
-    <string name="welcome_subtitle">Privadamente. Seguramente. Anonimamente.</string>
+    <string name="welcome_subtitle">Com privacidade. Com segurança. Com anonimato.</string>
     <string name="welcome_set_up">Configurar</string>
     <string name="clear_app_data_message">O Nyx não conseguiu apagar os dados antigos deste telefone. Abra as configurações do sistema, vá em Apps, Nyx, Armazenamento e limpe os dados.</string>
 
@@ -46,7 +46,7 @@
     <string name="about_you_title">Escolha seu nome de exibição</string>
     <string name="about_you_subtitle">Pode ser seu nome real, um apelido ou qualquer coisa que você goste.</string>
     <string name="display_name_placeholder">Nome de exibição</string>
-    <string name="about_you_next">Seguinte</string>
+    <string name="about_you_next">Avançar</string>
     <string name="about_you_add_picture">Adicionar uma foto (opcional)</string>
 
     <!-- Terms and Conditions Screen -->
@@ -64,20 +64,20 @@
     <string name="button_i_understand">Entendo</string>
 
     <!-- Security Messages -->
-    <string name="security_title_phone_rooted">Este telemóvel parece ter root</string>
-    <string name="security_msg_phone_rooted">Num telemóvel com root, outras apps podem ler as suas mensagens no Nyx.</string>
-    <string name="security_title_phone_blocked">O Nyx não abre neste telemóvel</string>
-    <string name="security_msg_phone_blocked">O telemóvel tem root, por isso outras apps podem ler as suas mensagens no Nyx.</string>
+    <string name="security_title_phone_rooted">Este celular parece ter root</string>
+    <string name="security_msg_phone_rooted">Em um celular com root, outros apps podem ler suas mensagens no Nyx.</string>
+    <string name="security_title_phone_blocked">O Nyx não abre neste celular</string>
+    <string name="security_msg_phone_blocked">O celular tem root, por isso outros apps podem ler as suas mensagens no Nyx.</string>
     <string name="security_title_app_changed">Este não é o Nyx original</string>
-    <string name="security_msg_app_changed">Alguém alterou esta app. Apague-a e instale o Nyx de novo a partir de nyxchat.co.</string>
-    <string name="security_title_injected_tool">Há outra ferramenta a funcionar dentro do Nyx</string>
-    <string name="security_msg_injected_tool">Pode ler as suas mensagens e alterar o que o Nyx faz. Não use o Nyx neste telemóvel até ela ser removida.</string>
-    <string name="security_title_debugger">Há um depurador ligado ao Nyx</string>
-    <string name="security_msg_debugger">Pode ler as suas mensagens enquanto estiver ligado. Desligue o telemóvel do computador, depois feche o Nyx e volte a abri-lo.</string>
+    <string name="security_msg_app_changed">Alguém alterou este app. Apague-o e instale o Nyx de novo de nyxchat.co.</string>
+    <string name="security_title_injected_tool">Há outra ferramenta em execução dentro do Nyx</string>
+    <string name="security_msg_injected_tool">Pode ler as suas mensagens e alterar o que o Nyx faz. Não use o Nyx neste celular até que ela seja removida.</string>
+    <string name="security_title_debugger">Há um depurador conectado ao Nyx</string>
+    <string name="security_msg_debugger">Pode ler as suas mensagens enquanto estiver conectada. Desconecte o celular do computador, depois feche o Nyx e abra-o de novo.</string>
     <string name="security_title_test_build">Esta é uma versão de desenvolvimento do Nyx</string>
-    <string name="security_msg_test_build">Outros programas podem ver o seu interior e ler as suas mensagens. Se não foi você que a compilou, apague-a e instale o Nyx a partir de nyxchat.co.</string>
-    <string name="security_title_emulator">O Nyx está a correr num emulador</string>
-    <string name="security_msg_emulator">O computador que o executa pode ler as suas mensagens. Use o Nyx num telemóvel verdadeiro.</string>
+    <string name="security_msg_test_build">Outros programas podem ver o seu interior e ler as suas mensagens. Se não foi você que compilou o app, apague-o e instale o Nyx de nyxchat.co.</string>
+    <string name="security_title_emulator">O Nyx está rodando num emulador</string>
+    <string name="security_msg_emulator">O computador que o executa pode ler as suas mensagens. Use o Nyx em um celular de verdade.</string>
 
     <!-- Message Screen -->
 
@@ -101,7 +101,7 @@
     <!-- Authentication Error Messages -->
     <string name="error_pin_required">PIN é obrigatório</string>
     <string name="error_pin_invalid_length">O PIN deve ter %d dígitos</string>
-    <string name="error_authentication_failed_retry">Autenticação falhada</string>
+    <string name="error_authentication_failed_retry">Falha na autenticação. Tente novamente.</string>
     <string name="error_biometric_error">Erro de autenticação biométrica</string>
 
     <!-- Validation Error Messages -->
@@ -162,7 +162,7 @@
     <string name="pin_setup_confirm_instruction">Confirme o PIN</string>
     <string name="pin_setup_mismatch_error">Os PINs não coincidem</string>
     <string name="pin_entry_continue">Continuar</string>
-    <string name="pin_step_up_title">Introduza o seu PIN</string>
+    <string name="pin_step_up_title">Digite seu PIN</string>
     <string name="pin_step_up_subtitle">Isto entrega as chaves das suas mensagens, por isso o Nyx pede o PIN outra vez.</string>
     <string name="pin_step_up_error_failed">PIN não verificado</string>
 
@@ -288,26 +288,26 @@
     <string name="chat_link_preview_dismiss">Remover a pré-visualização do link</string>
     <string name="chat_link_copy">Copiar link</string>
     <string name="chat_link_copied">Link copiado</string>
-    <string name="chat_link_no_app">Nenhuma aplicação consegue abrir este link</string>
-    <string name="desktop_capture_not_blocked">A proteção contra captura de ecrã não está disponível nesta janela</string>
+    <string name="chat_link_no_app">Nenhum app consegue abrir este link</string>
+    <string name="desktop_capture_not_blocked">A proteção contra captura de tela não está disponível nesta janela</string>
     <string name="desktop_keeps_running">O Nyx continua em execução na barra de menus ou na bandeja do sistema</string>
-    <string name="desktop_vault_not_device_bound">Não foi encontrado um chaveiro do sistema, por isso este cofre não está ligado a este computador</string>
+    <string name="desktop_vault_not_device_bound">Não foi encontrado um chaveiro do sistema, por isso este cofre não está vinculado a este computador</string>
     <string name="permission_microphone_denied_title">O acesso ao microfone está desativado</string>
-    <string name="permission_microphone_denied_message">Permita que o Nyx use o microfone nas Definições do sistema e tente novamente.</string>
-    <string name="permission_camera_denied_title">O acesso à câmara está desativado</string>
-    <string name="permission_camera_denied_message">Permita que o Nyx use a câmara nas Definições do sistema e tente novamente.</string>
-    <string name="attachment_viewer_view_once_capture">Esta janela não consegue manter um item de ver uma vez fora de capturas e gravações de ecrã, por isso fica fechado aqui. Abra-o no telemóvel.</string>
-    <string name="desktop_drop_without_chat">Abre primeiro uma conversa e larga lá o ficheiro</string>
+    <string name="permission_microphone_denied_message">Permita que o Nyx use o microfone nas Configurações do sistema e tente novamente.</string>
+    <string name="permission_camera_denied_title">O acesso à câmera está desativado</string>
+    <string name="permission_camera_denied_message">Permita que o Nyx use a câmera nas Configurações do sistema e tente novamente.</string>
+    <string name="attachment_viewer_view_once_capture">Esta janela não consegue manter um item de ver uma vez fora de capturas e gravações de tela, por isso fica fechado aqui. Abra-o no celular.</string>
+    <string name="desktop_drop_without_chat">Abra primeiro uma conversa e solte o arquivo lá</string>
     <string name="desktop_menu_quick_switcher">Ir para a conversa</string>
     <string name="desktop_menu_search_messages">Pesquisar em todas as mensagens</string>
     <string name="desktop_menu_previous_chat">Conversa anterior</string>
-    <string name="desktop_menu_next_chat">Conversa seguinte</string>
+    <string name="desktop_menu_next_chat">Próxima conversa</string>
     <string name="desktop_menu_jump_to_chat">Conversa %1$d</string>
     <string name="call_device_microphone">Microfone</string>
-    <string name="call_device_speaker">Altifalante</string>
+    <string name="call_device_speaker">Alto-falante</string>
     <string name="call_devices">Dispositivos</string>
-    <string name="call_device_camera">Câmara</string>
-    <string name="desktop_key_store_unavailable">O cofre de chaves do sistema não está disponível, por isso as definições guardadas não podem ser abertas</string>
+    <string name="call_device_camera">Câmera</string>
+    <string name="desktop_key_store_unavailable">O cofre de chaves do sistema não está disponível, por isso as configurações salvas não podem ser abertas</string>
     <string name="chat_link_confirm_title">Abrir este link?</string>
     <string name="chat_link_confirm_body">O link abre no seu navegador, fora do Tor, então o site vê o seu endereço IP e a visita não é anônima.</string>
     <string name="chat_link_confirm_open">Abrir</string>
@@ -381,7 +381,7 @@
     <string name="new_chat_chooser_direct_subtitle">Falar com uma pessoa em particular</string>
     <string name="new_chat_chooser_group_subtitle">Convidar várias pessoas para uma conversa</string>
     <string name="note_to_self_title">Notas para mim</string>
-    <string name="new_chat_chooser_note_subtitle">Guardar notas, links e arquivos somente neste dispositivo</string>
+    <string name="new_chat_chooser_note_subtitle">Salvar notas, links e arquivos somente neste dispositivo</string>
     <string name="new_chat_chooser_whistle_title">Nova denúncia</string>
     <string name="new_chat_chooser_whistle_subtitle">Compartilhe informações com segurança com uma organização</string>
     <string name="content_desc_new_conversation">Começar uma nova conversa</string>
@@ -505,15 +505,15 @@
     <!-- The banner's button: opens the system date and time settings -->
     <string name="clock_fault_action">Configurações</string>
     <string name="chat_menu_action_disappearing">Mensagens temporárias</string>
-    <string name="chat_timer_explainer">As novas mensagens deste chat são apagadas em todos os telemóveis após o tempo escolhido, contado desde que são lidas.</string>
+    <string name="chat_timer_explainer">As novas mensagens desta conversa são apagadas em todos os celulares após o tempo escolhido, contado desde que são lidas.</string>
     <string name="chat_timer_option_off">Desativado</string>
     <string name="chat_message_timed_desc">Mensagem temporária</string>
-    <string name="chat_menu_action_contact_info">Informações do contacto</string>
+    <string name="chat_menu_action_contact_info">Informações do contato</string>
     <string name="chat_menu_block">Bloquear</string>
     <string name="chat_menu_unblock">Desbloquear</string>
     <string name="chat_menu_report">Denunciar</string>
     <string name="chat_block_title">Bloquear %1$s?</string>
-    <string name="chat_block_message">Não poderá enviar-te mensagens nem ligar-te, e não receberá qualquer aviso. Nos grupos em comum, continuam a ver as mensagens um do outro.</string>
+    <string name="chat_block_message">Essa pessoa não poderá enviar mensagens nem ligar para você, e não receberá nenhum aviso. Nos grupos em comum, vocês continuam vendo as mensagens um do outro.</string>
     <string name="chat_blocked_bar">Bloqueaste %1$s.</string>
     <string name="chat_blocked_subtitle">Bloqueado</string>
     <string name="chat_report_title">Denunciar %1$s</string>
@@ -523,9 +523,9 @@
     <string name="chat_report_reason_other">Outro motivo</string>
     <string name="chat_report_hint">O que aconteceu?</string>
     <string name="chat_report_also_block">Bloquear também %1$s</string>
-    <string name="chat_report_note">O Nyx não consegue ler as tuas conversas, por isso só recebemos o que escreveres aqui. É enviado como um e-mail a partir do teu próprio endereço.</string>
+    <string name="chat_report_note">O Nyx não consegue ler suas conversas, por isso só recebemos o que escrever aqui. É enviado como um e-mail a partir do seu próprio endereço.</string>
     <string name="chat_report_send">Escrever o e-mail</string>
-    <string name="chat_report_no_mail">Sem aplicação de e-mail. Escreve para report@nyxchat.co.</string>
+    <string name="chat_report_no_mail">Nenhum app de e-mail. Escreva para report@nyxchat.co.</string>
     <string name="chat_report_copy">Copiar endereço</string>
     <string name="chat_report_copied">Endereço copiado</string>
     <string name="chat_report_state_on">Ativado</string>
@@ -533,10 +533,10 @@
     <string name="contact_info_verified">Verificado</string>
     <string name="contact_info_advanced">Avançado</string>
     <string name="contact_info_security_code">Código de segurança</string>
-    <string name="contact_info_security_code_hint">Compare estes dígitos com os de %1$s, pessoalmente ou numa chamada. Se forem iguais nos dois telemóveis, ninguém está pelo meio.</string>
+    <string name="contact_info_security_code_hint">Compare estes dígitos com os de %1$s, pessoalmente ou em uma chamada. Se forem iguais nos dois celulares, ninguém está no meio.</string>
     <string name="contact_info_they_match">Coincidem</string>
     <string name="contact_info_send_link">Enviar link de verificação</string>
-    <string name="contact_info_send_link_hint">Não consegue comparar pessoalmente ou numa chamada? Envie uma ligação de verificação fora do Nyx. Quando abrir no telemóvel, o mesmo código é verificado.</string>
+    <string name="contact_info_send_link_hint">Não consegue comparar pessoalmente ou em uma chamada? Envie um link de verificação fora do Nyx. Quando abrir no celular, o mesmo código é verificado.</string>
     <string name="contact_info_clear_verification">Limpar verificação</string>
     <string name="contact_info_nickname_label">Apelido</string>
     <string name="contact_info_nickname_hint">Só você vê este nome e esta foto</string>
@@ -544,11 +544,11 @@
     <string name="contact_info_their_name">Nome dele(a): %1$s</string>
     <string name="contact_info_link_share_text">Abra este link no Nyx para verificar a nossa conversa: %1$s</string>
     <string name="verify_link_title">Verificar %1$s?</string>
-    <string name="verify_link_body">Continue só se lhe enviou isto fora do Nyx.</string>
+    <string name="verify_link_body">Continue só se a pessoa enviou isto fora do Nyx.</string>
     <string name="verify_link_confirm">Verificar</string>
     <string name="verify_link_ok">OK</string>
-    <string name="verify_link_own">Envie isto ao seu contacto.</string>
-    <string name="verify_link_no_match">Este link não corresponde ao código de segurança atual de nenhum contacto. Peça um novo.</string>
+    <string name="verify_link_own">Envie isto ao seu contato.</string>
+    <string name="verify_link_no_match">Este link não corresponde ao código de segurança atual de nenhum contato. Peça um novo.</string>
     <string name="chat_link_verify_outside">Abra-o a partir de onde foi enviado, fora do Nyx.</string>
     <string name="chat_item_disappearing_desc">Mensagens temporárias: %1$s</string>
     <string name="format_bold">Negrito</string>
@@ -582,7 +582,7 @@
     <string name="paywall_preparing">Preparando</string>
     <string name="paywall_play_unavailable">O Google Play não está acessível agora. Tente de novo mais tarde.</string>
     <string name="paywall_store_unavailable_title">As assinaturas ainda não estão disponíveis</string>
-    <string name="paywall_store_unavailable_message">%1$s não responde neste momento. Continue grátis e assine mais tarde nas Definições.</string>
+    <string name="paywall_store_unavailable_message">%1$s não responde neste momento. Continue grátis e assine mais tarde nas Configurações.</string>
     <string name="paywall_store_unavailable_card">As assinaturas não estão disponíveis neste momento. Os planos aparecem aqui assim que %1$s responder.</string>
     <string name="plans_back_banner">As assinaturas já estão disponíveis</string>
     <string name="paywall_pending">Seu pagamento está pendente. A assinatura começa quando o Google confirmar.</string>
@@ -595,7 +595,7 @@
     <string name="paywall_start_trial">Começar mês grátis</string>
     <string name="paywall_subscribe">Assinar</string>
     <string name="paywall_renewal_note">A assinatura renova até você cancelar no Google Play. Você pode cancelar quando quiser.</string>
-    <string name="paywall_terms_link">Termos de utilização</string>
+    <string name="paywall_terms_link">Termos de uso</string>
     <string name="paywall_privacy_link">Política de privacidade</string>
     <string name="paywall_have_one">Já assinou?</string>
     <string name="paywall_restore">Restaurar compras</string>

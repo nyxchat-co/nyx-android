@@ -48,7 +48,7 @@
     <string name="call_camera_off">Камера выключена</string>
     <string name="call_flip_camera">Сменить камеру</string>
     <string name="call_swipe_to_answer">Свайп вверх — ответить</string>
-    <string name="call_release_to_decline">Отпустите для отказа</string>
+    <string name="call_release_to_decline">Отпустите, чтобы отклонить</string>
     <string name="call_speaker_on">Включить громкую связь</string>
     <string name="call_speaker_off">Выключить громкую связь</string>
     <string name="call_audio_output">Вывод звука</string>
@@ -80,5 +80,5 @@
     <string name="lock_screen_calls_open">Открыть настройки</string>
     <string name="lock_screen_calls_not_now">Не сейчас</string>
     <string name="auto_launch_title">Получайте звонки, когда Nyx закрыт</string>
-    <string name="auto_launch_message">Телефон останавливает Nyx, когда вы смахиваете его из недавних. В настройках телефона найдите «Auto launch» и включите его для Nyx.</string>
+    <string name="auto_launch_message">Телефон останавливает Nyx, когда вы смахиваете его из недавних. В настройках телефона найдите «Автозапуск» (Auto launch) и включите его для Nyx.</string>
 </resources>

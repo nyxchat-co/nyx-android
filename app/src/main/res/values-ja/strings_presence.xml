@@ -8,7 +8,7 @@
     <string name="settings_security_presence">在席チェック</string>
     <string name="settings_security_presence_off">ロックを解除しなくなったら Nyx を消去</string>
     <string name="settings_security_presence_on">%1$s ロック解除がないと Nyx を消去します</string>
-    <string name="presence_explainer">選んだ期間 Nyx のロックを解除しないと、Nyx はこの端末で自分自身を消去します。すべてのチャット、連絡先、Whistle、鍵が対象です。その後は新しくインストールした状態に見えます。誰にも何も送信されず、元に戻すことはできません。</string>
+    <string name="presence_explainer">選んだ期間 Nyx のロックを解除しないと、Nyx はこの端末で自分自身を消去します。すべてのチャット、連絡先、通報、鍵が対象です。その後は新しくインストールした状態に見えます。誰にも何も送信されず、元に戻すことはできません。</string>
     <string name="presence_toggle">不在のとき Nyx を消去する</string>
     <string name="presence_interval_24h">24時間</string>
     <string name="presence_interval_3d">3日間</string>

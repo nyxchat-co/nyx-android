@@ -4,13 +4,13 @@
 
     <string name="schedule_send_action">ارسال زمان‌بندی‌شده</string>
     <string name="schedule_sheet_title">ارسال زمان‌بندی‌شده</string>
-    <string name="schedule_sheet_explainer">Nyx پیام را در زمانی که انتخاب می‌کنید ارسال می‌کند. اگر در آن زمان Nyx قفل باشد، با باز شدن قفل ارسال می‌شود.</string>
+    <string name="schedule_sheet_explainer">\u200FNyx پیام را در زمانی که انتخاب می‌کنید ارسال می‌کند. اگر در آن زمان Nyx قفل باشد، با باز شدن قفل ارسال می‌شود.</string>
     <string name="schedule_option_later_today">امروز، کمی بعد</string>
     <string name="schedule_option_tomorrow_morning">فردا صبح</string>
     <string name="schedule_option_custom">انتخاب تاریخ و ساعت</string>
     <string name="schedule_sends_today">امروز ساعت %1$s ارسال می‌شود</string>
     <string name="schedule_sends_tomorrow">فردا ساعت %1$s ارسال می‌شود</string>
-    <string name="schedule_sends_day">%1$s ساعت %2$s ارسال می‌شود</string>
+    <string name="schedule_sends_day">\u200F%1$s ساعت %2$s ارسال می‌شود</string>
     <string name="schedule_sends_when_unlocked">با باز شدن قفل ارسال می‌شود</string>
     <string name="schedule_past_time">زمانی در آینده انتخاب کنید</string>
     <string name="schedule_done">زمان‌بندی شد</string>

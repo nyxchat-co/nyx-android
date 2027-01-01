@@ -8,7 +8,7 @@
     <string name="settings_security_presence">Verificação de presença</string>
     <string name="settings_security_presence_off">Apagar o Nyx se você deixar de desbloqueá-lo</string>
     <string name="settings_security_presence_on">Apaga o Nyx após %1$s sem desbloqueio</string>
-    <string name="presence_explainer">Se você não desbloquear o Nyx durante o tempo que escolher, o Nyx se apaga sozinho neste telefone: todas as conversas, contatos, Whistles e chaves. Depois ele parece recém-instalado. Nada é enviado a ninguém e não há como desfazer.</string>
+    <string name="presence_explainer">Se você não desbloquear o Nyx durante o tempo que escolher, o Nyx se apaga sozinho neste telefone: todas as conversas, contatos, denúncias e chaves. Depois ele parece recém-instalado. Nada é enviado a ninguém e não há como desfazer.</string>
     <string name="presence_toggle">Apagar o Nyx quando eu estiver ausente</string>
     <string name="presence_interval_24h">24 horas</string>
     <string name="presence_interval_3d">3 dias</string>

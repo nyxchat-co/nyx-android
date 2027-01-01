@@ -30,6 +30,6 @@
     <string name="diag_send_button">إرسال عبر Tor</string>
     <string name="diag_code_note">أعطِ هذا الرمز لدعم Nyx إذا طلبه. به يمكن ربط التقرير بك وحذفه.</string>
     <string name="diag_status_sending">جارٍ الإرسال عبر Tor. قد يستغرق ذلك دقيقة.</string>
-    <string name="diag_status_waiting">Tor غير جاهز أو الخادم مشغول. يبقى التقرير على هذا الهاتف ويُرسل عندما يتاح ذلك.</string>
+    <string name="diag_status_waiting">شبكة Tor غير جاهزة أو الخادم مشغول. يبقى التقرير على هذا الهاتف ويُرسل عندما يتاح ذلك.</string>
     <string name="diag_status_sent">تم الإرسال.</string>
 </resources>

@@ -33,16 +33,16 @@
     <!-- Uploading an attachment. -->
     <string name="notification_transfer_sending">در حال ارسال پیوست</string>
     <!-- Downloading an attachment. -->
-    <string name="notification_transfer_downloading">در حال دانلود پیوست</string>
+    <string name="notification_transfer_downloading">در حال بارگیری پیوست</string>
 
     <!-- Device-to-device transfer, foreground service notification. -->
-    <string name="notification_transfer_device_sending">در حال ارسال چت‌های شما به گوشی جدید</string>
-    <string name="notification_transfer_device_receiving">در حال دریافت چت‌های شما از گوشی قدیمی</string>
+    <string name="notification_transfer_device_sending">در حال ارسال گفتگوهای شما به گوشی جدید</string>
+    <string name="notification_transfer_device_receiving">در حال دریافت گفتگوهای شما از گوشی قدیمی</string>
 
     <!-- UnifiedPush: consent to use an installed push app, and the hint when none is installed. -->
     <string name="push_app_consent_title">از %1$s برای اعلان‌ها استفاده شود؟</string>
-    <string name="push_app_consent_message">Nyx می‌تواند به‌جای Google، این گوشی را از طریق %1$s بیدار کند. %1$s می‌بیند که اعلانی رسیده است، اما هرگز محتوای آن را نمی‌بیند.</string>
-    <string name="push_app_consent_message_no_google">Nyx می‌تواند این گوشی را از طریق %1$s بیدار کند. %1$s می‌بیند که اعلانی رسیده است، اما هرگز محتوای آن را نمی‌بیند.</string>
+    <string name="push_app_consent_message">\u200FNyx می‌تواند به‌جای Google، این گوشی را از طریق %1$s بیدار کند. %1$s می‌بیند که اعلانی رسیده است، اما هرگز محتوای آن را نمی‌بیند.</string>
+    <string name="push_app_consent_message_no_google">\u200FNyx می‌تواند این گوشی را از طریق %1$s بیدار کند. %1$s می‌بیند که اعلانی رسیده است، اما هرگز محتوای آن را نمی‌بیند.</string>
     <string name="push_app_consent_accept">استفاده از %1$s</string>
     <string name="push_app_consent_decline">فعلاً نه</string>
     <string name="push_no_distributor_hint">اعلان‌ها از طریق Google ارسال می‌شوند. برای دریافت اعلان بدون Google، یک برنامه UnifiedPush مانند ntfy نصب کنید.</string>

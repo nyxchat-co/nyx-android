@@ -3,7 +3,7 @@
 
     <!-- Welcome Screen -->
     <string name="welcome_chat_better">더 나은 채팅을.</string>
-    <string name="welcome_subtitle">개인적으로. 안전하게. 익명으로.</string>
+    <string name="welcome_subtitle">비공개로. 안전하게. 익명으로.</string>
     <string name="welcome_set_up">설정</string>
     <string name="clear_app_data_message">Nyx가 이 휴대전화의 이전 데이터를 지우지 못했습니다. 시스템 설정에서 앱, Nyx, 저장공간으로 이동해 데이터를 삭제하세요.</string>
 
@@ -13,7 +13,7 @@
     <!-- Invite Connection Modal -->
     <string name="invite_contact_name_placeholder">Mark Anderson</string>
     <string name="invite_modal_title">%s님이 당신과 연결하고 싶어합니다. 초대장을 보내세요.</string>
-    <string name="invite_modal_description">그들이 수락하면 채팅을 시작할 수 있습니다</string>
+    <string name="invite_modal_description">상대방이 수락하면 채팅을 시작할 수 있습니다</string>
     <string name="invite_modal_cancel">취소</string>
     <string name="invite_modal_invite">초대</string>
 
@@ -101,7 +101,7 @@
     <!-- Authentication Error Messages -->
     <string name="error_pin_required">PIN이 필요합니다</string>
     <string name="error_pin_invalid_length">PIN은 %d자리여야 합니다</string>
-    <string name="error_authentication_failed_retry">인증에 실패했습니다</string>
+    <string name="error_authentication_failed_retry">인증에 실패했습니다. 다시 시도하세요.</string>
     <string name="error_biometric_error">생체 인식 인증 오류</string>
 
     <!-- Validation Error Messages -->
@@ -158,7 +158,7 @@
 
     <!-- PIN Setup Screen -->
     <string name="pin_setup_main_title">PIN 설정</string>
-    <string name="pin_setup_main_description">이 PIN 코드는 Nyx 계정에 로그인할 때마다 사용됩니다.</string>
+    <string name="pin_setup_main_description">이 PIN 코드는 Nyx 앱의 잠금을 해제할 때마다 사용됩니다.</string>
     <string name="pin_setup_confirm_instruction">PIN 확인</string>
     <string name="pin_setup_mismatch_error">PIN이 일치하지 않습니다</string>
     <string name="pin_entry_continue">계속</string>
@@ -168,7 +168,7 @@
 
     <!-- Wrong PIN Modal -->
     <string name="modal_account_locked_message">암호를 너무 많이 잘못 입력하여 앱이 잠겼습니다. %s 후에 다시 시도하세요.\n\n앱이 지금 종료됩니다.</string>
-    <string name="modal_warning_last_attempt">경고: 계정이 잠기기 전에 1번의 시도가 남았습니다.\n\n암호를 다시 잘못 입력하면 계정이 일시적으로 잠기고 다시 시도하기 전에 기다려야 합니다.</string>
+    <string name="modal_warning_last_attempt">경고: 앱이 잠기기 전에 1번의 시도가 남았습니다.\n\n암호를 다시 잘못 입력하면 앱이 일시적으로 잠기고 다시 시도하기 전에 기다려야 합니다.</string>
     <string name="modal_i_understand">이해했습니다</string>
 
     <!-- PIN Error Messages -->
@@ -197,7 +197,7 @@
 
     <!-- Biometric Screen -->
     <string name="biometrics_title_main">생체인식 로그인\n활성화</string>
-    <string name="biometrics_subtitle_main">앱이 기기의 생체인식을 사용하여 Nyx 계정에 로그인하도록 허용하세요.</string>
+    <string name="biometrics_subtitle_main">앱이 기기의 생체인식을 사용하여 Nyx 앱의 잠금을 해제하도록 허용하세요.</string>
     <string name="biometrics_button_allow">허용</string>
     <string name="biometrics_button_go_to_settings">설정으로 이동</string>
 
@@ -383,7 +383,7 @@
     <string name="note_to_self_title">나에게 메모</string>
     <string name="new_chat_chooser_note_subtitle">메모, 링크, 파일을 이 기기에만 보관합니다</string>
     <string name="new_chat_chooser_whistle_title">새 신고</string>
-    <string name="new_chat_chooser_whistle_subtitle">조직과 안전하게 정보를 공유하세요</string>
+    <string name="new_chat_chooser_whistle_subtitle">기관과 안전하게 정보를 공유하세요</string>
     <string name="content_desc_new_conversation">새 대화 시작</string>
     <string name="group_members_picker_title">멤버 추가</string>
     <string name="group_members_picker_subtitle">이미 채팅 중인 사람만 초대할 수 있습니다.</string>
@@ -523,7 +523,7 @@
     <string name="chat_report_reason_other">기타</string>
     <string name="chat_report_hint">무슨 일이 있었나요?</string>
     <string name="chat_report_also_block">%1$s님도 차단</string>
-    <string name="chat_report_note">Nyx는 대화 내용을 읽을 수 없어서, 여기에 적은 내용만 전달됩니다. 내 이메일 주소에서 이메일로 발송됩니다.</string>
+    <string name="chat_report_note">Nyx는 채팅을 읽을 수 없어서, 여기에 적은 내용만 전달됩니다. 내 이메일 주소에서 이메일로 발송됩니다.</string>
     <string name="chat_report_send">이메일 작성</string>
     <string name="chat_report_no_mail">메일 앱이 없습니다. report@nyxchat.co로 보내 주세요.</string>
     <string name="chat_report_copy">주소 복사</string>
@@ -539,7 +539,7 @@
     <string name="contact_info_send_link_hint">직접 만나거나 통화로 비교할 수 없나요? Nyx 밖에서 인증 링크를 보내세요. 상대가 자기 휴대폰에서 열면 같은 코드를 확인합니다.</string>
     <string name="contact_info_clear_verification">인증 지우기</string>
     <string name="contact_info_nickname_label">별명</string>
-    <string name="contact_info_nickname_hint">이 이름과 사진은 나만 볼 수 있어요</string>
+    <string name="contact_info_nickname_hint">이 이름과 사진은 나만 볼 수 있습니다</string>
     <string name="contact_info_nickname_clear">별명 삭제</string>
     <string name="contact_info_their_name">상대방 이름: %1$s</string>
     <string name="contact_info_link_share_text">이 링크를 Nyx에서 열어 우리 채팅을 인증하세요: %1$s</string>

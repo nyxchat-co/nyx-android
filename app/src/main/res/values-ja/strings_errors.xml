@@ -2,7 +2,7 @@
 <resources>
 
     <!-- Authentication -->
-    <string name="error_pin_incorrect_retry">PINが違います。再入力を</string>
+    <string name="error_pin_incorrect_retry">PINが違います。再入力してください</string>
     <string name="error_biometric_failed">生体認証に失敗しました。</string>
 
     <!-- Biometric prompt -->

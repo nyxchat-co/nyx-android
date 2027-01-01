@@ -12,7 +12,7 @@
     <string name="subscription_paid_with">Pago com</string>
     <string name="subscription_paid_by">Pago por</string>
     <string name="subscription_family_organiser">Organizador da família</string>
-    <string name="subscription_managed_on">Gerido em</string>
+    <string name="subscription_managed_on">Gerenciado em</string>
     <string name="subscription_main_device">Dispositivo principal</string>
     <string name="subscription_family_codes_count">%1$d de %2$d</string>
     <string name="redeem_sold_at">Os códigos são vendidos em nyxchat.co</string>

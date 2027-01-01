@@ -82,6 +82,6 @@
     <string name="tor_offer_wait">待つ</string>
     <string name="tor_offer_switch">標準に切り替える</string>
     <string name="tor_offer_privacy_settings">プライバシー設定</string>
-    <string name="tor_offer_return_row">現在は標準です。中に戻す</string>
+    <string name="tor_offer_return_row">現在は標準です。「中」に戻す</string>
 
 </resources>

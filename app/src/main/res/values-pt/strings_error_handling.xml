@@ -6,7 +6,7 @@
     <string name="qr_scan_error_validation_failed">Não foi possível verificar o código. Tente novamente.</string>
     <string name="qr_scan_error_parse_failed">Não foi possível ler o código. Escaneie novamente.</string>
     <string name="qr_scan_error_setup_failed">Não foi possível configurar a conexão. Tente novamente.</string>
-    <string name="qr_scan_error_chat_create_failed">Não foi possível criar o chat. Tente novamente.</string>
+    <string name="qr_scan_error_chat_create_failed">Não foi possível criar a conversa. Tente novamente.</string>
     <string name="qr_scan_error_invite_send_failed">Não foi possível enviar o convite. Tente novamente.</string>
     <string name="qr_scan_invite_sent">Convite enviado.</string>
 
@@ -23,9 +23,9 @@
     <string name="chats_search_failed_title">A pesquisa falhou</string>
 
     <!-- Chat actions -->
-    <string name="error_conversation_delete_failed">Não foi possível excluir o chat. Tente novamente.</string>
+    <string name="error_conversation_delete_failed">Não foi possível excluir a conversa. Tente novamente.</string>
     <string name="error_conversation_update_failed">Não foi possível salvar a alteração. Tente novamente.</string>
-    <string name="error_whistle_close_failed">Não foi possível encerrar o whistle. Tente novamente.</string>
+    <string name="error_whistle_close_failed">Não foi possível encerrar a denúncia. Tente novamente.</string>
 
     <!-- Chat -->
     <string name="chat_send_failed_draft_restored">Não foi possível enviar a mensagem. Seu texto voltou para a caixa.</string>
@@ -38,7 +38,7 @@
     <string name="biometrics_unsupported_device">Biometria não suportada aqui.</string>
     <string name="login_unlock_phone_first">Desbloqueie com PIN ou padrão</string>
     <string name="biometrics_setup_failed">Não foi possível configurar a biometria. Tente novamente.</string>
-    <string name="pin_setup_save_failed">PIN não guardado. Tente de novo</string>
+    <string name="pin_setup_save_failed">PIN não salvo. Tente novamente</string>
 
     <plurals name="login_pin_attempts_remaining">
         <item quantity="one">PIN errado · resta %d tentativa</item>
@@ -47,10 +47,10 @@
     </plurals>
 
     <!-- The shared error state: a screen whose data could not load -->
-    <string name="error_state_body_device">Algo correu mal neste dispositivo. Tente novamente.</string>
+    <string name="error_state_body_device">Algo deu errado neste dispositivo. Tente novamente.</string>
     <string name="error_state_chats_title">Não foi possível carregar os chats</string>
-    <string name="error_state_settings_title">Não foi possível carregar as definições</string>
-    <string name="error_state_chat_title">Não foi possível carregar este chat</string>
+    <string name="error_state_settings_title">Não foi possível carregar as configurações</string>
+    <string name="error_state_chat_title">Não foi possível carregar esta conversa</string>
     <string name="error_state_orgs_title">Não foi possível carregar as organizações</string>
     <string name="error_state_org_title">Não foi possível carregar esta organização</string>
 </resources>

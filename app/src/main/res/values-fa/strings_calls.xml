@@ -25,7 +25,7 @@
     <string name="call_ended">تماس پایان یافت</string>
     <string name="call_declined">تماس رد شد</string>
     <string name="call_busy">مشغول</string>
-    <string name="call_error_not_callable">%1$s اکنون نمی‌تواند تماس بگیرد</string>
+    <string name="call_error_not_callable">\u200F%1$s اکنون نمی‌تواند تماس دریافت کند</string>
     <string name="call_error_rate_limited">تلاش‌های تماس زیاد بود، کمی بعد دوباره امتحان کنید</string>
     <string name="call_error_unavailable">تماس‌ها اکنون در دسترس نیستند</string>
     <string name="call_error_needs_subscription">وقتی او اول به شما پیام بدهد، می‌توانید تماس بگیرید</string>

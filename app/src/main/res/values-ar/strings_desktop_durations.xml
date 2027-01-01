@@ -113,11 +113,11 @@
         <item quantity="other">%d أسبوع</item>
     </plurals>
     <plurals name="desktop_duration_week_narrow">
-        <item quantity="zero">%dأسبوع</item>
-        <item quantity="one">%dأسبوع</item>
-        <item quantity="two">%dأسبوع</item>
-        <item quantity="few">%dأسبوع</item>
-        <item quantity="many">%dأسبوع</item>
-        <item quantity="other">%dأسبوع</item>
+        <item quantity="zero">%d أسبوع</item>
+        <item quantity="one">%d أسبوع</item>
+        <item quantity="two">%d أسبوع</item>
+        <item quantity="few">%d أسبوع</item>
+        <item quantity="many">%d أسبوع</item>
+        <item quantity="other">%d أسبوع</item>
     </plurals>
 </resources>

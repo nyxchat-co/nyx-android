@@ -14,7 +14,7 @@
     <!-- A message in a chat or a whistle thread arrived, or something whose kind the app cannot read, such as a damaged wake. One text for all of them on purpose: it names no organisation, does not say whistle, and a whistle cannot be told from a chat on the lock screen. -->
     <string name="notification_new_message">رسالة جديدة</string>
     <!-- Someone accepted the user's invite, or an invite arrived. -->
-    <string name="notification_connection">اتصال جديد</string>
+    <string name="notification_connection">جهة اتصال جديدة</string>
     <string name="notification_reaction_body">تفاعل أحدهم مع رسالتك</string>
     <!-- The generic ring of an incoming call. -->
     <string name="notification_incoming_call">مكالمة واردة</string>
@@ -36,8 +36,8 @@
     <string name="notification_transfer_downloading">جارٍ تنزيل المرفق</string>
 
     <!-- Device-to-device transfer, foreground service notification. -->
-    <string name="notification_transfer_device_sending">جارٍ إرسال محادثاتك إلى الهاتف الجديد</string>
-    <string name="notification_transfer_device_receiving">جارٍ استلام محادثاتك من الهاتف القديم</string>
+    <string name="notification_transfer_device_sending">جارٍ إرسال دردشاتك إلى الهاتف الجديد</string>
+    <string name="notification_transfer_device_receiving">جارٍ استلام دردشاتك من الهاتف القديم</string>
 
     <!-- UnifiedPush: consent to use an installed push app, and the hint when none is installed. -->
     <string name="push_app_consent_title">استخدام %1$s للإشعارات؟</string>

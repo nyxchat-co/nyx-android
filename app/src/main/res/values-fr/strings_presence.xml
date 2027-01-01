@@ -8,7 +8,7 @@
     <string name="settings_security_presence">Contrôle de présence</string>
     <string name="settings_security_presence_off">Effacer Nyx si vous ne le déverrouillez plus</string>
     <string name="settings_security_presence_on">Efface Nyx après %1$s sans déverrouillage</string>
-    <string name="presence_explainer">Si vous ne déverrouillez pas Nyx pendant la durée choisie, Nyx s’efface lui-même sur ce téléphone : chaque discussion, contact, Whistle et clé. Ensuite, il ressemble à une nouvelle installation. Rien n’est envoyé à personne et il n’y a pas d’annulation possible.</string>
+    <string name="presence_explainer">Si vous ne déverrouillez pas Nyx pendant la durée choisie, Nyx s’efface lui-même sur ce téléphone : chaque discussion, contact, signalement et clé. Ensuite, il ressemble à une nouvelle installation. Rien n’est envoyé à personne et il n’y a pas d’annulation possible.</string>
     <string name="presence_toggle">Effacer Nyx quand je suis absent</string>
     <string name="presence_interval_24h">24 heures</string>
     <string name="presence_interval_3d">3 jours</string>
@@ -29,6 +29,6 @@
     <string name="presence_warning_notifications">Les notifications sont désactivées, Nyx ne peut donc pas vous rappeler.</string>
     <string name="presence_step_up_subtitle">Saisissez votre code PIN pour modifier le contrôle de présence.</string>
 
-    <string name="presence_save_failed">La contrôle de présence n’a pas pu être modifiée. Réessayez.</string>
-    <string name="presence_unlock_not_counted">Ce déverrouillage n’a pas pu être enregistré, l’échéance de la contrôle de présence n’a donc pas bougé. Déverrouillez Nyx de nouveau bientôt.</string>
+    <string name="presence_save_failed">Le contrôle de présence n’a pas pu être modifié. Réessayez.</string>
+    <string name="presence_unlock_not_counted">Ce déverrouillage n’a pas pu être enregistré, l’échéance du contrôle de présence n’a donc pas bougé. Déverrouillez Nyx de nouveau bientôt.</string>
 </resources>

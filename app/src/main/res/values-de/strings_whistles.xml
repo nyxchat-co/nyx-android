@@ -3,11 +3,11 @@
 
     <!-- Organisation directory -->
     <string name="whistles_directory_title">Organisationen</string>
-    <string name="whistles_directory_subtitle">Wählen Sie, wer Ihren Hinweis erhält.</string>
+    <string name="whistles_directory_subtitle">Wähle, wer deinen Hinweis erhält.</string>
     <string name="whistles_directory_search_hint">Organisationen suchen</string>
     <string name="whistles_directory_empty">Derzeit nimmt keine Organisation Hinweise entgegen</string>
-    <string name="whistles_directory_empty_subtitle">Schauen Sie später wieder vorbei.</string>
-    <string name="whistles_directory_empty_about">Ein Hinweis ist eine anonyme Nachricht an eine Redaktion, eine NGO oder eine andere Organisation. Er wird über Tor von einem Einmalkonto gesendet, das nicht mit Ihrem Nyx-Konto verknüpft ist, und nur diese Organisation kann ihn lesen.</string>
+    <string name="whistles_directory_empty_subtitle">Schau später wieder vorbei.</string>
+    <string name="whistles_directory_empty_about">Ein Hinweis ist eine anonyme Nachricht an eine Redaktion, eine NGO oder eine andere Organisation. Er wird über Tor von einem Einmalkonto gesendet, das nicht mit deinem Nyx-Konto verknüpft ist, und nur diese Organisation kann ihn lesen.</string>
     <string name="whistles_directory_no_matches">Keine Organisation passt zu „%1$s“.</string>
     <string name="whistles_directory_no_matches_filters">Keine Organisation passt zu den gewählten Filtern.</string>
     <string name="whistles_directory_offline_hint">Zuletzt gespeicherte Liste. Das Verzeichnis war nicht erreichbar.</string>
@@ -50,37 +50,37 @@
     <!-- Start a whistle -->
     <string name="whistles_start_cta">Hinweis starten</string>
     <string name="whistles_start_title">Hinweis starten</string>
-    <string name="whistles_start_subtitle">Ihre erste Nachricht geht an %1$s.</string>
-    <string name="whistles_start_first_message_label">Ihre Nachricht</string>
-    <string name="whistles_start_first_message_hint">Schreiben Sie, was die Organisation wissen soll.</string>
+    <string name="whistles_start_subtitle">Deine erste Nachricht geht an %1$s.</string>
+    <string name="whistles_start_first_message_label">Deine Nachricht</string>
+    <string name="whistles_start_first_message_hint">Schreib, was die Organisation wissen soll.</string>
     <string name="whistles_start_send">Senden</string>
     <string name="whistles_start_sending">Wird gesendet…</string>
-    <string name="whistles_start_error_empty">Schreiben Sie eine Nachricht, bevor Sie senden.</string>
-    <string name="whistles_start_error_too_long">Ihre Nachricht ist länger als %1$d Zeichen.</string>
-    <string name="whistles_thread_error_too_long">Ihre Nachricht ist länger als %1$d Zeichen.</string>
+    <string name="whistles_start_error_empty">Schreib eine Nachricht, bevor du sendest.</string>
+    <string name="whistles_start_error_too_long">Deine Nachricht ist länger als %1$d Zeichen.</string>
+    <string name="whistles_thread_error_too_long">Deine Nachricht ist länger als %1$d Zeichen.</string>
 
-    <string name="whistles_anonymity_notice_title">Bevor Sie schreiben</string>
-    <string name="whistles_anonymity_notice">Für diesen Hinweis wird eine neue anonyme Identität erzeugt, und Ihr Name wird nie übermittelt. Die Organisation sieht nur das, was Sie schreiben.\n\nNachrichten sind von Ihrem Gerät bis zum Nyx-Posteingang der Organisation verschlüsselt.\n\nDie Infrastruktur von Nyx, die die Nachricht befördert, kann sehen, dass Ihr Gerät einen Hinweis an diese Organisation begonnen hat, aber nicht, was darin steht.\n\nLinks zur eigenen Website der Organisation verlassen Nyx. Wer einen davon öffnet, zeigt dieser Website seine IP-Adresse, und Nyx kann das nicht verbergen.</string>
+    <string name="whistles_anonymity_notice_title">Bevor du schreibst</string>
+    <string name="whistles_anonymity_notice">Für diesen Hinweis wird eine neue anonyme Identität erzeugt, und dein Name wird nie übermittelt. Die Organisation sieht nur das, was du schreibst.\n\nNachrichten sind von deinem Gerät bis zum Nyx-Posteingang der Organisation verschlüsselt.\n\nDie Infrastruktur von Nyx, die die Nachricht befördert, kann sehen, dass dein Gerät einen Hinweis an diese Organisation begonnen hat, aber nicht, was darin steht.\n\nLinks zur eigenen Website der Organisation verlassen Nyx. Wer einen davon öffnet, zeigt dieser Website seine IP-Adresse, und Nyx kann das nicht verbergen.</string>
 
     <!-- Confirmation before a link leaves the app for the organisation's own site -->
     <string name="whistles_external_link_title">Nyx verlassen, um diesen Link zu öffnen?</string>
-    <string name="whistles_external_link_body">Der Link wird in Ihrem Browser außerhalb von Tor geöffnet, die Website sieht Ihre IP-Adresse und der Besuch ist nicht anonym.\n\n%1$s</string>
+    <string name="whistles_external_link_body">Der Link wird in deinem Browser außerhalb von Tor geöffnet, die Website sieht deine IP-Adresse und der Besuch ist nicht anonym.\n\n%1$s</string>
     <string name="whistles_external_link_confirm">Link öffnen</string>
     <string name="whistles_external_link_cancel">Hier bleiben</string>
 
     <!-- Whistle status -->
     <string name="whistles_status_pending">Wartet auf die Organisation</string>
     <string name="whistles_status_closed">Geschlossen</string>
-    <string name="whistles_pending_banner">Wartet darauf, dass die Organisation annimmt. Danach können Sie weiterschreiben.</string>
-    <string name="whistles_closed_banner">Dieser Hinweis ist geschlossen. Sie können ihn weiter lesen, aber nichts mehr senden.</string>
-    <string name="whistles_waiting_for_tor_banner">Verbindung über Tor wird aufgebaut. Ihre Nachricht ist gespeichert und wird gesendet, sobald die Verbindung steht.</string>
+    <string name="whistles_pending_banner">Wartet darauf, dass die Organisation annimmt. Danach kannst du weiterschreiben.</string>
+    <string name="whistles_closed_banner">Dieser Hinweis ist geschlossen. Du kannst ihn weiter lesen, aber nichts mehr senden.</string>
+    <string name="whistles_waiting_for_tor_banner">Verbindung über Tor wird aufgebaut. Deine Nachricht ist gespeichert und wird gesendet, sobald die Verbindung steht.</string>
     <!-- %1$s is the time the open is tried again, as the phone writes a short time. -->
-    <string name="whistles_busy_banner">Die Organisation ist gerade ausgelastet. Ihr Hinweis ist gespeichert und wird um %1$s erneut versucht.</string>
+    <string name="whistles_busy_banner">Die Organisation ist gerade ausgelastet. Dein Hinweis ist gespeichert und wird um %1$s erneut versucht.</string>
 
     <!-- Closing a whistle -->
     <string name="whistles_close_action">Hinweis schließen</string>
     <string name="whistles_close_confirm_title">Diesen Hinweis schließen?</string>
-    <string name="whistles_close_confirm_body">Die Organisation erfährt, dass Sie den Hinweis verlassen haben. Das Gespräch bleibt auf Ihrem Gerät, aber keine Seite kann noch etwas senden.</string>
+    <string name="whistles_close_confirm_body">Die Organisation erfährt, dass du den Hinweis verlassen hast. Das Gespräch bleibt auf deinem Gerät, aber keine Seite kann noch etwas senden.</string>
     <string name="whistles_close_confirm_confirm">Schließen</string>
     <string name="whistles_close_confirm_cancel">Abbrechen</string>
     <string name="whistles_closed_toast">Hinweis geschlossen</string>
@@ -92,9 +92,9 @@
     <string name="whistles_error_entry_changed">Die Angaben dieser Organisation haben sich geändert. Prüfe sie und sende erneut.</string>
     <string name="whistles_error_org_inactive">Diese Organisation nimmt keine neuen Hinweise an.</string>
     <string name="whistles_error_org_not_listed">Diese Organisation steht nicht mehr im Verzeichnis.</string>
-    <string name="whistles_error_generic">Etwas ist schiefgelaufen. Bitte versuchen Sie es erneut.</string>
+    <string name="whistles_error_generic">Etwas ist schiefgelaufen. Bitte versuche es erneut.</string>
     <string name="whistles_error_open_failed">Der Hinweis konnte nicht gestartet werden.</string>
-    <string name="whistles_error_network">Keine Verbindung. Prüfen Sie Ihr Netzwerk und versuchen Sie es erneut.</string>
+    <string name="whistles_error_network">Keine Verbindung. Prüfe dein Netzwerk und versuche es erneut.</string>
     <string name="whistles_error_close_failed">Der Hinweis konnte nicht geschlossen werden.</string>
 
     <!-- Content descriptions -->
@@ -126,8 +126,8 @@
 
     <!-- Voice notes in a whistle thread -->
     <string name="whistles_voice_write_instead">Stattdessen schreiben</string>
-    <string name="whistles_voice_warning_title">Ihre Stimme kann Sie identifizieren</string>
-    <string name="whistles_voice_warning_body">Auch ohne Ihren Namen können Menschen, die Sie kennen, Ihre Stimme erkennen. Bei einem Hinweis ist Schreiben sicherer.</string>
+    <string name="whistles_voice_warning_title">Deine Stimme kann dich identifizieren</string>
+    <string name="whistles_voice_warning_body">Auch ohne deinen Namen können Menschen, die dich kennen, deine Stimme erkennen. Bei einem Hinweis ist Schreiben sicherer.</string>
     <string name="whistles_voice_record_anyway">Trotzdem aufnehmen</string>
 
 </resources>

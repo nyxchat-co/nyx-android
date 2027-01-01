@@ -44,13 +44,13 @@
     <string name="call_permission_camera">Autorisez la caméra pour un appel vidéo.</string>
     <string name="call_log_incoming">Entrant</string>
     <string name="call_log_outgoing">Sortant</string>
-    <string name="call_camera_on">Caméra activée</string>
-    <string name="call_camera_off">Caméra désactivée</string>
+    <string name="call_camera_on">Activer la caméra</string>
+    <string name="call_camera_off">Désactiver la caméra</string>
     <string name="call_flip_camera">Changer de caméra</string>
     <string name="call_swipe_to_answer">Glissez pour répondre</string>
     <string name="call_release_to_decline">Relâchez pour refuser</string>
-    <string name="call_speaker_on">Activer haut-parleur</string>
-    <string name="call_speaker_off">Couper haut-parleur</string>
+    <string name="call_speaker_on">Activer le haut-parleur</string>
+    <string name="call_speaker_off">Couper le haut-parleur</string>
     <string name="call_audio_output">Sortie audio</string>
     <string name="call_fsi_denied">Les appels sonnent en bannière tant que les appels plein écran ne sont pas autorisés.</string>
     <string name="call_fsi_open_settings">Autoriser</string>

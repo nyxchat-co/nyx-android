@@ -49,7 +49,7 @@
 
     <string name="tor_for_all_cancel">Отмена</string>
     <string name="tor_for_all_not_changed">Уровень остался прежним: его не удалось изменить. Попробуйте ещё раз.</string>
-    <string name="tor_for_all_not_saved">Новый уровень включён, но его не удалось сохранить. После перезапуска приложения вернулся бы прежний. Выберите его ещё раз, чтобы повторить.</string>
+    <string name="tor_for_all_not_saved">Новый уровень включён, но его не удалось сохранить. После перезапуска приложения вернётся прежний. Выберите его ещё раз, чтобы повторить.</string>
     <string name="main_tor_banner_connecting">Подключаемся через Tor…</string>
     <string name="main_tor_banner_bridging">Похоже, Tor здесь заблокирован. Подключаемся через мост…</string>
     <string name="main_tor_banner_stalled">Tor подключается дольше обычного. Ваши сообщения будут отправлены, когда он подключится.</string>

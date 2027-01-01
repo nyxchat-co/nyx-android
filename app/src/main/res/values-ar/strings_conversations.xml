@@ -15,11 +15,11 @@
     <string name="conversation_action_mark_read">تعليم كمقروءة</string>
     <string name="conversation_action_mark_unread">تعليم كغير مقروءة</string>
     <string name="conversation_action_unhide">إظهار</string>
-    <string name="delete_confirmation_selection">هل تريد حذف المحادثات المحددة (%1$d)؟</string>
+    <string name="delete_confirmation_selection">هل تريد حذف الدردشات المحددة (%1$d)؟</string>
     <string name="settings_security_secret_code">الرمز السري</string>
-    <string name="settings_security_secret_code_description">رمز تكتبه في البحث لفتح محادثاتك المخفية</string>
+    <string name="settings_security_secret_code_description">رمز تكتبه في البحث لفتح دردشاتك المخفية</string>
     <string name="secret_code_title">الرمز السري</string>
-    <string name="secret_code_explainer">من أربعة إلى ثمانية أرقام. عند كتابته في بحث المحادثات تُفتح محادثاتك المخفية. أبقِه سرًا.</string>
+    <string name="secret_code_explainer">من أربعة إلى ثمانية أرقام. عند كتابته في بحث الدردشات تُفتح دردشاتك المخفية. أبقِه سرًا.</string>
     <string name="secret_code_hint_new">رمز جديد</string>
     <string name="secret_code_hint_repeat">أعد كتابة الرمز</string>
     <string name="secret_code_hint_enter">أدخل رمزك</string>
@@ -32,9 +32,9 @@
     <string name="secret_code_remove">إزالة الرمز السري</string>
     <string name="secret_code_remove_confirm">ستعود كل الدردشات المخفية إلى قائمة الدردشات. هل تريد إزالة الرمز السري؟</string>
     <string name="secret_code_error_remove_failed">تعذرت إزالة الرمز. حاول مرة أخرى.</string>
-    <string name="hidden_chats_row">المحادثات المخفية</string>
-    <string name="hidden_chats_title">المحادثات المخفية</string>
-    <string name="hidden_chats_empty">لا توجد محادثات مخفية.</string>
+    <string name="hidden_chats_row">الدردشات المخفية</string>
+    <string name="hidden_chats_title">الدردشات المخفية</string>
+    <string name="hidden_chats_empty">لا توجد دردشات مخفية.</string>
 
     <!-- Mute for a while, the archive and the unread filter -->
     <string name="mute_sheet_title">كتم الإشعارات</string>
@@ -47,8 +47,8 @@
     <string name="conversation_action_unarchive">إلغاء الأرشفة</string>
     <string name="archived_row_title">المؤرشفة (%1$d)</string>
     <string name="archived_screen_title">المؤرشفة</string>
-    <string name="archived_empty_title">لا توجد محادثات مؤرشفة.</string>
+    <string name="archived_empty_title">لا توجد دردشات مؤرشفة.</string>
     <string name="filter_unread">غير المقروءة</string>
-    <string name="filter_unread_empty">لا توجد محادثات غير مقروءة</string>
+    <string name="filter_unread_empty">لا توجد دردشات غير مقروءة</string>
 
 </resources>

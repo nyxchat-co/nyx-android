@@ -25,12 +25,12 @@
     <!-- Chat actions -->
     <string name="error_conversation_delete_failed">채팅을 삭제할 수 없습니다. 다시 시도하세요.</string>
     <string name="error_conversation_update_failed">변경 사항을 저장할 수 없습니다. 다시 시도하세요.</string>
-    <string name="error_whistle_close_failed">Whistle을 종료할 수 없습니다. 다시 시도하세요.</string>
+    <string name="error_whistle_close_failed">신고를 종료할 수 없습니다. 다시 시도하세요.</string>
 
     <!-- Chat -->
     <string name="chat_send_failed_draft_restored">메시지를 보낼 수 없습니다. 입력한 내용을 입력창에 되돌려 놓았습니다.</string>
     <string name="chat_search_failed">검색을 완료할 수 없습니다.</string>
-    <string name="chat_resend_whistle_failed">제보를 보낼 수 없습니다. 다시 시도하세요.</string>
+    <string name="chat_resend_whistle_failed">신고를 보낼 수 없습니다. 다시 시도하세요.</string>
 
     <!-- Onboarding -->
     <string name="about_you_save_failed">이름을 저장할 수 없습니다. 다시 시도하세요.</string>
@@ -38,7 +38,7 @@
     <string name="biometrics_unsupported_device">이 기기는 생체 인식 미지원</string>
     <string name="login_unlock_phone_first">PIN/패턴으로 휴대전화 잠금 해제</string>
     <string name="biometrics_setup_failed">생체 인증을 설정할 수 없습니다. 다시 시도하세요.</string>
-    <string name="pin_setup_save_failed">PIN을 저장하지 못했습니다</string>
+    <string name="pin_setup_save_failed">PIN을 저장하지 못했습니다. 다시 시도하세요.</string>
 
     <plurals name="login_pin_attempts_remaining">
         <item quantity="other">PIN 오류 · %d회 남음</item>

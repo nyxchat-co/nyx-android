@@ -23,7 +23,7 @@
     <string name="call_incoming_video">ビデオ通話の着信</string>
     <string name="call_poor_connection">接続が不安定です</string>
     <string name="call_ended">通話が終了しました</string>
-    <string name="call_declined">通話を拒否しました</string>
+    <string name="call_declined">通話が拒否されました</string>
     <string name="call_busy">通話中</string>
     <string name="call_error_not_callable">%1$sは今、通話を受けられません</string>
     <string name="call_error_rate_limited">発信の試行が多すぎます。しばらくしてからもう一度お試しください</string>
@@ -57,10 +57,10 @@
     <string name="call_info_title">通話情報</string>
     <string name="call_info_delete_log">通話履歴を削除</string>
     <string name="call_info_delete_log_confirm_title">通話履歴を削除しますか？</string>
-    <string name="call_info_delete_log_confirm_body">この連絡先との通話がすべてこの端末から削除されます。</string>
+    <string name="call_info_delete_log_confirm_body">この連絡先との通話がすべてこのデバイスから削除されます。</string>
     <string name="calls_clear_log">通話履歴を消去</string>
     <string name="calls_clear_log_confirm_title">通話履歴を消去しますか？</string>
-    <string name="calls_clear_log_confirm_body">すべての通話がこの端末から削除されます。</string>
+    <string name="calls_clear_log_confirm_body">すべての通話がこのデバイスから削除されます。</string>
     <string name="calls_select_action">選択</string>
     <string name="call_screen_share_start">画面を共有</string>
     <string name="call_screen_share_stop">共有を停止</string>
@@ -80,5 +80,5 @@
     <string name="lock_screen_calls_open">設定を開く</string>
     <string name="lock_screen_calls_not_now">今はしない</string>
     <string name="auto_launch_title">Nyx を閉じていても着信を受ける</string>
-    <string name="auto_launch_message">スマートフォンは、Nyx を最近使ったアプリから消すと停止します。スマートフォンの設定で「Auto launch」を検索し、Nyx で有効にしてください。</string>
+    <string name="auto_launch_message">スマートフォンは、Nyx を最近使ったアプリから消すと停止します。スマートフォンの設定で「自動起動」を検索し、Nyx で有効にしてください。</string>
 </resources>

@@ -7,7 +7,7 @@
     <string name="appearance_theme_light">浅色</string>
     <string name="appearance_theme_system">跟随系统</string>
     <string name="appearance_setup_title">选择 Nyx 的外观</string>
-    <string name="appearance_setup_subtitle">默认为深色。您可以随时在“设置”的“外观”中更改。</string>
+    <string name="appearance_setup_subtitle">默认为深色。你可以随时在“设置”的“外观”中更改。</string>
     <string name="appearance_setup_continue">继续</string>
 
 </resources>

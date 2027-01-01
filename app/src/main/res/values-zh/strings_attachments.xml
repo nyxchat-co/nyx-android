@@ -11,8 +11,8 @@
     <string name="attachment_whistle_keep_name_supporting">关闭时，文件将以“document”加上其类型的扩展名发送。</string>
     <string name="attachment_whistle_keep_name_state_on">开</string>
     <string name="attachment_whistle_keep_name_state_off">关</string>
-    <string name="attachment_error_not_accepted">该组织不接受此文件</string>
-    <string name="attachment_state_unopenable_by_organisation">组织无法打开</string>
+    <string name="attachment_error_not_accepted">该机构不接受此文件</string>
+    <string name="attachment_state_unopenable_by_organisation">机构无法打开</string>
 
     <string name="attachment_fallback_photo">发送了一张无法送达此设备的照片。更新 Nyx 可能会有帮助。</string>
     <string name="attachment_fallback_video">发送了一段无法送达此设备的视频。更新 Nyx 可能会有帮助。</string>

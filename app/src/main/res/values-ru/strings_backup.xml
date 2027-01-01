@@ -97,7 +97,7 @@
     <string name="transfer_receive_digits_instruction">Введите это на старом телефоне</string>
     <string name="transfer_receive_digits_content_desc">Введите эти цифры на старом телефоне: %1$s</string>
     <string name="transfer_receive_receiving">Получение чатов со старого телефона…</string>
-    <string name="transfer_receive_old_phone_not_told">Ваши чаты на этом телефоне, но старому телефону не удалось передать команду стереть себя. На нём всё ещё ваша учётная запись. Откройте Nyx на старом телефоне и сотрите данные или сбросьте телефон.</string>
+    <string name="transfer_receive_old_phone_not_told">Ваши чаты на этом телефоне, но старому телефону не удалось передать команду стереть себя. На нём всё ещё ваш аккаунт. Откройте Nyx на старом телефоне и сотрите данные или сбросьте телефон.</string>
     <string name="superseded_title">Ваш аккаунт перенесён на другой телефон</string>
     <string name="superseded_message">Этот телефон больше не может отправлять и получать сообщения.</string>
     <string name="superseded_erase">Стереть Nyx с этого телефона</string>

@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="desktop_search">Suchen</string>
-    <string name="desktop_phone_changed_title">Dein Handy hat sich geändert</string>
-    <string name="desktop_phone_changed_message">Bestätige hier, dass du es warst. Bis dahin nimmt dieser Computer nichts von deinem Handy an.</string>
+    <string name="desktop_phone_changed_title">Dein Telefon hat sich geändert</string>
+    <string name="desktop_phone_changed_message">Bestätige hier, dass du es warst. Bis dahin nimmt dieser Computer nichts von deinem Telefon an.</string>
     <string name="desktop_update_required_message">Diese Version kann keine Nachrichten mehr senden oder empfangen. Deine bisherigen Chats bleiben zugänglich.</string>
     <plurals name="desktop_messages_selected_count">
         <item quantity="one">%d ausgewählt</item>

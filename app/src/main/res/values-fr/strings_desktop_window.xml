@@ -39,7 +39,7 @@
     <string name="desktop_call_seconds">%1$d s</string>
     <string name="desktop_settings_profile_summary">Votre nom et votre photo</string>
     <string name="desktop_settings_security_summary">PIN et verrouillage</string>
-    <string name="desktop_settings_privacy_summary">Niveau de confidentialité, aperçus, minuterie</string>
+    <string name="desktop_settings_privacy_summary">Niveau de confidentialité, aperçus, minuteur</string>
     <string name="desktop_settings_chats_summary">Médias, double-clic, taille du texte</string>
     <string name="desktop_settings_appearance_summary">Thème et langue</string>
     <string name="desktop_settings_about_summary">Version, conditions, licences</string>

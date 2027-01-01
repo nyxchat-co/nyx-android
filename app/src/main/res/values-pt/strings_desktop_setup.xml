@@ -5,10 +5,10 @@
     <string name="desktop_setup_level_subtitle">Escolha o mesmo nível do seu telefone. Um nível mais baixo não pode ser vinculado.</string>
     <string name="desktop_setup_level_standard">O mais rápido. O servidor vê seu endereço IP.</string>
     <string name="desktop_setup_level_medium">Suas mensagens e contatos passam pelo Tor.</string>
-    <string name="desktop_setup_level_maximum">Médio, mais uma caixa de correio separada para cada contato, para que o servidor não consiga ligar quem fala com quem. Mais lento.</string>
+    <string name="desktop_setup_level_maximum">Médio, mais uma caixa de correio separada para cada contato, para que o servidor não consiga vincular quem fala com quem. Mais lento.</string>
     <string name="desktop_setup_link_title">Vincule este computador</string>
     <string name="desktop_setup_step_open">Abra o Nyx no seu telefone</string>
-    <string name="desktop_setup_step_settings">Vá a Definições, Dispositivos vinculados</string>
+    <string name="desktop_setup_step_settings">Vá em Configurações, Dispositivos vinculados</string>
     <string name="desktop_setup_step_scan">Toque em Vincular um dispositivo e escaneie este código</string>
     <string name="desktop_setup_waiting">Aguardando o seu telefone</string>
     <string name="desktop_setup_making">Criando o seu código</string>
@@ -21,9 +21,9 @@
     <string name="desktop_history_open">Abra o Nyx no telefone e mantenha-o aberto.</string>
     <string name="desktop_history_unreachable">Não é possível acessar o telefone</string>
     <string name="desktop_history_still_there">Suas mensagens ainda estão no telefone</string>
-    <string name="desktop_history_hint_mac">Conecte o telefone e este computador à mesma rede Wi-Fi. Permita também o Nyx em Definições do sistema > Privacidade e segurança > Rede local.</string>
+    <string name="desktop_history_hint_mac">Conecte o telefone e este computador à mesma rede Wi-Fi. Permita também o Nyx em Ajustes do Sistema &gt; Privacidade e segurança &gt; Rede local.</string>
     <string name="desktop_history_blocked">O macOS impede que o Nyx acesse o telefone</string>
-    <string name="desktop_history_blocked_hint">Abra Definições do sistema > Privacidade e segurança > Rede local e permita o Nyx.</string>
+    <string name="desktop_history_blocked_hint">Abra Ajustes do Sistema &gt; Privacidade e segurança &gt; Rede local e permita o Nyx.</string>
     <string name="desktop_setup_no_subscription_title">Sua conta precisa de uma assinatura</string>
     <string name="desktop_setup_no_subscription">Vincular um computador faz parte dela. Assine no Nyx no seu telefone e tente de novo.</string>
     <string name="desktop_setup_level_below_title">Seu telefone usa um nível mais alto</string>

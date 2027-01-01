@@ -115,12 +115,12 @@
     <string name="settings_security_duress_pin_description">Un second code PIN qui efface Nyx sur ce téléphone</string>
     <string name="duress_pin_title">PIN de contrainte</string>
     <string name="duress_pin_explainer">Saisir ce code PIN à la place du vôtre efface Nyx de ce téléphone définitivement et laisse l\'application comme si elle venait d\'être installée.</string>
-    <string name="duress_pin_biometric_note">Le déverrouillage par empreinte ou visage ouvre Nyx sans code PIN et contourne donc le code PIN de contrainte. Désactivez-le dans les réglages si le code PIN de contrainte doit être le seul accès.</string>
+    <string name="duress_pin_biometric_note">Le déverrouillage par empreinte ou visage ouvre Nyx sans code PIN et contourne donc le code PIN de contrainte. Désactivez-le dans les paramètres si le code PIN de contrainte doit être le seul accès.</string>
     <string name="duress_pin_step_up_subtitle">Saisissez votre code PIN pour définir ou désactiver le code PIN de contrainte.</string>
     <string name="duress_pin_status_on">Code PIN de contrainte défini</string>
     <string name="duress_pin_turn_off">Désactiver</string>
     <string name="duress_pin_error_same_as_pin">Doit différer de votre PIN</string>
-    <string name="change_pin_duress_cleared">Votre code PIN de contrainte a été désactivé. Définissez-en un nouveau dans les réglages si vous en voulez toujours un.</string>
+    <string name="change_pin_duress_cleared">Votre code PIN de contrainte a été désactivé. Définissez-en un nouveau dans les paramètres si vous en voulez toujours un.</string>
 
     <!-- Chats: the media quality of the photos and videos that are sent (docs/protocols/attachments.md, "On the device") -->
     <string name="settings_chats_section">Conversations</string>
@@ -157,7 +157,7 @@
     <string name="delete_account_limit_contacts_handover">Vos contacts ne sont pas prévenus, sauf dans les groupes dont vous êtes admin, même masqués, qui passent au prochain admin. Les messages que vous avez envoyés restent sur leurs téléphones.</string>
     <string name="delete_account_limit_subscription">Un abonnement n’est pas résilié. Résiliez-le d’abord dans la boutique.</string>
     <string name="delete_account_limit_backups">Les fichiers de sauvegarde que vous avez exportés ne sont pas effacés.</string>
-    <string name="delete_account_limit_mailboxes">Les boîtes privées et les whistles ne sont pas fermés ensemble, pour que rien n’indique qu’ils sont à vous. Ils expirent sous 90 jours.</string>
+    <string name="delete_account_limit_mailboxes">Les boîtes privées et les signalements ne sont pas fermés ensemble, pour que rien n’indique qu’ils sont à vous. Ils expirent sous 90 jours.</string>
     <string name="delete_account_action">Tout effacer</string>
     <string name="delete_account_confirm_title">Tout effacer ?</string>
     <string name="delete_account_confirm_message">Ce que le serveur conserve pour vous et tout ce que contient Nyx sur ce téléphone disparaîtront définitivement.</string>

@@ -14,7 +14,7 @@
     <string name="backup_state_on">An</string>
     <string name="backup_state_off">Aus</string>
     <string name="backup_create_title">Sicherungsdatei erstellen</string>
-    <string name="backup_create_subtitle">Deine Chats, Kontakte und Einstellungen in einer verschlüsselten Datei. Whistle-Verläufe sind nicht enthalten.</string>
+    <string name="backup_create_subtitle">Deine Chats, Kontakte und Einstellungen in einer verschlüsselten Datei. Hinweis-Unterhaltungen sind nicht enthalten.</string>
     <string name="backup_create_start">Weiter</string>
     <string name="backup_phrase_title">Deine Wiederherstellungsphrase</string>
     <string name="backup_phrase_word_content_desc">Wort %1$d: %2$s</string>
@@ -28,7 +28,7 @@
     <string name="backup_create_no_recovery">Schreibe diese 12 Wörter der Reihe nach auf oder fotografiere sie mit einem anderen Gerät und bewahre sie sicher auf. Nyx kann sie nicht wiederherstellen, und ohne sie lässt sich die Sicherung nicht öffnen. Bleibe auf diesem Bildschirm, bis die Sicherung gespeichert ist: Jedes Mal wird eine neue Phrase erzeugt.</string>
     <string name="backup_create_include_media">Fotos, Sprachnachrichten und Dateien einschließen</string>
     <string name="backup_create_include_media_description">Macht die Datei größer.</string>
-    <string name="backup_create_action">Backup sichern</string>
+    <string name="backup_create_action">Sicherung speichern</string>
     <string name="backup_create_progress">Sicherung wird erstellt …</string>
     <string name="backup_create_done_title">Sicherung gespeichert</string>
     <string name="backup_create_done_message">Bewahre Datei und Wiederherstellungsphrase sicher auf. Diese Phrase öffnet nur diese Datei, und zum Wiederherstellen brauchst du beides.</string>
@@ -73,7 +73,7 @@
     <string name="transfer_error_retire">Das neue Telefon hat dein Konto, aber dieses Telefon konnte nicht gelöscht werden. Versuche es erneut.</string>
     <string name="transfer_send_title">Auf ein neues Telefon übertragen</string>
     <string name="transfer_send_explainer_wifi">Verbinde beide Telefone mit demselben WLAN oder das neue mit dem Hotspot dieses Telefons.</string>
-    <string name="transfer_send_explainer_whistles">Offene Whistles werden geschlossen, sobald die Übertragung beginnt.</string>
+    <string name="transfer_send_explainer_whistles">Offene Hinweise werden geschlossen, sobald die Übertragung beginnt.</string>
     <string name="transfer_send_explainer_erase">Dieses Telefon wird nach der Übertragung gelöscht.</string>
     <string name="transfer_send_start">Übertragung starten</string>
     <string name="transfer_send_starting">Wird vorbereitet …</string>
@@ -86,7 +86,7 @@
     <string name="transfer_send_digits_mismatch">Die Ziffern sind anders, abbrechen</string>
     <string name="transfer_send_sending">Deine Chats werden an das neue Telefon gesendet …</string>
     <string name="transfer_send_waiting">Warte, bis das neue Telefon fertig ist …</string>
-    <string name="transfer_send_closing_whistles">Offene Whistles werden geschlossen …</string>
+    <string name="transfer_send_closing_whistles">Offene Hinweise werden geschlossen …</string>
     <string name="transfer_send_erasing">Dieses Telefon wird gelöscht …</string>
     <string name="transfer_send_keep_open">Lass diesen Bildschirm geöffnet, bis die Übertragung endet.</string>
     <string name="transfer_send_done_title">Fertig, dieses Telefon ist gelöscht</string>

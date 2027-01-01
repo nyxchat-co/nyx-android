@@ -38,8 +38,8 @@
     <string name="invite_error_expired">انتهت صلاحية هذه الدعوة.</string>
     <string name="connection_status_waiting">قيد الانتظار</string>
     <string name="connection_status_expired">منتهية الصلاحية</string>
-    <string name="connection_waiting_banner">في انتظار قبولهم دعوتك. يمكنك الكتابة بعد أن يقبلوها.</string>
-    <string name="connection_expired_banner">انتهت صلاحية دعوتك قبل أن يقبلوها. امسح رمزهم مرة أخرى للتواصل.</string>
+    <string name="connection_waiting_banner">في انتظار قبول الطرف الآخر دعوتك. يمكنك الكتابة بعد أن يقبلها.</string>
+    <string name="connection_expired_banner">انتهت صلاحية دعوتك قبل أن يقبلها الطرف الآخر. امسح رمزه مرة أخرى للتواصل.</string>
     <string name="invite_error_accept_failed">تعذّر قبول الدعوة. حاول مرة أخرى.</string>
 
     <!-- About You Screen -->
@@ -73,17 +73,17 @@
     <string name="security_title_injected_tool">أداة أخرى تعمل داخل Nyx</string>
     <string name="security_msg_injected_tool">يمكنها قراءة رسائلك وتغيير ما يفعله Nyx. لا تستخدم Nyx على هذا الهاتف حتى تُزال.</string>
     <string name="security_title_debugger">مصحّح أخطاء متصل بـ Nyx</string>
-    <string name="security_msg_debugger">يمكنه قراءة رسائلك ما دام متصلًا. افصل الهاتف عن الحاسوب، ثم أغلق Nyx وافتحه من جديد.</string>
+    <string name="security_msg_debugger">يمكنه قراءة رسائلك ما دام متصلًا. افصل الهاتف عن الكمبيوتر، ثم أغلق Nyx وافتحه من جديد.</string>
     <string name="security_title_test_build">هذه نسخة للمطوّرين من Nyx</string>
     <string name="security_msg_test_build">يمكن لبرامج أخرى الاطلاع على ما بداخلها وقراءة رسائلك. إذا لم تكن قد بنيتها بنفسك، فاحذفها وثبّت Nyx من nyxchat.co.</string>
-    <string name="security_title_emulator">Nyx يعمل على محاكٍ</string>
-    <string name="security_msg_emulator">يمكن للحاسوب الذي يشغّله قراءة رسائلك. استخدم Nyx على هاتف حقيقي.</string>
+    <string name="security_title_emulator">يعمل Nyx على محاكٍ</string>
+    <string name="security_msg_emulator">يمكن للكمبيوتر الذي يشغّله قراءة رسائلك. استخدم Nyx على هاتف حقيقي.</string>
 
     <!-- Message Screen -->
 
     <!-- Bottom Navigation -->
     <string name="nav_chats">الدردشات</string>
-    <string name="nav_whistles">بلاغات</string>
+    <string name="nav_whistles">البلاغات</string>
     <string name="nav_calls">المكالمات</string>
     <string name="nav_settings">الإعدادات</string>
 
@@ -94,7 +94,7 @@
     <string name="content_desc_no_whistles">لا توجد بلاغات</string>
 
     <!-- Whistles Screen -->
-    <string name="whistles_title">بلاغات</string>
+    <string name="whistles_title">البلاغات</string>
     <string name="whistles_empty_title">لا توجد بلاغات بعد</string>
     <string name="whistles_empty_subtitle">تواصل مع وسائل الإعلام والمنظمات غير الحكومية والمؤسسات لمشاركة المعلومات بأمان.</string>
 
@@ -188,7 +188,7 @@
     <string name="login_touch_fingerprint_instruction">المس مستشعر البصمة أدناه للتحقق من بصمتك.</string>
     <string name="login_use_pin_instead">استخدم رمز PIN بدلًا من ذلك</string>
     <string name="login_enter_passcode_instruction">أدخل رمز المرور لتسجيل الدخول.</string>
-    <string name="login_pin_first">أدخل رمز PIN لإكمال التحديث. بعد ذلك يعود الفتح بالبصمة الحيوية.</string>
+    <string name="login_pin_first">أدخل رمز PIN لإكمال التحديث. بعد ذلك يعود فتح القفل بالبيانات البيومترية.</string>
 
     <!-- PIN Setup Screen -->
     <string name="pin_setup_main_title">عيّن رمز PIN</string>
@@ -296,7 +296,7 @@
     <string name="permission_camera_denied_title">الوصول إلى الكاميرا متوقف</string>
     <string name="permission_camera_denied_message">اسمح لـ Nyx باستخدام الكاميرا في إعدادات النظام، ثم حاول مرة أخرى.</string>
     <string name="attachment_viewer_view_once_capture">لا تستطيع هذه النافذة منع التقاط عنصر العرض لمرة واحدة في لقطات الشاشة والتسجيلات، لذلك يبقى مغلقًا هنا. افتحه على هاتفك.</string>
-    <string name="desktop_drop_without_chat">افتح محادثة أولاً ثم أفلت الملف فيها</string>
+    <string name="desktop_drop_without_chat">افتح دردشة أولاً ثم أفلت الملف فيها</string>
     <string name="desktop_menu_quick_switcher">الانتقال إلى دردشة</string>
     <string name="desktop_menu_search_messages">البحث في كل الرسائل</string>
     <string name="desktop_menu_previous_chat">الدردشة السابقة</string>
@@ -337,7 +337,7 @@
 
     <!-- QR Code Generation Screen -->
     <string name="qr_generate_title">رموز</string>
-    <string name="qr_generate_subtitle">دع الشخص الآخر يمسح رمز QR، أو شارك رابطًا، أو أدخل الكلمات للاتصال.</string>
+    <string name="qr_generate_subtitle">دع الشخص الآخر يمسح رمز QR، أو شارك رابطًا، أو أدخل الكلمات للتواصل.</string>
     <string name="qr_generate_share_link">مشاركة الرابط</string>
     <string name="qr_generate_valid_for">يعمل مرة واحدة · ينتهي خلال 24 ساعة</string>
     <string name="qr_generate_free_note">إذا كنتما تستخدمان Nyx مجانًا، فأحدكما يحتاج إلى اشتراك أو إلى الشهر المجاني.</string>
@@ -500,7 +500,7 @@
     <string name="update_required_action">تحديث</string>
     <string name="chats_unreadable">لا يمكن لهذا الإصدار من Nyx فتح دردشاتك. حدّث Nyx من المتجر الذي حصلت عليه منه.</string>
     <string name="chats_damaged_title">تعذّرت قراءة دردشاتك</string>
-    <string name="chats_damaged">الملف الذي يحتوي على دردشاتك على هذا الهاتف تالف. لم يحذف Nyx أي شيء. أعد تشغيل الهاتف وأدخل PIN مرة أخرى. إذا لم ينجح ذلك وكان لديك ملف نسخة احتياطية، فأعد تثبيت Nyx واسترد الملف. إعادة التثبيت تمسح الدردشات على هذا الهاتف.</string>
+    <string name="chats_damaged">الملف الذي يحتوي على دردشاتك على هذا الهاتف تالف. لم يحذف Nyx أي شيء. أعد تشغيل الهاتف وأدخل رمز PIN مرة أخرى. إذا لم ينجح ذلك وكان لديك ملف نسخة احتياطية، فأعد تثبيت Nyx واسترد الملف. إعادة التثبيت تمسح الدردشات على هذا الهاتف.</string>
     <!-- The sheet's way out: the app stays, read-only -->
     <string name="update_required_read_only">متابعة القراءة</string>
     <!-- The line under the disabled composer while the mediator refuses this version -->
@@ -530,7 +530,7 @@
     <string name="chat_menu_unblock">إلغاء الحظر</string>
     <string name="chat_menu_report">إبلاغ</string>
     <string name="chat_block_title">حظر %1$s؟</string>
-    <string name="chat_block_message">لن يتمكنوا من مراسلتك أو الاتصال بك، ولن يتم إبلاغهم. وفي المجموعات المشتركة بينكما، يظل كل منكما يرى رسائل الآخر.</string>
+    <string name="chat_block_message">لن يتمكن هذا الشخص من مراسلتك أو الاتصال بك، ولن يتم إبلاغه. وفي المجموعات المشتركة بينكما، يظل كل منكما يرى رسائل الآخر.</string>
     <string name="chat_blocked_bar">لقد حظرت %1$s.</string>
     <string name="chat_blocked_subtitle">محظور</string>
     <string name="chat_report_title">إبلاغ عن %1$s</string>
@@ -540,7 +540,7 @@
     <string name="chat_report_reason_other">شيء آخر</string>
     <string name="chat_report_hint">ماذا حدث؟</string>
     <string name="chat_report_also_block">حظر %1$s أيضًا</string>
-    <string name="chat_report_note">لا يستطيع Nyx قراءة محادثاتك، لذا لا نتلقى إلا ما تكتبه هنا. يُرسل كرسالة بريد إلكتروني من عنوانك أنت.</string>
+    <string name="chat_report_note">لا يستطيع Nyx قراءة دردشاتك، لذا لا نتلقى إلا ما تكتبه هنا. يُرسل كرسالة بريد إلكتروني من عنوانك أنت.</string>
     <string name="chat_report_send">كتابة رسالة بريد</string>
     <string name="chat_report_no_mail">لا يوجد تطبيق بريد هنا. راسل report@nyxchat.co.</string>
     <string name="chat_report_copy">نسخ العنوان</string>
@@ -553,20 +553,20 @@
     <string name="contact_info_security_code_hint">قارن هذه الأرقام مع %1$s، شخصيًا أو في مكالمة. إذا تطابقت على الهاتفين، فلا يوجد طرف ثالث بينكما.</string>
     <string name="contact_info_they_match">متطابقة</string>
     <string name="contact_info_send_link">إرسال رابط التحقق</string>
-    <string name="contact_info_send_link_hint">لا يمكنك المقارنة شخصيًا أو في مكالمة؟ أرسل لهم رابط تحقق خارج Nyx. عندما يفتحونه على هاتفهم، سيفحص الرمز نفسه.</string>
+    <string name="contact_info_send_link_hint">لا يمكنك المقارنة شخصيًا أو في مكالمة؟ أرسل إليه رابط تحقق خارج Nyx. عندما يفتحه على هاتفه، سيفحص الرمز نفسه.</string>
     <string name="contact_info_clear_verification">إلغاء التحقق</string>
     <string name="contact_info_nickname_label">الاسم المستعار</string>
     <string name="contact_info_nickname_hint">أنت وحدك ترى هذا الاسم وهذه الصورة</string>
     <string name="contact_info_nickname_clear">إزالة الاسم المستعار</string>
-    <string name="contact_info_their_name">اسمهم: %1$s</string>
+    <string name="contact_info_their_name">اسمه: %1$s</string>
     <string name="contact_info_link_share_text">افتح هذا الرابط في Nyx للتحقق من دردشتنا: %1$s</string>
     <string name="verify_link_title">التحقق من %1$s؟</string>
-    <string name="verify_link_body">تابع فقط إذا أرسلوا لك هذا الرابط خارج Nyx.</string>
+    <string name="verify_link_body">تابع فقط إذا كان هذا الشخص قد أرسل إليك الرابط خارج Nyx.</string>
     <string name="verify_link_confirm">تحقق</string>
     <string name="verify_link_ok">حسنًا</string>
     <string name="verify_link_own">أرسل هذا إلى جهة اتصالك.</string>
     <string name="verify_link_no_match">لا يطابق هذا الرابط رمز الأمان الحالي لأي جهة اتصال. اطلب رابطًا جديدًا.</string>
-    <string name="chat_link_verify_outside">افتحه من المكان الذي أرسلوه منه خارج Nyx.</string>
+    <string name="chat_link_verify_outside">افتحه من المكان الذي أُرسل إليك فيه خارج Nyx.</string>
     <string name="chat_item_disappearing_desc">الرسائل المختفية: %1$s</string>
     <string name="format_bold">عريض</string>
     <string name="format_italic">مائل</string>
@@ -587,7 +587,7 @@
     <string name="paywall_reason_call">المكالمات تحتاج إلى اشتراك.</string>
     <string name="paywall_reason_contact">أحدكما يحتاج إلى اشتراك</string>
     <string name="paywall_reason_contact_note">كلاكما يستخدم Nyx مجانًا. إذا اشترك أحدكما أو بدأ الشهر المجاني، يمكنكما الدردشة. ويواصل الآخر استخدامه مجانًا.</string>
-    <string name="paywall_reason_linked">الأجهزة المرتبطة تحتاج إلى اشتراك الحساب</string>
+    <string name="paywall_reason_linked">الأجهزة المرتبطة تحتاج إلى اشتراك الحساب.</string>
     <string name="paywall_reason_settings">اختر خطة.</string>
     <string name="paywall_reason_arrival_code">اشترِ رمز تفعيل من nyxchat.co واستخدمه هنا، أو تابع مجانًا.</string>
     <string name="paywall_reason_settings_code">اشترِ رمز تفعيل من nyxchat.co واستخدمه هنا.</string>
@@ -619,9 +619,9 @@
     <string name="paywall_continue_free">المتابعة مجانًا</string>
     <string name="paywall_compare_reply">الاستقبال والرد</string>
     <string name="paywall_compare_answer">الرد على المكالمات</string>
-    <string name="paywall_compare_start">بدء المحادثات</string>
+    <string name="paywall_compare_start">بدء الدردشات</string>
     <string name="paywall_compare_group">إنشاء المجموعات والاتصال</string>
-    <string name="paywall_compare_note">المجاني يرد على المشتركين فقط.</string>
+    <string name="paywall_compare_note">في الاستخدام المجاني ترد على المشتركين فقط.</string>
     <string name="redeem_title">استخدام رمز تفعيل</string>
     <string name="redeem_field">رمز التفعيل</string>
     <string name="redeem_confirm">استخدام</string>
@@ -629,7 +629,7 @@
     <string name="redeem_refused">رمز التفعيل هذا غير صالح</string>
     <string name="redeem_unknown">تعذر الوصول إلى الخادم. رمز التفعيل محفوظ وستتم إعادة المحاولة.</string>
     <string name="redeem_already_issued">تم استخدام رمز التفعيل هذا بالفعل لهذا الشهر. يبقى محفوظًا للشهر التالي.</string>
-    <string name="subscription_month_used_up">استُهلكت عمليات تفعيل هذا الشهر. يعود بدء المحادثات وإنشاء المجموعات والاتصال إلى العمل اعتبارًا من %1$s.</string>
+    <string name="subscription_month_used_up">استُهلكت عمليات تفعيل هذا الشهر. يعود بدء الدردشات وإنشاء المجموعات والاتصال إلى العمل اعتبارًا من %1$s.</string>
     <string name="subscription_lifetime_still_renews">لديك وصول مدى الحياة. لا يزال اشتراكك يتجدد: ألغه في Google Play.</string>
     <string name="redeem_not_yet">ليس جاهزًا بعد. سيعيد Nyx محاولة رمز التفعيل هذا من تلقاء نفسه.</string>
     <string name="subscription_section">الاشتراك</string>
@@ -645,7 +645,7 @@
     <string name="subscription_see_plans">عرض الخطط</string>
     <string name="subscription_renew">تجديد</string>
     <string name="subscription_renews">يتجدد تلقائيًا</string>
-    <string name="subscription_tokens_left">بدايات المحادثة المتبقية هذا الشهر</string>
+    <string name="subscription_tokens_left">بدايات الدردشة المتبقية هذا الشهر</string>
     <string name="subscription_manage">الإدارة في Google Play</string>
     <string name="subscription_change_plan">تغيير الخطة</string>
     <string name="subscription_ended_banner">انتهى الاشتراك. ما زلت تستقبل الرسائل ويمكنك الرد على المشتركين.</string>
@@ -673,6 +673,6 @@
     <!-- Name of a shared attachment copy without a file name: kind word, then the share time -->
     <string name="attachment_share_name_photo">صورة Nyx</string>
     <string name="attachment_share_name_video">فيديو Nyx</string>
-    <string name="attachment_share_name_voice">رسالة صوتية Nyx</string>
+    <string name="attachment_share_name_voice">رسالة صوتية من Nyx</string>
     <string name="attachment_share_name_file">ملف Nyx</string>
 </resources>
