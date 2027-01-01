@@ -632,7 +632,7 @@ class GroupRepositoryImplRosterOutboxTest {
 
         override suspend fun repointAdmin(groupId: String, from: String, to: String): Int = 0
 
-        override suspend fun nameSuccessor(groupId: String, groupDid: String, named: String): Int = 0
+        override suspend fun nameSuccessor(groupId: String, groupDid: String, named: String, leftSince: Long): Int = 0
 
         override suspend fun recordsAsAdmin(ourDid: String, did: String): Boolean = false
 
@@ -717,6 +717,7 @@ class GroupRepositoryImplRosterOutboxTest {
         override fun getLeftMembers(): Flow<List<GroupMemberEntity>> = offRosterPath()
         override suspend fun findMemberByGroupDid(groupDid: String): GroupMemberEntity? = offRosterPath()
         override suspend fun findAllRowsByGroupDid(groupDid: String): List<GroupMemberEntity> = offRosterPath()
+        override suspend fun getGroupsNamingAnAdmin(): List<String> = offRosterPath()
         override suspend fun findGroupIdByOurDid(groupDid: String): String? = offRosterPath()
         override suspend fun getOtherMembers(groupId: String): List<GroupMemberEntity> = offRosterPath()
         override suspend fun getMemberCount(groupId: String): Int = offRosterPath()

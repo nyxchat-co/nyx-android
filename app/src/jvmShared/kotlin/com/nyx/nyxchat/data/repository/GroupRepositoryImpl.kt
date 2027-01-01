@@ -122,7 +122,7 @@ class GroupRepositoryImpl @Inject constructor(
     rosterGate: RosterLock = RosterLock(),
     internal val devices: PeerDevices = PeerDevices.None,
     internal val linkedDevices: LinkedDevices = LinkedDevices.Single,
-    private val catchUps: GroupCatchUpSchedule = GroupCatchUpSchedule.None,
+    internal val catchUps: GroupCatchUpSchedule = GroupCatchUpSchedule.None,
     internal val sync: dagger.Lazy<SentSync> = dagger.Lazy { SentSync.None },
     internal val mailboxes: MailboxHold = MailboxHold.None,
 ) : GroupRepository {
@@ -369,7 +369,11 @@ class GroupRepositoryImpl @Inject constructor(
             transaction {
                 applyMemberLeave(groupId, memberGroupDid, leftAt, receivedAt, keepAdminSession = fromLinkedDevice).also {
                     if (it == GroupLeaveOutcome.LEFT || it == GroupLeaveOutcome.ALREADY_LEFT) {
-                        successorDid?.let { named -> groupMemberDao.nameSuccessor(groupId, memberGroupDid, named) }
+                        // Their own phone says who takes over, or that nobody does, and its first word stays: one without it, from a linked
+                        // device of theirs, says nothing. Taken for as long as their session is kept
+                        if (!fromLinkedDevice) {
+                            groupMemberDao.nameSuccessor(groupId, memberGroupDid, successorDid ?: memberGroupDid, leftSince = leftAt - AppConstants.Group.KEPT_SESSION_MAX_AGE_MS)
+                        }
                         closed = resolveAdmin(groupId, leftAt, receivedAt)
                     }
                     // Their own phone has been heard: nothing of theirs is left to open
@@ -385,6 +389,10 @@ class GroupRepositoryImpl @Inject constructor(
         // The type only: a throwable handed to Logger reaches logcat unsanitised in debug builds.
         Logger.e(GROUP_FLOW_TAG, "Recording a group-leave failed: ${e.javaClass.simpleName}")
         Result.failure(e)
+    }
+
+    override suspend fun settleAdmins() {
+        groupMemberDao.getGroupsNamingAnAdmin().forEach { settleAdmin(it) }
     }
 
     override suspend fun settleAdmin(groupId: String): Result<Unit> = try {
@@ -614,7 +622,10 @@ class GroupRepositoryImpl @Inject constructor(
                 // A leave dials the group's mailbox, so one of a held mailbox is finished when its link is up
                 if (!mailboxes.takes(self.groupDid, from)) continue
                 val joinedAt = self.addedAt
-                if (joinedAt <= leave.at && leave.groupId !in leavesUnderWay) leaveGroup(leave.groupId, leave.erase)
+                if (joinedAt > leave.at || leave.groupId in leavesUnderWay) continue
+                // One who can take over no more is not named: the leave would be refused for them every time
+                val successor = leave.successor?.takeIf { canHandTo(leave.groupId, it, heard = null) }
+                leaveGroup(leave.groupId, leave.erase, successor = successor)
             }
         } catch (e: CancellationException) {
             throw e

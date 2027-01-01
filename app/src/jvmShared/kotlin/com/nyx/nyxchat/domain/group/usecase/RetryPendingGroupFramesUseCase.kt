@@ -149,6 +149,7 @@ class RetryPendingGroupFramesUseCase @Inject constructor(
 
     private suspend fun sweep(): Summary {
         groupRepository.finishLeaves()
+        groupRepository.settleAdmins()
         val summary = replayQueues()
         // The invites of a round the app was closed in the middle of
         groupRepository.sendQueuedInvites()

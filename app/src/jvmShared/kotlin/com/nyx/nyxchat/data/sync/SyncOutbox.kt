@@ -205,18 +205,18 @@ class SyncOutbox internal constructor(
         queueLeave(groupId, erase, heard)
     }
 
-    override suspend fun leaving(groupId: String, erase: Boolean, heard: HeardAction?) = guarded {
+    override suspend fun leaving(groupId: String, erase: Boolean, heard: HeardAction?, successor: String?) = guarded {
         if (!routes.perConversation()) return@guarded
         // One queued by a leave that was cut off is replaced
         dropLeavesOf(groupId)
         // The person's own leave, which closes the mailbox behind it: its link is dialled. One that does not go stays with
         // its mailboxes ([VIA]), which live until it went
-        if (queueLeave(groupId, erase, heard, viaFor(groupId))) withTimeoutOrNull(LEAVE_WAIT_MS) { pass(Trigger.Frame(groupId, dial = true)) }
+        if (queueLeave(groupId, erase, heard, viaFor(groupId), successor)) withTimeoutOrNull(LEAVE_WAIT_MS) { pass(Trigger.Frame(groupId, dial = true)) }
     }
 
-    private suspend fun queueLeave(groupId: String, erase: Boolean, heard: HeardAction?, via: Map<String, Via> = emptyMap()): Boolean {
+    private suspend fun queueLeave(groupId: String, erase: Boolean, heard: HeardAction?, via: Map<String, Via> = emptyMap(), successor: String? = null): Boolean {
         if (heard != null && !directory.isMain()) return false
-        return enqueue(act(groupId, DidCommTypes.GROUP_LEAVE, JSONObject().put("group_id", groupId).put("erase", erase), heard), via)
+        return enqueue(act(groupId, DidCommTypes.GROUP_LEAVE, JSONObject().put("group_id", groupId).put("erase", erase), heard), via, successor = successor)
     }
 
     override suspend fun actSent(conversationId: String) = guarded {
@@ -229,10 +229,10 @@ class SyncOutbox internal constructor(
         for ((row, item) in leaveRows()) if (item.conv == groupId && which(row)) dao.removeSyncItem(row.id)
     }
 
-    override suspend fun queuedLeaves(): List<QueuedLeave> = leaveRows().map { (_, item) ->
+    override suspend fun queuedLeaves(): List<QueuedLeave> = leaveRows().map { (row, item) ->
         val inner = JSONObject(item.inner)
         val body = JSONObject(inner.getString("body"))
-        QueuedLeave(item.conv, erase = body.optBoolean("erase"), at = inner.getLong("created_time"))
+        QueuedLeave(item.conv, erase = body.optBoolean("erase"), at = inner.getLong("created_time"), successor = JSONObject(row.item).optString(KEPT_SUCCESSOR).ifEmpty { null })
     }.distinct()
 
     private suspend fun leaveRows(): List<Pair<SyncOutboxEntity, SyncItem.Sent>> = dao.queuedSyncLeaves().mapNotNull { row ->
@@ -1002,7 +1002,7 @@ class SyncOutbox internal constructor(
      * queued one with the name or level it does not carry itself. A [relayed] row, one of a linked device's item, is marked:
      * it does not outlive its chat, its timer or thirty days.
      */
-    private suspend fun enqueue(item: SyncItem, via: Map<String, Via> = emptyMap(), targets: List<OwnDeviceEntity>? = null, tookAway: Boolean = false, relayed: Boolean = false): Boolean {
+    private suspend fun enqueue(item: SyncItem, via: Map<String, Via> = emptyMap(), targets: List<OwnDeviceEntity>? = null, tookAway: Boolean = false, relayed: Boolean = false, successor: String? = null): Boolean {
         val devices = targets ?: dao.ownDevices()
         if (devices.isEmpty()) return false
         // Nothing of a whistle is told to another device, whichever act it was
@@ -1027,6 +1027,7 @@ class SyncOutbox internal constructor(
             val json = SyncWire.encode(next).also { encoded ->
                 via[device.id]?.let { encoded.put(VIA, org.json.JSONArray(listOf(it.ours, it.theirs, it.mailbox))) }
                 if (tookAway) encoded.put(HELD, 1)
+                successor?.let { encoded.put(KEPT_SUCCESSOR, it) }
                 // A row that holds something of ours too stays owed as ours
                 if (relayed && waiting?.relayed != false) encoded.put(RELAYED, 1)
             }.toString()
@@ -1123,7 +1124,10 @@ class SyncOutbox internal constructor(
         /** Kept with a relayed delete that removed something here, and never sent: the cap drops it last. */
         private const val HELD = "held"
 
-        private val LOCAL_KEYS = listOf(VIA, HELD, NOT_BEFORE, LATE_AFTER, RELAYED)
+        /** Kept with a queued leave and never sent: the member it hands the group to, for a leave that is cut off and finished later. */
+        private const val KEPT_SUCCESSOR = "kept_successor"
+
+        private val LOCAL_KEYS = listOf(VIA, HELD, NOT_BEFORE, LATE_AFTER, RELAYED, KEPT_SUCCESSOR)
 
         /** What the main device does not pass on as a linked device sent it: it has a path of its own, or none is allowed. */
         private val OWN_PATHS = setOf(DidCommTypes.GROUP_REMOVE, DidCommTypes.GROUP_LEAVE, DidCommTypes.GROUP_MEMBERS, DidCommTypes.GCALL_HANDLED)

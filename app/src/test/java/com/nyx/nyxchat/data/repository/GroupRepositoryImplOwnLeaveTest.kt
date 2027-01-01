@@ -301,7 +301,7 @@ class GroupRepositoryImplOwnLeaveTest {
 
     @Test
     fun `should tell our other devices while the group's DID is still ours, and not of a leave that is refused`() = runTest {
-        whenever(sync.leaving(any(), any(), anyOrNull())).doSuspendableAnswer { assertNotNull(database.groupMemberDao().getOurGroupDid(GROUP_ID)) }
+        whenever(sync.leaving(any(), any(), anyOrNull(), anyOrNull())).doSuspendableAnswer { assertNotNull(database.groupMemberDao().getOurGroupDid(GROUP_ID)) }
 
         repository.leaveGroup(GROUP_ID, eraseMine = true)
         repository.leaveGroup(GROUP_ID, eraseMine = true)
@@ -333,7 +333,7 @@ class GroupRepositoryImplOwnLeaveTest {
         repository.finishLeaves()
 
         assertEquals(ConversationStatus.CLOSED, conversation().status)
-        verify(sync).leaving(GROUP_ID, true, null)
+        verify(sync).leaving(GROUP_ID, true, null, null)
         verify(sync).groupLeft(GROUP_ID, true, null)
     }
 
@@ -369,11 +369,11 @@ class GroupRepositoryImplOwnLeaveTest {
     fun `should not start a second leave of a group that is being left`() = runTest {
         val joinedAt = database.groupMemberDao().getSelfMember(GROUP_ID)!!.addedAt
         whenever(sync.queuedLeaves()).thenReturn(listOf(QueuedLeave(GROUP_ID, erase = false, at = joinedAt)))
-        whenever(sync.leaving(any(), any(), anyOrNull())).doSuspendableAnswer { repository.finishLeaves() }
+        whenever(sync.leaving(any(), any(), anyOrNull(), anyOrNull())).doSuspendableAnswer { repository.finishLeaves() }
 
         repository.leaveGroup(GROUP_ID).getOrThrow()
 
-        verify(sync, times(1)).leaving(any(), any(), anyOrNull())
+        verify(sync, times(1)).leaving(any(), any(), anyOrNull(), anyOrNull())
     }
 
     @Test
@@ -440,7 +440,9 @@ class GroupRepositoryImplOwnLeaveTest {
             assertEquals(TYPE_GROUP_LEAVE, json.getString("type"))
             assertEquals(OUR_GROUP_DID, json.getString("from"))
             assertEquals(GROUP_ID, json.getJSONObject("body").getString("group_id"))
-            assertEquals(1, json.getJSONObject("body").length())
+            // An app of 1.0.x sends and is sent the same body: nothing is added where nobody is named
+            val plain = handover().getJSONObject("group_leave_plain").getJSONObject("body")
+            assertEquals(plain.keys().asSequence().toSet(), json.getJSONObject("body").keys().asSequence().toSet())
             val to = json.getJSONArray("to")
             assertEquals(setOf(BOB_GROUP_DID, CAROL_GROUP_DID), (0 until to.length()).map { to.getString(it) }.toSet())
         }
@@ -697,7 +699,7 @@ class GroupRepositoryImplOwnLeaveTest {
         connected.value = true
         repository.resendPendingLeave(GROUP_ID).getOrThrow()
 
-        val vector = JSONObject(checkNotNull(javaClass.getResourceAsStream("/group_handover_fixture.json")).use { String(it.readBytes()) }).getJSONObject("group_leave_admin")
+        val vector = handover().getJSONObject("group_leave_admin")
         assertEquals("the next admin joined after Bob and is still told first", listOf(CAROL_GROUP_DID, BOB_GROUP_DID), packed.map { it.third })
         for ((envelope, _, _) in packed) {
             val body = JSONObject(envelope).getJSONObject("body")
@@ -705,6 +707,19 @@ class GroupRepositoryImplOwnLeaveTest {
             assertEquals(CAROL_GROUP_DID, body.getString("admin"))
         }
     }
+
+    @Test
+    fun `should name the chosen admin in the frames of a leave that was cut off before any went`() = runTest {
+        givenWeAreAdmin()
+        val joinedAt = database.groupMemberDao().getSelfMember(GROUP_ID)!!.addedAt
+        whenever(sync.queuedLeaves()).thenReturn(listOf(QueuedLeave(GROUP_ID, erase = false, at = joinedAt, successor = CAROL_GROUP_DID)))
+
+        repository.finishLeaves()
+
+        assertEquals(listOf(CAROL_GROUP_DID, CAROL_GROUP_DID), packed.map { JSONObject(it.first).getJSONObject("body").optString("admin") })
+    }
+
+    private fun handover() = JSONObject(checkNotNull(javaClass.getResourceAsStream("/group_handover_fixture.json")).use { String(it.readBytes()) })
 
     @Test
     fun `should leave nothing when the member named cannot take over`() = runTest {
