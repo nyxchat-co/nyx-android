@@ -47,4 +47,10 @@
         <item quantity="one">%d nouveau message</item>
         <item quantity="other">%d nouveaux messages</item>
     </plurals>
+
+    <plurals name="linked_devices_untold">
+        <item quantity="one">%d contact n\'est pas encore prévenu</item>
+        <item quantity="many">%d contacts ne sont pas encore prévenus</item>
+        <item quantity="other">%d contacts ne sont pas encore prévenus</item>
+    </plurals>
 </resources>

@@ -1,9 +1,22 @@
 package com.nyx.nyxchat.data.local.database.dao
 
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Query
 import androidx.room.Upsert
 import com.nyx.nyxchat.data.local.database.entity.MessageControlOutboxEntity
+import kotlinx.coroutines.flow.Flow
+
+/** One row of [MessageControlOutboxDao.observeRemovalOwed]. */
+data class RemovalOwedRow(
+    @ColumnInfo(name = "conversation_id")
+    val conversationId: String,
+
+    @ColumnInfo(name = "recipient_did")
+    val recipientDid: String,
+) {
+    override fun toString(): String = "RemovalOwedRow()"
+}
 
 /**
  * The shared outbox of the control frames about a message (a delete, an edit, a reaction, the chat
@@ -34,6 +47,14 @@ interface MessageControlOutboxDao {
         targetWireId: String,
         recipientDid: String,
     ): Long?
+
+    /** [MessageControlOutboxEntity.removal] of the queued `devices` row for [recipientDid], or null when there is none. */
+    @Query("SELECT removal FROM message_control_outbox WHERE kind = 'DEVICES' AND conversation_id = :conversationId AND recipient_did = :recipientDid")
+    suspend fun removalOf(conversationId: String, recipientDid: String): Int?
+
+    /** The queued rows that tell of a removed linked device. */
+    @Query("SELECT conversation_id, recipient_did FROM message_control_outbox WHERE removal > 0")
+    fun observeRemovalOwed(): Flow<List<RemovalOwedRow>>
 
     @Query("SELECT COUNT(*) FROM message_control_outbox WHERE conversation_id = :conversationId")
     suspend fun countFor(conversationId: String): Int

@@ -35,4 +35,8 @@
     <plurals name="chat_new_messages_divider">
         <item quantity="other">新着メッセージ %d 件</item>
     </plurals>
+
+    <plurals name="linked_devices_untold">
+        <item quantity="other">まだ知らされていない連絡先が %d 件あります</item>
+    </plurals>
 </resources>

@@ -318,7 +318,7 @@ class LinkDeviceUseCase @Inject constructor(
                 transport.send(SyncWire.TYPE, LinkItems.unlinkBody(), device.linkOurDid, device.linkPeerDid)
             }
             told = result == WireResult.ACKED || result == WireResult.REFUSED
-            lists.withdraw(device.id)
+            lists.withdraw(device.id, atOnce = false)
             if (!told) devices.oweUnlink(device)
         }
         devices.deleteOwnDevice(device.id)

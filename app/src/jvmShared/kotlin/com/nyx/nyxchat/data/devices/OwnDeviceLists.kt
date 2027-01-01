@@ -10,11 +10,11 @@ import com.nyx.nyxchat.data.local.database.entity.DeviceEntity
 import com.nyx.nyxchat.data.local.database.entity.DeviceListEntity
 import com.nyx.nyxchat.data.local.database.entity.MessageControlOutboxEntity
 import com.nyx.nyxchat.data.local.database.entity.OwnDeviceEntity
+import com.nyx.nyxchat.data.local.database.entity.RemovalTelling
 import com.nyx.nyxchat.data.local.database.entity.SyncRevEntity
 import com.nyx.nyxchat.data.local.database.transaction.DatabaseTransactionRunner
 import com.nyx.nyxchat.data.ratchet.RatchetService
 import com.nyx.nyxchat.data.sync.SyncOutbox
-import com.nyx.nyxchat.data.sync.SyncRoutes
 import com.nyx.nyxchat.domain.devices.DeviceBundle
 import com.nyx.nyxchat.domain.devices.DeviceFrames
 import com.nyx.nyxchat.domain.devices.DeviceKeys
@@ -26,7 +26,6 @@ import com.nyx.nyxchat.domain.devices.OwnList
 import com.nyx.nyxchat.domain.devices.OwnLists
 import com.nyx.nyxchat.domain.devices.SpareHandOver
 import com.nyx.nyxchat.domain.rebind.RebindLists
-import com.nyx.nyxchat.domain.repository.ControlOutboxRepository
 import com.nyx.nyxchat.domain.storage.StorageClock
 import com.nyx.nyxchat.domain.whistle.MailboxHold
 import com.nyx.nyxchat.utils.logging.Logger
@@ -58,7 +57,6 @@ class OwnDeviceLists internal constructor(
     private val clock: () -> Long,
     private val ringTokens: suspend (ownDeviceId: String, ourRoot: String, peers: List<String>) -> Unit = { _, _, _ -> },
     private val devicesOf: suspend (peerRoot: String) -> List<String> = { listOf(it) },
-    private val release: suspend (conversationId: String, recipient: String) -> Unit = { _, _ -> },
     private val transaction: DatabaseTransactionRunner = InPlace,
     private val forgetDevice: suspend (deviceDid: String) -> Unit = {},
     private val isMailbox: suspend (did: String) -> Boolean = { false },
@@ -78,8 +76,6 @@ class OwnDeviceLists internal constructor(
         groupMemberDao: GroupMemberDao,
         clock: StorageClock,
         rings: dagger.Lazy<RingTokens>,
-        controlRepository: dagger.Lazy<ControlOutboxRepository>,
-        routes: SyncRoutes,
         transaction: DatabaseTransactionRunner,
         mailboxes: dagger.Lazy<MailboxHold>,
         closings: DeviceClosings,
@@ -100,8 +96,6 @@ class OwnDeviceLists internal constructor(
         clock::nowMillis,
         { ownDeviceId, ourRoot, peers -> rings.get().giveTo(ownDeviceId, ourRoot, directory.fanOut(peers).keys.toList()) },
         { peer -> directory.fanOut(listOf(peer)).keys.toList() },
-        // At Maximum a frame sent to every chat at once would tie the mailboxes together in time: the row waits for a frame of its chat
-        { conversationId, recipient -> if (!routes.perConversation()) controlRepository.get().releaseDevices(conversationId, recipient) },
         transaction,
         { deviceDid -> ratchet.get().forgetDevice(deviceDid) },
         { did -> mailboxes.get().isMailbox(did) },
@@ -168,10 +162,12 @@ class OwnDeviceLists internal constructor(
 
     /**
      * Signs the next version of the lists without the devices of [ownDeviceId], and owes each peer of those roots the new
-     * list. Nothing is released: the row goes behind the next frame to that peer, as at linking. The sessions with the device's DIDs are dropped and its rows retired, so no frame of it is taken again.
-     * The roots that changed are returned.
+     * list. Nothing is sent from here: the row goes behind the next frame to that peer, as at linking, or with [atOnce]
+     * on the next pass of the outbox. The sessions with the device's DIDs are dropped and its rows retired, so no frame of it
+     * is taken again. The roots that changed are returned.
      */
-    suspend fun withdraw(ownDeviceId: String): List<String> {
+    suspend fun withdraw(ownDeviceId: String, atOnce: Boolean = false): List<String> {
+        val telling = if (atOnce) RemovalTelling.AT_ONCE else RemovalTelling.QUIET
         // Retired rows too: a removal that ended part way left them out of the table's list but maybe not out of the signed one
         val gone = dao.everyDeviceOfOwn(ownDeviceId)
         val changed = ArrayList<String>()
@@ -185,7 +181,7 @@ class OwnDeviceLists internal constructor(
             val chat = roots.of(row.rootDid) ?: continue
             val list = sign(row.rootDid) ?: continue
             changed += row.rootDid
-            for (peer in chat.peers) owe(chat.conversationId, peer, DevicesFrame(list.blob, emptyList()))
+            for (peer in chat.peers) owe(chat.conversationId, peer, DevicesFrame(list.blob, emptyList()), telling)
         }
         val remaining = dao.ownDevices().filter { it.id != ownDeviceId }
         for (device in remaining) {
@@ -281,10 +277,9 @@ class OwnDeviceLists internal constructor(
 
     private suspend fun handOverSpares(chat: OwnRootChat): List<SpareHandOver> = chat.peers.mapNotNull { spares.take(chat.root, it) }
 
-    /** Owes [frame] to the peer root and to each of its linked devices (protocol 7.6: each device of each peer), and returns them. */
-    private suspend fun owe(conversationId: String, peer: String, frame: DevicesFrame): List<String> {
-        val recipients = devicesOf(peer)
-        for (recipient in recipients) {
+    /** Owes [frame] to the peer root and to each of its linked devices (protocol 7.6: each device of each peer). */
+    private suspend fun owe(conversationId: String, peer: String, frame: DevicesFrame, removal: Int = RemovalTelling.NONE) {
+        for (recipient in devicesOf(peer)) {
             val now = clock()
             val queuedAt = control.queuedAt(ControlOutboxKind.DEVICES.name, conversationId, "", "", recipient)
             control.enqueue(
@@ -296,10 +291,11 @@ class OwnDeviceLists internal constructor(
                     recipientDid = recipient,
                     queuedAt = if (queuedAt == null) now else maxOf(now, queuedAt + 1),
                     payload = DeviceFrames.devicesBody(frame).toString(),
+                    // A row that has not left yet still tells of the removal its list takes in
+                    removal = maxOf(removal, control.removalOf(conversationId, recipient) ?: RemovalTelling.NONE),
                 ),
             )
         }
-        return recipients
     }
 
     private object InPlace : DatabaseTransactionRunner {

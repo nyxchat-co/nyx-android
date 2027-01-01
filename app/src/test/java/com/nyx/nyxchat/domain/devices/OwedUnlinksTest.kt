@@ -46,7 +46,7 @@ class OwedUnlinksTest {
     private val mainLevel: MainDeviceLevel = mock()
     private val closes: OwedCloses = mock()
 
-    private fun unlinking() = UnlinkDeviceUseCase(book, DeviceWithdrawal { emptyList() }, queue, transport, mainLevel, closes)
+    private fun unlinking() = UnlinkDeviceUseCase(book, DeviceWithdrawal { _, _ -> emptyList() }, queue, transport, mainLevel, closes) { mock() }
 
     @Test
     fun `a raise still owed to a linked device goes with the last one, unlinked or gone of its own`() = runTest {
@@ -82,14 +82,15 @@ class OwedUnlinksTest {
 
         UnlinkDeviceUseCase(
             book,
-            DeviceWithdrawal {
-                withdrawn += it
+            DeviceWithdrawal { id, _ ->
+                withdrawn += id
                 emptyList()
             },
             queue,
             transport,
             mainLevel,
             closes,
+            { mock() },
         ).left(device.id)
 
         assertEquals(listOf(device.id), withdrawn)

@@ -175,8 +175,8 @@ fetched item asks its own account alone, and what is being asked ends when the a
 ## What an act that could not go does
 
 A mailbox that holds something of the person's that is still queued is due at once: a deleted chat, a leave, a removal, an
-invite or its answer, a roster, a delete, edit, reaction, pin, timer or verification frame, a message still not sent, or the
-`chat-delete` owed to another device. It counts when it was queued after the mailbox last authenticated, or has been queued
+invite or its answer, a roster, a delete, edit, reaction, pin, timer or verification frame, a message still not sent, the
+`chat-delete` owed to another device, or the device list of a removal that the person said goes at once. It counts when it was queued after the mailbox last authenticated, or has been queued
 for more than 5 minutes. The sweep takes such mailboxes at random, still one mailbox at a time and 30 to 90 s apart, in turns
 with the mailboxes that are due by their age. One that did not come up is not put first again for 10 minutes. Nothing else
 dials for them. A link pair is never put first for what it holds: it keeps its ordinary turn, since a report of a new mailbox

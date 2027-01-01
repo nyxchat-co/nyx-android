@@ -97,7 +97,7 @@ class RelinkAtMaximumTest {
         routes.startAt(PrivacyLevel.MAXIMUM)
         routes.isLevelGuessed = true
         relink().finish()
-        verify(unlink, never()).invoke(any())
+        verify(unlink, never()).invoke(any(), any())
         assertEquals(setOf("d1", "d10"), marks.owed())
 
         routes.isLevelGuessed = false
@@ -120,7 +120,7 @@ class RelinkAtMaximumTest {
         routes.setPrivacyLevel(PrivacyLevel.MAXIMUM)
 
         relink().finish()
-        verify(unlink, never()).invoke(any())
+        verify(unlink, never()).invoke(any(), any())
 
         routes.raiseUnstored = false
         relink().finish()

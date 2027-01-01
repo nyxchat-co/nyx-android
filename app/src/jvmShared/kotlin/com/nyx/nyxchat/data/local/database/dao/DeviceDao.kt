@@ -469,6 +469,10 @@ abstract class DeviceDao {
     @Query("SELECT * FROM device_closings WHERE own_device_id = :ownDeviceId ORDER BY did")
     abstract suspend fun closingsOf(ownDeviceId: String): List<DeviceClosingEntity>
 
+    /** The linked devices that gave a closing. */
+    @Query("SELECT DISTINCT own_device_id FROM device_closings")
+    abstract fun observeClosingOwners(): kotlinx.coroutines.flow.Flow<List<String>>
+
     /** Every closing of each device that is owed one, those that are not owed with them. */
     @Query("SELECT * FROM device_closings WHERE own_device_id IN (SELECT own_device_id FROM device_closings WHERE owed_at IS NOT NULL) ORDER BY own_device_id, did")
     abstract suspend fun closingsOfOwingDevices(): List<DeviceClosingEntity>

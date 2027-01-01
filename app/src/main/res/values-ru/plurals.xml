@@ -62,4 +62,11 @@
         <item quantity="many">%d новых сообщений</item>
         <item quantity="other">%d нового сообщения</item>
     </plurals>
+
+    <plurals name="linked_devices_untold">
+        <item quantity="one">%d контакт ещё не узнал</item>
+        <item quantity="few">%d контакта ещё не узнали</item>
+        <item quantity="many">%d контактов ещё не узнали</item>
+        <item quantity="other">%d контакта ещё не узнали</item>
+    </plurals>
 </resources>

@@ -7,6 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -17,6 +18,7 @@ import com.nyx.nyxchat.ui.backup.BackupBottomActions
 import com.nyx.nyxchat.ui.backup.ErrorLine
 import com.nyx.nyxchat.ui.backup.ProgressPanel
 import com.nyx.nyxchat.ui.components.FlatButton
+import com.nyx.nyxchat.ui.components.InfoModal
 import com.nyx.nyxchat.ui.navigation.NavigationHandler
 import com.nyx.nyxchat.ui.qrscan.QrCodeSquare
 import com.nyx.nyxchat.ui.security.PinStepUpHost
@@ -91,6 +93,7 @@ fun LinkedDevicesScreen(
                             row.pending -> stringResource(R.string.linked_devices_pending)
                             // Tapping the row removes it, the first half of linking it again
                             row.linkedBelowMaximum -> stringResource(R.string.max_anonymity_relink_row)
+                            row.cannotBeCut -> stringResource(R.string.linked_devices_cannot_cut)
                             else -> platformName(row.platform, stringResource(R.string.linked_devices_platform_computer))
                         },
                         onClick = { viewModel.onRemoveClicked(row) },
@@ -105,20 +108,40 @@ fun LinkedDevicesScreen(
                 color = MaterialTheme.colorScheme.onBackground.copy(alpha = SettingsDefaults.SECONDARY_ALPHA),
             )
         }
+
+        if (state.untold > 0) {
+            Text(
+                text = pluralStringResource(R.plurals.linked_devices_untold, state.untold, state.untold),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onBackground.copy(alpha = SettingsDefaults.SECONDARY_ALPHA),
+            )
+        }
     }
 
     state.removing?.let { row ->
-        com.nyx.nyxchat.ui.components.InfoModal(
-            isVisible = true,
-            title = stringResource(R.string.linked_devices_remove_title),
-            message = stringResource(R.string.linked_devices_remove_message, row.name.ifBlank { stringResource(R.string.linked_devices_pending_name) }),
-            primaryButtonText = stringResource(R.string.linked_devices_remove),
-            secondaryButtonText = stringResource(R.string.backup_action_cancel),
-            onPrimaryClick = viewModel::onRemoveConfirmed,
-            onSecondaryClick = viewModel::onRemoveDismissed,
-            onDismiss = viewModel::onRemoveDismissed,
-        )
+        RemoveDeviceModal(row, state.maximum, onRemove = viewModel::onRemoveConfirmed, onLost = viewModel::onLostOrStolen, onCancel = viewModel::onRemoveDismissed)
     }
+}
+
+/** Removing a device, with the second choice for one that was lost or stolen and what that one costs at this level. */
+@Composable
+internal fun RemoveDeviceModal(row: LinkedDeviceRow, maximum: Boolean, onRemove: () -> Unit, onLost: () -> Unit, onCancel: () -> Unit) {
+    val removal = stringResource(R.string.linked_devices_remove_message, row.name.ifBlank { stringResource(R.string.linked_devices_pending_name) })
+    val cancel = stringResource(R.string.backup_action_cancel)
+    // A device that never answered holds nothing, and no contact has heard of it
+    val cost = if (row.pending) null else stringResource(if (maximum) R.string.linked_devices_lost_cost_maximum else R.string.linked_devices_lost_cost)
+    InfoModal(
+        isVisible = true,
+        title = stringResource(R.string.linked_devices_remove_title),
+        message = cost?.let { "$removal\n\n$it" } ?: removal,
+        primaryButtonText = stringResource(R.string.linked_devices_remove),
+        secondaryButtonText = if (cost == null) cancel else stringResource(R.string.linked_devices_lost),
+        onPrimaryClick = onRemove,
+        onSecondaryClick = if (cost == null) onCancel else onLost,
+        tertiaryButtonText = cancel.takeIf { cost != null },
+        onTertiaryClick = onCancel,
+        onDismiss = onCancel,
+    )
 }
 
 /**

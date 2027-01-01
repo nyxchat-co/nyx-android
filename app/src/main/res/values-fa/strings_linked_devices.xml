@@ -25,6 +25,10 @@
     <string name="linked_devices_notice_failed">به دستگاه جدید دسترسی پیدا نشد. کد را دوباره نشان بده و دوباره امتحان کن.</string>
     <string name="linked_devices_notice_not_a_code">این کد پیوند نیست. از کد زیر «این یک دستگاه پیوندشده است» روی دستگاه جدید استفاده کن.</string>
     <string name="linked_devices_notice_unreached">دستگاه حذف شد اما به آن دسترسی پیدا نشد. تا وقتی از حذف باخبر شود همان‌طور می‌ماند.</string>
+    <string name="linked_devices_lost">گم یا دزدیده شده</string>
+    <string name="linked_devices_lost_cost">اگر «گم یا دزدیده شده» را انتخاب کنی، مخاطبانت همین حالا باخبر می‌شوند و کسانی که نسخهٔ قدیمی‌تر Nyx دارند ممکن است یک اعلان خالی بگیرند.</string>
+    <string name="linked_devices_lost_cost_maximum">اگر «گم یا دزدیده شده» را انتخاب کنی، سرور از آن پس می‌تواند بفهمد این گفتگوها مال یک نفر است.</string>
+    <string name="linked_devices_cannot_cut">تا به‌روزرسانی نشود نمی‌توان ارتباطش را قطع کرد</string>
     <string name="link_join_title">دستگاه پیوندشده</string>
     <string name="link_join_scan_hint">روی دستگاه اصلی تنظیمات، دستگاه‌های پیوندشده را باز کن و این کد را اسکن کن.</string>
     <string name="link_join_qr_content_desc">کدی که دستگاه اصلی اسکن می‌کند</string>

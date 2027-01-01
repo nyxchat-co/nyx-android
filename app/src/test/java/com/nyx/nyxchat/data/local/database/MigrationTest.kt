@@ -117,6 +117,23 @@ class MigrationTest {
     }
 
     @Test
+    fun `a control frame queued before the upgrade stays queued and tells of no removal`() {
+        val old = released()
+        old.row("conversations", "id" to "c1", "participants" to "[]", "type" to "DIRECT", "status" to "ACTIVE")
+        old.row("message_control_outbox", "kind" to "DEVICES", "conversation_id" to "c1", "recipient_did" to "did:peer:ana", "queued_at" to 5)
+        val before = old.rawQuery("SELECT * FROM message_control_outbox", null).rows().single()
+        old.close()
+
+        val database = Room.databaseBuilder(context, AppDatabase::class.java, file.name)
+            .addMigrations(*MIGRATIONS)
+            .allowMainThreadQueries()
+            .build()
+            .also { opened = it }
+
+        assertEquals(before + "0", database.openHelper.writableDatabase.all("message_control_outbox").single())
+    }
+
+    @Test
     fun `a leave queued before the upgrade stays queued and hands the group to nobody`() {
         val old = released()
         old.row("group_leave_outbox", "group_id" to "g1", "our_group_did" to "did:peer:us", "recipient_did" to "did:peer:bob", "queued_at" to 5, "erase" to 1)

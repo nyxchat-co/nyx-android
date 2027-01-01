@@ -29,6 +29,7 @@ import com.nyx.nyxchat.data.devices.RoomDeviceBook
 import com.nyx.nyxchat.data.devices.RoomDeviceReceiveDids
 import com.nyx.nyxchat.data.devices.RoomLinkedDevices
 import com.nyx.nyxchat.data.devices.RoomRelinkMarks
+import com.nyx.nyxchat.data.devices.RoomRemovalState
 import com.nyx.nyxchat.data.devices.StoredHistoryArrival
 import com.nyx.nyxchat.data.devices.StoredMainDeviceLevel
 import com.nyx.nyxchat.data.devices.UserMainReplacedGuard
@@ -76,6 +77,7 @@ import com.nyx.nyxchat.domain.devices.RelinkAtMaximum
 import com.nyx.nyxchat.domain.devices.RelinkHold
 import com.nyx.nyxchat.domain.devices.RelinkMarks
 import com.nyx.nyxchat.domain.devices.RelinkOnRaise
+import com.nyx.nyxchat.domain.devices.RemovalState
 import com.nyx.nyxchat.domain.devices.RootChats
 import com.nyx.nyxchat.domain.devices.RootOps
 import com.nyx.nyxchat.domain.devices.RootRequests
@@ -259,6 +261,9 @@ abstract class DeviceLinkModule {
     @Binds
     @Singleton
     abstract fun bindDeviceWithdrawal(impl: ListsDeviceWithdrawal): DeviceWithdrawal
+
+    @Binds
+    abstract fun bindRemovalState(impl: RoomRemovalState): RemovalState
 
     @Binds
     @Singleton

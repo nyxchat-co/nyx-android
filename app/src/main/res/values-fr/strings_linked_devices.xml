@@ -25,6 +25,10 @@
     <string name="linked_devices_notice_failed">Le nouvel appareil est injoignable. Affiche à nouveau le code et réessaie.</string>
     <string name="linked_devices_notice_not_a_code">Ce n\'est pas un code de liaison. Utilise le code sous « Ceci est un appareil lié » sur le nouvel appareil.</string>
     <string name="linked_devices_notice_unreached">L\'appareil a été retiré, mais il n\'a pas été joint. Il reste en place jusqu\'à ce qu\'il apprenne le retrait.</string>
+    <string name="linked_devices_lost">Il est perdu ou volé</string>
+    <string name="linked_devices_lost_cost">Si tu choisis perdu ou volé, tes contacts sont prévenus maintenant, et ceux qui ont une ancienne version de Nyx peuvent recevoir une notification vide.</string>
+    <string name="linked_devices_lost_cost_maximum">Si tu choisis perdu ou volé, le serveur pourra alors savoir que ces conversations sont à une même personne.</string>
+    <string name="linked_devices_cannot_cut">Impossible de le couper tant qu\'il n\'est pas à jour</string>
     <string name="link_join_title">Appareil lié</string>
     <string name="link_join_scan_hint">Sur ton appareil principal, ouvre Réglages, Appareils liés, et scanne ce code.</string>
     <string name="link_join_qr_content_desc">Code que ton appareil principal scanne</string>

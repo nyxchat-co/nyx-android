@@ -8,6 +8,7 @@ import com.nyx.nyxchat.data.local.database.entity.ControlOutboxKind
 import com.nyx.nyxchat.data.local.database.entity.DeviceClosingEntity
 import com.nyx.nyxchat.data.local.database.entity.DeviceEntity
 import com.nyx.nyxchat.data.local.database.entity.OwnDeviceEntity
+import com.nyx.nyxchat.data.local.database.entity.RemovalTelling
 import com.nyx.nyxchat.data.local.database.mapper.ConversationMapper
 import com.nyx.nyxchat.data.local.database.transaction.DatabaseTransactionRunner
 import com.nyx.nyxchat.data.sync.RecordingStore
@@ -63,7 +64,6 @@ class OwnDeviceListsTest {
     private val wire = RecordingWire()
     private var inUseHere = false
     private var hasSpare = true
-    private val released = mutableListOf<String>()
     private val peerDevices = mutableListOf<String>()
     private var ringTokensFail = false
     private var signFails = false
@@ -109,10 +109,10 @@ class OwnDeviceListsTest {
         )
         database.conversationDao().insertConversation(ConversationMapper.toEntity(chat))
         database.deviceDao().putOwnDevice(linkedRow)
-        lists = lists { _, recipient -> released += recipient }
+        lists = lists()
     }
 
-    private fun lists(release: suspend (String, String) -> Unit): OwnDeviceLists {
+    private fun lists(): OwnDeviceLists {
         val outbox = SyncOutbox(database.deviceDao(), DeviceDirectory(database.deviceDao()), RecordingStore(), wire) { 1L }
         return OwnDeviceLists(
             database.deviceDao(),
@@ -127,7 +127,6 @@ class OwnDeviceListsTest {
             { 5L },
             ringTokens = { _, _, _ -> if (ringTokensFail) throw SQLiteFullException("database or disk is full (code 13 SQLITE_FULL)") },
             devicesOf = { peer -> listOf(peer) + peerDevices },
-            release = release,
             transaction = watched(database.transactionRunner()),
             // With whether the row was still live when its sessions went
             forgetDevice = { did -> forgotten += did to (database.deviceDao().getDevice(did)?.retiredAt == null) },
@@ -262,23 +261,27 @@ class OwnDeviceListsTest {
     }
 
     @Test
-    fun `linking releases no peer's list, with a spare to hand over or without`() = runTest {
+    fun `a peer is owed one row of the list, with a spare to hand over or without`() = runTest {
         lists.takeKeys(linkedRow, keys())
         hasSpare = false
         lists.takeKeys(linkedRow, keys("did:peer:d2"))
 
-        assertTrue(released.isEmpty())
         assertEquals(PEER, owedToPeer().single().recipientDid)
     }
 
     @Test
-    fun `a removal releases no peer's list, which waits in the outbox`() = runTest {
+    fun `a removal marks the rows it owes, at once for a lost device, and a later list keeps the mark`() = runTest {
+        suspend fun marked() = owedToPeer().single().removal
         lists.takeKeys(linkedRow, keys())
+        assertEquals(RemovalTelling.NONE, marked())
 
         lists.withdraw("d1")
+        assertEquals(RemovalTelling.QUIET, marked())
+        lists.withdraw("d1", atOnce = true)
+        assertEquals(RemovalTelling.AT_ONCE, marked())
 
-        assertTrue(released.isEmpty())
-        assertEquals(PEER, owedToPeer().single().recipientDid)
+        lists.takeKeys(linkedRow, keys("did:peer:d2"))
+        assertEquals(RemovalTelling.AT_ONCE, marked())
     }
 
     @Test
@@ -336,7 +339,6 @@ class OwnDeviceListsTest {
         val handed = LinkItems.parseLists(wire.sent.single().items.single() as SyncItem.Other)!!
         assertEquals("did:peer:third-root", handed.lists.single().root)
         assertEquals(PEER, owedToPeer().single().recipientDid)
-        assertTrue(released.isEmpty())
     }
 
     @Test

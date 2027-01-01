@@ -105,8 +105,8 @@ class LinkDeviceWatchdogTest {
         }
     }
     private val withdrawn = mutableListOf<String>()
-    private val withdrawal = DeviceWithdrawal {
-        withdrawn += it
+    private val withdrawal = DeviceWithdrawal { id, _ ->
+        withdrawn += id
         emptyList()
     }
     private val roots: RootChats = RootChats { listOf(RootChat("did:peer:root", "conv", emptyList())) }

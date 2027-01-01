@@ -1,5 +1,6 @@
 package com.nyx.nyxchat.domain.devices
 
+import com.nyx.nyxchat.domain.repository.ControlOutboxRepository
 import com.nyx.nyxchat.domain.tor.MaxAnonymityMode
 import com.nyx.nyxchat.domain.whistle.MailboxHold
 import kotlinx.coroutines.test.runTest
@@ -9,6 +10,8 @@ import org.junit.runner.RunWith
 import org.mockito.kotlin.any
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
+import org.mockito.kotlin.verify
 import org.robolectric.RobolectricTestRunner
 
 @RunWith(RobolectricTestRunner::class)
@@ -58,6 +61,11 @@ class OwedClosesTest {
 
     private val device = OwnDevice("d1", "Desk", "desktop", main = false, linkOurDid = "did:our-link", linkPeerDid = "did:link")
 
+    private val control: ControlOutboxRepository = mock()
+
+    /** Whether each removal asked for the lists to go at once. */
+    private val toldAtOnce = mutableListOf<Boolean>()
+
     private fun unlinking(): UnlinkDeviceUseCase {
         val devices: DeviceBook = mock {
             onBlocking { ownDeviceById("d1") } doReturn device
@@ -65,7 +73,26 @@ class OwedClosesTest {
             onBlocking { ownDevices() } doReturn emptyList()
         }
         val queue: SyncQueue = mock { onBlocking { queueForPerson(any(), any(), any()) } doReturn false }
-        return UnlinkDeviceUseCase(devices, DeviceWithdrawal { emptyList() }, queue, mock(), mock(), closes)
+        val withdrawal = DeviceWithdrawal { _, atOnce ->
+            toldAtOnce += atOnce
+            emptyList()
+        }
+        return UnlinkDeviceUseCase(devices, withdrawal, queue, mock(), mock(), closes) { control }
+    }
+
+    @Test
+    fun `a device said lost or stolen has its closings and its lists owed at once`() = runTest {
+        maximum = true
+        book.hold("did:device", via = "did:box:1")
+
+        unlinking()("d1")
+        assertEquals(emptySet<String>(), closes.dueMailboxes())
+        verify(control, never()).flush()
+
+        unlinking()("d1", lost = true)
+        assertEquals(setOf("did:box:1"), closes.dueMailboxes())
+        verify(control).flush()
+        assertEquals(listOf(false, true), toldAtOnce)
     }
 
     @Test

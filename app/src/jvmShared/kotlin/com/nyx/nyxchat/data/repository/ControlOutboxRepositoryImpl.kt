@@ -18,6 +18,7 @@ import com.nyx.nyxchat.data.local.database.entity.ConversationAvatarEntity
 import com.nyx.nyxchat.data.local.database.entity.MessageControlOutboxEntity
 import com.nyx.nyxchat.data.local.database.entity.MessageEntity
 import com.nyx.nyxchat.data.local.database.entity.MessageReactionEntity
+import com.nyx.nyxchat.data.local.database.entity.RemovalTelling
 import com.nyx.nyxchat.data.local.database.mapper.ConversationMapper
 import com.nyx.nyxchat.data.local.database.mapper.MessageMapper
 import com.nyx.nyxchat.data.local.database.transaction.DatabaseTransactionRunner
@@ -864,7 +865,7 @@ class ControlOutboxRepositoryImpl internal constructor(
         }
         if (!tally.held) {
             // An edit before a reaction before a lifetime: what a person wrote matters more than what they added to it
-            val (due, waiting) = rows.filter { it.kind in SINGLE_FRAME_KINDS }.partition { admission.takes(it, open) && (it.kind !in QUIET_KINDS || it.recipientDid in open || keyOf(it) in immediate || keyOf(it) in announcing || endsFreshStart(it, now)) }
+            val (due, waiting) = rows.filter { it.kind in SINGLE_FRAME_KINDS }.partition { admission.takes(it, open) && (it.kind !in QUIET_KINDS || it.recipientDid in open || keyOf(it) in immediate || keyOf(it) in announcing || it.removal == RemovalTelling.AT_ONCE || endsFreshStart(it, now)) }
             for (row in due.sortedBy { SINGLE_FRAME_KINDS.indexOf(it.kind) }) {
                 if (!flushRow(row, now, tally)) break
             }

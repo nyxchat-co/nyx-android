@@ -44,4 +44,9 @@
         <item quantity="one">%d پیام جدید</item>
         <item quantity="other">%d پیام جدید</item>
     </plurals>
+
+    <plurals name="linked_devices_untold">
+        <item quantity="one">%d مخاطب هنوز باخبر نشده</item>
+        <item quantity="other">%d مخاطب هنوز باخبر نشده‌اند</item>
+    </plurals>
 </resources>

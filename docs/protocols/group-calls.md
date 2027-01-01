@@ -371,7 +371,7 @@ the pid and the pair session are the seat's. A member can be in the call on two 
   never asks for from a mailbox of its own either; a main device up to 1.0.2 answers `unsupported`,
   which counts as announced, as it sends the list at linking. A linked device asks a waiting contact for a session again no sooner
   than a day later while the chat is a day old or less, and a week later after that, and asks nothing for a pair of no chat. A main
-  device that removes a device sends no list of its own either.
+  device that removes a device sends no list of its own either, unless the person says that device is lost or stolen.
 - **A start on a linked device.** The room is opened with the device's seat DID, which takes the `room` mark, and the
   `gcall-start`, the `gcall-end` and the `gcall-ring` go from that DID. A receiver takes each as the member's, so the call, its
   line and its ring name the person. The chat is announced only once the device is in its room, right before the start leaves, so

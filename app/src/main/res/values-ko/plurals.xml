@@ -35,4 +35,8 @@
     <plurals name="chat_new_messages_divider">
         <item quantity="other">새 메시지 %d개</item>
     </plurals>
+
+    <plurals name="linked_devices_untold">
+        <item quantity="other">아직 알림을 받지 못한 연락처 %d명</item>
+    </plurals>
 </resources>

@@ -143,7 +143,7 @@ class OwnRootChats @Inject constructor(private val roots: OwnRoots, private val 
 @Singleton
 class ListsDeviceWithdrawal @Inject constructor(private val lists: dagger.Lazy<OwnDeviceLists>) : DeviceWithdrawal {
 
-    override suspend fun withdraw(ownDeviceId: String) = lists.get().withdraw(ownDeviceId)
+    override suspend fun withdraw(ownDeviceId: String, atOnce: Boolean) = lists.get().withdraw(ownDeviceId, atOnce)
 }
 
 @Singleton

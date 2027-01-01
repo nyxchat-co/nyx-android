@@ -44,4 +44,9 @@
         <item quantity="one">%d neue Nachricht</item>
         <item quantity="other">%d neue Nachrichten</item>
     </plurals>
+
+    <plurals name="linked_devices_untold">
+        <item quantity="one">%d Kontakt weiß es noch nicht</item>
+        <item quantity="other">%d Kontakte wissen es noch nicht</item>
+    </plurals>
 </resources>

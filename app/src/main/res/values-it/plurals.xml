@@ -47,4 +47,10 @@
         <item quantity="one">%d nuovo messaggio</item>
         <item quantity="other">%d nuovi messaggi</item>
     </plurals>
+
+    <plurals name="linked_devices_untold">
+        <item quantity="one">%d contatto non è ancora stato avvisato</item>
+        <item quantity="many">%d contatti non sono ancora stati avvisati</item>
+        <item quantity="other">%d contatti non sono ancora stati avvisati</item>
+    </plurals>
 </resources>

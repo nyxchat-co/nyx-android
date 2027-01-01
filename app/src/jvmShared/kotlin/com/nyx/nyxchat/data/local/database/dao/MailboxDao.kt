@@ -7,6 +7,7 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
 import com.nyx.nyxchat.data.local.database.entity.MailboxEntity
+import com.nyx.nyxchat.data.local.database.entity.RemovalTelling
 import kotlinx.coroutines.flow.Flow
 
 /** A download of a mailbox chat that was started and has not finished, as [MailboxDao.startedDownloads] lists it. */
@@ -159,7 +160,7 @@ interface MailboxDao {
 
     /**
      * The mailboxes that hold something the person did, or a message of theirs not sent: a deleted chat, a leave, a removal,
-     * an invite or its answer, a control frame of their chat that goes alone. Such a row counts when it is newer than the last
+     * an invite or its answer, a control frame of their chat that goes alone, a list the person said goes at once. Such a row counts when it is newer than the last
      * authentication, and again once it has stayed queued for [OWED_AGE_MS]: what was refused or left unanswered on a link
      * that did come up is not left until the mailbox's ordinary period. One dated after [now] does not count, since a clock set
      * back would keep it new for good. A leave is dated by when it may go. A link pair never owes for its items of no chat:
@@ -177,7 +178,7 @@ interface MailboxDao {
             "(o.queued_at > m.last_auth_at OR o.queued_at <= :now - $OWED_AGE_MS) AND o.queued_at <= :now) " +
             "OR EXISTS (SELECT 1 FROM group_roster_outbox o WHERE o.group_id = m.conversation AND " +
             "(o.queued_at > m.last_auth_at OR o.queued_at <= :now - $OWED_AGE_MS) AND o.queued_at <= :now) " +
-            "OR EXISTS (SELECT 1 FROM message_control_outbox o WHERE o.conversation_id = m.conversation AND o.kind IN ($KINDS_SENT_ALONE) AND " +
+            "OR EXISTS (SELECT 1 FROM message_control_outbox o WHERE o.conversation_id = m.conversation AND (o.kind IN ($KINDS_SENT_ALONE) OR o.removal = ${RemovalTelling.AT_ONCE}) AND " +
             "(o.queued_at > m.last_auth_at OR o.queued_at <= :now - $OWED_AGE_MS) AND o.queued_at <= :now) " +
             "OR EXISTS (SELECT 1 FROM messages x WHERE x.conversation_id = m.conversation AND x.wire_id = x.id AND x.status IN ('SENDING', 'FAILED') AND x.deleted_at IS NULL AND " +
             "(x.timestamp > m.last_auth_at OR x.timestamp <= :now - $OWED_AGE_MS) AND x.timestamp <= :now) " +

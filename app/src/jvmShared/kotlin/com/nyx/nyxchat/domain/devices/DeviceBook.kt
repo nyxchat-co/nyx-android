@@ -127,8 +127,11 @@ fun interface RootChats {
 /** Takes a removed device out of the lists we sign. */
 fun interface DeviceWithdrawal {
 
-    /** Signs the next version of the lists without the devices of [ownDeviceId]; the roots that changed. */
-    suspend fun withdraw(ownDeviceId: String): List<String>
+    /**
+     * Signs the next version of the lists without the devices of [ownDeviceId]; the roots that changed. Each peer is owed the
+     * new list behind the next frame to it, and at once with [atOnce], which only the person chooses.
+     */
+    suspend fun withdraw(ownDeviceId: String, atOnce: Boolean): List<String>
 }
 
 /** Starts the outbound session of a spare bundle a peer parked for one of our DIDs. */

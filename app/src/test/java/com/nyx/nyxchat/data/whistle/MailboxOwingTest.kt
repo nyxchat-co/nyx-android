@@ -80,7 +80,7 @@ class MailboxOwingTest {
     @Test
     fun `a mailbox owes what the person did since its link last authenticated`() = runTest {
         database.deviceDao().putOwnDevice(OwnDeviceEntity("d1", "Laptop", "desktop", main = false, linkOurDid = "did:peer:ours", linkPeerDid = "did:peer:theirs"))
-        for (name in listOf("deleted", "failed", "control", "gone", "older", "future", "received", "profile", "quiet")) mailbox(name)
+        for (name in listOf("deleted", "failed", "control", "gone", "older", "future", "received", "profile", "quiet", "told", "listed")) mailbox(name)
 
         sql("INSERT INTO chat_delete_outbox (our_did, peer_did, queued_at) VALUES ('did:mb:deleted', 'did:peer:p', 2000)")
         message("failed", MessageStatus.FAILED, 2000L)
@@ -92,7 +92,11 @@ class MailboxOwingTest {
         message("received", MessageStatus.FAILED, 2000L, ours = false)
         sql("INSERT INTO message_control_outbox (kind, conversation_id, target_sender_did, target_wire_id, recipient_did, queued_at) VALUES ('PROFILE_NAME', 'profile', 'a', 'b', 'c', 2000)")
 
-        assertEquals(setOf("did:mb:deleted", "did:mb:failed", "did:mb:control", "did:mb:gone"), database.mailboxDao().owing(NOW).toSet())
+        // A list that tells of a removed device is the person's only when they said it goes at once
+        sql("INSERT INTO message_control_outbox (kind, conversation_id, target_sender_did, target_wire_id, recipient_did, queued_at, removal) VALUES ('DEVICES', 'told', '', '', 'c', 2000, 2)")
+        sql("INSERT INTO message_control_outbox (kind, conversation_id, target_sender_did, target_wire_id, recipient_did, queued_at, removal) VALUES ('DEVICES', 'listed', '', '', 'c', 2000, 1)")
+
+        assertEquals(setOf("did:mb:deleted", "did:mb:failed", "did:mb:control", "did:mb:gone", "did:mb:told"), database.mailboxDao().owing(NOW).toSet())
         assertEquals(true, database.mailboxDao().owesSync("did:mb:gone"))
         assertEquals(false, database.mailboxDao().owesSync("did:mb:quiet"))
 

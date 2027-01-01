@@ -25,6 +25,10 @@
     <string name="linked_devices_notice_failed">Novi uređaj nije dostupan. Prikaži kod ponovo i probaj opet.</string>
     <string name="linked_devices_notice_not_a_code">To nije kod za povezivanje. Koristi kod ispod \"Ovo je povezan uređaj\" na novom uređaju.</string>
     <string name="linked_devices_notice_unreached">Uređaj je uklonjen, ali nije dostignut. Ostaje na mestu dok ne sazna za uklanjanje.</string>
+    <string name="linked_devices_lost">Izgubljen je ili ukraden</string>
+    <string name="linked_devices_lost_cost">Ako izabereš da je izgubljen ili ukraden, tvoji kontakti se obaveštavaju odmah, a oni sa starijom verzijom Nyx-a mogu dobiti prazno obaveštenje.</string>
+    <string name="linked_devices_lost_cost_maximum">Ako izabereš da je izgubljen ili ukraden, server tada može da vidi da ti razgovori pripadaju jednoj osobi.</string>
+    <string name="linked_devices_cannot_cut">Ne može da se odseče dok se ne ažurira</string>
     <string name="link_join_title">Povezan uređaj</string>
     <string name="link_join_scan_hint">Na glavnom uređaju otvori Podešavanja, Povezani uređaji, i skeniraj ovaj kod.</string>
     <string name="link_join_qr_content_desc">Kod koji glavni uređaj skenira</string>
