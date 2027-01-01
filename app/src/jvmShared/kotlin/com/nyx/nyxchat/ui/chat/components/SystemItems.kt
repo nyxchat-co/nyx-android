@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import com.nyx.nyxchat.R
 import com.nyx.nyxchat.ui.chat.LocalChatLook
 import com.nyx.nyxchat.ui.chat.chatSurface
+import com.nyx.nyxchat.ui.chat.dateFill
 import com.nyx.nyxchat.ui.components.glassFill
 import com.nyx.nyxchat.ui.icons.NyxIcon
 import com.nyx.nyxchat.ui.icons.NyxIcons
@@ -198,7 +199,7 @@ internal fun Modifier.datePill(): Modifier = this
 /** The in-list date separator: the shape of [datePill], solid so the wallpaper does not show through. */
 @Composable
 private fun Modifier.solidDatePill(): Modifier = this
-    .background(chatSurface(), CircleShape)
+    .dateFill(CircleShape)
     .padding(horizontal = DATE_PILL_HORIZONTAL_PADDING, vertical = Dimensions.spacingXSmall)
 
 private val DATE_PILL_HORIZONTAL_PADDING = 12.dp
