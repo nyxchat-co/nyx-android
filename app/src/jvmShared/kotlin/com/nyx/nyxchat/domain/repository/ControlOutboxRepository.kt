@@ -65,6 +65,13 @@ interface ControlOutboxRepository : PeerFrameFollower {
      */
     suspend fun setDisplayName(name: String): Boolean
 
+    /**
+     * Writes the name another device of ours set, everywhere [setDisplayName] writes it, and owes no contact a frame: that
+     * device tells them. [rev] is its profile revision, null from an app that sends none. False, and nothing written, when
+     * the name held here is newer.
+     */
+    suspend fun takeDisplayName(name: String, rev: Long?): Boolean
+
     /** Our display name as stored now; null when there is no account yet. */
     suspend fun displayName(): String?
 

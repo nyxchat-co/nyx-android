@@ -28,6 +28,7 @@ import com.nyx.nyxchat.domain.notification.IncomingNotifier
 import com.nyx.nyxchat.domain.notification.model.NotificationKind
 import com.nyx.nyxchat.domain.notification.notificationKindOf
 import com.nyx.nyxchat.domain.repository.ContactRepository
+import com.nyx.nyxchat.domain.repository.ControlOutboxRepository
 import com.nyx.nyxchat.domain.repository.MessageDeletionRepository
 import com.nyx.nyxchat.domain.repository.MessageRepository
 import com.nyx.nyxchat.domain.storage.StorageClock
@@ -60,6 +61,7 @@ class RoomSyncStore @Inject constructor(
     private val clock: StorageClock,
     private val mainLevel: MainDeviceLevel,
     private val notifier: IncomingNotifier,
+    private val controlOutbox: Lazy<ControlOutboxRepository>,
 ) : SyncStore {
 
     /** When each chat was last told of its late messages. Memory only. */
@@ -126,9 +128,9 @@ class RoomSyncStore @Inject constructor(
 
     override suspend fun displayName(): String? = accountDao.get()?.displayName
 
-    override suspend fun setDisplayName(name: String) {
-        if (accountDao.get()?.displayName != name) accountDao.setDisplayName(name)
-    }
+    override suspend fun nameRev(): Long? = accountDao.get()?.nameRev?.takeIf { it > 0 }
+
+    override suspend fun setDisplayName(name: String, rev: Long?): Boolean = controlOutbox.get().takeDisplayName(name, rev)
 
     override fun levelInForce(): String = privacyLevel.get().level.name.lowercase(Locale.ROOT)
 

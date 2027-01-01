@@ -95,8 +95,15 @@ class RecordingStore : SyncStore {
 
     override suspend fun displayName() = name
 
-    override suspend fun setDisplayName(name: String) {
+    var nameRev: Long? = null
+
+    override suspend fun nameRev() = nameRev
+
+    override suspend fun setDisplayName(name: String, rev: Long?): Boolean {
+        if (rev != null && rev < (nameRev ?: 0)) return false
         this.name = name
+        if (rev != null) nameRev = rev
+        return true
     }
 
     override fun levelInForce() = level

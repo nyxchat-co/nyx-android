@@ -442,14 +442,18 @@ class SyncOutbox internal constructor(
      * Another device named the account [name]. It is stored, and a `settings` item still queued with another name takes it, which
      * would otherwise take it back under the rev of an answer. Under [revLock], so a change of ours that is late queues this name.
      */
-    suspend fun takeName(name: String) = revLock.withLock {
-        store.setDisplayName(name)
+    suspend fun takeName(name: String, rev: Long?): Boolean = revLock.withLock {
+        if (!store.setDisplayName(name, rev)) return@withLock false
+        val revNow = store.nameRev()
         for (device in dao.ownDevices()) {
             for (row in dao.syncItemsOf(device.id)) {
                 val queued = SyncWire.parseItem(row.item) as? SyncItem.Settings ?: continue
-                if (queued.name != null && queued.name != name) dao.rewriteSyncItem(row.id, SyncWire.encode(SyncItem.Settings(queued.rev, name, queued.level)).toString())
+                if (queued.name == null || queued.name == name) continue
+                // In place: what is kept with the row stays
+                dao.rewriteSyncItem(row.id, JSONObject(row.item).put("name", name).putOpt("name_rev", revNow).toString())
             }
         }
+        true
     }
 
     /**
@@ -470,7 +474,7 @@ class SyncOutbox internal constructor(
                 val rev = revFor(SETTINGS_SCOPE)
                 val nameNow = name?.let { store.displayName() ?: it }
                 val levelNow = level?.let { store.levelInForce() ?: it }
-                if (!enqueue(SyncItem.Settings(rev, nameNow, levelNow))) return@guarded
+                if (!enqueue(SyncItem.Settings(rev, nameNow, levelNow, nameNow?.let { store.nameRev() }))) return@guarded
                 queued = rev
                 // The ordinal of the level, in the column of a rev: what [toldLevel] answers from
                 PrivacyLevel.entries.firstOrNull { it.name.equals(levelNow, ignoreCase = true) }?.let { dao.putRev(SyncRevEntity(TOLD_LEVEL_SCOPE, it.ordinal.toLong())) }
@@ -989,7 +993,8 @@ class SyncOutbox internal constructor(
     /** One item for [waiting] and [next]: what the later of the two says, and from the other what that one does not. */
     private fun joined(waiting: SyncItem.Settings, next: SyncItem.Settings): SyncItem.Settings {
         val (earlier, later) = listOf(waiting, next).sortedBy { it.rev }
-        return SyncItem.Settings(later.rev, later.name ?: earlier.name, later.level ?: earlier.level)
+        val named = if (later.name != null) later else earlier
+        return SyncItem.Settings(later.rev, named.name, later.level ?: earlier.level, named.nameRev)
     }
 
     /** One read for [waiting] and [next]; null when [next] says nothing [waiting] does not. */

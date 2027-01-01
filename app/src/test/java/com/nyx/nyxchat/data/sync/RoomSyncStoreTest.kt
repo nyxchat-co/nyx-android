@@ -38,6 +38,7 @@ import com.nyx.nyxchat.domain.notification.IncomingNotificationsClearer
 import com.nyx.nyxchat.domain.notification.IncomingNotifier
 import com.nyx.nyxchat.domain.notification.model.NotificationKind
 import com.nyx.nyxchat.domain.repository.ContactRepository
+import com.nyx.nyxchat.domain.repository.ControlOutboxRepository
 import com.nyx.nyxchat.domain.repository.DeleteForMeResult
 import com.nyx.nyxchat.domain.repository.MessageDeletionRepository
 import com.nyx.nyxchat.domain.repository.MessageRepository
@@ -104,6 +105,7 @@ class RoomSyncStoreTest {
     private val controlHandler: IncomingControlFrameHandler = mock()
     private val mainLevel: MainDeviceLevel = mock()
     private val notifier: IncomingNotifier = mock()
+    private val controlOutbox: ControlOutboxRepository = mock()
     private val conversation = Conversation(
         "c1", null,
         listOf(Participant(OUR, "me", null, ParticipantRole.MEMBER, 0L, true), Participant(PEER, "them", null, ParticipantRole.MEMBER, 0L, false)),
@@ -125,7 +127,7 @@ class RoomSyncStoreTest {
             database.conversationDao(), database.messageDao(), database.groupMemberDao(), database.accountDao(),
             messages, deletions, contacts, notifications, dagger.Lazy { level }, dagger.Lazy { chatHandler }, dagger.Lazy { attachmentHandler },
             dagger.Lazy { groupHandler }, dagger.Lazy { controlHandler },
-            { NOW }, mainLevel, notifier,
+            { NOW }, mainLevel, notifier, dagger.Lazy { controlOutbox },
         )
     }
 
@@ -367,9 +369,9 @@ class RoomSyncStoreTest {
     fun `a name is taken without owing it to peers, and a level no higher than ours is handed over too, for a raise that is kept`() = runTest {
         whenever(level.takeOver(any())).thenReturn(PrivacyLevelResult.APPLIED)
 
-        store.setDisplayName("Bea")
+        whenever(controlOutbox.takeDisplayName("Bea", 7)).thenReturn(true)
+        assertTrue(store.setDisplayName("Bea", 7))
         store.applySettings(SyncItem.Settings(1, null, "standard"))
-        assertEquals("Bea", database.accountDao().get()?.displayName)
         // Whether it is in force and stored is the follower's answer: ours may be a guess or a raise that was never written
         verify(level).takeOver(eq(PrivacyLevel.STANDARD))
         store.applySettings(SyncItem.Settings(2, null, null))
@@ -432,7 +434,7 @@ class RoomSyncStoreTest {
         val store = RoomSyncStore(
             database.conversationDao(), database.messageDao(), database.groupMemberDao(), database.accountDao(),
             messages, deletions, contacts, notifications, { useCase }, { chatHandler }, { attachmentHandler },
-            { groupHandler }, { controlHandler }, { NOW }, told, notifier,
+            { groupHandler }, { controlHandler }, { NOW }, told, notifier, { controlOutbox },
         )
         database.deviceDao().putOwnDevice(OwnDeviceEntity("d1", "Phone", "android", main = true, linkOurDid = OUR, linkPeerDid = PEER))
         useCase(PrivacyLevel.TOR)
@@ -498,7 +500,7 @@ class RoomSyncStoreTest {
         val store = RoomSyncStore(
             database.conversationDao(), database.messageDao(), database.groupMemberDao(), database.accountDao(),
             messages, deletions, contacts, notifications, { level }, { chatHandler }, { attachmentHandler },
-            { groupHandler }, { controlHandler }, { now }, mainLevel, notifier,
+            { groupHandler }, { controlHandler }, { now }, mainLevel, notifier, { controlOutbox },
         )
         suspend fun keep(change: (Conversation) -> Conversation) = database.conversationDao().insertConversation(ConversationMapper.toEntity(change(conversation.copy(unreadCount = 1))))
 

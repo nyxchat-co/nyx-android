@@ -186,6 +186,21 @@ class ControlOutboxProfileTest {
     }
 
     @Test
+    fun `a rename taken from another device of ours writes what a rename here writes, and owes no peer`() = runTest {
+        assertTrue(repo.takeDisplayName("Ana", NOW + 5))
+
+        assertTrue(owed(ControlOutboxKind.PROFILE_NAME).isEmpty())
+        assertEquals("Ana" to NOW + 5, database.accountDao().get()!!.let { it.displayName to it.nameRev })
+        assertEquals("a roster built from the member rows carries the new name", "Ana", database.groupMemberDao().getMembersForGroupSnapshot(OWN_GROUP).single { it.isSelf }.displayName)
+        assertEquals("Ana", ConversationMapper.toDomainModel(database.conversationDao().getConversationById(OWN_GROUP)!!).participants.single { it.isCurrentUser }.displayName)
+
+        assertFalse("one older than ours is left", repo.takeDisplayName("Bea", NOW + 4))
+        assertEquals("Ana", database.accountDao().get()!!.displayName)
+        assertTrue("one from an app that names no revision is taken, and ours stays", repo.takeDisplayName("Cec", null))
+        assertEquals("Cec" to NOW + 5, database.accountDao().get()!!.let { it.displayName to it.nameRev })
+    }
+
+    @Test
     fun `a name already held changes nothing, and a revision stored past our clock is not built on`() = runTest {
         assertTrue(repo.setDisplayName("Old"))
         assertEquals(0L, database.accountDao().get()!!.nameRev)

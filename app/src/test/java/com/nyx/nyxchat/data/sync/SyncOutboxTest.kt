@@ -408,9 +408,9 @@ class SyncOutboxTest {
         val gate = CompletableDeferred<Unit>()
         store.name = "Ana"
         val slow = object : SyncStore by store {
-            override suspend fun setDisplayName(name: String) {
+            override suspend fun setDisplayName(name: String, rev: Long?): Boolean {
                 gate.await()
-                store.name = name
+                return store.setDisplayName(name, rev)
             }
         }
         val outbox = SyncOutbox(database.deviceDao(), DeviceDirectory(database.deviceDao()), slow, wire) { now++ }

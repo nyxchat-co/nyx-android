@@ -45,7 +45,7 @@ class SyncApplier internal constructor(
     private val mainReplaced: MainReplacedGuard = MainReplacedGuard.None,
     private val clock: () -> Long = System::currentTimeMillis,
     private val callWord: suspend (OwnDeviceEntity, SyncItem.Sent) -> Unit = { _, _ -> },
-    private val takeName: suspend (String) -> Unit = { store.setDisplayName(it) },
+    private val takeName: suspend (String, Long?) -> Boolean = { name, rev -> store.setDisplayName(name, rev) },
     private val passOn: suspend (String, SyncItem, suspend () -> SyncItem?) -> Unit = { _, _, apply -> apply() },
     private val others: suspend (OwnDeviceEntity, SyncItem.Other) -> Unit,
 ) : SyncFrameApplier {
@@ -67,7 +67,7 @@ class SyncApplier internal constructor(
         routes,
         mainReplaced,
         callWord = { device, item -> words.get().take(device, item) },
-        takeName = { outbox.get().takeName(it) },
+        takeName = { name, rev -> outbox.get().takeName(name, rev) },
         passOn = { from, item, apply -> outbox.get().passOn(from, item, apply) },
         others = { device, item -> others.get().take(device, item) },
     )
@@ -190,11 +190,12 @@ class SyncApplier internal constructor(
         applyNewer(SyncOutbox.SETTINGS_SCOPE, item.rev) {
             passing(linked, item) {
                 // The name goes under the outbox's lock and the level outside it: taking a level over waits for a change that may queue
-                val name = item.name?.takeIf { it.isNotBlank() }
-                name?.let { takeName(it) }
+                // A name whose revision is far past our clock would outrank every later rename, here and at the contacts
+                val name = item.name?.takeIf { it.isNotBlank() && Revisions.isSound(item.nameRev ?: 0, clock()) }
+                val taken = name != null && takeName(name, item.nameRev)
                 store.applySettings(SyncItem.Settings(item.rev, null, item.level.takeUnless { fromMain }))
                 // The name alone: the level a linked device hears is the main one's, which tells it itself
-                name?.let { SyncItem.Settings(item.rev, it, null) }
+                SyncItem.Settings(item.rev, name, null, item.nameRev).takeIf { taken }
             }
         }
         untaken?.let { throw it }

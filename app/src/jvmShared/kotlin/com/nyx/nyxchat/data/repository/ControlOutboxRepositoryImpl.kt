@@ -304,14 +304,7 @@ class ControlOutboxRepositoryImpl internal constructor(
             val account = accountDao.get()
             if (account?.displayName == name) return@transaction true
             val rev = nextProfileRev(account?.nameRev ?: 0) ?: return@transaction false
-            accountDao.setDisplayName(name)
-            accountDao.setNameRev(rev)
-            // A roster lets its sender rename themselves with no revision, so a stale self row would revert the name at every member
-            groupMemberDao.setOurName(name)
-            for (groupId in groupMemberDao.getOurGroups()) {
-                val group = conversationDao.getConversationById(groupId) ?: continue
-                MessageControlOps.renameParticipant(conversationDao, group, groupMemberDao.getOurGroupDid(groupId) ?: continue, name)
-            }
+            writeOwnName(name, rev)
 
             val now = clock()
             for (entity in conversationDao.getConversationsByType(ConversationType.DIRECT.name) + conversationDao.getConversationsByType(ConversationType.GROUP.name)) {
@@ -320,6 +313,28 @@ class ControlOutboxRepositoryImpl internal constructor(
                 for (recipient in party.recipients) queue(ControlOutboxKind.PROFILE_NAME, entity.id, "", "", recipient, now)
             }
             true
+        }
+    }
+
+    override suspend fun takeDisplayName(name: String, rev: Long?): Boolean = withContext(NonCancellable) {
+        transaction {
+            val account = accountDao.get() ?: return@transaction false
+            val held = Revisions.held(account.nameRev, clock())
+            if (rev != null && rev < held) return@transaction false
+            writeOwnName(name, rev?.let { maxOf(it, held) })
+            true
+        }
+    }
+
+    /** Our name, its revision when there is one, and the rows that show us in the groups we are in. */
+    private suspend fun writeOwnName(name: String, rev: Long?) {
+        accountDao.setDisplayName(name)
+        rev?.let { accountDao.setNameRev(it) }
+        // A roster lets its sender rename themselves with no revision, so a stale self row would revert the name at every member
+        groupMemberDao.setOurName(name)
+        for (groupId in groupMemberDao.getOurGroups()) {
+            val group = conversationDao.getConversationById(groupId) ?: continue
+            MessageControlOps.renameParticipant(conversationDao, group, groupMemberDao.getOurGroupDid(groupId) ?: continue, name)
         }
     }
 

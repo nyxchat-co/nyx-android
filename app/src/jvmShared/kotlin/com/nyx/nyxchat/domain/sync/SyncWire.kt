@@ -49,7 +49,8 @@ sealed interface SyncItem {
         override fun toString() = "LocalDelete(ids=${ids.size})"
     }
 
-    class Settings(val rev: Long, val name: String?, val level: String?) : SyncItem {
+    /** [nameRev] is the profile revision of [name], which an app before 1.0.3 does not send. */
+    class Settings(val rev: Long, val name: String?, val level: String?, val nameRev: Long? = null) : SyncItem {
         override val t get() = SETTINGS
         override fun toString() = "Settings(rev=$rev)"
     }
@@ -139,6 +140,7 @@ object SyncWire {
         is SyncItem.LocalDelete -> JSONObject().put("t", item.t).put("conv", item.conv).put("ids", JSONArray(item.ids))
         is SyncItem.Settings -> JSONObject().put("t", item.t).put("rev", item.rev)
             .apply { item.name?.let { put("name", it) } }
+            .apply { item.nameRev?.takeIf { item.name != null }?.let { put("name_rev", it) } }
             .apply { item.level?.let { put("level", it) } }
         is SyncItem.Other -> JSONObject(item.json)
     }
@@ -175,6 +177,7 @@ object SyncWire {
                 rev = long(json, "rev"),
                 name = cut(json.opt("name")),
                 level = (json.opt("level") as? String)?.takeIf { it.isNotEmpty() },
+                nameRev = (json.opt("name_rev") as? Number)?.toLong()?.takeIf { it >= 0 },
             )
             null -> null
             else -> if (t in SyncRules.KINDS) SyncItem.Other(t, json.toString()) else null

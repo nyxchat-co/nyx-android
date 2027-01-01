@@ -166,6 +166,12 @@ with the id and time it came with; a linked device passes nothing on.
   clock, and holds that from then on: a change a linked device made meanwhile and the main device has not had yet stays
   the newer one. A held one more than 366 days past its clock counts for nothing, and the clock is taken then. Where the
   main device takes a name from a linked device, a `settings` item still queued gets that name.
+- A `settings` item that carries a `name` carries `name_rev` too, the profile revision of that name, which an app before
+  1.0.3 does not send. The device that takes the name does all of a local rename but the frames to contacts, which the
+  device that renamed owes: the account's name and `name_rev`, its own member row and participant entry in every group,
+  so a member list it sends later holds the new name. A name whose `name_rev` is below the one held, or more than 366
+  days past the receiver's clock, is not taken and not passed on; the item's level is read all the same. A name with no
+  `name_rev` is taken, and the held `name_rev` stays.
 - A level that cannot be taken over, or not stored, leaves its item unapplied: the rest of the frame is applied and the
   frame runs again, a bounded number of times. As a session opens a linked device takes over its main device's level
   when that is higher than its own. A level told under a `rev` more than 366 days past the receiver's clock is refused.

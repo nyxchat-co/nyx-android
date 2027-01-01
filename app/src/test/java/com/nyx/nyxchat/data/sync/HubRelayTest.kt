@@ -8,6 +8,7 @@ import com.nyx.nyxchat.data.local.database.entity.DeviceEntity
 import com.nyx.nyxchat.data.local.database.entity.MessageTombstoneEntity
 import com.nyx.nyxchat.data.local.database.entity.OwnDeviceEntity
 import com.nyx.nyxchat.domain.control.ChatDeleteCodec
+import com.nyx.nyxchat.domain.control.Revisions
 import com.nyx.nyxchat.domain.model.DidCommTypes
 import com.nyx.nyxchat.domain.sync.SyncItem
 import com.nyx.nyxchat.domain.sync.SyncWire
@@ -98,6 +99,38 @@ class HubRelayTest {
         assertEquals(wired(items), wired(owed("d2")))
         assertTrue(owed("d1").isEmpty())
         assertTrue("nothing leaves for it here", wire.sent.isEmpty())
+    }
+
+    @Test
+    fun `a name goes on with its revision, and one far past our clock or older than ours does not`() = runTest {
+        val applier = applier(outbox())
+        store.nameRev = NOW
+
+        applier.fromD1(SyncItem.Settings(NOW, "Far", "maximum", nameRev = NOW + Revisions.MAX_AHEAD_MS + 1))
+        applier.fromD1(SyncItem.Settings(NOW + 1, "Old", null, nameRev = NOW - 1))
+        assertTrue(owed("d2").isEmpty())
+        assertEquals(null, store.name)
+
+        // A device whose clock is some hours ahead is not shut out, and the level never goes on
+        val hours = NOW + 5 * 60 * 60 * 1000
+        applier.fromD1(SyncItem.Settings(NOW + 2, "Ana", "tor", nameRev = hours))
+
+        assertEquals("Ana" to hours, store.name to store.nameRev)
+        assertEquals(wired(listOf(SyncItem.Settings(NOW + 2, "Ana", null, nameRev = hours))), wired(owed("d2")))
+    }
+
+    @Test
+    fun `a name taken here rewrites the one still queued, with its revision`() = runTest {
+        val outbox = outbox()
+        wire.held += "did:peer:link-d2"
+        store.name = "Old"
+        store.nameRev = 5
+        outbox.settingsChanged("Old", null)
+
+        applier(outbox).fromD1(SyncItem.Settings(NOW + 60_000, "Ana", null, nameRev = 9))
+
+        val queued = owed("d2").single() as SyncItem.Settings
+        assertEquals("Ana" to 9L, queued.name to queued.nameRev)
     }
 
     @Test

@@ -38,7 +38,11 @@ interface SyncStore {
     suspend fun displayName(): String?
 
     /** Stores [name], which another device gave the account, without owing it to a peer. */
-    suspend fun setDisplayName(name: String)
+    /** The profile revision of [displayName], null while it has none. */
+    suspend fun nameRev(): Long?
+
+    /** Takes the name another device set, with no frame to anyone. False when the one held here is newer. */
+    suspend fun setDisplayName(name: String, rev: Long?): Boolean
 
     /** The level in force here, as a `settings` item names it. */
     fun levelInForce(): String?
