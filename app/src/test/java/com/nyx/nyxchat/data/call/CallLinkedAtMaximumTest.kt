@@ -28,6 +28,7 @@ import com.nyx.nyxchat.domain.call.model.CallPhase
 import com.nyx.nyxchat.domain.call.model.CallSignal
 import com.nyx.nyxchat.domain.call.offer
 import com.nyx.nyxchat.domain.call.sdp
+import com.nyx.nyxchat.domain.devices.MainDeviceLevel
 import com.nyx.nyxchat.domain.model.Participant
 import com.nyx.nyxchat.domain.model.ParticipantRole
 import com.nyx.nyxchat.domain.pay.FakeUiState
@@ -35,6 +36,7 @@ import com.nyx.nyxchat.domain.pay.FundResult
 import com.nyx.nyxchat.domain.pay.MarkKind
 import com.nyx.nyxchat.domain.pay.PayFunding
 import com.nyx.nyxchat.domain.tor.MaxAnonymityMode
+import com.nyx.nyxchat.domain.tor.model.PrivacyLevel
 import com.nyx.nyxchat.domain.websocket.model.ControlResult
 import com.nyx.nyxchat.domain.whistle.MailboxDids
 import com.nyx.nyxchat.utils.Base64Url
@@ -52,6 +54,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.any
+import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
@@ -91,6 +94,8 @@ class CallLinkedAtMaximumTest {
 
     /** Whether [OWN] is a mailbox. */
     private var ownIsMailbox = true
+    private var mainTold: PrivacyLevel? = null
+    private val mainLevel: MainDeviceLevel = mock { on { level } doAnswer { mainTold } }
 
     private val mailboxDids = object : MailboxDids {
         override suspend fun isMailbox(did: String) = did == OWN && ownIsMailbox
@@ -280,7 +285,7 @@ class CallLinkedAtMaximumTest {
             override fun isOn() = maximum
             override val isLevelChosen = true
         }
-        return DirectoryCallDevices(DeviceDirectory(database.deviceDao()), mock<RingTokens> { onBlocking { given(PEER) } doReturn givenToken }, mode, dagger.Lazy { mailboxDids })
+        return DirectoryCallDevices(DeviceDirectory(database.deviceDao()), mock<RingTokens> { onBlocking { given(PEER) } doReturn givenToken }, mode, dagger.Lazy { mailboxDids }, dagger.Lazy { mainLevel })
     }
 
     @Test
@@ -295,6 +300,13 @@ class CallLinkedAtMaximumTest {
         maximum = false
         assertEquals(OWN, resolver.outbound("c1")?.wireDid)
         assertEquals(OWN, resolver.inbound(PEER, OWN)?.wireDid)
+
+        // A raise the main device told that failed here holds as well
+        mainTold = PrivacyLevel.MAXIMUM
+        assertNull(resolver.outbound("c1"))
+        assertNull(resolver.inbound(PEER, OWN))
+        mainTold = PrivacyLevel.TOR
+        assertEquals(OWN, resolver.outbound("c1")?.wireDid)
 
         maximum = true
         ownIsMailbox = true

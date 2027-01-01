@@ -133,14 +133,15 @@ class OwnDeviceLists internal constructor(
     /**
      * A move made the pairs of [ourRoot] and [peers] new, so the tokens a linked device holds ring nobody there: each one that has a
      * DID under [ourRoot] is queued the new ones. Only one heard to run 1.0.3 ([giveRingTokensAgain]): an older one may keep none and
-     * loses what comes behind one, and is given all of them when it is heard. The move stands when this fails.
+     * loses what comes behind one, and is given all of them when it is heard. The move stands when this fails, and a device whose
+     * tokens were not queued is given all of them when next heard.
      */
     suspend fun giveRingTokensOfMove(ourRoot: String, peers: List<String>) {
         try {
-            for (row in dao.linkedDevicesOf(ourRoot)) {
-                val device = row.ownerDeviceId ?: continue
-                if (dao.revOf("$RINGS_AGAIN_SCOPE$device") != null) ringTokens(device, ourRoot, peers)
-            }
+            val given = dao.linkedDevicesOf(ourRoot).mapNotNull { it.ownerDeviceId }.distinct().filter { dao.revOf(RINGS_AGAIN_SCOPE + it) != null }
+            // Each mark goes first and comes back once its tokens are queued, so that a try that failed or was cut short leaves none
+            given.forEach { dao.dropRev(RINGS_AGAIN_SCOPE + it) }
+            for (device in given) if (ringTokens(device, ourRoot, peers)) dao.putRev(SyncRevEntity(RINGS_AGAIN_SCOPE + device, 1))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

@@ -11,6 +11,7 @@ import com.nyx.nyxchat.data.local.database.entity.DeviceListEntity
 import com.nyx.nyxchat.data.local.database.entity.OwnDeviceEntity
 import com.nyx.nyxchat.data.local.database.entity.RatchetPeerEntity
 import com.nyx.nyxchat.data.whistle.NoMailboxDids
+import com.nyx.nyxchat.domain.devices.MainDeviceLevel
 import com.nyx.nyxchat.domain.tor.MaxAnonymityMode
 import com.nyx.nyxchat.domain.whistle.MailboxDids
 import kotlinx.coroutines.flow.first
@@ -119,7 +120,7 @@ class DeviceGroupCallSeatsTest {
         val mailboxes = object : MailboxDids by NoMailboxDids {
             override suspend fun isMailbox(did: String) = mailbox && did == DESKTOP
         }
-        val calls = DirectoryCallDevices(directory, mock<RingTokens>(), mode, dagger.Lazy { mailboxes })
+        val calls = DirectoryCallDevices(directory, mock<RingTokens>(), mode, dagger.Lazy { mailboxes }, dagger.Lazy { mock<MainDeviceLevel>() })
         val seats = DeviceGroupCallSeats(directory, database.deviceDao(), database.ratchetDao(), calls = dagger.Lazy { calls })
         assertEquals("the main device", OUR, seats.ours(OUR))
 

@@ -29,6 +29,7 @@ import com.nyx.nyxchat.domain.model.Participant
 import com.nyx.nyxchat.domain.model.ParticipantRole
 import com.nyx.nyxchat.domain.sync.SyncItem
 import com.nyx.nyxchat.domain.sync.SyncWire
+import com.nyx.nyxchat.domain.tor.model.PrivacyLevel
 import kotlinx.coroutines.test.runTest
 import org.json.JSONObject
 import org.junit.After
@@ -284,11 +285,24 @@ class OwnDeviceListsTest {
         assertEquals(listOf(Triple("d1", MOVED_AGAIN, listOf(PEER))), ringsGiven)
         assertEquals(sent + 1, sentBeforeRings)
 
-        // The move stands when the tokens cannot be queued
+        // The move stands when the tokens cannot be queued, and the device is then given all of them again
         ringTokensFail = true
         chatMovedTo(ROOT)
         lists.moved(MOVED_AGAIN, ROOT)
         assertEquals(ROOT, database.deviceDao().getDevice(DEVICE)!!.rootDid)
+        ringTokensFail = false
+        ringsGiven.clear()
+        lists.giveRingTokensAgain("d1")
+        assertEquals(listOf(Triple("d1", ROOT, listOf(PEER))), ringsGiven)
+
+        // One that storage failed under without a word is the same
+        ringTokensLost = true
+        chatMovedTo(MOVED)
+        lists.moved(ROOT, MOVED)
+        ringTokensLost = false
+        ringsGiven.clear()
+        lists.giveRingTokensAgain("d1")
+        assertEquals(listOf(Triple("d1", MOVED, listOf(PEER))), ringsGiven)
     }
 
     @Test
@@ -310,6 +324,7 @@ class OwnDeviceListsTest {
         store.name = "Ana"
         store.nameRev = 4
         store.level = "tor"
+        database.deviceDao().putRev(SyncRevEntity(SyncOutbox.TOLD_LEVEL_SCOPE, PrivacyLevel.TOR.ordinal.toLong()))
         database.deviceDao().putOwnDevice(linkedRow.copy(id = "d2", linkOurDid = "did:peer:l3", linkPeerDid = "did:peer:l4"))
         // With no rev held nothing was ever told
         lists.giveRingTokensAgain("d2")
@@ -323,6 +338,34 @@ class OwnDeviceListsTest {
         assertEquals(listOf(listOf(7L, "Ana", "tor", 4L)), queued.map { listOf(it.rev, it.name, it.level, it.nameRev) })
         assertEquals(emptyList<Any>(), wire.sent)
         assertEquals(7L, database.deviceDao().revOf("settings"))
+    }
+
+    @Test
+    fun `a level goes again only as it was told, and a name only with the time it was chosen`() = runTest {
+        var guessed = false
+        val outbox = SyncOutbox(database.deviceDao(), DeviceDirectory(database.deviceDao()), store, wire, levelGuessed = { guessed }) { 1L }
+        database.deviceDao().putRev(SyncRevEntity("settings", 7))
+        store.name = "Ana"
+
+        /** What a device is queued: the name and the level, or null for nothing. */
+        suspend fun queued(nameRev: Long?, told: PrivacyLevel?, inForce: String, guess: Boolean = false): Pair<String?, String?>? {
+            val id = "d${database.deviceDao().ownDevices().size + 2}"
+            database.deviceDao().putOwnDevice(linkedRow.copy(id = id, linkOurDid = "did:peer:our-$id", linkPeerDid = "did:peer:its-$id"))
+            database.deviceDao().dropRev(SyncOutbox.TOLD_LEVEL_SCOPE)
+            told?.let { database.deviceDao().putRev(SyncRevEntity(SyncOutbox.TOLD_LEVEL_SCOPE, it.ordinal.toLong())) }
+            store.nameRev = nameRev
+            store.level = inForce
+            guessed = guess
+            outbox.queueSettingsAgain(id)
+            return database.deviceDao().syncItemsOf(id).map { SyncWire.parseItem(it.item) as SyncItem.Settings }.singleOrNull()?.let { it.name to it.level }
+        }
+
+        assertEquals(null to "tor", queued(null, PrivacyLevel.TOR, "tor"))
+        assertEquals("Ana" to null, queued(4, null, "tor"))
+        // Lowered while there was no device to tell
+        assertEquals("Ana" to null, queued(4, PrivacyLevel.MAXIMUM, "standard"))
+        assertEquals("Ana" to null, queued(4, PrivacyLevel.MAXIMUM, "maximum", guess = true))
+        assertNull(queued(null, PrivacyLevel.STANDARD, "maximum", guess = true))
     }
 
     @Test

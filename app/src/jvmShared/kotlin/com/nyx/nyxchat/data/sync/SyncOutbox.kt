@@ -112,6 +112,7 @@ class SyncOutbox internal constructor(
     private val dials: PairDials = PairDials(),
     private val random: Random = SecureRandom().asKotlinRandom(),
     private val torInUse: () -> Boolean = { false },
+    private val levelGuessed: () -> Boolean = { false },
     private val clock: () -> Long,
 ) : SentSync {
 
@@ -131,7 +132,7 @@ class SyncOutbox internal constructor(
         spacing: ChatSpacing,
         dials: PairDials,
         level: MediatorRouteStore,
-    ) : this(dao, directory, store, wire, routes, mainReplaced, contacts, scope, { progress.step.value.underway }, mailboxes, spacing, dials, torInUse = level::isTor, clock = clock::nowMillis)
+    ) : this(dao, directory, store, wire, routes, mainReplaced, contacts, scope, { progress.step.value.underway }, mailboxes, spacing, dials, torInUse = level::isTor, levelGuessed = level::isLevelGuessed, clock = clock::nowMillis)
 
     private val passLock = Mutex()
 
@@ -497,16 +498,22 @@ class SyncOutbox internal constructor(
     override suspend fun toldLevel(): String? = dao.revOf(TOLD_LEVEL_SCOPE)?.let { PrivacyLevel.entries.getOrNull(it.toInt()) }?.name?.lowercase(Locale.ROOT)
 
     /**
-     * The account's name and level as they are, queued once more for [ownDeviceId] alone, for one that lost the item that told them.
-     * The rev is the one already held: nothing newer is overwritten, and a device that has both sees no change. Nothing is sent here.
+     * The account's name and level, queued once more for [ownDeviceId] alone, for one that lost the item that told them. The rev is the
+     * one already held, so a device that has both sees no change, and only what that rev can stand for goes: the name where it says when
+     * it was chosen, as one without that overwrites a rename still on its way here, and the level as it was told, while it is the one
+     * in force and no guess. Nothing is sent here.
      */
     suspend fun queueSettingsAgain(ownDeviceId: String) {
         val device = dao.ownDeviceById(ownDeviceId) ?: return
         revLock.withLock {
             // With none held, nothing was ever told
             val rev = dao.revOf(SETTINGS_SCOPE) ?: return@withLock
-            val name = store.displayName()
-            enqueue(SyncItem.Settings(rev, name, store.levelInForce(), name?.let { store.nameRev() }), targets = listOf(device))
+            val nameRev = store.nameRev()
+            val name = nameRev?.let { store.displayName() }
+            // A guess reads as Maximum, and a linked device told so stays there. A level changed with no device to tell is not the one told
+            val level = toldLevel()?.takeIf { !levelGuessed() && it == store.levelInForce() }
+            if (name == null && level == null) return@withLock
+            enqueue(SyncItem.Settings(rev, name, level, name?.let { nameRev }), targets = listOf(device))
         }
     }
 
