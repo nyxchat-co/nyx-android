@@ -31,9 +31,11 @@ class PresencePolicyTest {
             Case("an unknown boot id with elapsed below the anchor is a new boot", state(boot = UNKNOWN_BOOT, elapsed = 50_000_000), PresenceNow(60_000, UNKNOWN_BOOT, 1_000_000 + day), day),
             Case("an unknown boot id with elapsed past the anchor is the same boot", state(boot = UNKNOWN_BOOT), PresenceNow(1_000 + hour, UNKNOWN_BOOT, 1_000_000 + 40 * day), hour),
             Case("the same boot id with elapsed below the anchor is a new boot", state(elapsed = 50_000_000), PresenceNow(60_000, 5, 1_000_000 + day), day),
-            Case("a new boot with a gap of ten intervals stops at the last reminder stage", state(used = 2 * hour), PresenceNow(60_000, 6, 1_000_000 + 10 * interval), interval - hour),
+            Case("a new boot with a gap of ten intervals stops at the first reminder stage", state(used = 2 * hour), PresenceNow(60_000, 6, 1_000_000 + 10 * interval), interval - day),
             Case("a new boot from 30 minutes left with a big gap is unchanged", state(used = interval - 30 * 60_000L), PresenceNow(60_000, 6, 1_000_000 + 10 * interval), interval - 30 * 60_000L),
-            Case("a new boot that ends exactly at the last stage stays there", state(used = 0), PresenceNow(60_000, 6, 1_000_000 + interval - hour), interval - hour),
+            Case("a new boot that ends exactly at the first stage stays there", state(used = 0), PresenceNow(60_000, 6, 1_000_000 + interval - day), interval - day),
+            Case("a new boot that ends inside the reminder window stops at its start", state(used = 0), PresenceNow(60_000, 6, 1_000_000 + interval - hour), interval - day),
+            Case("the 24-hour rung stops 6 hours before", state(interval = day), PresenceNow(60_000, 6, 1_000_000 + 10 * day), day - 6 * hour),
             Case("a new boot already past the deadline stays where it was", state(used = interval + hour), PresenceNow(60_000, 6, 1_000_000 + day), interval + hour),
             Case("the count saturates", state(used = Long.MAX_VALUE - 10), PresenceNow(1_000 + hour, 5, 0), Long.MAX_VALUE),
         )
@@ -125,13 +127,13 @@ class PresencePolicyTest {
     @Test
     fun `after a capped new-boot gap only monotonic time in the boot makes it due`() {
         val capped = PresencePolicy.advance(state(used = 2 * hour), PresenceNow(60_000, 6, 1_000_000 + 10 * interval))
-        assertEquals(3, PresencePolicy.stage(capped))
+        assertEquals(1, PresencePolicy.stage(capped))
         assertFalse(PresencePolicy.isDue(capped))
 
         val fromThirtyMinutes = PresencePolicy.advance(state(used = interval - 30 * 60_000L), PresenceNow(60_000, 6, 1_000_000 + 10 * interval))
         assertEquals(30 * 60_000L, fromThirtyMinutes.intervalMs - fromThirtyMinutes.usedMs)
 
-        val later = PresencePolicy.advance(capped, PresenceNow(60_000 + hour, 6, 1_000_000 + 10 * interval + hour))
+        val later = PresencePolicy.advance(capped, PresenceNow(60_000 + day, 6, 1_000_000 + 10 * interval + day))
         assertTrue(PresencePolicy.isDue(later))
     }
 

@@ -24,6 +24,7 @@ import com.nyx.nyxchat.domain.backup.BackupOutdated
 import com.nyx.nyxchat.domain.devices.DeviceReceiveDids
 import com.nyx.nyxchat.domain.devices.LinkedDevices
 import com.nyx.nyxchat.domain.devices.PeerDevices
+import com.nyx.nyxchat.domain.devices.RelinkHold
 import com.nyx.nyxchat.domain.invite.repository.InviteRepository
 import com.nyx.nyxchat.domain.model.Conversation
 import com.nyx.nyxchat.domain.model.ConversationStatus
@@ -39,6 +40,7 @@ import com.nyx.nyxchat.domain.rebind.LeaveRoute
 import com.nyx.nyxchat.domain.rebind.RebindLists
 import com.nyx.nyxchat.domain.rebind.RebindProgress
 import com.nyx.nyxchat.domain.rebind.RebindProgressSource
+import com.nyx.nyxchat.domain.repository.GroupRepository
 import com.nyx.nyxchat.domain.repository.MediatorRoutingRepository
 import com.nyx.nyxchat.domain.repository.NaviaRepository
 import com.nyx.nyxchat.domain.websocket.MainSocketSettler
@@ -102,12 +104,14 @@ class DidRebindSender @Inject constructor(
     private val groupMemberDao: GroupMemberDao,
     private val transaction: DatabaseTransactionRunner,
     private val rosterLock: RosterLock,
+    private val groups: dagger.Lazy<GroupRepository>,
     private val devices: PeerDevices = PeerDevices.None,
     private val lists: RebindLists = RebindLists.None,
     private val account: LinkedDevices = LinkedDevices.Single,
     private val deviceDids: DeviceReceiveDids = DeviceReceiveDids.None,
     private val engagedCall: EngagedCallHook = NoEngagedCallHook(),
     private val backup: BackupOutdated = BackupOutdated.None,
+    private val relink: dagger.Lazy<RelinkHold> = dagger.Lazy { RelinkHold { false } },
 ) : RebindProgressSource,
     GroupMoveLeave,
     ChatMoves {
@@ -125,6 +129,8 @@ class DidRebindSender @Inject constructor(
     suspend fun moveNext(): Boolean = starting.withLock {
         // Only the main device moves chats: a linked device speaks as device DIDs, and a `did-rebind` from it would carry the wrong list and key
         if (!account.isMain() || engagedCall.isCallEngaged.value) return@withLock false
+        // A move takes the list of the linked devices with it: not while one is on the way out, or the person has yet to say
+        if (relink.get().holdsMoves()) return@withLock false
         val back = !receiveDids.usesMailboxes()
         val next = (if (back) unmovedBack() else unmoved()).shuffled(random).firstOrNull() ?: return@withLock false
         start(next, back)
@@ -533,6 +539,8 @@ class DidRebindSender @Inject constructor(
                 registry.markRebindConfirmed(move.link, now, now + random.nextLong(GROUP_CLOSE_MIN_MS, GROUP_CLOSE_MAX_MS + 1))
             }
         }
+        // Outside the lock, which it takes itself: an admin who left may have named the new DID before our row had it
+        groups.get().settleAdmin(group.id)
         settleMainSocket.get()()
         Logger.i(TAG, if (move.back) "A group moved back to the main account" else "A group moved to its mailbox")
     }

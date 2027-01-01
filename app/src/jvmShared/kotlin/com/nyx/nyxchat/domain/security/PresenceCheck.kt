@@ -56,7 +56,7 @@ constructor(
 
         data object Due : Verdict
 
-        data class Counting(val state: PresenceState, val stage: Int, val newReminder: Boolean) : Verdict
+        data class Counting(val state: PresenceState, val stage: Int, val remind: Boolean) : Verdict
     }
 
     /** A process start: the first read of the clocks, on the main thread. Does one preferences read when the check is off. */
@@ -158,16 +158,19 @@ constructor(
 
     private fun evaluate(): Verdict {
         val state = store.current()?.takeIf { it.enabled } ?: return Verdict.Off
-        val advanced = PresencePolicy.advance(state, clock.now())
+        val now = clock.now()
+        val advanced = PresencePolicy.advance(state, now)
         if (PresencePolicy.isDue(advanced)) return Verdict.Due
         val stage = PresencePolicy.stage(advanced)
         val checkpoint = advanced.copy(remindedStage = maxOf(advanced.remindedStage, stage))
         store.save(checkpoint, durable = false)
-        return Verdict.Counting(checkpoint, stage, newReminder = stage > advanced.remindedStage)
+        // A restart takes a posted reminder off the screen, so the first look of a boot posts it again
+        val gone = stage >= 1 && !PresencePolicy.sameBoot(state, now)
+        return Verdict.Counting(checkpoint, stage, remind = gone || stage > advanced.remindedStage)
     }
 
     private fun proceed(verdict: Verdict.Counting) {
-        if (verdict.newReminder) reminder.post()
+        if (verdict.remind) reminder.post()
         // The lock screen is the prompt: an open session goes to it once the first reminder is out
         if (verdict.stage >= 1) sessionLock.get().lockNow()
         alarm.arm(clock.now().elapsedMs + PresencePolicy.nextTickDelay(verdict.state))

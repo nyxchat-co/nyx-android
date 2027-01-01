@@ -19,6 +19,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nyx.nyxchat.R
+import com.nyx.nyxchat.domain.account.AdminGroup
 import com.nyx.nyxchat.ui.backup.BackupActionScaffold
 import com.nyx.nyxchat.ui.chat.LinkOpener
 import com.nyx.nyxchat.ui.components.CenteredProgress
@@ -47,6 +48,8 @@ fun DeleteAccountScreen(
     viewModel: DeleteAccountViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val groups by viewModel.groups.collectAsStateWithLifecycle()
+    val handsOver by viewModel.handsOver.collectAsStateWithLifecycle()
 
     PinStepUpHost(viewModel.stepUp, subtitle = stringResource(R.string.delete_account_step_up_subtitle))
 
@@ -81,13 +84,13 @@ fun DeleteAccountScreen(
                 textAlign = TextAlign.Center,
             )
         } else {
-            DeleteAccountBody(state, viewModel)
+            DeleteAccountBody(state, handsOver, groups, viewModel)
         }
     }
 }
 
 @Composable
-private fun ColumnScope.DeleteAccountBody(state: DeleteAccountUiState, viewModel: DeleteAccountViewModel) {
+private fun ColumnScope.DeleteAccountBody(state: DeleteAccountUiState, handsOver: Boolean, groups: List<AdminGroup>, viewModel: DeleteAccountViewModel) {
     val context = rememberPlatformContext()
     val notifier = LocalInAppNotifier.current
     val siteLanguage = stringResource(R.string.site_language)
@@ -98,7 +101,7 @@ private fun ColumnScope.DeleteAccountBody(state: DeleteAccountUiState, viewModel
     )
     Column(verticalArrangement = Arrangement.spacedBy(Dimensions.spacingSmall)) {
         listOf(
-            R.string.delete_account_limit_contacts,
+            if (handsOver) R.string.delete_account_limit_contacts_handover else R.string.delete_account_limit_contacts,
             R.string.delete_account_limit_subscription,
             R.string.delete_account_limit_backups,
             R.string.delete_account_limit_mailboxes,
@@ -110,6 +113,7 @@ private fun ColumnScope.DeleteAccountBody(state: DeleteAccountUiState, viewModel
             )
         }
     }
+    AdminGroups(groups)
     Text(
         text = stringResource(R.string.delete_account_how_it_works),
         style = MaterialTheme.typography.bodyMedium,
@@ -126,7 +130,35 @@ private fun ColumnScope.DeleteAccountBody(state: DeleteAccountUiState, viewModel
     if (state.wipeFailed) {
         ErrorBanner(message = stringResource(R.string.delete_account_wipe_failed))
     } else if (state.failed) {
-        ErrorBanner(message = stringResource(R.string.delete_account_failed))
+        val message = if (state.groupsLeft) R.string.delete_account_failed_groups_left else R.string.delete_account_failed
+        ErrorBanner(message = stringResource(message))
+    }
+}
+
+/** The groups the account is admin of, each with who gets it. */
+@Composable
+private fun AdminGroups(groups: List<AdminGroup>) {
+    if (groups.isEmpty()) return
+    Column(verticalArrangement = Arrangement.spacedBy(Dimensions.spacingSmall)) {
+        Text(
+            text = stringResource(R.string.delete_account_groups),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        groups.forEach { group ->
+            Column {
+                Text(
+                    text = group.name,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = group.successorName?.let { stringResource(R.string.delete_account_group_next, it) } ?: stringResource(R.string.delete_account_group_none),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = SettingsDefaults.SUPPORTING_ALPHA),
+                )
+            }
+        }
     }
 }
 

@@ -18,7 +18,7 @@
     <string name="presence_unlock_hint">Jedes Entsperren mit Ihrer PIN oder Biometrie startet den Countdown neu. Bevor die Zeit abläuft, sendet Nyx eine Benachrichtigung, die nur „Nyx entsperren“ sagt.</string>
     <string name="presence_deadline">Nyx entsperren bis %1$s</string>
     <string name="presence_limits_title">Was es nicht kann</string>
-    <string name="presence_limit_running">Nyx muss laufen, um sich zu löschen. Ist das Telefon ausgeschaltet, wurde es neu gestartet und noch nicht entsperrt oder hat Android Nyx angehalten (Beenden erzwingen oder ein Energiesparmodus, der Hintergrund-Apps blockiert), löscht sich Nyx beim nächsten Start, bevor irgendetwas angezeigt wird.</string>
+    <string name="presence_limit_running">Nyx muss laufen, um sich zu löschen. Hat Android Nyx angehalten (Beenden erzwingen oder ein Energiesparmodus, der Hintergrund-Apps blockiert), löscht sich Nyx beim nächsten Start, bevor irgendetwas angezeigt wird. Die Zeit, in der das Telefon ausgeschaltet ist oder nach einem Neustart noch nicht entsperrt wurde, zählt nur bis zur ersten Erinnerung.</string>
     <string name="presence_limit_clock">Solange das Telefon ausgeschaltet ist, kann sich Nyx nur nach der Uhr des Telefons richten.</string>
     <string name="presence_limit_pin">Es schützt nicht vor jemandem, der Ihre PIN kennt oder den Speicher des Telefons kopiert, bevor die Zeit abgelaufen ist.</string>
     <string name="presence_limit_backups">Exportierte Sicherungen werden nicht gelöscht. Nachrichten, die Sie gesendet haben, bleiben auf den Telefonen anderer.</string>

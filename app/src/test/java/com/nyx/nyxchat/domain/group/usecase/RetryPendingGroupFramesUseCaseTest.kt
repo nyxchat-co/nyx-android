@@ -169,6 +169,13 @@ class RetryPendingGroupFramesUseCaseTest {
     }
 
     @Test
+    fun `should look for the admins whose turn was lost on every sweep`() = runTest {
+        useCase()
+
+        assertEquals(1, groupRepository.adminSettlings)
+    }
+
+    @Test
     fun `should replay each group with a queued roster in the order the repository hands them over`() = runTest {
         // Given - the repository contract is oldest queue first
         groupRepository.pendingGroups = { listOf(OLDEST_GROUP, NEWEST_GROUP) }
@@ -651,6 +658,7 @@ class RetryPendingGroupFramesUseCaseTest {
     ) : GroupRepository by unused {
 
         var pendingGroups: suspend () -> List<String> = { emptyList() }
+        var adminSettlings = 0
         var replay: suspend (groupId: String) -> Result<GroupFanOutResult> = { STILL_QUEUED }
         var pendingLeaveGroups: suspend () -> List<String> = { emptyList() }
         var replayLeave: suspend (groupId: String) -> Result<GroupFanOutResult> = { STILL_QUEUED }
@@ -700,6 +708,10 @@ class RetryPendingGroupFramesUseCaseTest {
         override suspend fun resendPendingInviteAnswer(groupId: String, from: String?): Result<GroupFanOutResult> {
             calls += "answer:$groupId"
             return replayAnswer(groupId)
+        }
+
+        override suspend fun settleAdmins() {
+            adminSettlings++
         }
 
         override suspend fun finishLeaves(from: String?) {

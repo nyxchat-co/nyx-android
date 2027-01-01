@@ -101,10 +101,13 @@ class DidRebindSenderTest {
     private var peerDevices = emptyList<String>()
     private var linkDids = emptyList<String>()
     private var backupMarks = 0
+    private var movesHeld = false
 
     private var sender = newSender()
 
     /** A sender that remembers no earlier pass. */
+    private val groups: com.nyx.nyxchat.domain.repository.GroupRepository = mock()
+
     private fun newSender() = DidRebindSender(
         conversationDao,
         messageDao,
@@ -127,6 +130,8 @@ class DidRebindSenderTest {
             override suspend fun <R> invoke(block: suspend () -> R): R = block()
         },
         RosterLock(),
+        dagger.Lazy { groups },
+        relink = { com.nyx.nyxchat.domain.devices.RelinkHold { movesHeld } },
         devices = object : com.nyx.nyxchat.domain.devices.PeerDevices {
             override suspend fun fanOut(roots: List<String>) = roots.associateWith { it }
 
@@ -357,6 +362,16 @@ class DidRebindSenderTest {
         verify(registry).clearRebind(NEW)
         verify(receiveDids).discard(NEW)
         verify(lists).dropped(NEW)
+    }
+
+    @Test
+    fun `no chat moves while a linked device waits to be unlinked or asked about`() = runTest {
+        givenUnmovedChat()
+        movesHeld = true
+        assertFalse(sender.moveNext())
+
+        movesHeld = false
+        assertTrue(sender.moveNext())
     }
 
     @Test
@@ -845,6 +860,8 @@ class DidRebindSenderTest {
         val closeAt = argumentCaptor<Long>()
         verify(registry).markRebindConfirmed(eq(NEW), eq(START), closeAt.capture())
         assertTrue(closeAt.firstValue - START in 2 * HOUR..12 * HOUR)
+        // An admin who left may have named the new DID before our row had it
+        verify(groups).settleAdmin(GROUP)
     }
 
     @Test

@@ -60,6 +60,7 @@ import com.nyx.nyxchat.ui.pinsetup.PinSetupScreen
 import com.nyx.nyxchat.ui.presence.PresenceCheckScreen
 import com.nyx.nyxchat.ui.privacylevel.PrivacyLevelSetupScreen
 import com.nyx.nyxchat.ui.settings.LinkedDevicesScreen
+import com.nyx.nyxchat.ui.settings.RelinkSheet
 import com.nyx.nyxchat.ui.settings.family.FamilySlotsScreen
 import com.nyx.nyxchat.ui.share.ShareTargetScreen
 import com.nyx.nyxchat.ui.share.rememberPendingShareStore
@@ -309,6 +310,7 @@ fun MainNavigation(
                         )
                         LockScreenCallsSheet()
                         AutoLaunchSheet()
+                        RelinkSheet()
                         DuressPinDroppedSheet()
                     }
 
