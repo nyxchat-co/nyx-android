@@ -191,21 +191,36 @@ class ControlOutboxQuietTest {
     }
 
     @Test
-    fun `the devices rows of one chat leave when asked, with no row of another kind or chat, and one that stays is told`() = runTest {
+    fun `the devices rows of one chat leave when asked, with no row of another kind or chat`() = runTest {
         oweQuiet(ControlOutboxKind.DEVICES, JSONObject().put("list", "mine").toString())
         oweQuiet(ControlOutboxKind.SPARE, JSONObject().put("otk", "x").toString())
         database.messageControlOutboxDao().enqueue(MessageControlOutboxEntity(ControlOutboxKind.DEVICES.name, OTHER, "", "", OTHER_PEER, now, JSONObject().put("list", "other").toString()))
         repo.setDisplayName("Ana")
 
-        assertTrue(repo.releaseDevicesOf(DIRECT))
+        assertEquals(emptyList<String>(), repo.releaseDevicesOf(DIRECT))
 
         assertEquals(listOf(DeviceFrames.TYPE_DEVICES to PEER), sent)
         assertTrue(owed().containsAll(listOf(ControlOutboxKind.SPARE to PEER, ControlOutboxKind.DEVICES to OTHER_PEER, ControlOutboxKind.PROFILE_NAME to PEER)))
+    }
 
-        result = WireResult.NO_SESSION
-        assertFalse(repo.releaseDevicesOf(OTHER))
-        assertTrue(ControlOutboxKind.DEVICES to OTHER_PEER in owed())
-        assertTrue("a chat with no list owed", repo.releaseDevicesOf(DIRECT))
+    @Test
+    fun `a recipient that cannot be told is named and holds up no other, and its row stays quiet`() = runTest {
+        database.groupMemberDao().insertMember(GroupMemberEntity(OWN_GROUP, PEER, "B", isSelf = false, addedAt = 0, adminDid = null))
+        for (member in listOf(MEMBER_A, PEER)) {
+            database.messageControlOutboxDao().enqueue(MessageControlOutboxEntity(ControlOutboxKind.DEVICES.name, OWN_GROUP, "", "", member, now, JSONObject().put("list", "l").toString()))
+        }
+        duringSend = { to -> result = if (to == MEMBER_A) WireResult.NO_SESSION else WireResult.ACKED }
+
+        assertEquals(listOf(MEMBER_A), repo.releaseDevicesOf(OWN_GROUP))
+        assertEquals(setOf(MEMBER_A, PEER), sent.map { it.second }.toSet())
+
+        // Nobody waits for it any more: a later pass does not send it alone
+        sent.clear()
+        duringSend = {}
+        result = WireResult.ACKED
+        repo.flush()
+        assertTrue(sent.isEmpty())
+        assertEquals(listOf(ControlOutboxKind.DEVICES to MEMBER_A), owed())
     }
 
     @Test

@@ -113,7 +113,14 @@ class StaleListRelay @Inject constructor(
             // Only a call new here or a live message, and once for each recipient and list: what is sent again and again makes this phone answer once
             val due = if (callStart) newCall else isLive(json)
             if (due && !routes.perConversation() && released.add(to to missedTag)) {
-                outboxFlush.get().releaseDevices(resolved.conversation.id, to)
+                var went = false
+                try {
+                    outboxFlush.get().releaseDevices(resolved.conversation.id, to)
+                    went = control.queuedAt(ControlOutboxKind.DEVICES.name, resolved.conversation.id, "", "", to) == null
+                } finally {
+                    // Spent only by a row that went: one that could not leave is tried again by the next
+                    if (!went) released.remove(to to missedTag)
+                }
             }
         } catch (e: CancellationException) {
             throw e

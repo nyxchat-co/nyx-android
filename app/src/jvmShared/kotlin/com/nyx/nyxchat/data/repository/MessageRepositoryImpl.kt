@@ -3,6 +3,7 @@ package com.nyx.nyxchat.data.repository
 import com.nyx.nyxchat.data.attachments.transfer.AttachmentDispatch
 import com.nyx.nyxchat.data.attachments.transfer.OutgoingAttachments
 import com.nyx.nyxchat.data.attachments.transfer.StaleAttachments
+import com.nyx.nyxchat.data.devices.Introductions
 import com.nyx.nyxchat.data.local.database.dao.ChatDeleteOutboxDao
 import com.nyx.nyxchat.data.local.database.dao.ContactDao
 import com.nyx.nyxchat.data.local.database.dao.ConversationDao
@@ -117,6 +118,7 @@ class MessageRepositoryImpl internal constructor(
     internal val inFlight: SendsInFlight = SendsInFlight(),
     internal val mailboxes: MailboxHold = MailboxHold.None,
     private val history: dagger.Lazy<HistoryDebt> = dagger.Lazy { HistoryDebt.None },
+    internal val introductions: dagger.Lazy<Introductions>? = null,
 ) : MessageRepository,
     AttachmentDispatch,
     ScheduledMessageRepository {
@@ -146,10 +148,11 @@ class MessageRepositoryImpl internal constructor(
         inFlight: SendsInFlight = SendsInFlight(),
         mailboxes: MailboxHold = MailboxHold.None,
         history: dagger.Lazy<HistoryDebt> = dagger.Lazy { HistoryDebt.None },
+        introductions: dagger.Lazy<Introductions>? = null,
     ) : this(
         messageDao, conversationDao, groupMemberDao, groupInviteDao, groupRosterOutboxDao, contactDao, naviaManager,
         webSocketRepository, groupRepository, transaction, mediatorAuthAdvertiser, outgoingAttachments, whistleWire, chatDeleteOutboxDao, { System.currentTimeMillis() }, pay, receiveDids, receipts,
-        followers, sync, devices, inFlight, mailboxes, history,
+        followers, sync, devices, inFlight, mailboxes, history, introductions,
     )
 
     companion object {

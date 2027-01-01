@@ -247,7 +247,7 @@ class RatchetSealerTest {
     /** This device is a linked one, [main] aside: it speaks as `did:a-linked` for the root `did:a`, and no contact has been heard from. */
     private fun TestScope.linkedSealer(requests: RootRequests, main: () -> Boolean = { false }): RatchetSealer {
         val directory = DeviceDirectory(dao)
-        val introductions = Introductions({ main() }, directory::rootOf, { _, _ -> false }, { _, _ -> "c1" }, { requests }, { false }, backgroundScope)
+        val introductions = Introductions({ main() }, directory::rootOf, directory::speakingDid, { _, _ -> false }, { _, _ -> "c1" }, { requests }, { false }, {}, backgroundScope)
         return RatchetSealer(dagger.Lazy { service }, directory, introductions = dagger.Lazy { introductions })
     }
 

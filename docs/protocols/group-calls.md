@@ -340,10 +340,14 @@ the pid and the pair session are the seat's. A member can be in the call on two 
   list quiet, and it leaves behind the next frame to that contact. Below Maximum it leaves sooner in two cases: the linked device
   asks for the chat (`announce`, `{conv, at}`), or a message of that contact that names an older list reached the mediator within
   10 s of the main device's clock, and the list goes right behind it, once for each recipient and list. A linked device sends a
-  contact it has not heard from no `init` and no call until the chat is announced: it asks when a message waits for a session, when
-  it places a call and before it joins a group call, and a call waits 3 s for the answer. The answer is `later` while a list of the
-  chat cannot leave and `main-only` at Maximum; a main device up to 1.0.2 answers `unsupported`, which counts as announced, as it
-  sends the list at linking. A main device that removes a device sends the new list at once below Maximum.
+  contact it has not heard from, by a frame or an `init`, no `init` and no call until the chat is announced: it asks when a message
+  waits for a session, when it places a call and before it joins a group call, and a call waits 3 s for the answer. What waits is
+  found in the stored messages, at each connect, so a closed or locked device loses none, and a message that waits looks unsent.
+  The answer is `{}`, or `{"owed": [did, …]}` naming the recipients whose list cannot leave yet: the others go on, and those are
+  asked for again after a pause that grows from 30 s to 15 min, and at the next connect. The main device sends nothing for an ask
+  whose `at` is more than ten minutes from its clock and answers `stale`: the device asks again at once, and after a second `stale`
+  with the pause. It answers `main-only` at Maximum; a main device up to 1.0.2 answers `unsupported`, which counts as announced, as
+  it sends the list at linking. A main device that removes a device sends the new list at once below Maximum.
 - **A start from a member with an old list.** A main device that receives a `gcall-start` whose `dl` is stale relays
   the start to its linked devices, as it relays a message, so their ring is counted from when the main device received
   it; an app up to 1.0.2 drops that relay. It owes the sender the list and, below Maximum, sends it at once, only for a

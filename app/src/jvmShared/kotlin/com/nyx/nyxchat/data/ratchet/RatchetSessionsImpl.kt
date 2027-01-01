@@ -1,6 +1,7 @@
 package com.nyx.nyxchat.data.ratchet
 
 import com.nyx.nyxchat.constants.AppConstants
+import com.nyx.nyxchat.data.devices.Introductions
 import com.nyx.nyxchat.data.navia.MediatorAuthAdvertiser
 import com.nyx.nyxchat.domain.backup.BackupOutdated
 import com.nyx.nyxchat.domain.devices.LinkedDevices
@@ -58,6 +59,7 @@ class RatchetSessionsImpl internal constructor(
     private val pay: PayFunding,
     private val mailboxes: MailboxHold = MailboxHold.None,
     private val now: () -> Long,
+    private val introductions: dagger.Lazy<Introductions>? = null,
 ) : RatchetSessions {
 
     @Inject
@@ -76,7 +78,8 @@ class RatchetSessionsImpl internal constructor(
         advertiser: dagger.Lazy<MediatorAuthAdvertiser>,
         backup: BackupOutdated,
         pay: PayFunding,
-    ) : this(service, messages, directory, initSender, control, chatLines, peerDevices, lists, mainReplaced, devices, advertiser, backup, pay, mailboxes, { System.currentTimeMillis() })
+        introductions: dagger.Lazy<Introductions>,
+    ) : this(service, messages, directory, initSender, control, chatLines, peerDevices, lists, mainReplaced, devices, advertiser, backup, pay, mailboxes, { System.currentTimeMillis() }, introductions)
 
     /** When the last resend of history to each pair (our DID, peer DID) started and was done. */
     private val resentAt = ConcurrentHashMap<Pair<String, String>, Long>()
@@ -203,13 +206,23 @@ class RatchetSessionsImpl internal constructor(
      * arrived since ([MessageRepository.pairsAwaitingSession]). A nudge that nobody collected, a
      * flush that threw and a process that died between the commit of a session and its flush all
      * end up here. A pair of a held mailbox ([MailboxHold]) waits for that mailbox's link ([serveAccount]).
+     * On a linked device a waiting pair with no session asks for one again ([Introductions.resume]): the
+     * outbox names our root, and what waited for the main device to announce it was held in memory only.
      */
     private suspend fun sweep(ratchet: RatchetService, onSessionReady: suspend (Pair<String, String>?) -> Unit, later: Deferrals) {
         try {
             val pairs = LinkedHashSet<Pair<String, String>>()
             for (work in ratchet.owedWork()) pairs += work.ourDid to work.peerDid
+            val linked = introductions?.get()
+            val unmet = LinkedHashSet<Pair<String, String>>()
             for (pair in messages.get().pairsAwaitingSession()) {
-                if (ratchet.hasSession(pair.first, pair.second)) pairs += pair
+                val wire = linked?.wireOf(pair.first)
+                val ourDid = wire ?: pair.first
+                if (ratchet.hasSession(ourDid, pair.second)) {
+                    pairs += ourDid to pair.second
+                } else if (wire != null) {
+                    unmet += wire to pair.second
+                }
             }
             // A session made while nothing collected [RatchetService.sessionReady] still parks its spare
             for (peer in directory.allPeers()) {
@@ -226,10 +239,23 @@ class RatchetSessionsImpl internal constructor(
                 }
             }
             if (served.isNotEmpty()) onSessionReady(null)
+            if (linked != null) askAgain(ratchet, linked, unmet.filterNot { mailboxes.holds(it.first) })
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             Logger.e(TAG, "Session sweep failed: ${e.javaClass.simpleName}")
+        }
+    }
+
+    private suspend fun askAgain(ratchet: RatchetService, linked: Introductions, pairs: List<Pair<String, String>>) {
+        for ((ourDid, peerDid) in pairs) {
+            try {
+                linked.resume(ourDid, peerDid) { if (ratchet.needsSession(ourDid, peerDid)) ratchet.requestReset(ourDid, peerDid, InitReason.NEW) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Logger.e(TAG, "A waiting pair was not asked for: ${e.javaClass.simpleName}")
+            }
         }
     }
 

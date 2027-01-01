@@ -1,14 +1,21 @@
 package com.nyx.nyxchat.domain.devices
 
+import com.nyx.nyxchat.di.ApplicationScope
+import com.nyx.nyxchat.domain.auth.AppLockCleanup
+import com.nyx.nyxchat.domain.auth.isLockRefusal
 import com.nyx.nyxchat.domain.invite.usecase.RequestWithQrUseCase
 import com.nyx.nyxchat.domain.tor.MaxAnonymityMode
 import com.nyx.nyxchat.domain.tor.model.PrivacyLevel
 import com.nyx.nyxchat.utils.logging.Logger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.selects.onTimeout
 import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withTimeoutOrNull
@@ -44,8 +51,8 @@ interface RootOps {
     /** The QR text of a LAN transfer of the history, in link mode, or null when this device cannot listen. */
     suspend fun history(): String?
 
-    /** Sends the device lists still queued for the chat [conversationId]; false when one of them is still queued after. */
-    suspend fun announce(conversationId: String): Boolean
+    /** Sends the device lists still queued for the chat [conversationId]; the recipients whose list is still queued after. */
+    suspend fun announce(conversationId: String): List<String>
 }
 
 /**
@@ -61,8 +68,9 @@ class RootRequests @Inject constructor(
     private val maximum: MaxAnonymityMode,
     private val mainLevel: MainDeviceLevel,
     private val arrival: HistoryArrival,
+    @ApplicationScope private val scope: CoroutineScope,
     private val clock: LinkClock,
-) {
+) : AppLockCleanup {
 
     sealed interface Reply {
         /** [atMs] is when the answer to [askForHistory] came, by [LinkClock]. */
@@ -96,6 +104,9 @@ class RootRequests @Inject constructor(
      */
     private val served = LinkedHashMap<String, Answer?>()
 
+    /** The `announce` asks being served, the last of each chat: one of a chat runs at a time, and a lock ends them all. */
+    private val announcing = HashMap<String, Job>()
+
     /** The asks of [askOnce] that have no answer yet, by what they ask for. */
     private val unanswered = ConcurrentHashMap<String, Sent>()
 
@@ -123,20 +134,26 @@ class RootRequests @Inject constructor(
     /**
      * Like [ask], for what must not be done twice. The ask carries its time, `at`, and the main device can still serve it after
      * the wait here ran out: until it is too old for that, the same [op] and [args] wait for that ask and send no other.
-     * [later] runs with an answer that comes after the wait.
+     * [later] runs with an answer that comes after the wait. An `announce` of another chat stays waited for however old it is:
+     * what waits on its answer has nothing else to bring it back before the next connect.
      */
     @OptIn(ExperimentalCoroutinesApi::class)
     suspend fun askOnce(op: String, args: JSONObject, timeoutMs: Long = TIMEOUT_MS, nowMs: Long = System.currentTimeMillis(), later: ((Reply) -> Unit)? = null): Reply {
         if (refusedHere(op)) return Reply.Failed(ERROR_MAIN_ONLY)
         val main = mainDevice() ?: return Reply.NoMainDevice
-        unanswered.filterValues { nowMs - it.atMs > ASK_MAX_AGE_MS }.keys.forEach(::forget)
         val what = "$op $args"
+        unanswered.filter { nowMs - it.value.atMs > ASK_MAX_AGE_MS && (it.key == what || !it.key.startsWith(ANNOUNCE_KEY)) }.keys.forEach(::forget)
         val sent = unanswered[what] ?: send(main, op, args.put("at", nowMs), nowMs).also { unanswered[what] = it }
         val reply = sent.reply(timeoutMs)
         if (reply != Reply.TimedOut) {
             forget(what)
         } else if (later != null) {
-            sent.answer.invokeOnCompletion { failure -> if (failure == null) later(replyOf(sent.answer.getCompleted())) }
+            sent.answer.invokeOnCompletion { failure ->
+                if (failure != null) return@invokeOnCompletion
+                // Told: the next ask of the same is a new one
+                if (unanswered[what] === sent) forget(what)
+                later(replyOf(sent.answer.getCompleted()))
+            }
         }
         return reply
     }
@@ -246,6 +263,8 @@ class RootRequests @Inject constructor(
      */
     suspend fun take(from: OwnDevice, ask: Ask, nowMs: Long = System.currentTimeMillis()) {
         if (!devices.isMain() || from.main) return
+        // Sends to every contact of a chat and waits for each: not in the way of what else arrives
+        if (ask.op == LinkItems.OP_ANNOUNCE) return announceBeside(from, ask, nowMs)
         val key = "${from.id} ${ask.id}"
         val before = synchronized(served) {
             if (key in served) {
@@ -258,6 +277,33 @@ class RootRequests @Inject constructor(
         }
         // Part of what the person asked for on the other device, on the same link pair: that device is waiting
         outbox.queueForPerson(from.id, listOf(LinkItems.answer(before ?: serve(key, ask, nowMs))))
+    }
+
+    /** Runs an `announce` in the application scope and answers when it is done, until a lock. It makes nothing, so one that comes again runs again. */
+    private fun announceBeside(from: OwnDevice, ask: Ask, nowMs: Long) {
+        val chat = ask.args.optString("conv")
+        synchronized(announcing) {
+            val before = announcing[chat]
+            val job = scope.launch(start = CoroutineStart.LAZY) {
+                before?.join()
+                try {
+                    outbox.queueForPerson(from.id, listOf(LinkItems.answer(serve("${from.id} ${ask.id}", ask, nowMs))))
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    if (!e.isLockRefusal()) Logger.w(TAG, "An announcement was not answered: ${e.javaClass.simpleName}")
+                }
+            }
+            announcing[chat] = job
+            job.invokeOnCompletion { synchronized(announcing) { announcing.remove(chat, job) } }
+            job.start()
+        }
+    }
+
+    /** The asks and the runs of `announce` end with the session: what waited for one is asked for again at the next connect. */
+    override suspend fun onLocked() {
+        synchronized(announcing) { announcing.values.toList() }.forEach { it.cancel() }
+        unanswered.keys.filter { it.startsWith(ANNOUNCE_KEY) }.forEach(::forget)
     }
 
     private suspend fun serve(key: String, ask: Ask, nowMs: Long): Answer {
@@ -322,13 +368,16 @@ class RootRequests @Inject constructor(
             when {
                 // A frame to one chat alone would tell the mediator which pair it is: there a list waits for a frame of its chat
                 atMaximum() -> failed(ask.id, ERROR_MAIN_ONLY)
+                // One asked long ago: the device that asked may be closed, and the list would leave for nothing and wake its contacts
+                isStale(ask, nowMs) -> failed(ask.id, ERROR_STALE)
                 conversation == null -> failed(ask.id, ERROR_FAILED)
-                ops.announce(conversation) -> done(ask.id, JSONObject())
-                else -> failed(ask.id, ERROR_LATER)
+                else -> done(ask.id, owedOf(ops.announce(conversation)))
             }
         }
         else -> failed(ask.id, ERROR_UNSUPPORTED)
     }
+
+    private fun owedOf(recipients: List<String>) = JSONObject().apply { if (recipients.isNotEmpty()) put(FIELD_OWED, JSONArray(recipients)) }
 
     /** An ask can wait hours for this device, and the person has long given up on it by then. */
     private fun isStale(ask: Ask, nowMs: Long) = abs(nowMs - ask.args.optLong("at", 0)) > ASK_MAX_AGE_MS
@@ -352,8 +401,9 @@ class RootRequests @Inject constructor(
         /** The request was made too long ago by the clock of the main device, or ahead of it. */
         const val ERROR_STALE = "stale"
 
-        /** A list the ask was for could not leave yet: no session, a held link or no payment. */
-        const val ERROR_LATER = "later"
+        /** In the answer to `announce`: the recipients whose list is still queued here. */
+        const val FIELD_OWED = "owed"
+        private const val ANNOUNCE_KEY = "${LinkItems.OP_ANNOUNCE} "
         private val MAKES_SOMETHING = setOf(LinkItems.OP_TAKE_CODE, LinkItems.OP_CREATE_GROUP, LinkItems.OP_ACCEPT_GROUP, LinkItems.OP_INVITE_GROUP)
         private val MAKES_UNDER_A_ROOT = setOf(LinkItems.OP_SHOW_CODE, LinkItems.OP_TAKE_CODE, LinkItems.OP_CREATE_GROUP, LinkItems.OP_ACCEPT_GROUP, LinkItems.OP_INVITE_GROUP)
 

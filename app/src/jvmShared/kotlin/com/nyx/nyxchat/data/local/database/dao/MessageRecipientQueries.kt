@@ -80,6 +80,14 @@ interface MessageRecipientQueries {
     @Query("SELECT COUNT(*) FROM message_recipients WHERE message_id = :messageId AND status = 'AWAITING_SESSION'")
     suspend fun countAwaitingRecipients(messageId: String): Int
 
+    /** The recipients [messageId] waits for a session with. */
+    @Query("SELECT recipient_did FROM message_recipients WHERE message_id = :messageId AND status = 'AWAITING_SESSION'")
+    suspend fun getAwaitingRecipientDids(messageId: String): List<String>
+
+    /** Has the observers of [conversationId] read its messages that still wait to go again; nothing of a row changes. */
+    @Query("UPDATE messages SET status = status WHERE conversation_id = :conversationId AND status = 'SENDING'")
+    suspend fun touchSending(conversationId: String)
+
     /** Every recipient row waiting for a session, whoever the recipient is. */
     @Query("SELECT * FROM message_recipients WHERE status = 'AWAITING_SESSION'")
     suspend fun getAllAwaitingRecipientRows(): List<MessageRecipientEntity>

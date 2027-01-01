@@ -97,7 +97,7 @@ class AccountRootOps @Inject constructor(
 
     override suspend fun history(): String? = historyServer.open()
 
-    override suspend fun announce(conversationId: String): Boolean = control.releaseDevicesOf(conversationId)
+    override suspend fun announce(conversationId: String): List<String> = control.releaseDevicesOf(conversationId)
 
     private companion object {
         const val TAG = "DEVICE_LINK"

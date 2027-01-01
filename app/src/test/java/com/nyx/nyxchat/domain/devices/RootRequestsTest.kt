@@ -18,7 +18,9 @@ import com.nyx.nyxchat.domain.sync.SyncItem
 import com.nyx.nyxchat.domain.sync.SyncWire
 import com.nyx.nyxchat.domain.tor.model.PrivacyLevel
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
@@ -53,7 +55,8 @@ class RootRequestsTest {
     private var packed = 0
     private var making: CompletableDeferred<Unit>? = null
     private val announced = mutableListOf<String>()
-    private var leaves = true
+    private var owed = emptyList<String>()
+    private var sending: CompletableDeferred<Unit>? = null
     private val accepted = mutableListOf<Triple<String, String?, String?>>()
     private var maximum = false
     private var elapsedMs = 0L
@@ -104,9 +107,10 @@ class RootRequestsTest {
             return "transfer-qr"
         }
 
-        override suspend fun announce(conversationId: String): Boolean {
+        override suspend fun announce(conversationId: String): List<String> {
             announced += conversationId
-            return leaves
+            sending?.await()
+            return owed
         }
     }
 
@@ -128,7 +132,7 @@ class RootRequestsTest {
     /** The asks of a process that has just started. */
     private fun startedRequests(over: ControlWire = wire): RootRequests {
         val queue = OutboxSyncQueue(SyncOutbox(database.deviceDao(), DeviceDirectory(database.deviceDao()), RecordingStore(), over) { 1L })
-        return RootRequests(RoomDeviceBook(database.deviceDao(), InlineTransactionRunner), queue, ops, maximumMode { maximum }, mainLevel, arrival) { elapsedMs }
+        return RootRequests(RoomDeviceBook(database.deviceDao(), InlineTransactionRunner), queue, ops, maximumMode { maximum }, mainLevel, arrival, CoroutineScope(Dispatchers.Unconfined)) { elapsedMs }
     }
 
     @After
@@ -166,22 +170,86 @@ class RootRequestsTest {
         assertEquals(plain(expected), plain(written.put("id", expected.getString("id"))))
     }
 
+    /** The ask of the fixture as the main device takes it at [atMs], and its answers so far. */
+    private suspend fun announceAt(atMs: Long = announce.getJSONObject("ask").getJSONObject("args").getLong("at"), id: String? = null) {
+        val ask = JSONObject(announce.getJSONObject("ask").toString()).apply { if (id != null) put("id", id) }
+        requests.take(linkedDevice.toDomain(), checkNotNull(LinkItems.parseAsk(SyncItem.Other("ask", ask.toString()))), atMs)
+    }
+
+    private fun answers() = wire.sent.map { JSONObject((it.items.single() as SyncItem.Other).json) }
+
     @Test
-    fun `announce sends the lists of the chat and answers done, later while one stays, and main-only at Maximum`() = runTest {
+    fun `announce sends the lists of the chat and names who is still owed, and a stale one or one at Maximum sends none`() = runTest {
         asMain()
-        val ask = announce.getJSONObject("ask")
-        val conversation = ask.getJSONObject("args").getString("conv")
-        // The answer of the fixture, whether the level is Maximum, whether the lists leave
-        for ((answer, level, leave) in listOf(Triple("done", false, true), Triple("later", false, false), Triple("main_only", true, true))) {
+        val at = announce.getJSONObject("ask").getJSONObject("args").getLong("at")
+        val conversation = announce.getJSONObject("ask").getJSONObject("args").getString("conv")
+        val stillOwed = announce.getJSONObject("owed").getJSONObject("result").getJSONArray("owed")
+        // The answer of the fixture, whether the level is Maximum, who stays owed, when it is taken, whether the lists are sent
+        for (case in listOf(
+            Announced("done", false, false, at, true),
+            Announced("owed", false, true, at + 10 * 60_000L, true),
+            Announced("stale", false, false, at + 10 * 60_000L + 1, false),
+            Announced("main_only", true, false, at, false),
+        )) {
             announced.clear()
-            maximum = level
-            leaves = leave
+            wire.sent.clear()
+            maximum = case.maximum
+            owed = if (case.stays) List(stillOwed.length()) { stillOwed.getString(it) } else emptyList()
 
-            requests.take(linkedDevice.toDomain(), checkNotNull(LinkItems.parseAsk(SyncItem.Other("ask", ask.toString()))))
+            announceAt(case.takenAt)
+            runCurrent()
 
-            assertEquals(answer, plain(announce.getJSONObject(answer)), plain(JSONObject((wire.sent.last().items.single() as SyncItem.Other).json)))
-            assertEquals(answer, if (level) emptyList<String>() else listOf(conversation), announced)
+            assertEquals(case.answer, plain(announce.getJSONObject(case.answer)), plain(answers().single()))
+            assertEquals(case.answer, if (case.sends) listOf(conversation) else emptyList<String>(), announced)
         }
+    }
+
+    private data class Announced(val answer: String, val maximum: Boolean, val stays: Boolean, val takenAt: Long, val sends: Boolean)
+
+    @Test
+    fun `an announce does not hold up what else arrives, runs one at a time for a chat and ends at a lock`() = runTest {
+        asMain()
+        sending = CompletableDeferred()
+
+        announceAt(id = "a1")
+        announceAt(id = "a2")
+        runCurrent()
+        assertEquals("the second waits for the first", 1, announced.size)
+        assertTrue(answers().isEmpty())
+        sending!!.complete(Unit)
+        runCurrent()
+        assertEquals(listOf("a1", "a2"), answers().map { it.getString("id") })
+
+        sending = CompletableDeferred()
+        wire.sent.clear()
+        announceAt(id = "a3")
+        runCurrent()
+        requests.onLocked()
+        sending!!.complete(Unit)
+        runCurrent()
+        assertTrue(answers().isEmpty())
+    }
+
+    @Test
+    fun `an unanswered announce of one chat is not forgotten for an ask of another, and a lock forgets it`() = runTest {
+        asLinked()
+        val late = mutableListOf<String>()
+        suspend fun announce(chat: String, atMs: Long) = requests.askOnce(LinkItems.OP_ANNOUNCE, JSONObject().put("conv", chat), timeoutMs = 100, nowMs = atMs) { late += chat }
+        fun asks() = wire.sent.map { LinkItems.parseAsk(it.items.single() as SyncItem.Other)!! }
+
+        announce("c1", 0)
+        announce("c2", 11 * 60_000L)
+        requests.onAnswer(Answer(asks().first().id, true, JSONObject()))
+        assertEquals(listOf("c1"), late)
+
+        // Answered, so the next of it is a new ask; and one of before a lock is nobody's
+        announce("c1", 12 * 60_000L)
+        assertEquals(3, asks().size)
+        requests.onLocked()
+        announce("c2", 12 * 60_000L)
+        requests.onAnswer(Answer(asks()[1].id, true, JSONObject()))
+        assertEquals(4, asks().size)
+        assertEquals(listOf("c1"), late)
     }
 
     @Test

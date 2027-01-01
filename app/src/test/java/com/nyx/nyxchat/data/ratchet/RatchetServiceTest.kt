@@ -3,6 +3,7 @@ package com.nyx.nyxchat.data.ratchet
 import androidx.room.Room
 import androidx.room.withTransaction
 import com.nyx.nyxchat.constants.AppConstants
+import com.nyx.nyxchat.data.devices.Introductions
 import com.nyx.nyxchat.data.devices.RatchetSpareSessions
 import com.nyx.nyxchat.data.gcall.RatchetPairCipher
 import com.nyx.nyxchat.data.local.database.TestAppDatabase
@@ -78,6 +79,7 @@ class RatchetServiceTest {
         const val C = "did:peer:2.EzC"
         const val NOW = 1_800_000_000_000L
         const val DAY = 24L * 60 * 60 * 1000
+        const val ROOT = "did:peer:2.our-root"
         const val HAVE_UNTIL = NOW - 5_000L
     }
 
@@ -120,6 +122,8 @@ class RatchetServiceTest {
         val namedBy: Map<String, String> = emptyMap(),
         /** The device DIDs that were removed. */
         val retired: Set<String> = emptySet(),
+        /** On a linked device, what knows which contact can know it. */
+        val introductions: Introductions? = null,
     ) {
         val chatLines: MessageControlRepository = mock()
         val database: TestAppDatabase
@@ -201,6 +205,7 @@ class RatchetServiceTest {
                 PayFunding.None,
                 MailboxHold(linkUp = { it in up }) { it in held },
                 { clock },
+                introductions?.let { dagger.Lazy { it } },
             )
         }
 
@@ -1024,6 +1029,27 @@ class RatchetServiceTest {
         verify(b.control).owePeerProfile(B, A)
         verify(b.messages).flushAwaitingSession(B, C)
         assertTrue(b.service.owedWork().isEmpty())
+        job.cancelAndJoin()
+    }
+
+    @Test
+    fun `a waiting pair with no session is asked for again at a connect of a linked device, under the DID it speaks as`() = runTest {
+        // The outbox names our root, and the sessions live under the device DID
+        val introductions: Introductions = mock()
+        whenever(introductions.wireOf(ROOT)).thenReturn(B)
+        whenever(introductions.resume(any(), any(), any())).doSuspendableAnswer {
+            it.getArgument<suspend () -> Unit>(2).invoke()
+        }
+        val linked = Device("b", setOf(B to A, B to C), introductions = introductions)
+        linked.service.startOutbound(B, A, Device("a", setOf(A to B)).service.mintBundle(A))
+        whenever(linked.messages.pairsAwaitingSession()).thenReturn(listOf(ROOT to A, ROOT to C))
+
+        val job = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { linked.sessions.flushUntilCancelled { } }
+        runCurrent()
+
+        verify(linked.messages).flushAwaitingSession(B, A)
+        verify(linked.sender).send(B, C, InitReason.NEW, null)
+        verify(linked.sender, never()).send(eq(B), eq(A), any(), anyOrNull())
         job.cancelAndJoin()
     }
 

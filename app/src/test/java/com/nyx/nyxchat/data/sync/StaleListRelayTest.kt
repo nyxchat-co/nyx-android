@@ -31,7 +31,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.kotlin.any
 import org.mockito.kotlin.clearInvocations
+import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
@@ -59,7 +61,14 @@ class StaleListRelayTest {
     private lateinit var newRelay: () -> StaleListRelay
     private lateinit var outbox: SyncOutbox
     private val wire = RecordingWire()
-    private val control: ControlOutboxRepository = mock()
+
+    /** Whether a released list leaves: one that does is gone from the outbox when the release returns. */
+    private var leaves = true
+    private val control: ControlOutboxRepository = mock {
+        onBlocking { releaseDevices(any(), any()) } doSuspendableAnswer {
+            if (leaves) database.messageControlOutboxDao().removeAll(ControlOutboxKind.DEVICES.name, it.getArgument(1))
+        }
+    }
     private var maximum = false
     private var hidden = false
 
@@ -231,7 +240,8 @@ class StaleListRelayTest {
 
             verify(control, times(released)).releaseDevices("c1", PEER)
             assertTrue(case, wire.sent.isEmpty())
-            assertEquals(case, dl != TAG, owedLists().isNotEmpty())
+            // A released list is gone; the others are still owed, and a current sender is owed none
+            assertEquals(case, dl != TAG && released == 0, owedLists().isNotEmpty())
             database.messageControlOutboxDao().removeAll(ControlOutboxKind.DEVICES.name, PEER)
         }
     }
@@ -261,7 +271,7 @@ class StaleListRelayTest {
             check(received(agoMs))
 
             verify(control, times(released)).releaseDevices("c1", PEER)
-            assertTrue(case, owedLists().isNotEmpty())
+            assertEquals(case, released == 0, owedLists().isNotEmpty())
             database.messageControlOutboxDao().removeAll(ControlOutboxKind.DEVICES.name, PEER)
         }
     }
@@ -286,6 +296,19 @@ class StaleListRelayTest {
         relay.onLocked()
         check(received(0))
         verify(control, times(3)).releaseDevices("c1", PEER)
+    }
+
+    @Test
+    fun `a list that could not leave does not use up the release of its recipient`() = runTest {
+        asMain()
+        leaves = false
+        check(received(0))
+        leaves = true
+
+        check(message("stale-tag", type = DidCommTypes.GCALL_START))
+        check(received(0))
+
+        verify(control, times(2)).releaseDevices("c1", PEER)
     }
 
     @Test
@@ -318,6 +341,7 @@ class StaleListRelayTest {
     fun `a devices row already queued is released as it is, never replaced by one without its bundles`() = runTest {
         val queued = MessageControlOutboxEntity(ControlOutboxKind.DEVICES.name, "c1", "", "", PEER, queuedAt = 1L, payload = "with bundles")
         database.messageControlOutboxDao().enqueue(queued)
+        leaves = false
 
         check(message("stale-tag", type = DidCommTypes.GCALL_START))
 

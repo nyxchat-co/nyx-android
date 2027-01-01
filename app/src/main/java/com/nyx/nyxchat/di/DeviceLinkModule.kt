@@ -64,6 +64,7 @@ import com.nyx.nyxchat.domain.devices.OwedHistory
 import com.nyx.nyxchat.domain.devices.PendingLinkStore
 import com.nyx.nyxchat.domain.devices.RootChats
 import com.nyx.nyxchat.domain.devices.RootOps
+import com.nyx.nyxchat.domain.devices.RootRequests
 import com.nyx.nyxchat.domain.devices.SpareSessions
 import com.nyx.nyxchat.domain.devices.SyncQueue
 import com.nyx.nyxchat.domain.devices.UnlinkRetry
@@ -204,6 +205,10 @@ abstract class DeviceLinkModule {
     @Binds
     @IntoSet
     abstract fun bindStaleListRelayLockCleanup(impl: StaleListRelay): AppLockCleanup
+
+    @Binds
+    @IntoSet
+    abstract fun bindRootRequestsLockCleanup(impl: RootRequests): AppLockCleanup
 
     @Binds
     @Singleton

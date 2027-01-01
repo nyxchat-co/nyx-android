@@ -154,7 +154,7 @@ class CallSignalSenderTest {
         PayFunding.None,
         dagger.Lazy { links },
         FakeUiState(),
-        introductions = dagger.Lazy { Introductions({ false }, { it }, { _, _ -> !silent }, { _, _ -> "c1" }, { requests }, { false }, TestScope()) },
+        introductions = dagger.Lazy { Introductions({ false }, { it }, { it }, { _, _ -> !silent }, { _, _ -> "c1" }, { requests }, { false }, {}, TestScope()) },
     )
 
     @Test

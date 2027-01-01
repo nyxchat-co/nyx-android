@@ -244,7 +244,23 @@ internal suspend fun MessageRepositoryImpl.asShown(message: Message): Message {
     if (message.attachments.any { it.transferState != TransferState.UPLOADED }) return message
     if (isLiveWhistle(message.conversationId)) return message
     val entity = MessageMapper.toEntity(message)
-    return if (awaitsSession(entity) || awaitsFirstMember(entity)) message.copy(status = MessageStatus.SENT) else message
+    return if ((awaitsSession(entity) && !awaitsAnnouncing(entity)) || awaitsFirstMember(entity)) message.copy(status = MessageStatus.SENT) else message
+}
+
+/**
+ * Whether [entity] waits for a contact that cannot know this linked device yet ([com.nyx.nyxchat.data.devices.Introductions]):
+ * nothing has been asked of that contact, so it is this phone that holds the message.
+ */
+private suspend fun MessageRepositoryImpl.awaitsAnnouncing(entity: MessageEntity): Boolean {
+    val told = introductions?.get() ?: return false
+    val conversation = conversationDao.getConversationById(entity.conversationId) ?: return false
+    val ourRoot = copyOwnDid(entity.conversationId) ?: return false
+    val waitsFor = messageDao.getAwaitingRecipientDids(entity.id).toMutableList()
+    if (conversation.type != ConversationType.GROUP.name) {
+        val other = ConversationMapper.toDomainModel(conversation).participants.firstOrNull { !it.isCurrentUser }?.userId
+        if (other != null && naviaManager.awaitsRatchetSession(ourRoot, other)) waitsFor += other
+    }
+    return waitsFor.any { !told.knownFrom(ourRoot, it) }
 }
 
 /**

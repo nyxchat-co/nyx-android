@@ -183,6 +183,7 @@ import com.nyx.nyxchat.domain.devices.DeviceLeaver
 import com.nyx.nyxchat.domain.devices.LinkPairUpkeep
 import com.nyx.nyxchat.data.devices.PreferencePendingLink
 import com.nyx.nyxchat.domain.devices.PendingLinkStore
+import com.nyx.nyxchat.domain.devices.RootRequests
 import com.nyx.nyxchat.domain.devices.UnlinkRetry
 import com.nyx.nyxchat.domain.devices.DeviceReceiveDids
 import com.nyx.nyxchat.data.devices.MonotonicLinkClock
@@ -465,6 +466,8 @@ interface SharedBindingsModule {
     @Binds @IntoSet fun introductionsIntoAppLockCleanup(impl: Introductions): AppLockCleanup
 
     @Binds @IntoSet fun staleListRelayIntoAppLockCleanup(impl: StaleListRelay): AppLockCleanup
+
+    @Binds @IntoSet fun rootRequestsIntoAppLockCleanup(impl: RootRequests): AppLockCleanup
 
     @Binds fun restoredHistory(impl: UserRestoredHistory): RestoredHistory
 

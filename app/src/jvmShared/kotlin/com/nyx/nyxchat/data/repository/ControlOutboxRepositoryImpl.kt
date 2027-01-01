@@ -675,7 +675,7 @@ class ControlOutboxRepositoryImpl internal constructor(
         flush()
     }
 
-    override suspend fun releaseDevicesOf(conversationId: String): Boolean {
+    override suspend fun releaseDevicesOf(conversationId: String): List<String> {
         suspend fun queued() = outboxDao.getAll().filter { it.kind == ControlOutboxKind.DEVICES.name && it.conversationId == conversationId }
         // Waits for a pass that runs, which would leave the answer below to guess what it does
         passLock.withLock {
@@ -685,7 +685,10 @@ class ControlOutboxRepositoryImpl internal constructor(
         }
         // A request that found this pass running
         drain()
-        return queued().isEmpty()
+        val owed = queued()
+        // Not left marked: a later pass would send it alone, with nobody waiting for it any more
+        owed.forEach { immediate -= keyOf(it) }
+        return owed.map { it.recipientDid }.distinct()
     }
 
     /**
