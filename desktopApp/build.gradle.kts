@@ -149,7 +149,7 @@ val naviaNatives = configurations.register("naviaNatives") {
     isCanBeConsumed = false
     isCanBeResolved = true
 }
-val naviaVersion = libs.versions.navia.get()
+val naviaVersion = libs.versions.naviaDesktop.get()
 dependencies {
     add("naviaNatives", "com.nyx:navia-natives-$systemName:$naviaVersion@zip")
     add("naviaNatives", "com.nyx:navia-call-$systemName:$naviaVersion@zip")
