@@ -13,6 +13,7 @@ import com.nyx.nyxchat.data.local.database.entity.OwnDeviceEntity
 import com.nyx.nyxchat.data.local.database.entity.SyncRevEntity
 import com.nyx.nyxchat.data.local.database.mapper.ConversationMapper
 import com.nyx.nyxchat.data.sync.deviceListBlob
+import com.nyx.nyxchat.data.whistle.NoMailboxDids
 import com.nyx.nyxchat.domain.devices.ChatSetup
 import com.nyx.nyxchat.domain.model.Conversation
 import com.nyx.nyxchat.domain.model.ConversationStatus
@@ -21,6 +22,7 @@ import com.nyx.nyxchat.domain.model.Participant
 import com.nyx.nyxchat.domain.model.ParticipantRole
 import com.nyx.nyxchat.domain.tor.model.PrivacyLevel
 import com.nyx.nyxchat.domain.tor.repository.MediatorRouteRepository
+import com.nyx.nyxchat.domain.whistle.MailboxDids
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -57,7 +59,12 @@ class RoomChatSetupsTest {
     private val level = MutableStateFlow(PrivacyLevel.MAXIMUM)
     private val routes: MediatorRouteRepository = mock { on { privacyLevel } doReturn level }
 
-    private fun setups(dispatcher: CoroutineDispatcher = Dispatchers.Unconfined) = RoomChatSetups(database.deviceDao(), routes, dispatcher)
+    private val mailboxDids = mutableSetOf<String>()
+    private val mailboxes = object : MailboxDids by NoMailboxDids {
+        override suspend fun isMailbox(did: String) = did in mailboxDids
+    }
+
+    private fun setups(dispatcher: CoroutineDispatcher = Dispatchers.Unconfined) = RoomChatSetups(database.deviceDao(), routes, { mailboxes }, dispatcher)
 
     @After
     fun tearDown() = database.close()
@@ -137,15 +144,35 @@ class RoomChatSetupsTest {
     }
 
     @Test
-    fun `the chats are read only on a linked device at Maximum`() = runTest {
-        for ((level, linked, reads) in listOf(Triple(PrivacyLevel.STANDARD, true, 0), Triple(PrivacyLevel.MAXIMUM, false, 0), Triple(PrivacyLevel.MAXIMUM, true, 1))) {
+    fun `below Maximum only a chat whose mailbox no list names yet keeps the line, until a list names it`() = runTest {
+        chat("mail")
+        chat("plain")
+        chat("none")
+        linked()
+        made("did:peer:our-mail", "did:peer:mine-mail")
+        made("did:peer:our-plain", "did:peer:mine-plain")
+        mailboxDids += "did:peer:mine-mail"
+        database.deviceDao().putRev(SyncRevEntity("${NEW_MAILBOX_SCOPE}did:peer:mine-mail", 0))
+        level.value = PrivacyLevel.STANDARD
+
+        assertEquals(setOf("mail"), notReady())
+        assertEquals(ChatSetup.BEING_SET_UP, of("mail"))
+
+        listed("did:peer:our-mail", "did:peer:mine-mail")
+        assertEquals("at once, whatever is left of its wait", null, of("mail"))
+        assertEquals(emptySet<String>(), notReady())
+    }
+
+    @Test
+    fun `the chats are read only on a linked device`() = runTest {
+        for ((level, linked, reads) in listOf(Triple(PrivacyLevel.STANDARD, false, 0), Triple(PrivacyLevel.STANDARD, true, 1), Triple(PrivacyLevel.MAXIMUM, false, 0), Triple(PrivacyLevel.MAXIMUM, true, 1))) {
             this@RoomChatSetupsTest.level.value = level
             val dao: DeviceDao = mock {
                 on { observeIsLinked() } doReturn flowOf(linked)
                 on { observeChatSetups() } doReturn flowOf(emptyList())
             }
 
-            assertEquals(null, RoomChatSetups(dao, routes, Dispatchers.Unconfined).observe("c").first())
+            assertEquals(null, RoomChatSetups(dao, routes, { mailboxes }, Dispatchers.Unconfined).observe("c").first())
 
             verify(dao, times(reads)).observeChatSetups()
         }
@@ -158,7 +185,7 @@ class RoomChatSetupsTest {
             on { observeChatSetups() } doReturn flow { throw IllegalStateException("read") }
         }
 
-        assertEquals(ChatSetup.NOT_SET_UP, RoomChatSetups(dao, routes, Dispatchers.Unconfined).observe("c").first())
+        assertEquals(ChatSetup.NOT_SET_UP, RoomChatSetups(dao, routes, { mailboxes }, Dispatchers.Unconfined).observe("c").first())
     }
 
     @Test

@@ -1,9 +1,11 @@
 package com.nyx.nyxchat.data.whistle
 
+import com.nyx.nyxchat.data.attachments.transfer.WhistleTransfers
 import com.nyx.nyxchat.data.devices.NewMailboxWait
 import com.nyx.nyxchat.data.local.database.entity.MailboxEntity
 import com.nyx.nyxchat.data.sync.PairDials
 import com.nyx.nyxchat.data.sync.PairPacing
+import com.nyx.nyxchat.data.wake.MailboxScheduler
 import com.nyx.nyxchat.data.wake.WakeSlot
 import com.nyx.nyxchat.data.wake.WakeState
 import com.nyx.nyxchat.data.wake.WakeTagStore
@@ -11,9 +13,11 @@ import com.nyx.nyxchat.domain.storage.StorageClock
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.mockito.kotlin.any
+import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
@@ -74,6 +78,66 @@ class MailboxLinkDialerTest {
         dialer.dial("d")
         assertFalse(dials.take("c"))
         assertFalse(dials.take("d"))
+    }
+
+    @Test
+    fun `a chat held on screen through the whole wait is dialled anew by the sweep once it is over, and not under a call or a transfer`() = runTest {
+        val did = "did:mb:new"
+        var up = false
+        var inCall = false
+        var transferring = false
+        var over = emptySet<String>()
+        val steps = mutableListOf<String>()
+        val links: MailboxLinks = mock {
+            on { torReady() } doReturn true
+            on { isUp(did) } doAnswer { up }
+            on { isInCall(did) } doAnswer { inCall }
+            on { drop(did) } doAnswer {
+                up = false
+                steps += "drop"
+            }
+            onBlocking { dial(any(), any()) } doAnswer {
+                up = true
+                steps += "dial"
+                true
+            }
+        }
+        val registry: MailboxRegistry = mock {
+            onBlocking { owing(any(), any()) } doReturn emptySet()
+            onBlocking { all() } doReturn listOf(row("new", key(1)))
+        }
+        val waits: NewMailboxWait = mock { onBlocking { over() } doAnswer { over } }
+        val transfers: WhistleTransfers = mock { onBlocking { isTransferring(did) } doAnswer { transferring } }
+        val dials = PairDials()
+        val dialer = MailboxLinkDialer(
+            links,
+            registry,
+            StorageClock { 1L },
+            mock { on { read() } doReturn WakeState() },
+            mock(),
+            dials = dials,
+            waits = dagger.Lazy { waits },
+            transfers = dagger.Lazy { transfers },
+        )
+        val now = 100L * 24 * 60 * 60 * 1000
+        val scheduler = MailboxScheduler(dialer, backgroundScope, clock = { now })
+
+        scheduler.pin(did)
+        assertNull("still waiting: the link on screen is left as it is", scheduler.sweepOnce())
+        assertEquals(listOf("dial"), steps)
+
+        over = setOf(did)
+        inCall = true
+        assertNull("a call holds the link", scheduler.sweepOnce())
+        inCall = false
+        transferring = true
+        assertNull("so does a transfer", scheduler.sweepOnce())
+        assertEquals(listOf("dial"), steps)
+
+        transferring = false
+        assertEquals(did, scheduler.sweepOnce())
+        assertEquals(listOf("dial", "drop", "dial"), steps)
+        assertTrue("the link-up is the sweep's, on which it may write", dials.take(did))
     }
 
     @Test

@@ -1,6 +1,7 @@
 package com.nyx.nyxchat.data.call
 
 import com.nyx.nyxchat.constants.AppConstants
+import com.nyx.nyxchat.data.devices.NewMailboxWait
 import com.nyx.nyxchat.data.gcall.GroupRingSender
 import com.nyx.nyxchat.data.navia.NaviaManager
 import com.nyx.nyxchat.data.websocket.control.MediatorControlClient
@@ -64,6 +65,9 @@ sealed interface RelayOutcome {
  * A `stale_session` NACK sends once more under a fresh id and the current session. A `payment_required`
  * NACK of a ring funds the callee's DID with a `ring` mark and sends once more under a fresh id; with no
  * token to fund it the call is refused.
+ *
+ * A signal is packed with no ratchet and so passes no seal: what keeps a new mailbox from writing is asked here
+ * ([NewMailboxWait.holdsSealing]), and nothing of a call leaves from one meanwhile.
  */
 @Singleton
 class CallSignalSender @Inject constructor(
@@ -75,6 +79,7 @@ class CallSignalSender @Inject constructor(
     private val payUi: PayUiState,
     private val devices: dagger.Lazy<CallDevices> = dagger.Lazy { CallDevices.None },
     private val routes: CallRoutes = CallRoutes(),
+    private val waits: dagger.Lazy<NewMailboxWait>? = null,
 ) {
     /**
      * Sends [signal] to the devices of the peer it is for (protocol 10.4): an offer, and whatever else is sent before a device has
@@ -95,6 +100,7 @@ class CallSignalSender @Inject constructor(
             Logger.w(TAG, "Own call device not found (${e.javaClass.simpleName})")
             return RelayOutcome.Failed(CallFailure.UNAVAILABLE, mayHaveBeenQueued = false)
         }
+        if (waits?.get()?.holdsSealing(from) == true) return RelayOutcome.Failed(CallFailure.UNAVAILABLE, mayHaveBeenQueued = false)
         val targets = targetsOf(peer, signal)
         if (targets.isEmpty()) return RelayOutcome.Acked
         if (CallConstants.relayRings(signal)) {

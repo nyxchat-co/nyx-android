@@ -3,6 +3,7 @@ package com.nyx.nyxchat.domain.devices
 import com.nyx.nyxchat.TEST_PEER_BUNDLE
 import com.nyx.nyxchat.domain.tor.MaxAnonymityMode
 import com.nyx.nyxchat.domain.tor.model.PrivacyLevel
+import com.nyx.nyxchat.domain.whistle.MailboxDids
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runCurrent
@@ -80,7 +81,8 @@ class DeviceMinterTest {
 
     @Test
     fun `a new mailbox waits from before anything can name it, and one that is none does not`() = runTest {
-        for (maximum in listOf(true, false)) {
+        // What the DID is decides, not what the level says once it is made
+        for ((maximum, mailbox) in listOf(true to true, false to true, true to false, false to false)) {
             val order = mutableListOf<String>()
             val devices: DeviceBook = mock {
                 onBlocking { isMain() } doReturn false
@@ -102,9 +104,11 @@ class DeviceMinterTest {
                 override val isLevelChosen = true
             }
 
-            DeviceMinter({ listOf(RootChat("did:peer:root", "c1", emptyList(), isNew = true)) }, transport, devices, outbox, mode).mintAll()
+            val dids: MailboxDids = mock { onBlocking { isMailbox("did:peer:mine") } doReturn mailbox }
 
-            assertEquals("maximum=$maximum", if (maximum) listOf("waits", "named") else listOf("named"), order)
+            DeviceMinter({ listOf(RootChat("did:peer:root", "c1", emptyList(), isNew = true)) }, transport, devices, outbox, mode, mailboxes = dagger.Lazy { dids }).mintAll()
+
+            assertEquals("maximum=$maximum mailbox=$mailbox", if (mailbox) listOf("waits", "named") else listOf("named"), order)
         }
     }
 

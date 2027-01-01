@@ -661,8 +661,9 @@ class SyncOutbox internal constructor(
             // Nothing on the main connection behind a frame of a mailbox, which would tie the two in time
             if (!held && (from != null || !trigger.takes(turn))) continue
             val dial = if (held) heldDial(trigger, device, turn, pair.first) ?: continue else true
-            // A note to self dials the pair too, which is the person's doing as much as an ask of linking
-            if (held && dial) dials.forPerson(pair.first)
+            // A note to self dials the pair too, which is the person's doing as much as an ask of linking. A link that is up is not
+            // dialled, and a mark left for it would be read at a later link-up
+            if (held && dial && !mailboxes.goesNow(pair.first)) dials.forPerson(pair.first)
             var rows = (waiting.rows ?: dao.syncItemsIn(device.id, checkNotNull(conversation))).filterNot { it.id in reports.waiting }
             // A report whose own time has come goes also when the clock was set back since it was queued
             if (held && trigger is Trigger.LinkUp) rows = rows.filter { it.queuedAt <= trigger.queuedBy || it.id == reports.leaving }
@@ -694,7 +695,7 @@ class SyncOutbox internal constructor(
 
     /**
      * Which of the reports of this device's keys among [queued] a pass of [trigger] takes. A report names a mailbox just made, so it has a
-     * time of its own ([releaseOf]), at most one leaves, picked at random among those that are due, and the next one for the pair of
+     * time of its own ([stampOf]), at most one leaves, picked at random among those that are due, and the next one for the pair of
      * [device] waits some hours. One that keeps no rules is left to the pass as any other item.
      */
     private suspend fun reportsOf(device: OwnDeviceEntity, trigger: Trigger, queued: List<SyncOutboxEntity>): Reports {

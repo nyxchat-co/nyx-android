@@ -30,6 +30,9 @@ import kotlin.random.Random
  * A mailbox that owes something the person did is due at once and swept first, one a gap like any other, taking turns with
  * those merely due. One tried for it is left alone for [OWED_RETRY_MS], unless its ordinary period passes before that.
  *
+ * A new mailbox whose wait is over writes its first frame only on a link-up it was dialled for ([MailboxActivity.first]). The
+ * sweep takes it at its turn also while its link is up, pinned or not, and dials it anew.
+ *
  * Links are opened and closed through a [MailboxDialer]; time and chance are parameters, so a test
  * runs it on virtual time.
  */
@@ -142,6 +145,8 @@ class MailboxScheduler(
         val next = nextSweep(boxes, hot().toSet(), now, random, sweptOwing.keys, ordinaryFirst = owedLast) ?: return null
         owedLast = boxes.any { it.did == next && it.owes && !sweptOwing.containsKey(next) }
         if (owedLast) sweptOwing[next] = now
+        // A link that is up returns early from bringUp, and this mailbox needs a dial of its own
+        if (boxes.any { it.did == next && it.first }) lock.withLock { synchronized(lastFrameAt) { lastFrameAt.remove(next) } }
         return next.takeIf { bringUp(it, forSweep = true) }
     }
 
@@ -195,7 +200,7 @@ class MailboxScheduler(
         fun exponentialGap(random: Random): Long = catchUpGap(random)
 
         /**
-         * The mailbox the sweep dials next: among those not in [hot] and due (traffic in the last 14 days:
+         * The mailbox the sweep dials next: among those not in [hot], or [MailboxActivity.first], and due (traffic in the last 14 days:
          * not connected for a day; any other: for a week), the least recently connected first, picked at
          * random from the oldest quarter. Null when none is due.
          */
@@ -203,7 +208,7 @@ class MailboxScheduler(
             val due = mailboxes.filter { box ->
                 val active = now - box.lastTrafficAtMs <= AppConstants.Mailbox.SWEEP_ACTIVE_WINDOW_MS
                 val period = if (active) AppConstants.Mailbox.SWEEP_ACTIVE_PERIOD_MS else AppConstants.Mailbox.SWEEP_IDLE_PERIOD_MS
-                box.did !in hot && ((box.owes && box.did !in tried) || now - box.lastConnectedAtMs >= period)
+                (box.first || box.did !in hot) && ((box.owes && box.did !in tried) || now - box.lastConnectedAtMs >= period)
             }.sortedBy { it.lastConnectedAtMs }
             if (due.isEmpty()) return null
             val (owing, ordinary) = due.partition { it.owes && it.did !in tried }

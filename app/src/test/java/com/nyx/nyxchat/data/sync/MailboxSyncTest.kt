@@ -90,7 +90,9 @@ class MailboxSyncTest {
     /** Mailboxes of ours that are no more. */
     private val goneMailboxes = mutableSetOf<String>()
 
-    private fun outbox(routes: SyncRoutes, scope: CoroutineScope? = null, spacing: ChatSpacing = ChatSpacing.None, dials: PairDials = PairDials()) = SyncOutbox(database.deviceDao(), DeviceDirectory(database.deviceDao()), store, wire, routes, scope = scope, mailboxes = MailboxHold(mailbox = { it.startsWith("did:mb:") }) { it.startsWith("did:mb:") && it !in goneMailboxes }, spacing = spacing, dials = dials) { now }
+    private val upLinks = mutableSetOf<String>()
+
+    private fun outbox(routes: SyncRoutes, scope: CoroutineScope? = null, spacing: ChatSpacing = ChatSpacing.None, dials: PairDials = PairDials()) = SyncOutbox(database.deviceDao(), DeviceDirectory(database.deviceDao()), store, wire, routes, scope = scope, mailboxes = MailboxHold(linkUp = { it in upLinks }, mailbox = { it.startsWith("did:mb:") }) { it.startsWith("did:mb:") && it !in goneMailboxes }, spacing = spacing, dials = dials) { now }
 
     private val twoChats = Routes(mapOf("c1" to ("did:mb:ours1" to "did:mb:theirs1"), "c2" to ("did:mb:ours2" to "did:mb:theirs2")))
 
@@ -653,6 +655,19 @@ class MailboxSyncTest {
         outbox.sent("note", ENVELOPE, 1L)
 
         assertFalse(dials.take("did:mb:link"))
+    }
+
+    @Test
+    fun `what the person sends on a link pair that is up leaves no mark for a later link-up`() = runTest {
+        pairWith(otherIsMain = true, ourLink = "did:mb:link")
+        store.notes += "note"
+        upLinks += "did:mb:link"
+        val dials = PairDials()
+
+        outbox(twoChats, dials = dials).sent("note", ENVELOPE, 1L)
+        dials.sweeping("did:mb:link")
+
+        assertTrue("the next link-up is the sweep's own", dials.take("did:mb:link"))
     }
 
     @Test

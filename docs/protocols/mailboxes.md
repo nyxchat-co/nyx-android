@@ -187,9 +187,16 @@ hit), for three sessions at most, and after a mint it leaves them alone for anot
 dials them. That last quiet time is set before the mailbox is made.
 
 Once a list of the main device names the new DID, the mailbox stays silent for a further 2 to 8 hours, drawn once and kept across
-restarts. After that the sweep owes it a turn, and the first thing leaves on a link-up the sweep dialled or the one that opening
-the chat dialled, never on one a wake caused or one dialled again after it closed. Until then nothing at all is sealed from it,
-the first frame of a session included.
+restarts, for a DID that is a mailbox. After that the sweep owes it a turn, and the first thing leaves on a link-up the sweep
+dialled or the one that opening the chat dialled, never on one a wake caused or one dialled again after it closed. A link that is
+up by then, a chat held on screen or one not yet idle, is no such link-up: at its turn the sweep closes it and dials anew, though
+not during a call on that chat or while a transfer of it runs, which wait for a later turn. Until then nothing at all is sealed
+from it, the first frame of a session included.
+
+What passes no seal is held the same way. A call signal carries no ratchet, and the keys of a group call are sealed under the DID
+the device sits under. So while the hold lasts the chat does not ring on this device and starts no call here, the account's other
+devices ring, and no signal and no key leaves from the new DID. Frames to the mediator alone (its own link's) go as on any
+mailbox.
 
 A device whose link pair is no mailbox (it was linked below Maximum) makes no mailbox at Maximum and sends no report there; its
 chats stay not set up.
@@ -228,7 +235,9 @@ new list without writing any of their mailboxes for it.
 Until the main device's list names this device's DID in the chat, and the new mailbox may write (above), the device writes
 nothing in it and says so in place of the composer. It offers nothing there that would have to reach the other side (sending,
 reacting, deleting for everyone, pinning, the timer, group changes, calls), and the chat is not a target of a forward or a share.
-Deleting it for this device and reading it stay; a group deleted there is not left.
+Deleting it for this device and reading it stay; a group deleted there is not left. A level lowered below Maximum opens every such
+chat at once, but one whose DID is a mailbox that no list names yet: its report still has its time to wait, and the chat opens as
+soon as a list names the DID.
 
 A mailbox that comes up settles its own messages only: those of other chats keep waiting.
 

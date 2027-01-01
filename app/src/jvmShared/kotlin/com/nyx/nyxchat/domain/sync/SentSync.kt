@@ -21,7 +21,7 @@ interface SentSync {
 
     /**
      * The link of our mailbox [did] came up: the items that go out from it and were queued by [queuedBy] leave on it, and nothing dials.
-     * With [reports] a wake had it dialled, and it carries no report of a linked device's keys.
+     * A report of a linked device's keys goes only with [reports], on a link-up the sweep dialled and no wake caused.
      */
     suspend fun fromMailbox(did: String, queuedBy: Long, reports: Boolean = false)
 

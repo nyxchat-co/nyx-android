@@ -287,6 +287,14 @@ internal class WhistleLink(
         while (socket.queueSize() > 0) delay(WRITES_POLL_MS)
     }
 
+    /** Takes the socket away whatever holds the link: what holds it then dials again, and that is a link-up of its own. */
+    fun drop() {
+        val live = session ?: return
+        live.stop()
+        // At once, so that nobody who waits for the next link-up takes the one that just went for it
+        _state.value = WhistleLinkState.Idle
+    }
+
     /** The app is on screen again: the loop dials for what it has a reason for, a pin or a kept demand. */
     fun resume() {
         suspended = false

@@ -1,6 +1,7 @@
 package com.nyx.nyxchat.domain.devices
 
 import com.nyx.nyxchat.domain.tor.MaxAnonymityMode
+import com.nyx.nyxchat.domain.whistle.MailboxDids
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import javax.inject.Inject
@@ -24,6 +25,7 @@ class DeviceMinter @Inject constructor(
     private val outbox: SyncQueue,
     private val mode: MaxAnonymityMode,
     private val mainPair: dagger.Lazy<MainPair>? = null,
+    private val mailboxes: dagger.Lazy<MailboxDids>? = null,
 ) {
 
     /** How many of our roots a linked device has no DID of its own under yet; none on the main device. */
@@ -60,7 +62,8 @@ class DeviceMinter @Inject constructor(
             val ik = (bundles.firstOrNull()?.second ?: transport.mintBundle(did))?.ik ?: continue
             val parts = bundles.chunked(LinkItems.MAX_BUNDLES).ifEmpty { listOf(emptyList()) }
             // A DID kept without its report would be passed over by every later pass, and never reach the main device
-            val isMailbox = atMaximum()
+            // Asked of the DID itself: the level may have changed since it was made
+            val isMailbox = mailboxes?.get()?.isMailbox(did) == true
             devices.putThisDevice(did, chat.root, ik) {
                 if (isMailbox) devices.holdNewMailbox(did)
                 for (part in parts) {

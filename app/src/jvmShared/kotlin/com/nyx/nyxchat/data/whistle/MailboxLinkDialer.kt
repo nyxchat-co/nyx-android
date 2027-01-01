@@ -1,6 +1,7 @@
 package com.nyx.nyxchat.data.whistle
 
 import com.nyx.nyxchat.data.attachments.transfer.HeldDownloads
+import com.nyx.nyxchat.data.attachments.transfer.WhistleTransfers
 import com.nyx.nyxchat.data.devices.NewMailboxWait
 import com.nyx.nyxchat.data.sync.PairDials
 import com.nyx.nyxchat.data.sync.PairPacing
@@ -23,6 +24,7 @@ class MailboxLinkDialer @Inject internal constructor(
     private val dials: PairDials = PairDials(),
     private val pacing: dagger.Lazy<PairPacing>? = null,
     private val waits: dagger.Lazy<NewMailboxWait>? = null,
+    private val transfers: dagger.Lazy<WhistleTransfers>? = null,
 ) : MailboxDialer {
 
     override suspend fun mailboxes(): List<MailboxActivity> {
@@ -33,13 +35,13 @@ class MailboxLinkDialer @Inject internal constructor(
         val pairs = pacing?.pairs().orEmpty()
         val held = pacing?.holdsDial() == true
         // A new mailbox whose wait is over writes on a link-up of the sweep's
-        val unwritten = waits?.get()?.over().orEmpty()
+        val unwritten = unwritten()
         return registry.all().filterNot { held && it.did in pairs }.map {
             val owes = it.did in owing ||
                 it.did in unwritten ||
                 (hit.isNotEmpty() && WakeSlot.id(it.wakeKey) in hit) ||
                 (it.did in pairs && pacing?.owesReport(it.lastAuthAt) == true)
-            MailboxActivity(it.did, it.lastAuthAt, it.lastTrafficAt, owes)
+            MailboxActivity(it.did, it.lastAuthAt, it.lastTrafficAt, owes, first = it.did in unwritten && !busy(it.did))
         }
     }
 
@@ -47,9 +49,16 @@ class MailboxLinkDialer @Inject internal constructor(
 
     override suspend fun dial(did: String): Boolean = links.dial(did)
 
-    /** Marked before the dial, and only for a link that is down: one that is up brings no link-up the mark could answer. */
+    /**
+     * Marked before the dial, and only for a link that is down: one that is up brings no link-up the mark could answer. A new
+     * mailbox whose wait is over has written nothing, on this link either, so its socket is taken away first. Not under a call or
+     * a transfer of its chat, which keep the link for a later turn.
+     */
     override suspend fun dialForSweep(did: String): Boolean {
-        if (links.isUp(did)) return true
+        if (links.isUp(did)) {
+            if (did !in unwritten() || busy(did)) return true
+            links.drop(did)
+        }
         dials.sweeping(did)
         return links.dial(did).also { if (!it) dials.sweepFailed(did) }
     }
@@ -60,6 +69,10 @@ class MailboxLinkDialer @Inject internal constructor(
         if (pacing?.holdsDial() == true && did in pacing.pairs()) return false
         return links.dial(did, forHit = true)
     }
+
+    private suspend fun unwritten(): Set<String> = waits?.get()?.over().orEmpty()
+
+    private suspend fun busy(did: String): Boolean = links.isInCall(did) || transfers?.get()?.isTransferring(did) == true
 
     override fun isUp(did: String): Boolean = links.isUp(did)
 

@@ -189,6 +189,21 @@ class WhistleTransfersTest {
     private fun passesOf(phase: Set<TransferPhase>, conversationId: String = ACCOUNT_A) = passes.filterIndexed { index, _ -> phases[index] == phase && conversations[index] == conversationId }
 
     @Test
+    fun `should tell that an account is transferring only while a pass of it runs`() = runTest {
+        val transfers = transfers()
+        transfers.kickAll()
+        runCurrent()
+
+        assertTrue(transfers.isTransferring(DID_A))
+        assertFalse("another account's", transfers.isTransferring(DID_B))
+
+        passes.toList().forEach { it.complete(TransferPassResult.Done) }
+        runCurrent()
+
+        assertFalse(transfers.isTransferring(DID_A))
+    }
+
+    @Test
     fun `should run a sending pass and a downloading pass when kicked in the foreground`() = runTest {
         val transfers = transfers()
 

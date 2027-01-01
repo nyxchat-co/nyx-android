@@ -16,8 +16,8 @@ enum class ChatSetup {
 fun interface ChatSetups {
 
     /**
-     * What keeps the person from writing in [conversationId] on this device, anew at each change: null on the main device, below Maximum, and
-     * once the chat works here, its DID named by the main device and a new mailbox's wait over.
+     * What keeps the person from writing in [conversationId] on this device, anew at each change: null on the main device and once the chat
+     * works here, its DID named by the main device and a new mailbox's wait over. Below Maximum only a mailbox no list names yet keeps it.
      */
     fun observe(conversationId: String): Flow<ChatSetup?>
 

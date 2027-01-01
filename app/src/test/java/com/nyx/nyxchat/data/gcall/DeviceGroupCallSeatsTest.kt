@@ -2,6 +2,7 @@ package com.nyx.nyxchat.data.gcall
 
 import androidx.room.Room
 import com.nyx.nyxchat.data.devices.DeviceDirectory
+import com.nyx.nyxchat.data.devices.NewMailboxWait
 import com.nyx.nyxchat.data.local.database.TestAppDatabase
 import com.nyx.nyxchat.data.local.database.entity.DeviceEntity
 import com.nyx.nyxchat.data.local.database.entity.DeviceListEntity
@@ -11,9 +12,12 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.kotlin.doAnswer
+import org.mockito.kotlin.mock
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
@@ -84,6 +88,18 @@ class DeviceGroupCallSeatsTest {
 
         assertEquals(DESKTOP, seats.ours(OUR))
         assertEquals(null, seats.ours("did:peer:a-group-it-has-no-DID-in"))
+    }
+
+    @Test
+    fun `a new mailbox that writes nothing yet is no seat`() = runTest {
+        asDesktop()
+        var held = true
+        val waits: NewMailboxWait = mock { onBlocking { holdsSealing(DESKTOP) } doAnswer { held } }
+        val seats = DeviceGroupCallSeats(DeviceDirectory(database.deviceDao()), database.deviceDao(), database.ratchetDao(), dagger.Lazy { waits })
+
+        assertNull(seats.ours(OUR))
+        held = false
+        assertEquals(DESKTOP, seats.ours(OUR))
     }
 
     @Test
