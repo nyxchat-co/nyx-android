@@ -2,6 +2,7 @@ package com.nyx.nyxchat.data.sync
 
 import com.nyx.nyxchat.data.devices.DeviceDirectory
 import com.nyx.nyxchat.data.local.database.dao.DeviceDao
+import com.nyx.nyxchat.data.local.database.dao.MAIN_HOLDS_SCOPE
 import com.nyx.nyxchat.data.local.database.entity.OwnDeviceEntity
 import com.nyx.nyxchat.data.local.database.entity.SyncRevEntity
 import com.nyx.nyxchat.domain.control.Revisions
@@ -212,6 +213,8 @@ class SyncApplier internal constructor(
 
     private suspend fun takeSettings(device: OwnDeviceEntity?, item: SyncItem.Settings, linked: String?) {
         val fromMain = device?.main == true
+        // Kept whatever the rest of the item is ordered by: one told again carries a rev already applied
+        if (fromMain && item.holdsUnmoved) dao.putRev(SyncRevEntity(MAIN_HOLDS_SCOPE, 1))
         var untaken: LevelNotTaken? = null
         // A name whose revision is far past our clock would outrank every later rename, here and at the contacts
         val name = item.name?.takeIf { it.isNotBlank() && Revisions.isSound(item.nameRev ?: 0, clock()) }

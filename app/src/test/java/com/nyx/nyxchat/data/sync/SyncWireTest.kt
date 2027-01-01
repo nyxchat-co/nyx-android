@@ -7,6 +7,7 @@ import com.nyx.nyxchat.domain.sync.SyncWire
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -56,7 +57,13 @@ class SyncWireTest {
         assertEquals(originals.map(::plain), typed.map { plain(SyncWire.encode(it)) })
         val conv = typed.filterIsInstance<SyncItem.Conv>().single()
         assertEquals(false to true, conv.shareAvatar to conv.unread)
-        assertEquals(1799999999000L, typed.filterIsInstance<SyncItem.Settings>().single().nameRev)
+        val settings = typed.filterIsInstance<SyncItem.Settings>().single()
+        assertEquals(1799999999000L to true, settings.nameRev to settings.holdsUnmoved)
+        // Only `true` says it: an item without the member, or with anything else in it, says nothing
+        assertFalse(SyncWire.parse(body).filterIsInstance<SyncItem.Settings>().single().holdsUnmoved)
+        for (value in listOf<Any>(false, "true", 1, JSONObject.NULL)) {
+            assertFalse("$value", (SyncWire.parseItem(JSONObject().put("t", "settings").put("rev", 1).put("holds_unmoved", value).toString()) as SyncItem.Settings).holdsUnmoved)
+        }
         // Absent from an app that does not send them, which is no change
         assertEquals(null to null, SyncWire.parse(body).filterIsInstance<SyncItem.Conv>().single().let { it.shareAvatar to it.unread })
         assertEquals(listOf(null, "6f1c2a34-9b1e-4c6f-8a52-0d3b7e5a1f20"), typed.filterIsInstance<SyncItem.Picture>().take(2).map { it.conv })

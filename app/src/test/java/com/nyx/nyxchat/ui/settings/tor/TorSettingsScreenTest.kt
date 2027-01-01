@@ -95,7 +95,7 @@ class TorSettingsScreenTest {
     @Test
     fun `should say on a linked device that it moves no chat itself`() {
         ComposeSemanticsHost {
-            MyApplicationTheme { MaxAnonymityOptions(entering = true, onConfirm = {}, onCancel = {}, relink = RelinkNeed(isLinked = true)) }
+            MyApplicationTheme { MaxAnonymityOptions(entering = true, onConfirm = {}, onCancel = {}, relink = RelinkNeed(asksByChat = true)) }
         }.use { host ->
             assertTrue(host.hasText("This device does not move your chats, your main device does. A chat it moves stops working here until you set it up again from its options. Servers may already have seen your chats together."))
         }

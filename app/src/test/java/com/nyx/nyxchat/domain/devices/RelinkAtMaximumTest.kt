@@ -30,6 +30,7 @@ class RelinkAtMaximumTest {
     private lateinit var database: TestAppDatabase
     private val routes = FakeMediatorRouteRepository()
     private var isMain = true
+    private var holdsUnmoved = false
     private var own = listOf<OwnDevice>()
     private val mailboxDids = setOf("did:mailbox")
     private val book: DeviceBook = mock()
@@ -48,6 +49,7 @@ class RelinkAtMaximumTest {
             .build()
         marks = RoomRelinkMarks { database.deviceDao() }
         whenever(book.isMain()).then { isMain }
+        whenever(book.mainHoldsUnmoved()).then { holdsUnmoved }
         whenever(book.ownDevices()).then { own }
     }
 
@@ -66,9 +68,11 @@ class RelinkAtMaximumTest {
 
         isMain = false
         own = listOf(device("m", main = true))
-        assertEquals(RelinkNeed(isLinked = true, thisDevice = true), relink().need())
+        assertEquals("the main device has not said it keeps reports", RelinkNeed(thisDevice = true), relink().need())
+        holdsUnmoved = true
+        assertEquals(RelinkNeed(asksByChat = true, thisDevice = true), relink().need())
         own = listOf(device("m", ourLink = "did:mailbox", main = true))
-        assertEquals(RelinkNeed(isLinked = true), relink().need())
+        assertEquals(RelinkNeed(asksByChat = true), relink().need())
     }
 
     @Test

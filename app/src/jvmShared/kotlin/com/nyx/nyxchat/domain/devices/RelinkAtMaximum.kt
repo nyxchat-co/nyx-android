@@ -8,10 +8,10 @@ import javax.inject.Singleton
 import kotlin.coroutines.cancellation.CancellationException
 
 /**
- * What the Maximum level asks of what was linked below it: [devices] this main device unlinks, or [thisDevice] on a linked one. [isLinked]
- * says that this device is a linked one, which moves no chats of its own.
+ * What the Maximum level asks of what was linked below it: [devices] this main device unlinks, or [thisDevice] on a linked one. [asksByChat]
+ * says that this is a linked device whose chats can be asked for one by one.
  */
-data class RelinkNeed(val devices: List<OwnDevice> = emptyList(), val thisDevice: Boolean = false, val isLinked: Boolean = false)
+data class RelinkNeed(val devices: List<OwnDevice> = emptyList(), val thisDevice: Boolean = false, val asksByChat: Boolean = false)
 
 /** What the main device noted of the person's answers to [RelinkAtMaximum], by device id, kept in its database. */
 interface RelinkMarks {
@@ -90,7 +90,7 @@ class RelinkAtMaximum @Inject constructor(
     suspend fun need(): RelinkNeed = if (devices.get().isMain()) {
         RelinkNeed(devices.get().ownDevices().filter { !it.main && it.name.isNotBlank() && !mailboxes.get().isMailbox(it.linkOurDid) })
     } else {
-        RelinkNeed(isLinked = true, thisDevice = !mainPair.isMailbox())
+        RelinkNeed(asksByChat = devices.get().mainHoldsUnmoved(), thisDevice = !mainPair.isMailbox())
     }
 
     /** [need] while Maximum is in force; nothing otherwise. */

@@ -82,6 +82,9 @@ interface DeviceBook {
      */
     suspend fun forgetDroppedDid(root: String, version: Long, blob: ByteArray): String? = null
 
+    /** Whether the main device of this linked one said it keeps the report for a chat it has not moved yet. */
+    suspend fun mainHoldsUnmoved(): Boolean = false
+
     /** The mailboxes made here for a chat that no row of a device names. */
     suspend fun unnamedMailboxes(): List<String> = emptyList()
 

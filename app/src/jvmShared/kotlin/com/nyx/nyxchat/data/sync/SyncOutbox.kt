@@ -1049,7 +1049,9 @@ class SyncOutbox internal constructor(
                 item is SyncItem.Picture && relayed && (waiting.item as SyncItem.Picture).rev > item.rev -> continue
                 else -> item
             }
-            val json = SyncWire.encode(next).also { encoded ->
+            // Said in every settings item a main device makes for a linked one, whatever made it
+            val told = if (next is SyncItem.Settings && !device.main) SyncItem.Settings(next.rev, next.name, next.level, next.nameRev, holdsUnmoved = true) else next
+            val json = SyncWire.encode(told).also { encoded ->
                 via[device.id]?.let { encoded.put(VIA, org.json.JSONArray(listOf(it.ours, it.theirs, it.mailbox))) }
                 if (tookAway) encoded.put(HELD, 1)
                 successor?.let { encoded.put(KEPT_SUCCESSOR, it) }

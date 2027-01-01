@@ -2,6 +2,7 @@ package com.nyx.nyxchat.data.devices
 
 import com.nyx.nyxchat.data.diag.DiagLog
 import com.nyx.nyxchat.data.local.database.dao.DeviceDao
+import com.nyx.nyxchat.data.local.database.dao.MAIN_HOLDS_SCOPE
 import com.nyx.nyxchat.data.local.database.dao.MOVED_ROOT_SCOPE
 import com.nyx.nyxchat.data.local.database.dao.MOVED_ROOT_SCOPE_END
 import com.nyx.nyxchat.data.local.database.dao.NEW_CHAT_SCOPE
@@ -110,6 +111,8 @@ class RoomDeviceBook @Inject constructor(
         dao.deleteDevice(did)
         did
     }
+
+    override suspend fun mainHoldsUnmoved() = dao.revOf(MAIN_HOLDS_SCOPE) != null
 
     override suspend fun unnamedMailboxes(): List<String> = dao.unnamedChatMailboxes()
 

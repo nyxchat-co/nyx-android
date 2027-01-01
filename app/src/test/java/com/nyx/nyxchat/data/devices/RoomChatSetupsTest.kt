@@ -4,6 +4,7 @@ import androidx.room.Room
 import com.nyx.nyxchat.data.local.database.TestAppDatabase
 import com.nyx.nyxchat.data.local.database.dao.ASKED_SCOPE
 import com.nyx.nyxchat.data.local.database.dao.DeviceDao
+import com.nyx.nyxchat.data.local.database.dao.MAIN_HOLDS_SCOPE
 import com.nyx.nyxchat.data.local.database.dao.MOVED_ROOT_SCOPE
 import com.nyx.nyxchat.data.local.database.dao.NEW_CHAT_SCOPE
 import com.nyx.nyxchat.data.local.database.dao.NEW_MAILBOX_SCOPE
@@ -114,7 +115,10 @@ class RoomChatSetupsTest {
 
     private suspend fun notReady() = setups().observeNotReady().first()
 
-    private suspend fun linked() = database.deviceDao().putOwnDevice(OwnDeviceEntity("phone", "Phone", "android", main = true, linkOurDid = "did:peer:a", linkPeerDid = "did:peer:b"))
+    private suspend fun linked(holds: Boolean = true) {
+        database.deviceDao().putOwnDevice(OwnDeviceEntity("phone", "Phone", "android", main = true, linkOurDid = "did:peer:a", linkPeerDid = "did:peer:b"))
+        if (holds) database.deviceDao().putRev(SyncRevEntity(MAIN_HOLDS_SCOPE, 1))
+    }
 
     private suspend fun made(root: String, did: String) = database.deviceDao().putDevice(DeviceEntity(did, root, ByteArray(32), thisDevice = true))
 
@@ -192,6 +196,20 @@ class RoomChatSetupsTest {
         isPairMailbox = true
         level.value = PrivacyLevel.TOR
         assertFalse("below Maximum there is nothing to ask for", setups().offersAsk())
+    }
+
+    @Test
+    fun `nothing is asked for until the main device has said it keeps reports`() = runTest {
+        chat("c")
+        linked(holds = false)
+
+        assertFalse(setups().offersAsk())
+        assertFalse(setups().ask("c"))
+        assertEquals("the chat says what it said", ChatSetup.NOT_SET_UP, of("c"))
+        verify(minter, times(0)).ask(any(), any())
+
+        database.deviceDao().putRev(SyncRevEntity(MAIN_HOLDS_SCOPE, 1))
+        assertTrue(setups().offersAsk())
     }
 
     @Test

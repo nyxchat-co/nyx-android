@@ -3,6 +3,7 @@ package com.nyx.nyxchat.data.sync
 import androidx.room.Room
 import com.nyx.nyxchat.data.devices.DeviceDirectory
 import com.nyx.nyxchat.data.local.database.TestAppDatabase
+import com.nyx.nyxchat.data.local.database.dao.MAIN_HOLDS_SCOPE
 import com.nyx.nyxchat.data.local.database.entity.DeviceEntity
 import com.nyx.nyxchat.data.local.database.entity.GroupMemberEntity
 import com.nyx.nyxchat.data.local.database.entity.OwnDeviceEntity
@@ -433,6 +434,23 @@ class SyncApplierTest {
         applier.apply(PEER_LINK, OUR_LINK, body(settings(1)))
 
         assertEquals(1, store.settings.size)
+    }
+
+    @Test
+    fun `that the main device keeps reports is noted from its settings, an old rev included, and from no other device's`() = runTest {
+        suspend fun noted() = database.deviceDao().revOf(MAIN_HOLDS_SCOPE) != null
+        val settings = { rev: Long, holds: Boolean -> JSONObject().put("t", "settings").put("rev", rev).apply { if (holds) put("holds_unmoved", true) } }
+        pairWith(otherIsMain = false)
+        applier.apply(PEER_LINK, OUR_LINK, body(settings(1, true)))
+        assertFalse("a linked device's", noted())
+
+        pairWith(otherIsMain = true)
+        applier.apply(PEER_LINK, OUR_LINK, body(settings(5, false)))
+        assertFalse("without the member", noted())
+
+        // Told again under the rev already held
+        applier.apply(PEER_LINK, OUR_LINK, body(settings(5, true)))
+        assertTrue(noted())
     }
 
     @Test

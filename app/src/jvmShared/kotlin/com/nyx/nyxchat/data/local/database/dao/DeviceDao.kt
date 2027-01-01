@@ -61,6 +61,9 @@ const val EXPLAINED_SCOPE = "setup-seen:"
 const val HELD_KEYS_SCOPE = "held-keys:"
 const val HELD_KEYS_SCOPE_END = "held-keys;"
 
+/** The scope in `sync_revs` that says a linked device heard its main one keeps such reports ([HELD_KEYS_SCOPE]). */
+const val MAIN_HOLDS_SCOPE = "main-holds-unmoved"
+
 @Dao
 abstract class DeviceDao {
 

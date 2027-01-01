@@ -272,7 +272,7 @@ internal fun MaxAnonymityOptions(
                     R.string.max_anonymity_cost_calls,
                     R.string.max_anonymity_cost_battery,
                     // A linked device moves no chats, and loses the ones the main device moves until they are asked for
-                    if (relink.isLinked) R.string.max_anonymity_cost_existing_linked else R.string.max_anonymity_cost_existing,
+                    if (relink.asksByChat) R.string.max_anonymity_cost_existing_linked else R.string.max_anonymity_cost_existing,
                     R.string.max_anonymity_cost_timing,
                 )
             } else {

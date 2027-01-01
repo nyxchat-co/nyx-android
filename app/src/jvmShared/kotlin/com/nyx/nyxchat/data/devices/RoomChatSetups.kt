@@ -4,6 +4,7 @@ import com.nyx.nyxchat.data.local.database.dao.ASKED_SCOPE
 import com.nyx.nyxchat.data.local.database.dao.ChatSetupRow
 import com.nyx.nyxchat.data.local.database.dao.DeviceDao
 import com.nyx.nyxchat.data.local.database.dao.EXPLAINED_SCOPE
+import com.nyx.nyxchat.data.local.database.dao.MAIN_HOLDS_SCOPE
 import com.nyx.nyxchat.data.local.database.endOnLock
 import com.nyx.nyxchat.data.local.database.entity.SyncRevEntity
 import com.nyx.nyxchat.di.WebSocketScope
@@ -92,7 +93,7 @@ class RoomChatSetups internal constructor(
         }
     }.distinctUntilChanged().flowOn(dispatcher)
 
-    override suspend fun offersAsk(): Boolean = routes.privacyLevel.first() == PrivacyLevel.MAXIMUM && mainPair.get().isMailbox()
+    override suspend fun offersAsk(): Boolean = routes.privacyLevel.first() == PrivacyLevel.MAXIMUM && mainPair.get().isMailbox() && dao.revOf(MAIN_HOLDS_SCOPE) != null
 
     override suspend fun ask(conversationId: String): Boolean {
         if (!offersAsk()) return false

@@ -266,7 +266,8 @@ soon as a list names the DID.
 
 ### A chat the person asks for
 
-At Maximum, on a linked device whose link pair is a mailbox, the person may ask for one chat that does not work there yet. The
+At Maximum, on a linked device whose link pair is a mailbox and whose main device says it keeps reports (`holds_unmoved`,
+`groups.md`), the person may ask for one chat that does not work there yet. Elsewhere the chat only says that it is not set up. The
 app says first what it costs: the DID is made, reported and answered one right after another, so the mediator can tell that the
 chats asked for belong to one person, and probably those the device set up by itself. That word comes up at the first opening of
 such a chat and from the chat's menu, never by itself after it was closed once.
