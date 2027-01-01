@@ -29,7 +29,9 @@ import com.nyx.nyxchat.domain.rebind.RebindLists
 import com.nyx.nyxchat.domain.repository.ControlOutboxRepository
 import com.nyx.nyxchat.domain.storage.StorageClock
 import com.nyx.nyxchat.domain.whistle.MailboxHold
+import com.nyx.nyxchat.utils.isStoreFailure
 import com.nyx.nyxchat.utils.logging.Logger
+import kotlinx.coroutines.CancellationException
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -212,12 +214,13 @@ class OwnDeviceLists internal constructor(
     override suspend fun moved(old: String, new: String) {
         val own = dao.ownDevices()
         val behind = staysBehind(old, new)
-        val blob = transaction { follow(old, new, behind, linked = own.any { !it.main }) } ?: return
-        for (device in own) outbox.queueFor(device.id, listOf(LinkItems.lists(OwnLists(listOf(OwnList(new, blob)), emptyList()))))
+        val lists = transaction { follow(old, new, behind, linked = own.any { !it.main }) }
+        if (lists.isEmpty()) return
+        for (device in own) outbox.queueFor(device.id, listOf(LinkItems.lists(OwnLists(lists, emptyList()))))
     }
 
-    /** Takes the devices and the list of [old] to [new], in one write; the list the other devices of ours are to get, null when there is none. */
-    private suspend fun follow(old: String, new: String, behind: Boolean, linked: Boolean): ByteArray? {
+    /** Takes the devices and the list of [old] to [new], in one write; the lists the other devices of ours are to get. */
+    private suspend fun follow(old: String, new: String, behind: Boolean, linked: Boolean): List<OwnList> {
         // Kept for a linked device that has no DID under [old] yet, and will report one for it
         if (linked) {
             val from = "$MOVED_ROOT_SCOPE$old "
@@ -225,20 +228,44 @@ class OwnDeviceLists internal constructor(
             dao.putRev(SyncRevEntity("$from$new", 1))
         }
         val signed = dao.getList(new)?.takeIf { it.own }
-        if (signed == null && dao.linkedDevicesOf(old).isEmpty()) return null
-        // Retired where they are: a report that names one again is refused, and no list under [new] ever does
-        if (behind) dao.linkedDevicesOf(old).forEach { dao.retireDevice(it.deviceDid, clock()) } else dao.moveDevices(old, new)
+        if (signed == null && dao.linkedDevicesOf(old).isEmpty()) return emptyList()
+        var left: OwnList? = null
+        if (behind) {
+            val stayed = dao.linkedDevicesOf(old)
+            // Retired where they are: a report that names one again is refused, and no list under [new] ever does
+            stayed.forEach { dao.retireDevice(it.deviceDid, clock()) }
+            if (stayed.isNotEmpty()) left = withoutDevices(old)
+        } else {
+            dao.moveDevices(old, new)
+        }
         dao.deleteList(old)
         // A device reported between the list of this move and its answer is filed and not named yet; one removed since is still named
         val now = keys(dao.linkedDevicesOf(new))
         val resigned = takeResigned(new)
         val current = when {
-            signed == null && now.isEmpty() -> return null
+            signed == null && now.isEmpty() -> null
             signed != null && names(signed, now) -> signed.also { if (resigned) owePeers(new, it.blob) }
             else -> sign(new)?.also { owePeers(new, it.blob) }
         }
-        // A list that names none of our devices is nothing to them
-        return (current ?: signed)?.blob?.takeIf { now.isNotEmpty() }
+        // A list of the new root that names none of our devices is nothing to them
+        return listOfNotNull(left, (current ?: signed)?.blob?.takeIf { now.isNotEmpty() }?.let { OwnList(new, it) })
+    }
+
+    /**
+     * The list of [root] naming none of our devices, which tells a linked device that its DID there is over; null where no list was signed
+     * before, or the key to sign one is gone.
+     */
+    private suspend fun withoutDevices(root: String): OwnList? {
+        if (dao.getList(root)?.own != true) return null
+        return try {
+            sign(root, emptyList())?.let { OwnList(root, it.blob) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if (e.isStoreFailure()) throw e
+            Logger.w(TAG, "The list of a root left behind was not signed (${e.javaClass.simpleName})")
+            null
+        }
     }
 
     override suspend fun dropped(new: String) {

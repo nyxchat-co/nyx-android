@@ -21,6 +21,7 @@
     <string name="max_anonymity_cost_calls">Les appels montrent votre adresse IP au serveur d\'appels de Nyx, après un avertissement, et peuvent relier un contact à vous.</string>
     <string name="max_anonymity_cost_battery">Consomme plus de batterie et de données.</string>
     <string name="max_anonymity_cost_existing">Vos conversations existantes sont déplacées au fil des prochains jours. Les serveurs les ont peut-être déjà vues ensemble ; ajoutez de nouveau un contact avec un nouveau code pour une protection maximale.</string>
+    <string name="max_anonymity_cost_existing_linked">Cet appareil ne déplace pas vos conversations, c\'est votre appareil principal qui le fait. Une conversation qu\'il déplace ne fonctionne plus ici tant que vous ne la configurez pas de nouveau depuis ses options. Les serveurs ont peut-être déjà vu vos conversations ensemble.</string>
     <string name="max_anonymity_cost_timing">Un serveur qui chronométrerait secrètement vos connexions pendant longtemps pourrait quand même deviner.</string>
     <string name="max_anonymity_turn_on">Activer</string>
     <string name="max_anonymity_cancel">Annuler</string>

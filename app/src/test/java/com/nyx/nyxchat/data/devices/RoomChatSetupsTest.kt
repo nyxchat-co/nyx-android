@@ -15,6 +15,8 @@ import com.nyx.nyxchat.data.local.database.mapper.ConversationMapper
 import com.nyx.nyxchat.data.sync.deviceListBlob
 import com.nyx.nyxchat.data.whistle.NoMailboxDids
 import com.nyx.nyxchat.domain.devices.ChatSetup
+import com.nyx.nyxchat.domain.devices.DeviceMinter
+import com.nyx.nyxchat.domain.devices.MainPair
 import com.nyx.nyxchat.domain.model.Conversation
 import com.nyx.nyxchat.domain.model.ConversationStatus
 import com.nyx.nyxchat.domain.model.ConversationType
@@ -25,27 +27,37 @@ import com.nyx.nyxchat.domain.tor.repository.MediatorRouteRepository
 import com.nyx.nyxchat.domain.whistle.MailboxDids
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.kotlin.any
+import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.doSuspendableAnswer
+import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.whenever
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import java.util.concurrent.Executor
 
+@OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 @Config(application = com.nyx.nyxchat.TestNyxChatApplication::class)
 class RoomChatSetupsTest {
@@ -64,7 +76,12 @@ class RoomChatSetupsTest {
         override suspend fun isMailbox(did: String) = did in mailboxDids
     }
 
-    private fun setups(dispatcher: CoroutineDispatcher = Dispatchers.Unconfined) = RoomChatSetups(database.deviceDao(), routes, { mailboxes }, dispatcher)
+    private var isPairMailbox = true
+    private val mainPair: MainPair = mock { onBlocking { isMailbox() } doAnswer { isPairMailbox } }
+    private val minter: DeviceMinter = mock()
+    private var now = 1_000_000L
+
+    private fun setups(dispatcher: CoroutineDispatcher = Dispatchers.Unconfined, dao: DeviceDao = database.deviceDao()) = RoomChatSetups(dao, routes, { mailboxes }, { mainPair }, { minter }, { now }, dispatcher)
 
     @After
     fun tearDown() = database.close()
@@ -144,6 +161,71 @@ class RoomChatSetupsTest {
     }
 
     @Test
+    fun `where the link pair is no mailbox nothing is being set up and nothing is offered`() = runTest {
+        chat("new")
+        linked()
+        database.deviceDao().putRev(SyncRevEntity("${NEW_CHAT_SCOPE}new", 1))
+        assertTrue(setups().offersAsk())
+        assertEquals(ChatSetup.BEING_SET_UP, of("new"))
+
+        isPairMailbox = false
+
+        assertFalse(setups().offersAsk())
+        assertEquals(ChatSetup.NOT_SET_UP, of("new"))
+
+        isPairMailbox = true
+        level.value = PrivacyLevel.TOR
+        assertFalse("below Maximum there is nothing to ask for", setups().offersAsk())
+    }
+
+    @Test
+    fun `an ask ends the first hours of the mailbox, and the chat says it is being set up before it asks for the phone`() = runTest {
+        chat("c")
+        linked()
+        made("did:peer:our-c", "did:peer:mine")
+        database.deviceDao().putRev(SyncRevEntity("${NEW_MAILBOX_SCOPE}did:peer:mine", Long.MAX_VALUE))
+        whenever(minter.ask(eq("c"), any())).doSuspendableAnswer { call ->
+            call.getArgument<suspend (String) -> Unit>(1).invoke("did:peer:mine")
+            true
+        }
+        val seen = mutableListOf<ChatSetup?>()
+        backgroundScope.launch { setups(UnconfinedTestDispatcher(testScheduler)).observe("c").collect { seen += it } }
+        runCurrent()
+
+        assertTrue(setups().ask("c"))
+        runCurrent()
+
+        assertEquals(null, database.deviceDao().revOf("${NEW_MAILBOX_SCOPE}did:peer:mine"))
+        assertEquals(listOf(ChatSetup.BEING_SET_UP, ChatSetup.SETTING_UP), seen)
+        advanceTimeBy(RoomChatSetups.ANSWER_WITHIN_MS + 1)
+        runCurrent()
+        assertEquals(ChatSetup.WAITING_FOR_MAIN, seen.last())
+
+        // Read again later: the wait for an answer is over
+        now += RoomChatSetups.ANSWER_WITHIN_MS
+        assertEquals(ChatSetup.WAITING_FOR_MAIN, of("c"))
+
+        listed("did:peer:our-c", "did:peer:mine")
+        runCurrent()
+        assertEquals(null, seen.last())
+    }
+
+    @Test
+    fun `that a chat was explained is kept until the chat is gone`() = runTest {
+        chat("kept")
+        for (id in listOf("kept", "gone")) {
+            assertFalse(id, setups().isExplained(id))
+            setups().explained(id)
+            assertTrue(id, setups().isExplained(id))
+        }
+
+        database.deviceDao().removeMarksOfGoneChats()
+
+        assertTrue(setups().isExplained("kept"))
+        assertFalse(setups().isExplained("gone"))
+    }
+
+    @Test
     fun `below Maximum only a chat whose mailbox no list names yet keeps the line, until a list names it`() = runTest {
         chat("mail")
         chat("plain")
@@ -172,7 +254,7 @@ class RoomChatSetupsTest {
                 on { observeChatSetups() } doReturn flowOf(emptyList())
             }
 
-            assertEquals(null, RoomChatSetups(dao, routes, { mailboxes }, Dispatchers.Unconfined).observe("c").first())
+            assertEquals(null, setups(dao = dao).observe("c").first())
 
             verify(dao, times(reads)).observeChatSetups()
         }
@@ -185,7 +267,7 @@ class RoomChatSetupsTest {
             on { observeChatSetups() } doReturn flow { throw IllegalStateException("read") }
         }
 
-        assertEquals(ChatSetup.NOT_SET_UP, RoomChatSetups(dao, routes, { mailboxes }, Dispatchers.Unconfined).observe("c").first())
+        assertEquals(ChatSetup.NOT_SET_UP, setups(dao = dao).observe("c").first())
     }
 
     @Test

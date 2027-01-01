@@ -73,6 +73,15 @@ interface DeviceBook {
     /** Drops the mark that [conversationId] is new to this device, once its DID is stored. */
     suspend fun forgetNew(conversationId: String) = Unit
 
+    /** Whether the list the main device signed for [root] names the DID this device has there. */
+    suspend fun isNamedHere(root: String): Boolean = false
+
+    /**
+     * Forgets this device's DID under [root] when the list held names it and the newer one of [version] with [blob] does not: the chat moved on
+     * without it, and nothing takes it back. The DID forgotten, or null.
+     */
+    suspend fun forgetDroppedDid(root: String, version: Long, blob: ByteArray): String? = null
+
     /** Files the signed list [blob] of our own [root] at [version], with its `dl` [tag]. */
     suspend fun putOwnList(root: String, version: Long, tag: String, blob: ByteArray)
 }
@@ -85,6 +94,12 @@ interface SyncQueue {
 
     /** [queue] without sending, for an item that is written together with more; it fails when the item cannot be kept. */
     suspend fun queueQuiet(item: SyncItem)
+
+    /** The queued reports of [did] are what the person asked for: they keep no time from now on. False when none is queued. */
+    suspend fun releaseReports(did: String): Boolean = false
+
+    /** Sends what the person asked for over the link pair to the main device, which it may dial. */
+    suspend fun sendAsked() = Unit
 
     /** Sends what is queued for the link pairs; at Maximum the items of a chat wait for a frame of their chat. */
     suspend fun flush()

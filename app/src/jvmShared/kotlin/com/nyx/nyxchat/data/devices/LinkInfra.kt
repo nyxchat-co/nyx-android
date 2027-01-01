@@ -89,6 +89,10 @@ class NaviaLinkTransport @Inject constructor(
         }
     }
 
+    override suspend fun discardDeviceDid(did: String) {
+        receiveDids.discard(did)
+    }
+
     override suspend fun mintBundle(ourDid: String): PeerBundle? = (navia.mintRatchetBundle(ourDid) as? Result.Success)?.data
 
     override suspend fun startSession(ourDid: String, peerDid: String, keys: InviteKeys): Boolean {

@@ -636,6 +636,26 @@ class MailboxSyncTest {
     }
 
     @Test
+    fun `a report the person asked for leaves at once and alone, and moves no other report`() = runTest {
+        pairWith(otherIsMain = true, ourLink = "did:mb:link")
+        val outbox = outbox(twoChats)
+        outbox.queueQuietFor("d1", listOf(report("did:peer:r1")))
+        now += DAY
+        outbox.queueQuietFor("d1", listOf(report("did:peer:r2")))
+
+        assertFalse(outbox.releaseReports("did:mb:did:peer:none"))
+        assertTrue(outbox.releaseReports("did:mb:did:peer:r2"))
+        outbox.sendAsked()
+        assertEquals(listOf("did:peer:r2"), reportedRoots())
+        // What is kept with the row here is never sent
+        assertFalse(wire.sent.any { sent -> sent.items.any { it is SyncItem.Other && "kept_" in it.json } })
+
+        // The one that had its time was not sent with it, and no gap was left behind
+        outbox.fromMailbox("did:mb:link", queuedBy = now, reports = true)
+        assertEquals(listOf("did:peer:r2", "did:peer:r1"), reportedRoots())
+    }
+
+    @Test
     fun `no report leaves with the items of linking where the pair is no mailbox`() = runTest {
         pairWith(otherIsMain = true)
         val outbox = outbox(SyncRoutes.LinkPair)

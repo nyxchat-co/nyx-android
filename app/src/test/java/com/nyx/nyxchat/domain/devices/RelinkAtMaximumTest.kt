@@ -66,9 +66,9 @@ class RelinkAtMaximumTest {
 
         isMain = false
         own = listOf(device("m", main = true))
-        assertEquals(RelinkNeed(thisDevice = true), relink().need())
+        assertEquals(RelinkNeed(isLinked = true, thisDevice = true), relink().need())
         own = listOf(device("m", ourLink = "did:mailbox", main = true))
-        assertEquals(RelinkNeed(), relink().need())
+        assertEquals(RelinkNeed(isLinked = true), relink().need())
     }
 
     @Test

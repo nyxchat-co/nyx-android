@@ -191,8 +191,9 @@ and not when the main device's `contact` item comes. A direct chat that still wa
 made after it. Such chats are made one at a time on the schedule of the chat moves, with 30 minutes added to each gap drawn and a wait longer than a day drawn again.
 For one that was already due when the session opened, 5 to 40 minutes are drawn once, as time the app still has to be open: it is
 counted down across sessions, each taking off at least 3 minutes. No mint follows sooner than 2 to 3 minutes after the session
-takes its wait up. The chats the link brought get no mailbox there by themselves, and a mailbox already made stays. How a device
-tells the two apart is its own: the reference app keeps a mark beside each chat it was told of after the link.
+takes its wait up. The chats the link brought get no mailbox there by themselves, only when the person asks (below), and a
+mailbox already made stays. How a device tells the two apart is its own: the reference app keeps a mark beside each chat it was
+told of after the link.
 
 A mint and the link pairs are kept apart. A mint that is due waits while a link pair has authenticated in the last 10 to 40
 minutes, or has a wake hit pending. While it waits, the app does not dial the link pairs by itself (not by the sweep, not for a
@@ -236,12 +237,20 @@ size of a group; a receiver reads the members it knows. A group larger than one 
 under no rules, made and sent below Maximum, is not filled. A report that waits keeps no
 sign-out and no level change waiting.
 
+The report of a chat the person asked for (below) keeps the filling and none of the times: it leaves at once, on the pair's own
+link, and moves no other report's time or gap.
+
 The session the main device's answer starts on a new mailbox writes nothing by itself: what waits for it leaves when that
 mailbox's link next authenticates, or behind a frame the person causes in the chat.
 
 A root that moved since the linked device took it is followed: the main device keeps, locally and until the chat is deleted,
 where its roots moved while it has a linked device, files the reported DID under the chat's current root and owes its contacts the
 new list without writing any of their mailboxes for it.
+
+A main device that moves a root and leaves a linked device behind (one whose pair is no mailbox, at a move to a mailbox) sends it
+the old root's list signed anew and naming no device. A linked device forgets and closes a DID of its own that a newer list of
+its root named before and names no more: the chat is not set up there until it is asked for, which makes a new DID under the
+root the main device holds.
 
 ### A chat that is not set up
 
@@ -251,6 +260,17 @@ reacting, deleting for everyone, pinning, the timer, group changes, calls), and 
 Deleting it for this device and reading it stay; a group deleted there is not left. A level lowered below Maximum opens every such
 chat at once, but one whose DID is a mailbox that no list names yet: its report still has its time to wait, and the chat opens as
 soon as a list names the DID.
+
+### A chat the person asks for
+
+At Maximum, on a linked device whose link pair is a mailbox, the person may ask for one chat that does not work there yet. The
+app says first what it costs: the DID is made, reported and answered one right after another, so the mediator can tell that the
+chats asked for belong to one person, and probably those the device set up by itself. That word comes up at the first opening of
+such a chat and from the chat's menu, never by itself after it was closed once.
+
+On a yes the device makes the chat's DID if it has none, reports it unless a list already names it (a report that waits, or one
+that has no answer, goes again), and neither the report nor the new mailbox waits: no first hours. It takes an open main device
+about a minute; after two the chat asks for the app to be opened on it. The main device does not know the difference.
 
 A mailbox that comes up settles its own messages only: those of other chats keep waiting.
 

@@ -143,6 +143,10 @@ data class ChatUiState(
     val wasRemovedFromGroup: Boolean = false,
     /** Why this linked device cannot write in the chat yet, or null ([com.nyx.nyxchat.domain.devices.ChatSetups]). */
     val chatSetup: ChatSetup? = null,
+    /** Whether the chat of [chatSetup] can be asked for on this device ([com.nyx.nyxchat.domain.devices.ChatSetups.offersAsk]). */
+    val chatSetupOffered: Boolean = false,
+    /** The word on [chatSetup] is up: at the first opening of the chat, and whenever the person asks from its menu. */
+    val showChatSetup: Boolean = false,
     val memberPendingRemoval: GroupMemberUi? = null,
     val isRemovingMember: Boolean = false,
     /**
@@ -548,6 +552,24 @@ data class ChatUiState(
      */
     val takesActions: Boolean
         get() = chatSetup == null
+
+    /** Whether the chat's menu offers to use it on this device: not while an ask is on its way. */
+    val canAskForChat: Boolean
+        get() = chatSetupOffered && chatSetup != null && chatSetup != ChatSetup.SETTING_UP && !isBlocked
+
+    /** Whether a sheet or a question of the chat is up. */
+    val hasSheetUp: Boolean
+        get() = showChatMenu ||
+            showDeleteConfirmation ||
+            showDeleteUnreachable ||
+            showCloseWhistleConfirmation ||
+            showLeaveGroupConfirmation ||
+            showMembersSheet ||
+            showAttachSheet ||
+            showTimerSheet ||
+            showMuteSheet ||
+            memberPendingRemoval != null ||
+            whistleConfirmations.isNotEmpty()
 
     /** The conversation as the rules of those actions read it: none where they are not offered. */
     val actingConversation: Conversation?

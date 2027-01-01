@@ -163,7 +163,8 @@ internal class ChatSelectionUi(
 )
 
 /**
- * The entries of the chat's menu; one with a null callback is left out. [onAction] takes Mute, Unmute and Delete.
+ * The entries of the chat's menu; one with a null callback is left out. [onAction] takes Mute, Unmute and Delete, and [onUseHere]
+ * asks for a chat that does not work on this linked device yet.
  *
  * @param headerCalls the header offers the calls itself
  */
@@ -181,6 +182,7 @@ internal class ChatMenuUi(
     val onReport: (() -> Unit)?,
     val onCloseWhistle: (() -> Unit)?,
     val onLeaveGroup: (() -> Unit)?,
+    val onUseHere: (() -> Unit)?,
     val onAction: (ChatMenuAction) -> Unit,
     val onDismiss: () -> Unit,
 )

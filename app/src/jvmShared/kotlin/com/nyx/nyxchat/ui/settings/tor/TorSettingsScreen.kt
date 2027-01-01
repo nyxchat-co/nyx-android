@@ -271,7 +271,8 @@ internal fun MaxAnonymityOptions(
                     if (LocalModalLook.current.isWindow) R.string.desktop_maximum_slow else R.string.max_anonymity_cost_slow,
                     R.string.max_anonymity_cost_calls,
                     R.string.max_anonymity_cost_battery,
-                    R.string.max_anonymity_cost_existing,
+                    // A linked device moves no chats, and loses the ones the main device moves until they are asked for
+                    if (relink.isLinked) R.string.max_anonymity_cost_existing_linked else R.string.max_anonymity_cost_existing,
                     R.string.max_anonymity_cost_timing,
                 )
             } else {

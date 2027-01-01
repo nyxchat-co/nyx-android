@@ -214,8 +214,34 @@ class OwnDeviceListsRebindTest {
         assertTrue(database.deviceDao().linkedDevicesOf(NEW).isEmpty())
         assertTrue(database.deviceDao().linkedDevicesOf(OLD).isEmpty())
         assertNull(database.deviceDao().getList(NEW))
-        assertTrue(wire.sent.isEmpty())
+        // Only the old root's list, which names none of them: the next test
+        assertEquals(1, wire.sent.size)
         assertTrue(owedToThePeer().isEmpty())
+    }
+
+    @Test
+    fun `a device left behind is sent the old root's list naming no device, and one that had none is sent nothing`() = runTest {
+        for (hadList in listOf(true, false)) {
+            database.close()
+            build()
+            givenLinkedDevice()
+            if (!hadList) database.deviceDao().deleteList(OLD)
+            signed.clear()
+            wire.sent.clear()
+            mailboxes = setOf(NEW)
+            givenTheChatMoved()
+
+            lists.moved(OLD, NEW)
+
+            if (!hadList) {
+                assertTrue(wire.sent.isEmpty())
+                continue
+            }
+            val sent = LinkItems.parseLists(wire.sent.single().items.single() as SyncItem.Other)!!.lists.single()
+            assertEquals(OLD, sent.root)
+            assertEquals(emptyList<String>(), DeviceListBlob.devicesOf(sent.blob))
+            assertTrue(signed.single().version > 10)
+        }
     }
 
     @Test

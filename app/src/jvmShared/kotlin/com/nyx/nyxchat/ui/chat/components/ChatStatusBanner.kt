@@ -35,6 +35,7 @@ fun ChatStatusBanner(
     pendingConnection: PendingConnectionState? = null,
     whistleNotice: WhistleNotice? = null,
     chatSetup: ChatSetup? = null,
+    chatSetupOffered: Boolean = false,
     onOpenTorSettings: (() -> Unit)? = null,
 ) {
     when {
@@ -75,12 +76,20 @@ fun ChatStatusBanner(
             modifier = modifier,
         )
         chatSetup != null -> WhistleBanner(
-            message = stringResource(chatSetup.line),
+            message = stringResource(chatSetup.lineWhere(chatSetupOffered)),
             modifier = modifier,
         )
     }
 }
 
-/** The line a chat that is not set up shows in place of the composer, and says to a share that cannot land in it. */
+/** The line a chat that is not set up says to a share that cannot land in it. */
 internal val ChatSetup.line: Int
-    get() = if (this == ChatSetup.BEING_SET_UP) R.string.linked_chat_being_set_up else R.string.linked_chat_not_set_up
+    get() = lineWhere(offered = false)
+
+/** The line in place of the composer; with [offered] a chat that nothing is being done for names the way to ask for it. */
+internal fun ChatSetup.lineWhere(offered: Boolean): Int = when (this) {
+    ChatSetup.NOT_SET_UP -> if (offered) R.string.linked_chat_use_here_line else R.string.linked_chat_not_set_up
+    ChatSetup.BEING_SET_UP -> R.string.linked_chat_being_set_up
+    ChatSetup.SETTING_UP -> R.string.linked_chat_setting_up
+    ChatSetup.WAITING_FOR_MAIN -> R.string.linked_chat_finish_on_phone
+}

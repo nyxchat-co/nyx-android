@@ -69,4 +69,13 @@
     <string name="backup_restore_relink_note">دستگاه‌هایی که پس از تهیه این پشتیبان متصل کرده‌اید بازیابی نمی‌شوند. دوباره آن‌ها را متصل کنید.</string>
     <string name="linked_chat_not_set_up">این چت در این دستگاه راه‌اندازی نشده است. برای نوشتن از دستگاه اصلی خود استفاده کنید.</string>
     <string name="linked_chat_being_set_up">این چت در حال راه‌اندازی در این دستگاه است. این کار معمولاً یک تا سه روز طول می‌کشد. تا آن زمان از دستگاه اصلی خود استفاده کنید.</string>
+    <string name="linked_chat_use_here">استفاده در این دستگاه</string>
+    <string name="linked_chat_use_here_cost">اگر Nyx روی تلفن‌تان باز باشد، این چت حدود یک دقیقه دیگر اینجا کار می‌کند. کارساز می‌تواند بفهمد که این چت و چت‌های دیگری که زودتر راه انداخته‌اید مال یک نفرند، و احتمالاً چت‌هایی که این دستگاه خودش راه‌اندازی کرده است نیز. نمی‌تواند آن‌ها را بخواند.</string>
+    <string name="linked_chat_use_here_by_itself">خودش هم طی یک تا سه روز آماده می‌شود.</string>
+    <string name="linked_chat_yes">بله</string>
+    <string name="linked_chat_no">خیر</string>
+    <string name="linked_chat_not_set_up_title">اینجا راه‌اندازی نشده</string>
+    <string name="linked_chat_use_here_line">این چت در این دستگاه راه‌اندازی نشده است. برای استفاده در اینجا، در گزینه‌های چت «استفاده در این دستگاه» را انتخاب کنید.</string>
+    <string name="linked_chat_setting_up">در حال راه‌اندازی… Nyx را روی تلفن‌تان باز نگه دارید.</string>
+    <string name="linked_chat_finish_on_phone">برای تمام شدن، Nyx را روی تلفن‌تان باز کنید.</string>
 </resources>

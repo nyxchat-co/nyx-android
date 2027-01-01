@@ -11,6 +11,7 @@ import com.nyx.nyxchat.R
 import com.nyx.nyxchat.domain.attachment.usecase.SendAttachmentsUseCase
 import com.nyx.nyxchat.domain.call.model.CallMedia
 import com.nyx.nyxchat.domain.conversation.DeleteReach
+import com.nyx.nyxchat.domain.devices.ChatSetup
 import com.nyx.nyxchat.domain.model.ChatMenuAction
 import com.nyx.nyxchat.domain.model.ConversationStatus
 import com.nyx.nyxchat.domain.model.ConversationType
@@ -20,6 +21,7 @@ import com.nyx.nyxchat.ui.chat.components.GroupMembersSheet
 import com.nyx.nyxchat.ui.chat.components.LeaveGroupConfirmationModal
 import com.nyx.nyxchat.ui.chat.components.RemoveGroupMemberConfirmationModal
 import com.nyx.nyxchat.ui.chat.components.WhistleAttachmentWarningModal
+import com.nyx.nyxchat.ui.chat.components.line
 import com.nyx.nyxchat.ui.chat.report.ReportSheet
 import com.nyx.nyxchat.ui.components.ChatMenuModal
 import com.nyx.nyxchat.ui.components.DeleteConfirmationModal
@@ -205,6 +207,7 @@ internal fun ChatSheets(
                 } else {
                     null
                 },
+                onUseHere = if (uiState.canAskForChat) viewModel::onChatSetupRequested else null,
                 onAction = viewModel::onChatMenuActionClicked,
                 onDismiss = viewModel::onChatMenuDismissed,
             )
@@ -224,8 +227,19 @@ internal fun ChatSheets(
                 onMediaClick = menu.onMedia,
                 onTimerClick = menu.onTimer,
                 onContactInfoClick = menu.onContactInfo,
+                onUseHereClick = menu.onUseHere,
             )
         }
+    }
+
+    uiState.chatSetup?.takeIf { uiState.showChatSetup && !uiState.isBlocked }?.let { setup ->
+        ChatSetupModal(
+            setup = setup,
+            offered = uiState.chatSetupOffered,
+            onAccept = viewModel::onChatSetupAccepted,
+            onClose = viewModel::onChatSetupClosed,
+            hazeState = hazeState,
+        )
     }
 
     if (confirmingBlock) {
@@ -332,4 +346,36 @@ internal fun ChatSheets(
     // A received item's export menu, from a long press on its tile or a tap on a file card, with
     // its confirmation and the launchers of the hand-off and the save (docs/protocols/attachments.md, "On the device")
     AttachmentExportHost(export = viewModel.attachmentExport, hazeState = hazeState)
+}
+
+/**
+ * What it costs to use a chat of a linked device here, with yes and no. Where it cannot be [offered], why the chat takes no message, with
+ * one button to close it.
+ */
+@Composable
+private fun ChatSetupModal(
+    setup: ChatSetup,
+    offered: Boolean,
+    onAccept: () -> Unit,
+    onClose: () -> Unit,
+    hazeState: HazeState,
+) {
+    val cost = stringResource(R.string.linked_chat_use_here_cost)
+    val message = when {
+        !offered -> stringResource(setup.line)
+        // A new chat gets there without being asked for
+        setup == ChatSetup.BEING_SET_UP -> cost + "\n\n" + stringResource(R.string.linked_chat_use_here_by_itself)
+        else -> cost
+    }
+    InfoModal(
+        isVisible = true,
+        title = stringResource(if (offered) R.string.linked_chat_use_here else R.string.linked_chat_not_set_up_title),
+        message = message,
+        primaryButtonText = stringResource(if (offered) R.string.linked_chat_yes else R.string.button_close),
+        secondaryButtonText = if (offered) stringResource(R.string.linked_chat_no) else null,
+        onPrimaryClick = if (offered) onAccept else onClose,
+        onSecondaryClick = onClose,
+        onDismiss = onClose,
+        hazeState = hazeState,
+    )
 }

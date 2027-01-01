@@ -379,6 +379,27 @@ class SyncOutbox internal constructor(
         if (queued) linking(Trigger.Person(null))
     }
 
+    /**
+     * The queued reports of the DID [did] are what the person asked for: whatever their time was, they leave with the next pass that takes
+     * the items of no chat to a pair a report may go on, and move no gap. False when none is queued.
+     */
+    suspend fun releaseReports(did: String): Boolean {
+        var released = false
+        val now = clock()
+        for (device in dao.ownDevices()) {
+            for (row in dao.syncItemsOfNoChat(device.id).filter(::isKeysReport)) {
+                val item = JSONObject(row.item)
+                if (item.optString("did") != did) continue
+                dao.rewriteSyncItem(row.id, stamped(item, now).put(ASKED, true).toString())
+                released = true
+            }
+        }
+        return released
+    }
+
+    /** Sends what the person asked for: at Maximum it may dial a link pair that is a mailbox. */
+    suspend fun sendAsked() = guarded { linking(Trigger.Person(null)) }
+
     private suspend fun queueAll(item: SyncItem): Boolean {
         var queued = false
         for (piece in pieces(item)) if (enqueue(piece)) queued = true
@@ -808,7 +829,9 @@ class SyncOutbox internal constructor(
      * [device] waits some hours. One that keeps no rules is left to the pass as any other item.
      */
     private suspend fun reportsOf(device: OwnDeviceEntity, trigger: Trigger, queued: List<SyncOutboxEntity>): Reports {
-        val ruled = queued.filter(::isKeysReport).mapNotNull { row -> stampOf(row)?.let { row.id to it } }
+        // What the person asked for waits for no time, only for a pair a report may go on
+        val goes = mayReportTo(device)
+        val ruled = queued.filter(::isKeysReport).filterNot { goes && isAsked(it) }.mapNotNull { row -> stampOf(row)?.let { row.id to it } }
         if (ruled.isEmpty()) return Reports(null, emptySet())
         val now = (trigger as? Trigger.LinkUp)?.queuedBy ?: clock()
         val leaving = if (mayReportTo(device) && pairIsFree(device.linkOurDid, now)) {
@@ -820,6 +843,8 @@ class SyncOutbox internal constructor(
         }
         return Reports(leaving, ruled.mapTo(HashSet()) { it.first }.apply { remove(leaving) })
     }
+
+    private fun isAsked(row: SyncOutboxEntity): Boolean = ASKED in row.item && JSONObject(row.item).optBoolean(ASKED)
 
     /** When a report under the rules may leave, and for how long after it could go it waits for a link-up of the sweep. */
     private class Stamp(val release: Long, val days: Long)
@@ -1123,7 +1148,7 @@ class SyncOutbox internal constructor(
         /** Kept with a relayed delete that removed something here, and never sent: the cap drops it last. */
         private const val HELD = "held"
 
-        private val LOCAL_KEYS = listOf(VIA, HELD, NOT_BEFORE, LATE_AFTER, RELAYED)
+        private val LOCAL_KEYS = listOf(VIA, HELD, NOT_BEFORE, LATE_AFTER, ASKED, RELAYED)
 
         /** What the main device does not pass on as a linked device sent it: it has a path of its own, or none is allowed. */
         private val OWN_PATHS = setOf(DidCommTypes.GROUP_REMOVE, DidCommTypes.GROUP_LEAVE, DidCommTypes.GROUP_MEMBERS, DidCommTypes.GCALL_HANDLED)
@@ -1167,6 +1192,9 @@ class SyncOutbox internal constructor(
         /** Kept with a queued report and never sent: when it may leave. */
         private const val NOT_BEFORE = "kept_report_at"
         private const val LATE_AFTER = "kept_report_late"
+
+        /** Kept with a report the person asked for and never sent. */
+        private const val ASKED = "kept_report_asked"
 
         /** The results after which a frame has left, or may have. */
         private val MAY_HAVE_LEFT = setOf(WireResult.ACKED, WireResult.REFUSED, WireResult.UNCONFIRMED)

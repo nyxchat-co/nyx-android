@@ -96,6 +96,20 @@ class RoomDeviceBook @Inject constructor(
 
     override suspend fun forgetNew(conversationId: String) = dao.dropRev("$NEW_CHAT_SCOPE$conversationId")
 
+    override suspend fun isNamedHere(root: String): Boolean {
+        val did = dao.thisDeviceOf(root) ?: return false
+        val list = dao.getList(root)?.takeIf { it.own } ?: return false
+        return did in DeviceListBlob.devicesOf(list.blob)
+    }
+
+    override suspend fun forgetDroppedDid(root: String, version: Long, blob: ByteArray): String? = transaction {
+        val did = dao.thisDeviceOf(root) ?: return@transaction null
+        val held = dao.getList(root)?.takeIf { it.own && version > it.version } ?: return@transaction null
+        if (did !in DeviceListBlob.devicesOf(held.blob) || did in DeviceListBlob.devicesOf(blob)) return@transaction null
+        dao.deleteDevice(did)
+        did
+    }
+
     override suspend fun putOwnList(root: String, version: Long, tag: String, blob: ByteArray) {
         // Before the list is kept, from which the chat is read as set up
         dao.thisDeviceOf(root)?.takeIf { it in DeviceListBlob.devicesOf(blob) }?.let { waits.listed(it) }
@@ -117,6 +131,10 @@ class OutboxSyncQueue @Inject constructor(private val outbox: SyncOutbox) : Sync
     override suspend fun queueQuiet(item: SyncItem) = outbox.queueQuiet(item)
 
     override suspend fun flush() = outbox.flushLinking()
+
+    override suspend fun releaseReports(did: String) = outbox.releaseReports(did)
+
+    override suspend fun sendAsked() = outbox.sendAsked()
 
     override suspend fun queueFor(ownDeviceId: String, items: List<SyncItem>): Boolean = outbox.queueFor(ownDeviceId, items)
 

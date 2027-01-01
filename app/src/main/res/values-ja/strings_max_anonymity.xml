@@ -21,6 +21,7 @@
     <string name="max_anonymity_cost_calls">通話は、警告のあと、あなたのIPアドレスをNyxの通話サーバーに示し、連絡先とあなたを結びつける可能性があります。</string>
     <string name="max_anonymity_cost_battery">バッテリーとデータの消費が増えます。</string>
     <string name="max_anonymity_cost_existing">すでにあるチャットは今後数日かけて移行されます。サーバーがすでにそれらをまとめて見ている可能性があります。最も強力な保護のためには、新しいコードで連絡先を追加し直してください。</string>
+    <string name="max_anonymity_cost_existing_linked">このデバイスはチャットを移行しません。移行はメインデバイスが行います。移行されたチャットは、そのオプションからもう一度設定するまでここでは使えません。サーバーはすでにあなたのチャットをまとめて見ている可能性があります。</string>
     <string name="max_anonymity_cost_timing">長期間にわたって接続のタイミングをひそかに計測するサーバーなら、推測できる可能性があります。</string>
     <string name="max_anonymity_turn_on">オンにする</string>
     <string name="max_anonymity_cancel">キャンセル</string>

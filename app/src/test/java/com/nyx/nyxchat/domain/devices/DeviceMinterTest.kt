@@ -113,6 +113,46 @@ class DeviceMinterTest {
     }
 
     @Test
+    fun `a chat the person asks for is reported with no first hours, and the report leaves at once`() = runTest {
+        data class Case(val name: String, val did: String?, val isQueued: Boolean, val isNamed: Boolean, val steps: List<String>)
+        val cases = listOf(
+            Case("no DID yet", null, false, false, listOf("mint", "release", "kept", "report", "release", "noted", "send")),
+            Case("its report waits", "did:peer:mine", true, false, listOf("release", "noted", "send")),
+            Case("reported and not answered", "did:peer:mine", false, false, listOf("release", "kept", "report", "release", "noted", "send")),
+            Case("named by a list", "did:peer:mine", false, true, listOf("noted")),
+        )
+        for (case in cases) {
+            val steps = mutableListOf<String>()
+            val devices: DeviceBook = mock {
+                onBlocking { isMain() } doReturn false
+                onBlocking { thisDeviceDid("did:peer:root-c2") } doReturn case.did
+                onBlocking { isNamedHere(any()) } doReturn case.isNamed
+                onBlocking { putThisDevice(any(), any(), anyOrNull(), any()) } doSuspendableAnswer { call ->
+                    steps += "kept"
+                    call.getArgument<suspend () -> Unit>(3).invoke()
+                }
+                onBlocking { holdNewMailbox(any()) } doAnswer { steps += "waits" }
+            }
+            val transport: LinkTransport = mock {
+                onBlocking { mintDeviceDid(any()) } doAnswer { call -> "did:peer:mine".also { steps += "mint".takeIf { call.arguments[0] == "c2" } ?: "another chat" } }
+                onBlocking { mintBundle("did:peer:mine") } doReturn TEST_PEER_BUNDLE
+            }
+            val outbox: SyncQueue = mock {
+                onBlocking { releaseReports("did:peer:mine") } doAnswer { case.isQueued.also { steps += "release" } }
+                onBlocking { queueQuiet(any()) } doAnswer { steps += "report" }
+                onBlocking { sendAsked() } doAnswer { steps += "send" }
+            }
+            val mailbox: MailboxDids = mock { onBlocking { isMailbox(any()) } doReturn true }
+            val roots = RootChats { listOf("c1", "c2").map { RootChat("did:peer:root-$it", it, emptyList()) } }
+            val minter = DeviceMinter(roots, transport, devices, outbox, maximumMode { true }, mailboxes = dagger.Lazy { mailbox })
+
+            assertTrue(case.name, minter.ask("c2") { steps += "noted" })
+
+            assertEquals(case.name, case.steps, steps)
+        }
+    }
+
+    @Test
     fun `at Maximum a device whose link pair is no mailbox makes none`() = runTest {
         for ((maximum, mailbox, expected) in listOf(Triple(true, true, 1), Triple(true, false, 0), Triple(false, false, 1))) {
             val devices: DeviceBook = mock {

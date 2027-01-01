@@ -44,6 +44,9 @@ interface LinkTransport {
      */
     suspend fun mintDeviceDid(conversation: String): String?
 
+    /** Closes a DID made by [mintDeviceDid] that no list names any more; only a mailbox has anything to close. */
+    suspend fun discardDeviceDid(did: String) = Unit
+
     /** A pre-key bundle of [ourDid] for one peer to start a session from, or null. Each call is a bundle of its own. */
     suspend fun mintBundle(ourDid: String): PeerBundle?
 
