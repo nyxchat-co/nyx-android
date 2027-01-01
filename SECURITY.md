@@ -557,6 +557,11 @@ ratchet sessions and keys, and no key is copied between them.
   left for that device, for at most 30 days. Deleting or expiring the message removes the copy.
 - **A level raised to Maximum.** A linked device writes a chat from a mailbox of its own, made only
   for a chat added after the link or for one the person asks for ([mailboxes](docs/protocols/mailboxes.md)).
+- **A removed device.** It is told to erase itself, and the main device closes its DIDs at the mediator
+  with closings the device signed for each of them while it was linked. Contacts learn of the removal
+  behind your next message to them, so that it sends them no notification. Said to be lost or stolen,
+  a device is closed and every contact told at once. At Maximum its chats on mailboxes are closed only
+  then, because the mediator can tell from it that they belong to one person.
 
 ## Calls
 

@@ -39,7 +39,7 @@ text: only a string resource id or an enum, which the screen resolves.
 | Concern | Code |
 |---|---|
 | PIN, key vault, lockout, duress | `data/crypto/KeyVault`, `data/security/PinAttemptManager`, `domain/auth` |
-| Local database | Room on SQLCipher, `data/local/database/AppDatabase` (schema 37, exported to `app/schemas/`) |
+| Local database | Room on SQLCipher, `data/local/database/AppDatabase` (schema 38, exported to `app/schemas/`) |
 | Navia | `data/navia/NaviaManager`, `NaviaRepositoryImpl` |
 | Mediator socket | `data/websocket/`, below |
 | Inbound handlers | registered by `domain/websocket/WebSocketInitializer`; each feature owns its handler under `domain/<feature>/handler/` |
