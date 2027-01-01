@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SkikoComposeUiTest
@@ -21,7 +20,6 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.rightClick
 import androidx.compose.ui.unit.dp
-import com.nyx.nyxchat.desktop.MacTitleBarHeight
 import com.nyx.nyxchat.desktop.SETTINGS_PANE
 import com.nyx.nyxchat.desktop.di.DesktopComponent
 import com.nyx.nyxchat.desktop.shell.ShortcutCommand
@@ -44,12 +42,9 @@ import com.nyx.nyxchat.ui.privacylevel.PrivacyLevelSetupUiState
 import com.nyx.nyxchat.ui.settings.SettingsScreen
 import com.nyx.nyxchat.ui.setup.AppearanceWindow
 import com.nyx.nyxchat.ui.setup.LinkWindowContent
-import com.nyx.nyxchat.ui.setup.LocalSetupTopInset
 import com.nyx.nyxchat.ui.setup.PinSetupWindowContent
 import com.nyx.nyxchat.ui.setup.PrivacyLevelWindow
 import com.nyx.nyxchat.ui.setup.PrivacyLevelWindowContent
-import com.nyx.nyxchat.ui.setup.SetupWindowHeight
-import com.nyx.nyxchat.ui.setup.SetupWindowWidth
 import com.nyx.nyxchat.ui.setup.WelcomeWindow
 import com.nyx.nyxchat.ui.setup.WelcomeWindowContent
 import com.nyx.nyxchat.ui.theme.ButtonSize
@@ -115,12 +110,8 @@ class DesignExportTest {
         }
     }
 
-    /** One step of the setup in its own small window, under the room the window buttons of macOS take. */
-    private fun setupShot(screen: String, state: String, component: String, description: String, content: @Composable () -> Unit) = capture(
-        Shot("onboarding", screen, state, "com.nyx.nyxchat.ui.setup.$component", description),
-        heightDp = SetupWindowHeight.value.toInt(),
-        widthDp = SetupWindowWidth.value.toInt(),
-    ) { mode -> Stage(fresh.component, mode) { CompositionLocalProvider(LocalSetupTopInset provides MacTitleBarHeight, content = content) } }
+    private fun setupShot(screen: String, state: String, component: String, description: String, content: @Composable () -> Unit) =
+        smallWindowShot(fresh.component, Shot("onboarding", screen, state, "com.nyx.nyxchat.ui.setup.$component", description), content)
 
     @Test
     fun lock() = lockShots(lockWorld.component)

@@ -142,14 +142,14 @@ import kotlinx.coroutines.withContext
 
 /**
  * @param topInset the room kept free at the top, for window buttons that lie over the content
- * @param onSetupShown told whether the open screen is a step of the setup, each time that changes
+ * @param onSmallWindow told whether the open screen stands in the small window, each time that changes
  */
 @Composable
 fun DesktopRoot(
     component: DesktopComponent,
     startRoute: String,
     topInset: Dp = 0.dp,
-    onSetupShown: (Boolean) -> Unit = {},
+    onSmallWindow: (Boolean) -> Unit = {},
 ) {
     val locale by component.languages.locale.collectAsState()
     val themeMode by component.observeThemeMode().collectAsState()
@@ -193,9 +193,9 @@ fun DesktopRoot(
                     val route by navController.currentBackStackEntryAsState()
                     val shownRoute = route?.destination?.route
                     val signedIn = shownRoute == Destinations.HOME
-                    val inSetup = isSetupRoute(shownRoute ?: startRoute)
-                    val setupShown by rememberUpdatedState(onSetupShown)
-                    LaunchedEffect(inSetup) { setupShown(inSetup) }
+                    val small = hasSmallWindow(shownRoute ?: startRoute)
+                    val resize by rememberUpdatedState(onSmallWindow)
+                    LaunchedEffect(small) { resize(small) }
                     val modals = component.globalModals
                     val windowStore = checkNotNull(LocalViewModelStoreOwner.current)
                     val keepReading = remember { mutableStateOf(false) }
