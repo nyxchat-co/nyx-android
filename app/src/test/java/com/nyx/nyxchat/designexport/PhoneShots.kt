@@ -76,6 +76,7 @@ import com.nyx.nyxchat.ui.chat.ChatCallEntry
 import com.nyx.nyxchat.ui.chat.ChatCallViewModel
 import com.nyx.nyxchat.ui.chat.MessageInputSection
 import com.nyx.nyxchat.ui.chat.VoiceCapture
+import com.nyx.nyxchat.ui.chat.VoiceMeter
 import com.nyx.nyxchat.ui.common.OperationState
 import com.nyx.nyxchat.ui.components.BottomNavItem
 import com.nyx.nyxchat.ui.components.BottomNavigation
@@ -312,7 +313,7 @@ private fun composerShot(state: String, number: Int, locked: Boolean) = Shot(
     screen = "composer",
     state = state,
     composable = "com.nyx.nyxchat.ui.chat.ChatComposerBar",
-    description = "The composer's row while a voice note is recorded: red dot, timer and the slide to cancel hint replace the text field.",
+    description = "The composer's row while a voice note is recorded: red dot, time, waveform and the slide to cancel hint stand in the text field; once locked, the bin stands first and Send takes the mic's place.",
     number = number,
     content = {
         Box(Modifier.fillMaxSize()) {
@@ -330,7 +331,8 @@ private fun composerShot(state: String, number: Int, locked: Boolean) = Shot(
                     onFooterHeightChange = {},
                     attachAvailability = AttachmentSendAvailability.Available,
                     showsVoiceRecorder = true,
-                    voiceRecordingMs = 12_000,
+                    recorderStarted = true,
+                    voiceMeter = MutableStateFlow(VoiceMeter(12_000)),
                     voiceCapture = if (locked) VoiceCapture.LOCKED else VoiceCapture.HELD,
                 )
             }
