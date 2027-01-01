@@ -25,6 +25,8 @@ class ContactPictureReadersTest {
                 "ConversationDao.kt",
                 // Shown, set by the user, and carried in the archive
                 "AvatarFetcher.kt", "ContactRepositoryImpl.kt", "ExportScope.kt",
+                // Carried to the account's own devices in a `picture` item, and to nobody else
+                "RoomSyncStore.kt",
             ),
             filesNaming("contact_pictures|ContactPictureDao|ContactPictureEntity|contactPictureDao"),
         )

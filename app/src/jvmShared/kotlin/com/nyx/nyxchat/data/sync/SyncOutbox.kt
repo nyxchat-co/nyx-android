@@ -311,6 +311,7 @@ class SyncOutbox internal constructor(
         is SyncItem.Read -> item.conv
         is SyncItem.Conv -> item.conv
         is SyncItem.LocalDelete -> item.conv
+        is SyncItem.Picture -> item.conv
         else -> null
     }
 
@@ -330,6 +331,20 @@ class SyncOutbox internal constructor(
             }
             if (queued) flushSoon()
         }
+    }
+
+    override suspend fun pictureChanged(conversationId: String?) = guarded {
+        if (dao.ownDevices().isEmpty()) return@guarded
+        conversationId?.let { announceContacts(it) }
+        val queued = revLock.withLock {
+            val picture = store.pictureOf(conversationId) ?: return@withLock false
+            val scope = "$PICTURE_SCOPE${conversationId.orEmpty()}"
+            // Above the picture's own revision, which the other devices hold as theirs
+            val rev = maxOf(nextRev(scope), picture.rev)
+            dao.putRev(SyncRevEntity(scope, rev))
+            enqueue(SyncItem.Picture(conversationId, rev, picture.jpeg))
+        }
+        if (queued) flushSoon()
     }
 
     /** The id of [conversationId] in an item: the note to self has one id on every device. */
@@ -1006,11 +1021,12 @@ class SyncOutbox internal constructor(
 
     private class Replaced(val row: Long, val item: SyncItem, val relayed: Boolean)
 
-    /** The row that [item] replaces in the queue of [ownDeviceId]: the `read` of the same chat or the `settings`; null for any other item. */
+    /** The row that [item] replaces in the queue of [ownDeviceId]: the `read` of the same chat, the `settings` or the same picture; null for any other item. */
     private suspend fun waitingLike(ownDeviceId: String, item: SyncItem): Replaced? {
         val row = when (item) {
             is SyncItem.Read -> dao.waitingSyncItem(ownDeviceId, item.t, item.conv)
             is SyncItem.Settings -> dao.waitingSyncItem(ownDeviceId, item.t, "")
+            is SyncItem.Picture -> dao.waitingSyncItem(ownDeviceId, item.t, item.conv.orEmpty())
             else -> null
         } ?: return null
         return SyncWire.parseItem(row.item)?.let { Replaced(row.id, it, JSONObject(row.item).has(RELAYED)) }
@@ -1091,6 +1107,7 @@ class SyncOutbox internal constructor(
 
         const val CONV_SCOPE = "conv:"
         const val SETTINGS_SCOPE = "settings"
+        const val PICTURE_SCOPE = "picture:"
         const val TOLD_LEVEL_SCOPE = "settings-told"
         const val CONTACT_SCOPE = "contact:"
         const val CONTACT_SEEDED = "contact-seeded"

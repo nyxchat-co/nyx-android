@@ -28,8 +28,10 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.json.JSONObject
 import org.junit.After
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -198,6 +200,18 @@ class ControlOutboxProfileTest {
         assertEquals("Ana", database.accountDao().get()!!.displayName)
         assertTrue("one from an app that names no revision is taken, and ours stays", repo.takeDisplayName("Cec", null))
         assertEquals("Cec" to NOW + 5, database.accountDao().get()!!.let { it.displayName to it.nameRev })
+    }
+
+    @Test
+    fun `a picture taken from another device of ours is stored with its revision or the higher one held, and owes no peer`() = runTest {
+        repo.takeAvatar(byteArrayOf(1), NOW + 5)
+        repo.takeAvatar(byteArrayOf(2), NOW + 4)
+
+        assertArrayEquals(byteArrayOf(2), database.avatarDao().own())
+        assertEquals(NOW + 5, database.accountDao().get()!!.avatarRev)
+        repo.takeAvatar(null, NOW + 6)
+        assertNull(database.avatarDao().own())
+        assertTrue(owed(ControlOutboxKind.PROFILE_AVATAR).isEmpty())
     }
 
     @Test

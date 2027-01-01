@@ -397,7 +397,7 @@ interface ConversationDao {
     suspend fun moveNickname(from: String, to: String)
 
     @Query("UPDATE OR IGNORE contact_pictures SET conversation_id = :to WHERE conversation_id = :from")
-    suspend fun movePicture(from: String, to: String)
+    suspend fun movePicture(from: String, to: String): Int
 
     /** What the user put on the contact of the chat [id]: the nickname and the picture's revision. */
     @Query(

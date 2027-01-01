@@ -72,6 +72,9 @@ interface ControlOutboxRepository : PeerFrameFollower {
      */
     suspend fun takeDisplayName(name: String, rev: Long?): Boolean
 
+    /** Writes the picture another device of ours set, null for none, under [rev] or the newer one held, and owes no contact a frame. */
+    suspend fun takeAvatar(jpeg: ByteArray?, rev: Long)
+
     /** Our display name as stored now; null when there is no account yet. */
     suspend fun displayName(): String?
 

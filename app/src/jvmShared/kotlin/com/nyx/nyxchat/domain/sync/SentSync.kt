@@ -34,6 +34,9 @@ interface SentSync {
     /** The mute, pin, archive, block or nickname of each of [conversationIds] changed. */
     suspend fun conversationsChanged(conversationIds: List<String>)
 
+    /** Our profile picture ([conversationId] null), or the one we chose for the contact of [conversationId], changed or went. */
+    suspend fun pictureChanged(conversationId: String?)
+
     /** The wire ids of the messages [messageIds] of [conversationId], read before a delete takes the rows away. */
     suspend fun wireIdsOf(conversationId: String, messageIds: List<String>): List<String>
 
@@ -119,6 +122,7 @@ interface SentSync {
         override suspend fun fromMailbox(did: String, queuedBy: Long, reports: Boolean) = Unit
         override suspend fun read(conversationId: String, until: Long, wireIds: List<String>) = Unit
         override suspend fun conversationsChanged(conversationIds: List<String>) = Unit
+        override suspend fun pictureChanged(conversationId: String?) = Unit
         override suspend fun wireIdsOf(conversationId: String, messageIds: List<String>): List<String> = emptyList()
         override suspend fun localDelete(conversationId: String, wireIds: List<String>) = Unit
         override suspend fun settingsChanged(name: String?, level: String?): Long? = null

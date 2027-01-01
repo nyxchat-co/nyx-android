@@ -427,8 +427,8 @@ interface MessageDao :
     @Query("DELETE FROM sync_outbox WHERE $SYNC_RELAYED_DELETE AND json_extract(item, '$.conv') = :conversationId")
     suspend fun deleteRelayedDeletesIn(conversationId: String): Int
 
-    /** What was passed on from a linked device about [conversationId] goes with it too ([SYNC_RELAYED_STATE]). */
-    @Query("DELETE FROM sync_outbox WHERE $SYNC_RELAYED_STATE AND json_extract(item, '$.conv') = :conversationId")
+    /** What was passed on from a linked device about [conversationId] goes with it too ([SYNC_RELAYED_STATE]), and any picture chosen for it. */
+    @Query("DELETE FROM sync_outbox WHERE (($SYNC_RELAYED_STATE) OR json_extract(item, '$.t') = 'picture') AND json_extract(item, '$.conv') = :conversationId")
     suspend fun deleteRelayedStateIn(conversationId: String): Int
 
     /**

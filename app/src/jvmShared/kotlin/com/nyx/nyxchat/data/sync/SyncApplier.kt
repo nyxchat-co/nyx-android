@@ -167,6 +167,7 @@ class SyncApplier internal constructor(
             is SyncItem.Conv -> applyNewer("${SyncOutbox.CONV_SCOPE}${item.conv}", item.rev) { passing(linked, item) { item.takeIf { store.applyConv(item) } } }
             is SyncItem.LocalDelete -> passing(linked, item) { item.takeIf { store.deleteLocal(item.conv, item.ids) } }
             is SyncItem.Settings -> takeSettings(device, item, linked)
+            is SyncItem.Picture -> applyNewer("${SyncOutbox.PICTURE_SCOPE}${item.conv.orEmpty()}", item.rev) { passing(linked, item) { store.applyPicture(item) } }
             is SyncItem.Other -> device?.let { others(it, item) }
         }
         return null

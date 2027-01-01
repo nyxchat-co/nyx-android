@@ -8,6 +8,7 @@ import com.nyx.nyxchat.data.local.database.entity.DeviceEntity
 import com.nyx.nyxchat.data.local.database.entity.MessageTombstoneEntity
 import com.nyx.nyxchat.data.local.database.entity.OwnDeviceEntity
 import com.nyx.nyxchat.domain.control.ChatDeleteCodec
+import com.nyx.nyxchat.domain.control.ProfileCodec
 import com.nyx.nyxchat.domain.control.Revisions
 import com.nyx.nyxchat.domain.model.DidCommTypes
 import com.nyx.nyxchat.domain.sync.SyncItem
@@ -131,6 +132,60 @@ class HubRelayTest {
 
         val queued = owed("d2").single() as SyncItem.Settings
         assertEquals("Ana" to 9L, queued.name to queued.nameRev)
+    }
+
+    private fun jpeg(size: Int = 4) = ByteArray(size).also { bytes -> listOf(0xFF, 0xD8, 0xFF).forEachIndexed { i, byte -> bytes[i] = byte.toByte() } }
+
+    @Test
+    fun `a picture goes on as it was stored here, and one refused or far past our clock does not`() = runTest {
+        val applier = applier(outbox())
+
+        store.unreadablePictures = true
+        applier.fromD1(SyncItem.Picture(null, NOW, jpeg()))
+        store.unreadablePictures = false
+        applier.fromD1(SyncItem.Picture("c1", NOW + Revisions.MAX_AHEAD_MS + 1, jpeg()))
+        assertTrue(owed("d2").isEmpty())
+        assertTrue(store.pictures.isEmpty())
+
+        val hours = NOW + 5 * 60 * 60 * 1000
+        applier.fromD1(SyncItem.Picture("c1", hours, jpeg()))
+        applier.fromD1(SyncItem.Picture("c1", hours - 1, null))
+
+        assertEquals(wired(listOf(SyncItem.Picture("c1", hours, jpeg() + ANEW))), wired(owed("d2").filterIsInstance<SyncItem.Picture>()))
+        assertTrue("the older removal changed nothing", store.pictures["c1"] != null)
+    }
+
+    @Test
+    fun `a picture changed here is queued above the picture's own rev, the newer in the older's place`() = runTest {
+        val outbox = outbox()
+        wire.held += listOf("did:peer:link-d1", "did:peer:link-d2")
+        store.avatarRev = NOW + 60_000
+        store.pictures[null] = jpeg()
+
+        outbox.pictureChanged(null)
+        store.pictures[null] = null
+        outbox.pictureChanged(null)
+        store.unknownChats += "group"
+        outbox.pictureChanged("group")
+
+        for (device in listOf("d1", "d2")) {
+            val queued = owed(device).single() as SyncItem.Picture
+            assertEquals(listOf(null, NOW + 60_001, null), listOf(queued.conv, queued.rev, queued.jpeg))
+        }
+    }
+
+    @Test
+    fun `the largest picture leaves in a frame of its own`() = runTest {
+        val outbox = outbox()
+        store.pictures[null] = jpeg(ProfileCodec.MAX_AVATAR_BYTES)
+        outbox.queueQuietFor("d2", listOf(conv(NOW)))
+
+        outbox.queueQuietFor("d2", listOf(SyncItem.Picture(null, NOW, store.pictures[null])))
+        outbox.queueQuietFor("d2", listOf(SyncItem.Read("c1", 5)))
+        outbox.flush()
+
+        assertEquals(listOf(listOf("conv"), listOf("picture"), listOf("read")), wire.sent.map { frame -> frame.items.map { it.t } })
+        assertTrue(wire.sent.all { it.envelope.toByteArray().size < 65_536 })
     }
 
     @Test

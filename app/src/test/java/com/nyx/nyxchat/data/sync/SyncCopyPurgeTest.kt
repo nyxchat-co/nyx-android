@@ -134,10 +134,12 @@ class SyncCopyPurgeTest {
         passedOn("chat delete", SyncItem.Sent("c1", inner("x2", ChatDeleteCodec.TYPE_CHAT_DELETE)))
         passedOn("other chat", SyncItem.Read("c2", 5))
         queue("our read", SyncItem.Read("c1", 6))
+        queue("our picture for it", SyncItem.Picture("c1", 1, null))
+        queue("our own picture", SyncItem.Picture(null, 1, null))
 
         database.messageDao().deleteRelayedStateIn("c1")
 
-        assertEquals(listOf("chat delete", "other chat", "our read"), owed())
+        assertEquals(listOf("chat delete", "other chat", "our read", "our own picture"), owed())
     }
 
     @Test

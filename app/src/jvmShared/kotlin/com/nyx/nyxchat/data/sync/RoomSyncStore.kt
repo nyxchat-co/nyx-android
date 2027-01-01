@@ -1,6 +1,9 @@
 package com.nyx.nyxchat.data.sync
 
+import com.nyx.nyxchat.data.attachments.media.AvatarMaker
 import com.nyx.nyxchat.data.local.database.dao.AccountDao
+import com.nyx.nyxchat.data.local.database.dao.AvatarDao
+import com.nyx.nyxchat.data.local.database.dao.ContactPictureDao
 import com.nyx.nyxchat.data.local.database.dao.ConversationDao
 import com.nyx.nyxchat.data.local.database.dao.GroupMemberDao
 import com.nyx.nyxchat.data.local.database.dao.MessageDao
@@ -15,6 +18,7 @@ import com.nyx.nyxchat.domain.control.MessageDeleteCodec
 import com.nyx.nyxchat.domain.control.MessageEditCodec
 import com.nyx.nyxchat.domain.control.PinCodec
 import com.nyx.nyxchat.domain.control.ReactionCodec
+import com.nyx.nyxchat.domain.control.Revisions
 import com.nyx.nyxchat.domain.control.handler.IncomingControlFrameHandler
 import com.nyx.nyxchat.domain.devices.LinkCodec
 import com.nyx.nyxchat.domain.devices.MainDeviceLevel
@@ -62,6 +66,9 @@ class RoomSyncStore @Inject constructor(
     private val mainLevel: MainDeviceLevel,
     private val notifier: IncomingNotifier,
     private val controlOutbox: Lazy<ControlOutboxRepository>,
+    private val avatarDao: AvatarDao,
+    private val contactPictureDao: ContactPictureDao,
+    private val avatarMaker: AvatarMaker,
 ) : SyncStore {
 
     /** When each chat was last told of its late messages. Memory only. */
@@ -131,6 +138,22 @@ class RoomSyncStore @Inject constructor(
     override suspend fun nameRev(): Long? = accountDao.get()?.nameRev?.takeIf { it > 0 }
 
     override suspend fun setDisplayName(name: String, rev: Long?): Boolean = controlOutbox.get().takeDisplayName(name, rev)
+
+    override suspend fun pictureOf(conversationId: String?): SyncItem.Picture? = when {
+        conversationId == null -> SyncItem.Picture(null, Revisions.held(accountDao.get()?.avatarRev ?: 0, clock.nowMillis()), avatarDao.own())
+        isDirect(conversationId) -> SyncItem.Picture(conversationId, 0, contactPictureDao.of(conversationId))
+        else -> null
+    }
+
+    override suspend fun applyPicture(item: SyncItem.Picture): SyncItem.Picture? {
+        if (item.conv != null && !isDirect(item.conv)) return null
+        // Decoded and encoded again: nothing a device sent is stored or passed on as it came
+        val jpeg = item.jpeg?.let { avatarMaker.make(it.inputStream(), it.size.toLong()) ?: return null }
+        if (item.conv == null) controlOutbox.get().takeAvatar(jpeg, item.rev) else contacts.setPicture(item.conv, jpeg)
+        return SyncItem.Picture(item.conv, item.rev, jpeg)
+    }
+
+    private suspend fun isDirect(conversationId: String) = conversationDao.getConversationById(conversationId)?.type == ConversationType.DIRECT.name
 
     override fun levelInForce(): String = privacyLevel.get().level.name.lowercase(Locale.ROOT)
 

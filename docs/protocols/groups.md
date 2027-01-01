@@ -131,8 +131,8 @@ second copy. Linked devices have a pair with the main one only, so the main devi
 with the id and time it came with; a linked device passes nothing on.
 
 - The same holds for the rest of what a linked device does. The `sent`, `read`, `conv` and `local-delete` items the main
-  device took from one, and the name in its `settings` item, are queued for the other linked devices with the ids and
-  revisions they came with. An item it refused, or one that changed nothing there, is not; nor are the words of a ring.
+  device took from one, its `picture` items and the name in its `settings` item, are queued for the other linked devices
+  with the ids and revisions they came with. An item it refused, or one that changed nothing there, is not; nor are the words of a ring.
   Nothing is sent in answer to the frame that brought it: the items leave as anything else owed does, and at Maximum
   those of a chat only as any item of that chat. The level a linked device hears comes from the main device alone.
 
@@ -201,6 +201,15 @@ with the id and time it came with; a linked device passes nothing on.
   beyond that counts as none, so the next change replaces it.
 - A `sent` or `recv` item waiting for another device goes when its message or its chat is deleted here or has expired, and
   after 30 days. One that asks for a delete or says we left stays until it is taken.
+- A `picture` item is `{conv?, rev, jpeg?}`. Without `conv` it is the account's own profile picture, with `conv` the one
+  the person chose for the contact of that direct chat; `jpeg` (base64, at most 32,768 bytes) absent removes it. The
+  receiver decodes it and encodes it again before it stores or passes it on, and refuses the item when that fails or
+  when it is no JPEG, over the size, or of a chat that is not direct. It is ordered by its `rev`, apart for the account's
+  picture and for each chat, refused more than 366 days past the receiver's clock, and owes the contacts nothing. The
+  device that made the change sends it with the picture's profile revision or a higher one. A newly linked device gets
+  both kinds of picture with the link snapshot. One with `conv` is an item of its chat: at Maximum it leaves as any such
+  item, and it goes with its chat. A repeated pairing that folds one chat into another reports the kept chat's `conv`
+  state, and its picture when one moved, to the other devices.
 - The rest of what was passed on from a linked device goes the same way, with its chat and after 30 days. A `sent` message
   passed on goes also once its disappearing timer ran out, counted from its `created_time`: the main device runs no timer
   on a copy of the person's own message.

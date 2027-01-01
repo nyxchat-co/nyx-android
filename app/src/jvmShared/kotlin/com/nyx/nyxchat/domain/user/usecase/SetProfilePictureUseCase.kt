@@ -3,6 +3,7 @@ package com.nyx.nyxchat.domain.user.usecase
 import com.nyx.nyxchat.di.ApplicationScope
 import com.nyx.nyxchat.domain.control.usecase.FlushControlOutboxUseCase
 import com.nyx.nyxchat.domain.repository.ControlOutboxRepository
+import com.nyx.nyxchat.domain.sync.SentSync
 import com.nyx.nyxchat.domain.user.ProfilePictureRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -18,6 +19,7 @@ class SetProfilePictureUseCase @Inject constructor(
     private val controlOutbox: ControlOutboxRepository,
     private val flush: FlushControlOutboxUseCase,
     @ApplicationScope private val scope: CoroutineScope,
+    private val sync: SentSync = SentSync.None,
 ) {
     enum class Result { SET, UNREADABLE, FAILED }
 
@@ -25,7 +27,10 @@ class SetProfilePictureUseCase @Inject constructor(
     suspend operator fun invoke(uri: String?): Result {
         val jpeg = if (uri == null) null else pictures.makeFrom(uri) ?: return Result.UNREADABLE
         if (!controlOutbox.setAvatar(jpeg)) return Result.FAILED
-        scope.launch { flush() }
+        scope.launch {
+            flush()
+            sync.pictureChanged(null)
+        }
         return Result.SET
     }
 }

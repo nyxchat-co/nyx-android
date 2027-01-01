@@ -198,6 +198,7 @@ internal suspend fun MessageRepositoryImpl.dropEmptyPendingDirect(conversationId
 internal suspend fun MessageRepositoryImpl.foldDirect(conversationId: String, keptId: String): Boolean {
     if (conversationId == keptId) return false
 
+    var pictured = false
     val removedDid = transaction {
         val entity = conversationDao.getConversationById(conversationId)?.takeIf(::isActiveDirect) ?: return@transaction null
         conversationDao.getConversationById(keptId)?.takeIf(::isActiveDirect) ?: return@transaction null
@@ -208,7 +209,7 @@ internal suspend fun MessageRepositoryImpl.foldDirect(conversationId: String, ke
             conversationDao.addMovedMessageActivity(keptId, entity.unreadCount, entity.timestamp)
         }
         conversationDao.moveNickname(conversationId, keptId)
-        conversationDao.movePicture(conversationId, keptId)
+        pictured = conversationDao.movePicture(conversationId, keptId) > 0
         contactDao.deleteContactById(conversationId)
         conversationDao.deleteConversationById(conversationId)
         sync.get().chatEnded(conversationId, moved = moved > 0)
@@ -216,6 +217,9 @@ internal suspend fun MessageRepositoryImpl.foldDirect(conversationId: String, ke
     } ?: return false
     pay.forget(listOf(removedDid))
     if (closeMailbox(removedDid)) advertiseChanged(removedDid, endsWhistleLink = true)
+    // The name and the picture moved here; our other devices may hold them on the chat that is gone
+    sync.get().conversationsChanged(listOf(keptId))
+    if (pictured) sync.get().pictureChanged(keptId)
     return true
 }
 

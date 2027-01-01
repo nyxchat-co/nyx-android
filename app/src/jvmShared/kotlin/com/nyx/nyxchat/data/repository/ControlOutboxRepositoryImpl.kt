@@ -326,6 +326,13 @@ class ControlOutboxRepositoryImpl internal constructor(
         }
     }
 
+    override suspend fun takeAvatar(jpeg: ByteArray?, rev: Long) = withContext(NonCancellable) {
+        transaction {
+            if (jpeg == null) avatarDao.deleteOwn() else avatarDao.putOwn(AccountAvatarEntity(jpeg = jpeg))
+            accountDao.setAvatarRev(maxOf(Revisions.held(accountDao.get()?.avatarRev ?: 0, clock()), rev))
+        }
+    }
+
     /** Our name, its revision when there is one, and the rows that show us in the groups we are in. */
     private suspend fun writeOwnName(name: String, rev: Long?) {
         accountDao.setDisplayName(name)

@@ -45,6 +45,9 @@ class RecordingWire(var result: WireResult = WireResult.ACKED) : ControlWire {
 }
 
 /** A [SyncStore] that records what it was told and answers from [convs]. */
+/** What [RecordingStore] adds to a picture it takes, as a new encoding changes the bytes. */
+const val ANEW: Byte = 7
+
 class RecordingStore : SyncStore {
     val convs = mutableMapOf<String, SyncItem.Conv>()
     val appliedConvs = mutableListOf<SyncItem.Conv>()
@@ -104,6 +107,22 @@ class RecordingStore : SyncStore {
         this.name = name
         if (rev != null) nameRev = rev
         return true
+    }
+
+    /** The pictures held here, that of the account under null. */
+    val pictures = mutableMapOf<String?, ByteArray?>()
+    var avatarRev = 0L
+
+    /** A picture that cannot be made anew is refused. */
+    var unreadablePictures = false
+
+    override suspend fun pictureOf(conversationId: String?) = if (conversationId in unknownChats) null else SyncItem.Picture(conversationId, if (conversationId == null) avatarRev else 0, pictures[conversationId])
+
+    override suspend fun applyPicture(item: SyncItem.Picture): SyncItem.Picture? {
+        if (item.conv in unknownChats || item.jpeg != null && unreadablePictures) return null
+        val jpeg = item.jpeg?.let { it + ANEW }
+        pictures[item.conv] = jpeg
+        return SyncItem.Picture(item.conv, item.rev, jpeg)
     }
 
     override fun levelInForce() = level

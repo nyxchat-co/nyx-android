@@ -5,6 +5,7 @@ import com.nyx.nyxchat.domain.chat.usecase.MarkMessagesAsReadParams
 import com.nyx.nyxchat.domain.chat.usecase.MarkMessagesAsReadUseCase
 import com.nyx.nyxchat.domain.control.usecase.FlushControlOutboxUseCase
 import com.nyx.nyxchat.domain.control.usecase.SetContactNicknameUseCase
+import com.nyx.nyxchat.domain.control.usecase.SetContactPictureUseCase
 import com.nyx.nyxchat.domain.conversation.usecase.ChangeConversationsUseCase
 import com.nyx.nyxchat.domain.conversation.usecase.DeleteConversationUseCase
 import com.nyx.nyxchat.domain.conversation.usecase.SetConversationBlockedUseCase
@@ -24,6 +25,8 @@ import com.nyx.nyxchat.domain.sync.SentSync
 import com.nyx.nyxchat.domain.tor.FakeMediatorRouteRepository
 import com.nyx.nyxchat.domain.tor.model.PrivacyLevel
 import com.nyx.nyxchat.domain.tor.usecase.SetPrivacyLevelUseCase
+import com.nyx.nyxchat.domain.user.ProfilePictureRepository
+import com.nyx.nyxchat.domain.user.usecase.SetProfilePictureUseCase
 import com.nyx.nyxchat.domain.user.usecase.UpdateDisplayNameUseCase
 import com.nyx.nyxchat.domain.wake.FakeStayConnectedRepository
 import com.nyx.nyxchat.domain.wake.usecase.SetStayConnectedUseCase
@@ -33,6 +36,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
@@ -145,6 +149,20 @@ class SyncHooksTest {
         DeleteMessagesUseCase(deletions, FlushControlOutboxUseCase(mock()), CoroutineScope(Dispatchers.Unconfined), sync).forMe("c1", listOf("m1"))
 
         verify(sync, never()).localDelete(any(), any())
+    }
+
+    @Test
+    fun `a picture set here, ours or a contact's, is reported to our other devices`() = runTest {
+        val jpeg = byteArrayOf(1)
+        val pictures: ProfilePictureRepository = mock { onBlocking { makeFrom("uri") } doReturn jpeg }
+        val repository: ControlOutboxRepository = mock { onBlocking { setAvatar(jpeg) } doReturn true }
+        val scope = CoroutineScope(Dispatchers.Unconfined)
+
+        SetProfilePictureUseCase(pictures, repository, mock(), scope, sync)("uri")
+        SetContactPictureUseCase(pictures, mock(), scope, sync)("c1", "uri")
+
+        verify(sync).pictureChanged(null)
+        verify(sync).pictureChanged("c1")
     }
 
     @Test

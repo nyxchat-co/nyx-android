@@ -219,7 +219,7 @@ abstract class DeviceDao {
 
     /** The state of a chat that is gone here is given up as a copy is, after the same wait. */
     @Query(
-        "DELETE FROM sync_outbox WHERE queued_at < :before AND json_extract(item, '$.t') IN ('conv', 'read', 'local-delete') " +
+        "DELETE FROM sync_outbox WHERE queued_at < :before AND json_extract(item, '$.t') IN ('conv', 'read', 'local-delete', 'picture') " +
             "AND json_extract(item, '$.conv') <> '${Conversation.NOTE_TO_SELF_SYNC_ID}' AND json_extract(item, '$.conv') NOT IN (SELECT id FROM conversations)",
     )
     abstract suspend fun removeSyncStateOfGoneChatsBefore(before: Long): Int

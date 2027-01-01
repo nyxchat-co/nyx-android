@@ -44,6 +44,15 @@ interface SyncStore {
     /** Takes the name another device set, with no frame to anyone. False when the one held here is newer. */
     suspend fun setDisplayName(name: String, rev: Long?): Boolean
 
+    /**
+     * Our picture ([conversationId] null) or the one we chose for that contact as it is now, under the lowest rev it may go
+     * with; null for a chat that takes none.
+     */
+    suspend fun pictureOf(conversationId: String?): SyncItem.Picture?
+
+    /** Takes the picture of [item] over, made anew here. The item as it was stored, or null when nothing was. */
+    suspend fun applyPicture(item: SyncItem.Picture): SyncItem.Picture?
+
     /** The level in force here, as a `settings` item names it. */
     fun levelInForce(): String?
 
