@@ -134,3 +134,24 @@ class NaviaListSigner @Inject constructor(
 
     override suspend fun tag(blob: ByteArray): String = navia.get().deviceListTag(blob)
 }
+
+/** [Closer] over Navia, which holds the key of each DID of ours. */
+@Singleton
+class NaviaCloser @Inject constructor(
+    private val navia: dagger.Lazy<com.nyx.nyxchat.data.navia.NaviaManager>,
+) : com.nyx.nyxchat.domain.devices.Closer {
+
+    override suspend fun sign(did: String): ByteArray? = orNull { navia.get().signDidClosingIfOpen(did) }
+
+    override suspend fun owner(closing: ByteArray): String? = orNull { navia.get().verifyDidClosingIfOpen(closing) }
+
+    private inline fun <T> orNull(block: () -> T): T? = try {
+        block()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        // The type only: a Navia error can quote a DID
+        Logger.d("DEVICE_LINK", "A closing was not signed or not read: ${e.javaClass.simpleName}")
+        null
+    }
+}

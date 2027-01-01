@@ -14,6 +14,7 @@ import com.nyx.nyxchat.data.websocket.InboundDeliveries
 import com.nyx.nyxchat.data.websocket.control.MediatorSession
 import com.nyx.nyxchat.di.WebSocketScope
 import com.nyx.nyxchat.domain.auth.LockDeadlineCheck
+import com.nyx.nyxchat.domain.devices.ClosedRefusal
 import com.nyx.nyxchat.domain.message.AppVisibility
 import com.nyx.nyxchat.domain.message.DeliveredReceiptQueue
 import com.nyx.nyxchat.domain.model.RoutedFrame
@@ -86,6 +87,7 @@ class MailboxLinks internal constructor(
     /** Whether the phone is at Maximum, where a [MailboxReach] binds what is written. */
     private val maximum: suspend () -> Boolean = { false },
     private val spreadLine: SpreadLine = SpreadLine(),
+    private val closedRefusal: dagger.Lazy<ClosedRefusal>? = null,
 ) : WhistleWire,
     WhistleControl,
     MailboxLinkState {
@@ -106,9 +108,10 @@ class MailboxLinks internal constructor(
         @WebSocketScope scope: CoroutineScope,
         mode: dagger.Lazy<MaxAnonymityMode>,
         spreadLine: SpreadLine,
+        closedRefusal: dagger.Lazy<ClosedRefusal>,
     ) : this(
         tor, bridges, sockets, pow, navia, deliveries, visibility, registry, attributes, receipts, lockDeadline, scope,
-        System::currentTimeMillis, Random.Default, { mode.get().let { it.isLevelChosen && it.isOn() } }, spreadLine,
+        System::currentTimeMillis, Random.Default, { mode.get().let { it.isLevelChosen && it.isOn() } }, spreadLine, closedRefusal,
     )
 
     private val links = ConcurrentHashMap<String, WhistleLink>()
@@ -288,6 +291,7 @@ class MailboxLinks internal constructor(
             clock = clock,
             random = random,
             spreadLine = spreadLine,
+            onClosedRefusal = { scope.launch { closedRefusal?.get()?.take(mailboxDid, it) } },
         )
         if (!visibility.isVisible() && mailboxDid !in callPins) {
             link.suspendForBackground()

@@ -4,12 +4,14 @@ import com.nyx.nyxchat.data.devices.AccountDeleteSync
 import com.nyx.nyxchat.data.devices.DefaultNetworkChanges
 import com.nyx.nyxchat.data.devices.Introductions
 import com.nyx.nyxchat.data.devices.LeaveAccount
+import com.nyx.nyxchat.data.devices.LeaveWhenClosed
 import com.nyx.nyxchat.data.devices.LeftSync
 import com.nyx.nyxchat.data.devices.LinkFrameTaker
 import com.nyx.nyxchat.data.devices.LinkSyncItems
 import com.nyx.nyxchat.data.devices.LinkedRootMove
 import com.nyx.nyxchat.data.devices.ListsDeviceWithdrawal
 import com.nyx.nyxchat.data.devices.MonotonicLinkClock
+import com.nyx.nyxchat.data.devices.NaviaCloser
 import com.nyx.nyxchat.data.devices.NaviaLinkTransport
 import com.nyx.nyxchat.data.devices.NaviaListSigner
 import com.nyx.nyxchat.data.devices.NewContactRingsImpl
@@ -39,6 +41,8 @@ import com.nyx.nyxchat.domain.devices.AccountLinkEnvironment
 import com.nyx.nyxchat.domain.devices.AccountRootOps
 import com.nyx.nyxchat.domain.devices.AndroidLinkDevice
 import com.nyx.nyxchat.domain.devices.ChatSetups
+import com.nyx.nyxchat.domain.devices.ClosedRefusal
+import com.nyx.nyxchat.domain.devices.Closer
 import com.nyx.nyxchat.domain.devices.DeviceBook
 import com.nyx.nyxchat.domain.devices.DeviceLeaver
 import com.nyx.nyxchat.domain.devices.DeviceReceiveDids
@@ -114,6 +118,12 @@ abstract class DeviceLinkModule {
     @Binds
     @Singleton
     abstract fun bindListSigner(impl: NaviaListSigner): ListSigner
+
+    @Binds
+    abstract fun bindCloser(impl: NaviaCloser): Closer
+
+    @Binds
+    abstract fun bindClosedRefusal(impl: LeaveWhenClosed): ClosedRefusal
 
     @Binds
     @Singleton

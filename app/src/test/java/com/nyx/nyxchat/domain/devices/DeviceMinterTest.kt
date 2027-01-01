@@ -1,6 +1,7 @@
 package com.nyx.nyxchat.domain.devices
 
 import com.nyx.nyxchat.TEST_PEER_BUNDLE
+import com.nyx.nyxchat.domain.sync.SyncItem
 import com.nyx.nyxchat.domain.tor.MaxAnonymityMode
 import com.nyx.nyxchat.domain.tor.model.PrivacyLevel
 import com.nyx.nyxchat.domain.whistle.MailboxDids
@@ -45,11 +46,37 @@ class DeviceMinterTest {
                 override val isLevelChosen = true
             }
 
-            DeviceMinter({ listOf(RootChat("did:peer:root", "c1", emptyList(), isNew = true)) }, transport, devices, outbox, mode).mintAll()
+            DeviceMinter({ listOf(RootChat("did:peer:root", "c1", emptyList(), isNew = true)) }, transport, devices, outbox, mode, FakeCloser()).mintAll()
 
             verify(outbox, times(if (maximum) 0 else 1)).flush()
             verify(devices).forgetNew("c1")
         }
+    }
+
+    @Test
+    fun `each DID is reported with its closing, and one whose closing could not be signed is not reported`() = runTest {
+        val reported = mutableListOf<DeviceKeys>()
+        val outbox: SyncQueue = mock {
+            onBlocking { queueQuiet(any()) } doAnswer { call -> reported += checkNotNull(LinkItems.parseDeviceKeys(call.getArgument<SyncItem>(0) as SyncItem.Other)) }
+        }
+        val recorded = mutableListOf<String>()
+        val devices: DeviceBook = mock {
+            onBlocking { thisDeviceRoots() } doReturn emptySet()
+            onBlocking { putThisDevice(any(), any(), anyOrNull(), any()) } doSuspendableAnswer { call ->
+                recorded += call.getArgument<String>(0)
+                call.getArgument<suspend () -> Unit>(3).invoke()
+            }
+        }
+        val transport: LinkTransport = mock {
+            onBlocking { mintDeviceDid(any()) } doAnswer { call -> "did:peer:mine-${call.arguments[0]}" }
+            onBlocking { mintBundle(any()) } doReturn TEST_PEER_BUNDLE
+        }
+        val roots = RootChats { listOf("signed", "unsigned").map { RootChat("did:peer:root-$it", it, emptyList()) } }
+
+        DeviceMinter(roots, transport, devices, outbox, maximumMode { false }, FakeCloser(unsigned = setOf("did:peer:mine-unsigned"))).mintAll()
+
+        assertEquals(listOf("did:peer:mine-signed"), recorded)
+        assertEquals("did:peer:mine-signed", FakeCloser().owner(checkNotNull(reported.single().close)))
     }
 
     @Test
@@ -71,7 +98,7 @@ class DeviceMinterTest {
                 override val isLevelChosen = chosen
             }
             val roots = RootChats { listOf(RootChat("did:peer:root-old", "old", emptyList()), RootChat("did:peer:root-new", "new", emptyList(), isNew = true)) }
-            val minter = DeviceMinter(roots, transport, devices, mock(), mode)
+            val minter = DeviceMinter(roots, transport, devices, mock(), mode, FakeCloser())
 
             assertEquals("maximum=$maximum chosen=$chosen", expected.size, minter.pending())
             assertEquals("maximum=$maximum chosen=$chosen", expected.size, minter.mintAll())
@@ -106,7 +133,7 @@ class DeviceMinterTest {
 
             val dids: MailboxDids = mock { onBlocking { isMailbox("did:peer:mine") } doReturn mailbox }
 
-            DeviceMinter({ listOf(RootChat("did:peer:root", "c1", emptyList(), isNew = true)) }, transport, devices, outbox, mode, mailboxes = dagger.Lazy { dids }).mintAll()
+            DeviceMinter({ listOf(RootChat("did:peer:root", "c1", emptyList(), isNew = true)) }, transport, devices, outbox, mode, FakeCloser(), mailboxes = dagger.Lazy { dids }).mintAll()
 
             assertEquals("maximum=$maximum mailbox=$mailbox", if (mailbox) listOf("waits", "named") else listOf("named"), order)
         }
@@ -129,7 +156,7 @@ class DeviceMinterTest {
                 override val isLevelChosen = true
             }
             val pair: MainPair = mock { onBlocking { isMailbox() } doReturn mailbox }
-            val minter = DeviceMinter({ listOf(RootChat("did:peer:root", "c1", emptyList(), isNew = true)) }, transport, devices, mock(), mode, dagger.Lazy { pair })
+            val minter = DeviceMinter({ listOf(RootChat("did:peer:root", "c1", emptyList(), isNew = true)) }, transport, devices, mock(), mode, FakeCloser(), dagger.Lazy { pair })
 
             assertEquals("maximum=$maximum mailbox=$mailbox", expected, minter.pending())
             assertEquals("maximum=$maximum mailbox=$mailbox", expected, minter.mintAll())
@@ -156,7 +183,7 @@ class DeviceMinterTest {
             }
             val devices: DeviceBook = mock { onBlocking { thisDeviceRoots() } doReturn done }
 
-            DeviceMinter(chats, transport, devices, mock(), maximumMode { maximum }).mintAll()
+            DeviceMinter(chats, transport, devices, mock(), maximumMode { maximum }, FakeCloser()).mintAll()
 
             assertEquals(order, made)
         }
@@ -186,7 +213,7 @@ class DeviceMinterTest {
         }
         val roots = RootChats { listOf("c1", "c2", "c3").map { RootChat("did:peer:root-$it", it, emptyList(), isNew = true) } }
 
-        assertEquals(1, DeviceMinter(roots, transport, devices, mock(), mode).mintAll())
+        assertEquals(1, DeviceMinter(roots, transport, devices, mock(), mode, FakeCloser()).mintAll())
         assertEquals(listOf("c1"), made)
     }
 
@@ -208,7 +235,7 @@ class DeviceMinterTest {
         }
         val env: LinkEnvironment = mock { onBlocking { level() } doSuspendableAnswer { level.value } }
         val roots = RootChats { listOf("c1", "c2", "c3", "c4").map { RootChat("did:peer:root-$it", it, emptyList()) } }
-        val confirmation = JoinConfirmation(env, devices, roots, DeviceMinter(roots, transport, devices, mock(), maximumMode { level.value == PrivacyLevel.MAXIMUM }), mock())
+        val confirmation = JoinConfirmation(env, devices, roots, DeviceMinter(roots, transport, devices, mock(), maximumMode { level.value == PrivacyLevel.MAXIMUM }, FakeCloser()), mock())
 
         confirmation.onNamed()
         assertTrue(confirmation.await(this))

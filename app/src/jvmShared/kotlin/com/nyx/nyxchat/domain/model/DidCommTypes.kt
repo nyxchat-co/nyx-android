@@ -54,4 +54,7 @@ object DidCommTypes {
     const val AUTH = "https://didcomm.org/navia/1.0/auth"
     const val ACK = "https://didcomm.org/navia/1.0/ack"
     const val NACK = "https://didcomm.org/navia/1.0/nack"
+
+    /** The mediator's plaintext answer to the AUTH of a closed DID (protocol 5.2). */
+    const val CLOSED = "https://didcomm.org/navia/1.0/closed"
 }

@@ -115,6 +115,8 @@ internal class WhistleLink(
     private val clock: () -> Long,
     private val random: Random,
     private val spreadLine: SpreadLine,
+    /** The mediator answered this link's AUTH with a closing (protocol 5.2); only a mailbox of a linked device has one. */
+    private val onClosedRefusal: (ByteArray) -> Unit = {},
 ) {
     private val _state = MutableStateFlow<WhistleLinkState>(WhistleLinkState.Idle)
     val state: StateFlow<WhistleLinkState> = _state.asStateFlow()
@@ -762,6 +764,10 @@ internal class WhistleLink(
                             return@coroutineScope Outcome.POW_REQUIRED
                         }
                         text.startsWith(AUTH_FAILED) -> return@coroutineScope Outcome.FAILED
+                    }
+                    MediatorDirectFrame.closingOf(text)?.let {
+                        onClosedRefusal(it)
+                        return@coroutineScope Outcome.FAILED
                     }
                 }
                 if (text.startsWith(AUTH_FAILED)) return@coroutineScope Outcome.FAILED

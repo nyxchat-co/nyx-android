@@ -1,9 +1,11 @@
 package com.nyx.nyxchat.data.websocket.control
 
 import com.nyx.nyxchat.data.websocket.MediatorEnvelope
+import com.nyx.nyxchat.domain.model.DidCommTypes
 import com.nyx.nyxchat.domain.model.JsonText
 import com.nyx.nyxchat.domain.websocket.model.MediatorFeature
 import com.nyx.nyxchat.domain.websocket.model.NackCode
+import com.nyx.nyxchat.utils.Base64Url
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -44,6 +46,11 @@ internal object MediatorDirectFrame {
 
     /** The longest frame read as a hello: the real one is under 100 characters. */
     private const val MAX_HELLO_FRAME_LENGTH = 1024
+
+    private const val FIELD_CLOSING = "closing"
+
+    /** The longest frame read as a `closed` refusal: a closing of a DID of 1000 bytes is 1428 characters. */
+    private const val MAX_CLOSED_FRAME_LENGTH = 2048
 
     /** The largest build number the wire carries: a `u32`. */
     private const val MAX_MIN_CLIENT = 0xFFFF_FFFFL
@@ -124,6 +131,18 @@ internal object MediatorDirectFrame {
         val challenge = fields.opt(FIELD_CHALLENGE) as? String ?: return null
         if (challenge.length !in 1..MAX_CHALLENGE_LENGTH || !challenge.all(::isBase64Url)) return null
         return challenge
+    }
+
+    /**
+     * The closing of [frame], the mediator's plaintext answer to the AUTH of a closed DID (`{"type": CLOSED, "closing": "<b64url>"}`),
+     * or null when [frame] is not one. Anybody who reaches the mediator can write such a frame: it says something only once the
+     * closing verifies for our own DID.
+     */
+    fun closingOf(frame: String): ByteArray? {
+        if (frame.length > MAX_CLOSED_FRAME_LENGTH) return null
+        val fields = JsonText.objectOf(frame) ?: return null
+        if (fields.opt(FIELD_TYPE) != DidCommTypes.CLOSED) return null
+        return (fields.opt(FIELD_CLOSING) as? String)?.let(Base64Url::decode)
     }
 
     /**

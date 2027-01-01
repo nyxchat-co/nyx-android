@@ -65,9 +65,20 @@ class DeviceKeyBundle(val owner: String, val peer: String, val otk: ByteArray, v
     override fun toString() = "DeviceKeyBundle([REDACTED])"
 }
 
-/** What a linked device tells the main device of the DID it minted under our [root]: the DID, its identity key and the bundles peers start a session from. */
-class DeviceKeys(val root: String, val did: String, val ik: ByteArray, val bundles: List<DeviceKeyBundle>) {
+/**
+ * What a linked device tells the main device of the DID it minted under our [root]: the DID, its identity key, the bundles peers
+ * start a session from and [close], the closing of the DID (protocol 5.15), which an app before 1.0.3 does not send.
+ */
+class DeviceKeys(val root: String, val did: String, val ik: ByteArray, val bundles: List<DeviceKeyBundle>, val close: ByteArray? = null) {
     override fun toString() = "DeviceKeys([REDACTED])"
+}
+
+/**
+ * The closings a linked device gives the main device (protocol 7.7): of its account DID, of its link DID of the pair and, in
+ * [rows], of DIDs it minted under our roots. One that is no bytes is left out.
+ */
+class DidClosings(val account: ByteArray?, val link: ByteArray?, val rows: List<ByteArray>) {
+    override fun toString() = "DidClosings(rows=${rows.size})"
 }
 
 /** The signed list of one of our roots, as the main device signed it. */
@@ -124,6 +135,14 @@ object LinkItems {
     const val TOKENS = "tokens"
     const val RING = "ring"
     const val CONTACT = "contact"
+    const val CLOSINGS_WANT = "closings-want"
+    const val CLOSINGS = "closings"
+
+    /** The most rows one `closings` item holds; a device with more sends more items. */
+    const val MAX_CLOSINGS = 64
+
+    /** The longest closing read, in base64url characters: one of a DID of 1000 bytes has 1428. */
+    private const val MAX_CLOSING_CHARS = 1500
     const val KIND_DIRECT = "direct"
     const val KIND_GROUP = "group"
 
@@ -189,7 +208,8 @@ object LinkItems {
                         )
                     }
                 },
-            ),
+            )
+            .putOpt("close", keys.close?.let(Base64Url::encode)),
     )
 
     /**
@@ -217,8 +237,23 @@ object LinkItems {
                 caps = (entry.opt("caps") as? Int)?.takeIf { it in 0..PeerBundle.MAX_CAPS } ?: return@parse null,
             )
         }
-        DeviceKeys(root, did, ik, bundles)
+        DeviceKeys(root, did, ik, bundles, closingOf(json.opt("close")))
     }
+
+    fun closings(value: DidClosings): SyncItem.Other = other(
+        JSONObject().put("t", CLOSINGS)
+            .putOpt("account", value.account?.let(Base64Url::encode))
+            .putOpt("link", value.link?.let(Base64Url::encode))
+            .put("rows", JSONArray().apply { value.rows.forEach { put(Base64Url.encode(it)) } }),
+    )
+
+    fun parseClosings(item: SyncItem.Other): DidClosings? = parse(item, CLOSINGS) { json ->
+        val rows = json.optJSONArray("rows") ?: JSONArray()
+        if (rows.length() > MAX_CLOSINGS) return@parse null
+        DidClosings(closingOf(json.opt("account")), closingOf(json.opt("link")), (0 until rows.length()).mapNotNull { closingOf(rows.opt(it)) })
+    }
+
+    private fun closingOf(value: Any?): ByteArray? = (value as? String)?.takeIf { it.length <= MAX_CLOSING_CHARS }?.let(Base64Url::decode)
 
     fun lists(value: OwnLists): SyncItem.Other = other(
         JSONObject().put("t", LISTS)

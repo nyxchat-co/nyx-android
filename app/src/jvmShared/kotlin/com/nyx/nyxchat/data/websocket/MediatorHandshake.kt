@@ -56,6 +56,7 @@ internal class MediatorHandshake(
      * the wait for its ACK. A hello that does not come within the route's hello timeout, and an AUTH
      * that cannot be packed, end the connection like an AUTH that is not ACKed.
      *
+     * @param onAuthSending called right before the AUTH is written
      * @param isCurrent whether [socket] is still the current connection's: the wait can span a
      *   redial or a disconnect
      * @return [AckResult.Acked] when the mediator ACKed the AUTH; any other result when the hello
@@ -68,6 +69,7 @@ internal class MediatorHandshake(
         authDid: String,
         hello: CompletableDeferred<String>,
         route: MediatorRoute,
+        onAuthSending: () -> Unit = {},
         isCurrent: () -> Boolean,
     ): AckResult {
         val onion = route == MediatorRoute.ONION
@@ -104,6 +106,7 @@ internal class MediatorHandshake(
             return AckResult.Failed("AUTH could not be packed")
         }
         Logger.i(TAG, "📦 Auth message prepared, length: ${packedAuth.length} chars - sending AUTH")
+        onAuthSending()
         return sender.sendAndAwaitAck(
             socket = socket,
             messageId = authMessageId,

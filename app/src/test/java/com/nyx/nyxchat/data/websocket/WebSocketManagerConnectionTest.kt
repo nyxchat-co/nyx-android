@@ -19,6 +19,8 @@ import com.nyx.nyxchat.data.websocket.control.MediatorControlClient
 import com.nyx.nyxchat.data.websocket.control.MediatorSession
 import com.nyx.nyxchat.domain.auth.EngagedCallHook
 import com.nyx.nyxchat.domain.auth.LockDeadlineCheck
+import com.nyx.nyxchat.domain.devices.ClosedRefusal
+import com.nyx.nyxchat.domain.model.DidCommTypes
 import com.nyx.nyxchat.domain.repository.AccountSupersededRepository
 import com.nyx.nyxchat.domain.repository.DeviceEpochRepository
 import com.nyx.nyxchat.domain.repository.MediatorDidRepository
@@ -30,6 +32,7 @@ import com.nyx.nyxchat.domain.websocket.model.NackCode
 import com.nyx.nyxchat.domain.websocket.model.UpdateRequired
 import com.nyx.nyxchat.routed
 import com.nyx.nyxchat.unpackedOf
+import com.nyx.nyxchat.utils.Base64Url
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -407,6 +410,7 @@ class WebSocketManagerConnectionTest {
         elapsedRealtimeMs: () -> Long = { elapsedNowMs },
         // The middle of the jitter, so a delay is the plain 1 s, 2 s, 4 s the tests count in
         reconnectRandom: () -> Double = { 0.5 },
+        closedRefusal: ClosedRefusal = ClosedRefusal.None,
     ) = WebSocketManager(
         okHttpClient = okHttpClient,
         userPreferences = userPreferences,
@@ -435,6 +439,7 @@ class WebSocketManagerConnectionTest {
         wallClockMs = wallClockMs,
         elapsedRealtimeMs = elapsedRealtimeMs,
         reconnectRandom = reconnectRandom,
+        closedRefusal = dagger.Lazy { closedRefusal },
     )
 
     /** The wall clock the manager reads, set by hand by the tests that move it. */
@@ -642,6 +647,32 @@ class WebSocketManagerConnectionTest {
         val lines = ShadowLog.getLogsForTag("WebSocketManager").map { it.msg }
         assertTrue("Expected the pack failure's type in $lines", lines.contains("AUTH could not be packed: PackingException"))
         assertTrue("Expected no whole DID in $lines", lines.none { it.contains(SOCKET_DID) })
+    }
+
+    @Test
+    fun `should hand on a closed refusal of the AUTH it sent, and read none on an authenticated socket`() = runTest {
+        val refused = mutableListOf<Pair<String, String>>()
+        val closing = Base64Url.encode("closing-bytes".encodeToByteArray())
+        val frame = JSONObject().put("type", DidCommTypes.CLOSED).put("closing", closing).toString()
+        stubDialing()
+        whenever(socketA.send(any<String>())).thenReturn(true)
+        val manager = manager(closedRefusal = { did, bytes -> refused += did to bytes.decodeToString() })
+        manager.connect()
+        advanceUntilIdle()
+        openWithHello(listeners.firstValue, socketA)
+
+        listeners.firstValue.onMessage(socketA, frame)
+        runCurrent()
+
+        assertEquals(listOf(SOCKET_DID to "closing-bytes"), refused)
+
+        deliverMediatorAck(listeners.firstValue, socketA, latestAuthId())
+        runCurrent()
+        assertTrue(manager.isConnected.value)
+        listeners.firstValue.onMessage(socketA, frame)
+        runCurrent()
+
+        assertEquals(1, refused.size)
     }
 
     @Test

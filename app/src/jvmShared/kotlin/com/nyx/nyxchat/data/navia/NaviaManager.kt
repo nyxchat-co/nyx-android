@@ -494,6 +494,26 @@ class NaviaManager internal constructor(
         onOpenInterface { navia -> navia.signDeviceList(rootDid, version.toUInt(), devices.map { (did, ik) -> uniffi.navia_core.LinkedDevice(did, ik) }) }
     }
 
+    /**
+     * The closing of [did] (protocol 5.15), signed with its `#key-1`. Never opens Navia.
+     *
+     * @throws NaviaClosedException when Navia is not open
+     * @throws DidCommException when [did] is malformed or its key is not in storage
+     */
+    suspend fun signDidClosingIfOpen(did: String): ByteArray = withContext(ioDispatcher) {
+        onOpenInterface { navia -> navia.signDidClosing(did) }
+    }
+
+    /**
+     * The DID that [blob] closes. Never opens Navia.
+     *
+     * @throws NaviaClosedException when Navia is not open
+     * @throws DidCommException when [blob] is no closing or its signature does not verify
+     */
+    suspend fun verifyDidClosingIfOpen(blob: ByteArray): String = withContext(ioDispatcher) {
+        onOpenInterface { navia -> navia.verifyDidClosing(blob) }
+    }
+
     /** The `dl` tag of the signed list [blob]. Pure: it opens nothing. */
     fun deviceListTag(blob: ByteArray): String = uniffi.navia_core.deviceListTag(blob)
 

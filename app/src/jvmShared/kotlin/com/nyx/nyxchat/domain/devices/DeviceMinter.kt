@@ -16,6 +16,8 @@ import javax.inject.Singleton
  * chats of the account together for the mediator. There only a chat made after the link gets one ([RootChat.isNew]), one
  * a pass, on the schedule of the chat moves; the chats the link brought get none by themselves. A device whose link pair is no mailbox
  * makes none there at all ([MainPair]).
+ *
+ * Each DID is reported with its closing ([Closer]), without which the main device cannot cut it off.
  */
 @Singleton
 class DeviceMinter @Inject constructor(
@@ -24,6 +26,7 @@ class DeviceMinter @Inject constructor(
     private val devices: DeviceBook,
     private val outbox: SyncQueue,
     private val mode: MaxAnonymityMode,
+    private val closer: Closer,
     private val mainPair: dagger.Lazy<MainPair>? = null,
     private val mailboxes: dagger.Lazy<MailboxDids>? = null,
 ) {
@@ -60,6 +63,8 @@ class DeviceMinter @Inject constructor(
             val did = transport.mintDeviceDid(chat.conversationId) ?: continue
             val bundles = chat.peers.mapNotNull { peer -> transport.mintBundle(did)?.let { peer to it } }
             val ik = (bundles.firstOrNull()?.second ?: transport.mintBundle(did))?.ik ?: continue
+            // A main device that cuts this one off lists no DID without its closing: one that was not signed is made again later
+            val close = closer.sign(did) ?: continue
             val parts = bundles.chunked(LinkItems.MAX_BUNDLES).ifEmpty { listOf(emptyList()) }
             // A DID kept without its report would be passed over by every later pass, and never reach the main device
             // Asked of the DID itself: the level may have changed since it was made
@@ -68,7 +73,7 @@ class DeviceMinter @Inject constructor(
                 if (isMailbox) devices.holdNewMailbox(did)
                 for (part in parts) {
                     val items = part.map { (peer, bundle) -> DeviceKeyBundle(did, peer, bundle.otk, bundle.kem, bundle.caps) }
-                    outbox.queueQuiet(LinkItems.deviceKeys(DeviceKeys(chat.root, did, ik, items)))
+                    outbox.queueQuiet(LinkItems.deviceKeys(DeviceKeys(chat.root, did, ik, items, close)))
                 }
                 devices.forgetNew(chat.conversationId)
             }

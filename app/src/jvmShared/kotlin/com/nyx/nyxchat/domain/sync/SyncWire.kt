@@ -94,10 +94,10 @@ sealed interface SyncItem {
 object SyncRules {
 
     /** Only the main device sends these. */
-    val MAIN_ONLY: Set<String> = setOf("lists", "snapshot", "tokens", "ring", "answer", SyncItem.RECV, "unlink", "account-delete")
+    val MAIN_ONLY: Set<String> = setOf("lists", "snapshot", "tokens", "ring", "answer", SyncItem.RECV, "unlink", "account-delete", "closings-want")
 
     /** Only a linked device sends these, and only to the main device. */
-    val LINKED_ONLY: Set<String> = setOf("device-keys", "ask", "left")
+    val LINKED_ONLY: Set<String> = setOf("device-keys", "ask", "left", "closings")
 
     /** Either device sends these. */
     val EITHER: Set<String> = setOf(SyncItem.SENT, SyncItem.READ, SyncItem.CONV, SyncItem.LOCAL_DELETE, SyncItem.SETTINGS, SyncItem.PICTURE, "contact")
