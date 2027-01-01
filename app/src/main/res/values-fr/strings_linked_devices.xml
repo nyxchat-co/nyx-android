@@ -69,4 +69,13 @@
     <string name="backup_restore_relink_note">Les appareils associés après cette sauvegarde ne sont pas restaurés. Associez-les de nouveau.</string>
     <string name="linked_chat_not_set_up">Ce chat n\'est pas configuré sur cet appareil. Pour écrire, utilise ton appareil principal.</string>
     <string name="linked_chat_being_set_up">Ce chat est en cours de configuration sur cet appareil. Cela prend généralement un à trois jours. D\'ici là, utilise ton appareil principal.</string>
+    <string name="linked_chat_use_here">Utiliser sur cet appareil</string>
+    <string name="linked_chat_use_here_cost">Ce chat fonctionne généralement ici en une minute environ, si Nyx est ouvert sur ton téléphone. Si le niveau vient d’être relevé sur ton téléphone, cela peut prendre quelques jours. Le serveur pourra savoir que ce chat et les autres que tu as accélérés appartiennent à une même personne, et probablement aussi les chats que cet appareil a configurés tout seul. Il ne peut pas les lire.</string>
+    <string name="linked_chat_use_here_by_itself">Il sera aussi prêt tout seul d\'ici un à trois jours.</string>
+    <string name="linked_chat_yes">Oui</string>
+    <string name="linked_chat_no">Non</string>
+    <string name="linked_chat_not_set_up_title">Pas configuré ici</string>
+    <string name="linked_chat_use_here_line">Ce chat n\'est pas configuré sur cet appareil. Pour l\'utiliser ici, choisis « Utiliser sur cet appareil » dans les options du chat.</string>
+    <string name="linked_chat_setting_up">Configuration… garde Nyx ouvert sur ton téléphone.</string>
+    <string name="linked_chat_finish_on_phone">Ouvre Nyx sur ton téléphone pour terminer.</string>
 </resources>

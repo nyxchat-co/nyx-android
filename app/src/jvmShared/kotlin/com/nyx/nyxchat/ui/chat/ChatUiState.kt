@@ -86,6 +86,13 @@ data class EditingMessage(val messageId: String, val original: String) {
 }
 
 /**
+ * A recording's time and how loud it has been, 0 to [MAX_LEVEL], oldest first. It changes many times a second, so it stands apart from
+ * [ChatUiState] and only the strip reads it.
+ */
+@Immutable
+data class VoiceMeter(val elapsedMs: Long = 0, val levels: List<Int> = emptyList())
+
+/**
  * UI state for individual chat screen
  */
 data class ChatUiState(
@@ -143,6 +150,10 @@ data class ChatUiState(
     val wasRemovedFromGroup: Boolean = false,
     /** Why this linked device cannot write in the chat yet, or null ([com.nyx.nyxchat.domain.devices.ChatSetups]). */
     val chatSetup: ChatSetup? = null,
+    /** Whether the chat of [chatSetup] can be asked for on this device ([com.nyx.nyxchat.domain.devices.ChatSetups.offersAsk]). */
+    val chatSetupOffered: Boolean = false,
+    /** The word on [chatSetup] is up: at the first opening of the chat, and whenever the person asks from its menu. */
+    val showChatSetup: Boolean = false,
     val memberPendingRemoval: GroupMemberUi? = null,
     val isRemovingMember: Boolean = false,
     /**
@@ -177,15 +188,10 @@ data class ChatUiState(
      * process restart: the transfer layer keeps the reasons in memory only.
      */
     val attachmentSendFailures: Map<String, AttachmentSendFailure> = emptyMap(),
-    /**
-     * A voice note is being recorded from the composer's mic (`docs/protocols/attachments.md`, "On the device"): how
-     * long so far, which the pill shows in place of the field. Null while none is.
-     */
-    val voiceRecordingMs: Long? = null,
-    /** Whether the recording is held under a finger, locked hands-free or paused; the pill and the mic follow it. */
+    /** A voice note is being recorded; its time and how loud it has been are [VoiceMeter]'s. */
+    val isRecordingVoice: Boolean = false,
+    /** Whether the recording is held under a finger, locked hands-free or paused; the strip and the mic follow it. */
     val voiceCapture: VoiceCapture = VoiceCapture.IDLE,
-    /** The loudness of the last moments of the recording, 0 to [MAX_LEVEL], for the locked bar's waveform. */
-    val voiceLevels: List<Int> = emptyList(),
     /**
      * The recorded voice note the composer holds to send, alone, with the draft as its caption
      *; null while it holds none. The draft and its key stay in the ViewModel.
@@ -469,10 +475,6 @@ data class ChatUiState(
             AttachmentSendAvailability.of(conversation)
         }
 
-    /** Whether a voice note is being recorded ([voiceRecordingMs]). */
-    val isRecordingVoice: Boolean
-        get() = voiceRecordingMs != null
-
     /**
      * Whether this conversation takes a voice note from the mic: as for the attach
      * control. In a whistle thread, while its record receives `voice`.
@@ -548,6 +550,24 @@ data class ChatUiState(
      */
     val takesActions: Boolean
         get() = chatSetup == null
+
+    /** Whether the chat's menu offers to use it on this device: not while an ask is on its way. */
+    val canAskForChat: Boolean
+        get() = chatSetupOffered && chatSetup != null && chatSetup != ChatSetup.SETTING_UP && !isBlocked
+
+    /** Whether a sheet or a question of the chat is up. */
+    val hasSheetUp: Boolean
+        get() = showChatMenu ||
+            showDeleteConfirmation ||
+            showDeleteUnreachable ||
+            showCloseWhistleConfirmation ||
+            showLeaveGroupConfirmation ||
+            showMembersSheet ||
+            showAttachSheet ||
+            showTimerSheet ||
+            showMuteSheet ||
+            memberPendingRemoval != null ||
+            whistleConfirmations.isNotEmpty()
 
     /** The conversation as the rules of those actions read it: none where they are not offered. */
     val actingConversation: Conversation?

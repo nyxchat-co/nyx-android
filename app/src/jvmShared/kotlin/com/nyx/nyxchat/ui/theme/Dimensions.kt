@@ -109,8 +109,8 @@ object Dimensions {
     // from the start edge of the composer pill. Its glyph is iconSizeMedium.
     val composerAttachInset = 14.dp
 
-    // Voice recording in the composer (docs/protocols/attachments.md, "On the device"): the red dot before the time
-    // the pill shows while recording, and how far a held mic is slid towards the start edge to
+    // Voice recording in the composer (docs/protocols/attachments.md, "On the device"): the phone's red dot in the
+    // recording strip, and how far a held mic is slid towards the start edge to
     // cancel the recording.
     val composerRecordingDotSize = 8.dp
     val composerVoiceCancelDistance = 96.dp

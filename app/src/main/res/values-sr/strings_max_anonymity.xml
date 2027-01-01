@@ -21,6 +21,7 @@
     <string name="max_anonymity_cost_calls">Pozivi pokazuju vašu IP adresu Nyx serveru za pozive, uz upozorenje, i mogu povezati kontakt sa vama.</string>
     <string name="max_anonymity_cost_battery">Troši više baterije i podataka.</string>
     <string name="max_anonymity_cost_existing">Razgovori koje već imate prebacuju se narednih dana. Serveri su ih možda već videli zajedno; dodajte kontakt ponovo novim kodom za najjaču zaštitu.</string>
+    <string name="max_anonymity_cost_existing_linked">Ovaj uređaj ne premešta vaše razgovore, to radi glavni uređaj. Razgovor koji on premesti prestaje da radi ovde dok ga ponovo ne pripremite iz njegovih opcija. Serveri su vaše razgovore možda već videli zajedno.</string>
     <string name="max_anonymity_cost_timing">Server koji bi dugo krišom merio vreme vaših veza ipak bi mogao da pogađa.</string>
     <string name="max_anonymity_turn_on">Uključi</string>
     <string name="max_anonymity_cancel">Otkaži</string>

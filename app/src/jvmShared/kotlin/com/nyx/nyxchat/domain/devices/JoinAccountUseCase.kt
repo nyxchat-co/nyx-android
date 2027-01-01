@@ -496,6 +496,8 @@ class JoinAccountUseCase @Inject constructor(
             val version = ListVersions.of(entry.blob) ?: continue
             val named = ListBlob.devicesOf(entry.blob)
             devices.thisDeviceRoots().firstOrNull { it != entry.root && devices.thisDeviceDid(it) in named }?.let { rootMover.move(it, entry.root) }
+            // A chat that moved on without this device's DID takes nothing from it any more: it is not set up here again until asked for
+            devices.forgetDroppedDid(entry.root, version, entry.blob)?.let { discard(it) }
             devices.putOwnList(entry.root, version, signer.tag(entry.blob), entry.blob)
             if (devices.thisDeviceDid(entry.root) in named) confirmation.onNamed()
         }
@@ -509,6 +511,17 @@ class JoinAccountUseCase @Inject constructor(
                 if (e.isStoreFailure()) throw e
                 Logger.w(TAG, "A spare could not start a session: ${e.javaClass.simpleName}")
             }
+        }
+    }
+
+    private suspend fun discard(did: String) {
+        try {
+            transport.discardDeviceDid(did)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if (e.isStoreFailure()) throw e
+            Logger.w(TAG, "A dropped DID was not closed: ${e.javaClass.simpleName}")
         }
     }
 

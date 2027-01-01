@@ -75,11 +75,11 @@ class CallFrameHandler @Inject constructor(
 
             // A frame that rings and ends here still tells the ring its wake started that it was read, as a refused group ring does. The person
             // hears of a missed call, but for a contact they blocked
-            suspend fun unrung(reason: String) {
+            suspend fun unrung(reason: String, isMissed: Boolean = true) {
                 dropped(reason)
                 val id = ringId ?: return
                 val blocked = unpacked.to.firstOrNull()?.let { peers.blocked(unpacked.from, it) } == true
-                runtime.get().handle(CallEvent.RingRead(id, missed = !blocked))
+                runtime.get().handle(CallEvent.RingRead(id, missed = isMissed && !blocked))
             }
             val to = unpacked.to.firstOrNull() ?: return unrung("no recipient")
             if (origin != null) {
@@ -93,7 +93,8 @@ class CallFrameHandler @Inject constructor(
                 ?: return unrung("signal failed validation")
             val peer = peers.inbound(unpacked.from, to)
                 ?: peers.live(unpacked.from, to, runtime.get().state.value.livePeers.peers)
-                ?: return unrung("no active direct chat for the pair")
+                // The main device takes a call to a DID this one takes none on, so it is not one missed here
+                ?: return if (peers.refuses(to)) unrung("no call is taken on this DID", isMissed = false) else unrung("no active direct chat for the pair")
             val signal = parsed.signal
             // The first device of the peer heard from settles the call; another device of the peer is not taken any more (protocol 10.4)
             if (!routes.settle(signal.callId, unpacked.from)) return unrung("call is settled with another device")

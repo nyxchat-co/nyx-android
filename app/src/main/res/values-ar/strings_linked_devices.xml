@@ -69,4 +69,13 @@
     <string name="backup_restore_relink_note">الأجهزة التي ربطتها بعد إنشاء هذه النسخة الاحتياطية لا تُستعاد. اربطها من جديد.</string>
     <string name="linked_chat_not_set_up">لم يتم إعداد هذه الدردشة على هذا الجهاز. للكتابة، استخدم جهازك الرئيسي.</string>
     <string name="linked_chat_being_set_up">يجري إعداد هذه الدردشة على هذا الجهاز. يستغرق ذلك عادةً من يوم إلى ثلاثة أيام. حتى ذلك الحين، استخدم جهازك الرئيسي.</string>
+    <string name="linked_chat_use_here">استخدام على هذا الجهاز</string>
+    <string name="linked_chat_use_here_cost">تعمل هذه الدردشة هنا عادةً خلال دقيقة تقريبًا، إذا كان Nyx مفتوحًا على هاتفك. إذا رُفع المستوى على هاتفك للتو، فقد يستغرق الأمر بضعة أيام. سيتمكن الخادم من معرفة أنها والدردشات الأخرى التي سرّعت إعدادها تعود لشخص واحد، وعلى الأرجح أيضًا الدردشات التي أعدّها هذا الجهاز من تلقاء نفسه. لا يستطيع قراءتها.</string>
+    <string name="linked_chat_use_here_by_itself">كما أنها تصبح جاهزة من تلقاء نفسها خلال يوم إلى ثلاثة أيام.</string>
+    <string name="linked_chat_yes">نعم</string>
+    <string name="linked_chat_no">لا</string>
+    <string name="linked_chat_not_set_up_title">لم يتم إعدادها هنا</string>
+    <string name="linked_chat_use_here_line">لم يتم إعداد هذه الدردشة على هذا الجهاز. لاستخدامها هنا، اختر «استخدام على هذا الجهاز» من خيارات الدردشة.</string>
+    <string name="linked_chat_setting_up">جارٍ الإعداد… أبقِ Nyx مفتوحًا على هاتفك.</string>
+    <string name="linked_chat_finish_on_phone">افتح Nyx على هاتفك لإتمام الإعداد.</string>
 </resources>

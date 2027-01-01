@@ -173,8 +173,9 @@ fun ChatScreen(
     val callMailbox by rememberCallMailbox(ownDid, uiState.takesActions, callViewModel::isMailbox)
     val groupCallViewModel: ChatGroupCallViewModel = hiltViewModel()
     val isGroupChat = uiState.conversation?.let { it.type == ConversationType.GROUP && it.status == ConversationStatus.ACTIVE } == true
-    // No call is started or joined in a chat this device cannot write in yet; the rows of past calls stay
-    val takesGroupCalls = isGroupChat && uiState.takesActions
+    // No call is started or joined in a chat this device cannot write in yet, or may not call from; the rows of past calls stay
+    val callsHere by remember(conversationId) { callViewModel.callsHere(conversationId) }.collectAsStateWithLifecycle(true)
+    val takesGroupCalls = isGroupChat && uiState.takesActions && callsHere
     val groupListed by groupCallViewModel.listed.collectAsStateWithLifecycle()
     val groupCallable by produceState(false, conversationId, takesGroupCalls) { value = takesGroupCalls && groupCallViewModel.canCall(conversationId) }
     val groupEntry = groupCallViewModel.entry(groupCallable, groupListed, callTor, callMailbox)
@@ -191,7 +192,7 @@ fun ChatScreen(
     val callEntry = if (isGroupChat) {
         if (groupHeader == GroupCallHeader.Hidden) ChatCallEntry.Hidden else ChatCallEntry.Ready
     } else {
-        callViewModel.entry(uiState.actingConversation?.canBeCalled() == true, callListed, callTor, callMailbox)
+        callViewModel.entry(callsHere && uiState.actingConversation?.canBeCalled() == true, callListed, callTor, callMailbox)
     }
     val notifier = LocalInAppNotifier.current
     val scope = rememberCoroutineScope()
@@ -539,6 +540,7 @@ fun ChatScreen(
                         isGroupLeft = uiState.isGroupLeft,
                         isGroupRemoved = uiState.isGroupRemoved,
                         chatSetup = uiState.chatSetup.takeUnless { uiState.isBlocked },
+                        chatSetupOffered = uiState.chatSetupOffered,
                         pendingConnection = uiState.pendingConnection,
                         whistleNotice = uiState.whistleNotice,
                         onOpenTorSettings = { navigationHandler.navigate(Destinations.TOR_SETTINGS) { launchSingleTop = true } },
@@ -764,9 +766,9 @@ fun ChatScreen(
                         onVoiceNoteSeek = viewModel::onVoiceDraftSeek,
                         onVoiceSpeedCycle = viewModel::onVoiceSpeedCycle,
                         showsVoiceRecorder = uiState.showsVoiceRecorder,
-                        voiceRecordingMs = uiState.voiceRecordingMs,
+                        recorderStarted = uiState.isRecordingVoice,
                         voiceCapture = uiState.voiceCapture,
-                        voiceLevels = uiState.voiceLevels,
+                        voiceMeter = viewModel.voiceMeter,
                         onVoicePress = microphone.onPress,
                         onVoiceRelease = viewModel::onVoiceRecordReleased,
                         onVoiceCancel = viewModel::onVoiceRecordCancelled,

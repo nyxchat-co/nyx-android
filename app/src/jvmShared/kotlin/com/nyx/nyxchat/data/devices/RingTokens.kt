@@ -9,6 +9,7 @@ import com.nyx.nyxchat.domain.sync.SyncItem
 import com.nyx.nyxchat.utils.Base64Url
 import com.nyx.nyxchat.utils.logging.Logger
 import kotlinx.coroutines.CancellationException
+import uniffi.navia_core.DidCommException
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -54,7 +55,7 @@ class RingTokens internal constructor(
     private val store: RingTokenStore,
     private val directory: DeviceDirectory,
     private val derive: suspend (ourRoot: String, callee: String) -> ByteArray,
-    private val queue: suspend (SyncItem) -> Unit,
+    private val queue: suspend (ourRoot: String, SyncItem) -> Unit,
     private val queueFor: suspend (ownDeviceId: String, items: List<SyncItem>) -> Unit,
 ) {
 
@@ -63,7 +64,7 @@ class RingTokens internal constructor(
         store,
         directory,
         { root, callee -> navia.callTokenIfOpen(root, callee) },
-        { outbox.get().queueQuiet(it) },
+        { root, item -> outbox.get().queueQuietAbout(root, item) },
         { id, items -> outbox.get().queueQuietFor(id, items) },
     )
 
@@ -82,23 +83,29 @@ class RingTokens internal constructor(
     suspend fun take(token: RingToken) = store.put(token.callee, token.token)
 
     /**
-     * The main device hands the tokens that ring [callees] from our root [ourRoot] to every linked device. The items are queued and leave
-     * behind a user frame or at a connect, never at once: this runs inside a receive, and a frame on a link pair timed right after a chat
-     * frame would link the two.
+     * The main device hands the tokens that ring [callees] from our root [ourRoot] to every linked device that may be told of that root
+     * ([mayBeTold]). The items are queued and leave behind a user frame or at a connect, never at once: this runs inside a receive, and a
+     * frame on a link pair timed right after a chat frame would link the two.
      */
     suspend fun give(ourRoot: String, callees: List<String>) {
         if (!directory.isMain()) return
-        for (item in itemsFor(ourRoot, callees)) queue(item)
+        for (item in itemsFor(ourRoot, callees)) queue(ourRoot, item)
     }
 
-    /** The main device queues the tokens that ring [callees] from our root [ourRoot] for the one new device [ownDeviceId]. */
-    suspend fun giveTo(ownDeviceId: String, ourRoot: String, callees: List<String>) {
-        if (!directory.isMain()) return
-        val items = itemsFor(ourRoot, callees)
+    /**
+     * The main device queues the tokens that ring [callees] from our root [ourRoot] for the one linked device [ownDeviceId]. Nothing is
+     * sent here: they leave with what the caller flushes, or behind a user frame or at a connect. Fails when they cannot be queued.
+     * False when storage failed under one of them, which is left out and can be asked for again; one the keys can never make is not.
+     */
+    suspend fun giveTo(ownDeviceId: String, ourRoot: String, callees: List<String>): Boolean {
+        if (!directory.isMain()) return true
+        var stored = true
+        val items = itemsFor(ourRoot, callees) { stored = false }
         if (items.isNotEmpty()) queueFor(ownDeviceId, items)
+        return stored
     }
 
-    private suspend fun itemsFor(ourRoot: String, callees: List<String>): List<SyncItem> = callees.mapNotNull { callee ->
+    private suspend fun itemsFor(ourRoot: String, callees: List<String>, onStorageFailure: () -> Unit = {}): List<SyncItem> = callees.mapNotNull { callee ->
         try {
             LinkItems.ring(RingToken(callee, derive(ourRoot, callee)))
         } catch (e: CancellationException) {
@@ -107,6 +114,7 @@ class RingTokens internal constructor(
             throw e
         } catch (e: Exception) {
             Logger.w(TAG, "A ring token was not derived (${e.javaClass.simpleName})")
+            if (e is DidCommException.DatabaseException) onStorageFailure()
             null
         }
     }

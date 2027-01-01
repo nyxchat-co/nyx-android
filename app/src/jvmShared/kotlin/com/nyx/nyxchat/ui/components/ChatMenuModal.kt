@@ -99,6 +99,8 @@ fun ChatMenuModal(
     onReportClick: (() -> Unit)? = null,
     callEntry: ChatCallEntry = ChatCallEntry.Hidden,
     onCallClick: (CallMedia) -> Unit = {},
+    /** Asking for a chat that does not work on this linked device yet. Null everywhere else. */
+    onUseHereClick: (() -> Unit)? = null,
 ) {
     val modalHaze = rememberModalHaze(hazeState)
 
@@ -177,6 +179,7 @@ fun ChatMenuModal(
                         onReportClick = onReportClick,
                         callEntry = callEntry,
                         onCallClick = onCallClick,
+                        onUseHereClick = onUseHereClick,
                         modifier = Modifier.padding(horizontal = 8.dp),
                     )
                 }
@@ -301,6 +304,7 @@ internal fun MenuItemsList(
     onReportClick: (() -> Unit)? = null,
     callEntry: ChatCallEntry = ChatCallEntry.Hidden,
     onCallClick: (CallMedia) -> Unit = {},
+    onUseHereClick: (() -> Unit)? = null,
 ) {
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -316,6 +320,15 @@ internal fun MenuItemsList(
                 label = stringResource(R.string.call_video_call),
                 icon = NyxIcons.Video,
                 onClick = { onCallClick(CallMedia.VIDEO) },
+            )
+        }
+
+        // First on a chat this linked device cannot write in: it is what stands between the person and the rest
+        onUseHereClick?.let { onUseHere ->
+            ChatMenuItem(
+                label = stringResource(R.string.linked_chat_use_here),
+                icon = NyxIcons.DeviceLaptop,
+                onClick = onUseHere,
             )
         }
 

@@ -1,5 +1,6 @@
 package com.nyx.nyxchat.data.repository
 
+import com.nyx.nyxchat.data.devices.OwnDeviceLists
 import com.nyx.nyxchat.data.local.preferences.AutoDownloadPreferences
 import com.nyx.nyxchat.data.sync.PairPacing
 import com.nyx.nyxchat.domain.devices.DeviceMinter
@@ -85,6 +86,27 @@ class DidRebindSchedulerTest {
         assertTrue(store.getValue(DidRebindScheduler.KEY_NEXT_MOVE).toLong() > 0L)
         assertEquals("", store[DidRebindScheduler.KEY_NEXT_MOVE_BACK])
         verify(sender, never()).moveNext()
+        scheduler.stop()
+    }
+
+    @Test
+    fun `a session that opens closes what an earlier one was cut off in, and takes the reports it kept`() = runTest {
+        val mode = object : MaxAnonymityMode {
+            override fun isOn() = true
+
+            override val isLevelChosen = true
+        }
+        val sender: DidRebindSender = mock()
+        whenever(sender.arrivals()).thenReturn(emptyFlow())
+        val minter: DeviceMinter = mock()
+        val lists: OwnDeviceLists = mock()
+        val scheduler = DidRebindScheduler(sender, mock(), minter, mode, backgroundScope, lists = dagger.Lazy { lists })
+
+        scheduler.start()
+        runCurrent()
+
+        verify(minter).closeUnnamed()
+        verify(lists).takeHeld()
         scheduler.stop()
     }
 

@@ -24,6 +24,9 @@ import com.nyx.nyxchat.utils.logging.Logger
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -49,6 +52,11 @@ internal class ChatVoice(
     private val sendAttachmentsUseCase: SendAttachmentsUseCase,
     private val isScreenVisible: () -> Boolean,
 ) {
+    private val meterState = MutableStateFlow(VoiceMeter())
+
+    /** The time and the levels of the recording under way; empty while none is. */
+    val meter: StateFlow<VoiceMeter> = meterState.asStateFlow()
+
     /** The voice note the composer holds ([ChatUiState.pendingVoiceNote]), with its key; one at most. */
     private var voiceDraft: VoiceNoteDraft? = null
 
@@ -64,7 +72,7 @@ internal class ChatVoice(
     private var isCleared = false
 
     /**
-     * Follows the recording for the pill's time. One that ended by itself, at the 30-minute limit or
+     * Follows the recording for the strip's time and waveform. One that ended by itself, at the 30-minute limit or
      * because the microphone failed, is kept as if the mic had been let go.
      */
     fun observeVoiceRecording() {
@@ -73,14 +81,9 @@ internal class ChatVoice(
                 .catch { throwable -> Logger.w(TAG, "Voice recording stream failed: ${throwable.javaClass.simpleName}") }
                 .collect { recording ->
                     when (recording) {
-                        is VoiceRecordingState.Recording -> chat.state.update { state ->
-                            if (state.isRecordingVoice) {
-                                state.copy(
-                                    voiceRecordingMs = recording.elapsedMs,
-                                    voiceLevels = (state.voiceLevels + (sqrt(recording.level) * MAX_LEVEL).toInt()).takeLast(VOICE_LEVEL_BARS),
-                                )
-                            } else {
-                                state
+                        is VoiceRecordingState.Recording -> if (chat.state.value.isRecordingVoice) {
+                            meterState.update {
+                                VoiceMeter(recording.elapsedMs, (it.levels + (sqrt(recording.level) * MAX_LEVEL).toInt()).takeLast(VOICE_LEVEL_BARS))
                             }
                         }
                         is VoiceRecordingState.Paused -> Unit
@@ -144,7 +147,7 @@ internal class ChatVoice(
                 } catch (e: Exception) {
                     // The type only
                     Logger.w(TAG, "Voice recording failed: ${e.javaClass.simpleName}")
-                    chat.state.update { it.recordingEnded() }
+                    endRecording()
                     chat.showMessage(R.string.attachment_error_prepare)
                 }
             }
@@ -152,7 +155,7 @@ internal class ChatVoice(
     }
 
     /**
-     * The mic was pressed, with the microphone granted: the recording starts, and the pill shows its
+     * The mic was pressed, with the microphone granted: the recording starts, and the strip shows its
      * time. Nothing starts where the mic is not offered ([ChatUiState.showsVoiceRecorder]: not while
      * a pick is still being read), while a recording runs, or while the composer holds a note: there
      * is never more than one.
@@ -168,7 +171,7 @@ internal class ChatVoice(
             voicePlayback.stop()
             val started = startVoiceRecordingUseCase()
             if (started == VoiceRecordingStart.STARTED) {
-                chat.state.update { it.copy(voiceRecordingMs = 0L, voiceCapture = it.voiceCapture.after(VoiceEvent.PRESS)) }
+                chat.state.update { it.copy(isRecordingVoice = true, voiceCapture = it.voiceCapture.after(VoiceEvent.PRESS)) }
                 return@launchVoice
             }
             ownsVoiceRecording = false
@@ -195,7 +198,7 @@ internal class ChatVoice(
             withContext(NonCancellable) {
                 val result = stopVoiceRecordingUseCase()
                 ownsVoiceRecording = false
-                chat.state.update { it.recordingEnded() }
+                endRecording()
                 when (result) {
                     is VoiceRecordingResult.Recorded -> {
                         keepVoiceDraft(result.draft)
@@ -212,13 +215,13 @@ internal class ChatVoice(
         }
     }
 
-    /** The recording was slid towards the start edge, or deleted from the locked bar: it ends and nothing is kept. */
+    /** The recording was slid towards the start edge, or deleted with the bin of a locked one: it ends and nothing is kept. */
     fun onVoiceRecordCancelled() {
         launchVoice {
             if (!chat.state.value.isRecordingVoice) return@launchVoice
             discardVoiceRecordingUseCase()
             ownsVoiceRecording = false
-            chat.state.update { it.recordingEnded() }
+            endRecording()
         }
     }
 
@@ -352,7 +355,11 @@ internal class ChatVoice(
         if (ownsVoiceRecording) discardVoiceRecordingUseCase()
     }
 
-    private fun ChatUiState.recordingEnded() = copy(voiceRecordingMs = null, voiceCapture = voiceCapture.after(VoiceEvent.END), voiceLevels = emptyList())
+    /** The recording is over: the composer shows none, and the next one's meter starts empty. */
+    private fun endRecording() {
+        chat.state.update { it.copy(isRecordingVoice = false, voiceCapture = it.voiceCapture.after(VoiceEvent.END)) }
+        meterState.value = VoiceMeter()
+    }
 
     companion object {
         /** How many levels are held for a waveform: enough bars for a wide window's composer. */

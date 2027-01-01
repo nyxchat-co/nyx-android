@@ -90,6 +90,14 @@ class MailboxScheduler(
     /** A send needs [did]'s link. */
     suspend fun send(did: String): Boolean = bringUp(did)
 
+    /** The mailbox [did] is owed a dial of its own now, as the sweep would give it at its turn. */
+    suspend fun serve(did: String) {
+        dialer.awaitReady()
+        // A link that is up returns early from bringUp
+        lock.withLock { synchronized(lastFrameAt) { lastFrameAt.remove(did) } }
+        bringUp(did, forSweep = true)
+    }
+
     /** A frame crossed [did]'s link, either way. */
     fun touch(did: String) {
         synchronized(lastFrameAt) { if (did in lastFrameAt) lastFrameAt[did] = clock() }

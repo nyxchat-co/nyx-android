@@ -67,11 +67,29 @@ interface DeviceBook {
     /** Records the DID [did] this device made under [root], with its identity key, in one write with [report], which tells the main device of it. */
     suspend fun putThisDevice(did: String, root: String, ik: ByteArray?, report: suspend () -> Unit = {})
 
+    /** Drops the DID [did] this device made and is not to use: it speaks as it no longer. */
+    suspend fun dropThisDevice(did: String) = Unit
+
     /** The DID [did] this device just made is a mailbox: it writes nothing until its wait is over ([MailboxWaits]). */
     suspend fun holdNewMailbox(did: String) = Unit
 
     /** Drops the mark that [conversationId] is new to this device, once its DID is stored. */
     suspend fun forgetNew(conversationId: String) = Unit
+
+    /** Whether the list the main device signed for [root] names the DID this device has there. */
+    suspend fun isNamedHere(root: String): Boolean = false
+
+    /**
+     * Forgets this device's DID under [root] when the list held names it and the newer one of [version] with [blob] does not: the chat moved on
+     * without it, and nothing takes it back. The DID forgotten, or null.
+     */
+    suspend fun forgetDroppedDid(root: String, version: Long, blob: ByteArray): String? = null
+
+    /** Whether the main device of this linked one said it keeps the report for a chat it has not moved yet. */
+    suspend fun mainHoldsUnmoved(): Boolean = false
+
+    /** The mailboxes made here for a chat that no row of a device names. */
+    suspend fun unnamedMailboxes(): List<String> = emptyList()
 
     /** Files the signed list [blob] of our own [root] at [version], with its `dl` [tag]. */
     suspend fun putOwnList(root: String, version: Long, tag: String, blob: ByteArray)
@@ -86,6 +104,12 @@ interface SyncQueue {
     /** [queue] without sending, for an item that is written together with more; it fails when the item cannot be kept. */
     suspend fun queueQuiet(item: SyncItem)
 
+    /** The queued reports of [did] are what the person asked for: they keep no time from now on. False when none is queued. */
+    suspend fun releaseReports(did: String): Boolean = false
+
+    /** Sends what the person asked for over the link pair to the main device, which it may dial. */
+    suspend fun sendAsked() = Unit
+
     /** Sends what is queued for the link pairs; at Maximum the items of a chat wait for a frame of their chat. */
     suspend fun flush()
 
@@ -97,6 +121,9 @@ interface SyncQueue {
      * pair. [onQueued] runs between the queue and the send, and not at all when the items cannot be kept.
      */
     suspend fun queueForPerson(ownDeviceId: String, items: List<SyncItem>, onQueued: () -> Unit = {}): Boolean
+
+    /** [queueForPerson] where at Maximum no other device's pair is written: for a device being removed. */
+    suspend fun queueForAlone(ownDeviceId: String, items: List<SyncItem>): Boolean
 
     /** Called before the snapshot of [ownDeviceId] is read: a chat made from then on, and what is said in any, goes to that device behind it. [queueForPerson] of the snapshot ends this. */
     suspend fun snapshotBegins(ownDeviceId: String)

@@ -810,7 +810,7 @@ class GroupCallRuntime @Inject constructor(
             var pinned = emptyMap<String, String>()
             combine(groups.get().getGroupMembers(current.call.groupId), seats.get().changes(current.seat), ::Pair).collect { (members, identities) ->
                 // Our group DID may have moved to a new root meanwhile: the call goes on where this device's seat is still the same
-                val root = groups.get().getOurGroupDid(current.call.groupId)?.takeIf { it == current.root || seats.get().ours(it) == current.seat }
+                val root = groups.get().getOurGroupDid(current.call.groupId)?.takeIf { it == current.root || seats.get().standing(it) == current.seat }
                 if (root == null || members.none { it.groupDid == root }) {
                     // A set read before our root moved again lacks the new DID, which the next one has: we are gone when the stored set lacks it too
                     val older = root != null && root != current.root && groups.get().getGroupMembers(current.call.groupId).firstOrNull()?.any { it.groupDid == root } != false

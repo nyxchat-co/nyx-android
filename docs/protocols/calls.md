@@ -390,7 +390,14 @@ so nothing is restored or withdrawn afterwards. The app warns, once per call and
 is a mailbox or the device uses Tor (read fresh at each decision); the confirmation is held in memory, consumed by that call,
 and no TURN request or call signal leaves before it. A call link is held only for a mailbox DID, never for a main DID.
 On a linked device "our DID in the chat", here and wherever a call is sent, is the one the device made under the chat's
-own: every signal and TURN request of the call goes from it, and where it is a mailbox, on its link alone.
+own: every signal and TURN request of the call goes from it, and where it is a mailbox, on its link alone. At Maximum,
+its own or the main device's where that is higher, a linked device takes part in a call only from a mailbox of its own,
+as the ring token it holds for a chat is the one the main device uses from that chat's mailbox. In a chat where its DID is no mailbox it offers no call, places, rings and
+answers none and sends nothing of one, and a DID or a level it cannot tell counts as no mailbox. The account's other
+devices ring. A call that arrives on such a DID is not noted as a missed one either, and the DID is advertised as none to
+ring; a level the main device tells that changes this advertises the DIDs again. A group call is the same: such a DID is no
+seat, so a start or a join there says the device is not ready. A group call already joined goes on, also when the group's DID of
+the account moves during it.
 The one exception is a second caller answered during a call: where the call that is on was placed or answered with that
 confirmation and neither chat is a mailbox, it is not asked again, also after a lock since. The relay then links the main
 account to a second contact without a new warning. A call answered that way is no confirmation of its own, so a third

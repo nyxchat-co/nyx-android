@@ -52,6 +52,7 @@ import com.nyx.nyxchat.domain.chat.usecase.SendMessageUseCase
 import com.nyx.nyxchat.domain.conversation.usecase.DeleteConversationUseCase
 import com.nyx.nyxchat.domain.conversation.usecase.SetConversationMutedUseCase
 import com.nyx.nyxchat.domain.devices.ChatSetup
+import com.nyx.nyxchat.domain.devices.ChatSetups
 import com.nyx.nyxchat.domain.devices.ObserveChatSetupUseCase
 import com.nyx.nyxchat.domain.group.usecase.GetGroupMembersUseCase
 import com.nyx.nyxchat.domain.group.usecase.GetGroupSendersUseCase
@@ -246,6 +247,34 @@ class ChatViewModelTest {
 
     private lateinit var chatViewModel: ChatViewModel
     private val chatSetup = kotlinx.coroutines.flow.MutableStateFlow<ChatSetup?>(null)
+
+    /** The on request setup of a linked device, over [chatSetup]: nothing is offered until a test says so. */
+    private class Setups(private val setup: kotlinx.coroutines.flow.Flow<ChatSetup?>) : ChatSetups {
+        var isOffered = false
+        var isAnswered = true
+
+        /** The words that were closed, as the chat and whether it was the offer. */
+        val shownWords = mutableSetOf<Pair<String, Boolean>>()
+        val asked = mutableListOf<String>()
+        var answer = kotlinx.coroutines.CompletableDeferred(true)
+
+        override fun observe(conversationId: String) = setup
+
+        override suspend fun offersAsk() = isOffered
+
+        override suspend fun ask(conversationId: String): Boolean {
+            asked += conversationId
+            return answer.await()
+        }
+
+        override suspend fun isShown(conversationId: String, offer: Boolean) = conversationId to offer in shownWords
+
+        override suspend fun shown(conversationId: String, offer: Boolean) {
+            shownWords += conversationId to offer
+        }
+    }
+
+    private val setups = Setups(chatSetup)
     private val testDispatcher = StandardTestDispatcher()
     private val conversationId = "test_conversation_123"
 
@@ -305,7 +334,7 @@ class ChatViewModelTest {
         observeGroupAdminUseCase,
         newConversationRoutes,
         getGroupsWeWereRemovedFromUseCase,
-        ObserveChatSetupUseCase { chatSetup },
+        ObserveChatSetupUseCase(setups),
         sendAttachmentsUseCase,
         observeWhistleAttachmentSupportUseCase,
         hasSentWhistleImageUseCase,
@@ -1222,6 +1251,88 @@ class ChatViewModelTest {
 
         verify(keepCapturedPhotoUseCase, never()).stage(any(), anyOrNull())
         assertEquals(listOf(ChatSetup.NOT_SET_UP.line), told)
+        collector.cancel()
+    }
+
+    @Test
+    fun `a chat that is not set up here is explained as it is first opened, once, and offered once when it can be`() = runTest {
+        // what the chat says, whether it can be asked for, whether the word comes up by itself
+        for ((setup, offered, shows) in listOf(
+            Triple(ChatSetup.NOT_SET_UP, true, true),
+            Triple(ChatSetup.NOT_SET_UP, false, true),
+            Triple(ChatSetup.BEING_SET_UP, true, true),
+            Triple(ChatSetup.BEING_SET_UP, false, false),
+            Triple(ChatSetup.WAITING_FOR_MAIN, true, false),
+            Triple(null, true, false),
+        )) {
+            chatSetup.value = setup
+            setups.isOffered = offered
+            setups.shownWords.clear()
+
+            val first = createViewModel()
+            advanceUntilIdle()
+            assertEquals("$setup offered=$offered", shows, first.uiState.value.showChatSetup)
+            if (!shows) continue
+            first.onChatSetupClosed()
+            advanceUntilIdle()
+            assertFalse(first.uiState.value.showChatSetup)
+
+            val second = createViewModel()
+            advanceUntilIdle()
+            assertFalse("$setup offered=$offered, opened again", second.uiState.value.showChatSetup)
+            if (offered) continue
+
+            // The offer comes up at the first opening it can be made at, and once
+            setups.isOffered = true
+            val third = createViewModel()
+            advanceUntilIdle()
+            assertTrue("$setup, offered later", third.uiState.value.showChatSetup)
+            third.onChatSetupClosed()
+            advanceUntilIdle()
+            val fourth = createViewModel()
+            advanceUntilIdle()
+            assertFalse("$setup, opened after the offer", fourth.uiState.value.showChatSetup)
+        }
+    }
+
+    @Test
+    fun `the menu opens the word every time where the chat can be asked for, and not while an ask is on its way`() = runTest {
+        setups.isOffered = true
+        setups.shownWords += conversationId to true
+        chatSetup.value = ChatSetup.NOT_SET_UP
+        val vm = createViewModel()
+        advanceUntilIdle()
+        vm.onMoreOptions()
+
+        vm.onChatSetupRequested()
+
+        assertTrue(vm.uiState.value.showChatSetup)
+        assertFalse(vm.uiState.value.showChatMenu)
+
+        chatSetup.value = ChatSetup.SETTING_UP
+        advanceUntilIdle()
+        assertFalse(vm.uiState.value.canAskForChat)
+        assertFalse(vm.uiState.value.showChatSetup)
+    }
+
+    @Test
+    fun `yes asks for the chat, and an ask that cannot be made says so`() = runTest {
+        setups.isOffered = true
+        setups.answer = kotlinx.coroutines.CompletableDeferred()
+        chatSetup.value = ChatSetup.NOT_SET_UP
+        val vm = createViewModel()
+        val told = mutableListOf<Int>()
+        val collector = launch(UnconfinedTestDispatcher(testScheduler)) { vm.transientMessages.collect { told += it } }
+        advanceUntilIdle()
+
+        vm.onChatSetupAccepted()
+        advanceUntilIdle()
+        setups.answer.complete(false)
+        advanceUntilIdle()
+
+        assertEquals(listOf(conversationId), setups.asked)
+        assertFalse(vm.uiState.value.showChatSetup)
+        assertEquals(listOf(R.string.error_needs_connection), told)
         collector.cancel()
     }
 

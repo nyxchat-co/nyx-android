@@ -14,7 +14,8 @@ import javax.inject.Singleton
  * Which conversation a call belongs to, and who is on its other end (`docs/protocols/calls.md`, "The call protocol `navia-call/1.0`"). Only an
  * `ACTIVE` `DIRECT` conversation qualifies: a whistle thread, a group and a pending invite never do. Nor, on a linked device,
  * does a chat whose new mailbox writes nothing yet ([NewMailboxWait.holdsSealing]): it does not ring and starts no call here,
- * as any word of a call would be written from it. The account's other devices ring.
+ * as any word of a call would be written from it. The account's other devices ring. The same goes for a chat a linked device may
+ * not call from ([CallDevices.mayCall]).
  */
 @Singleton
 class CallPeerResolver @Inject constructor(
@@ -30,9 +31,12 @@ class CallPeerResolver @Inject constructor(
      */
     suspend fun inbound(fromDid: String, toDid: String): CallPeer? {
         val (entity, ourRoot, peerRoot) = chatOf(fromDid, toDid) ?: return null
-        if (entity.blocked || held(toDid)) return null
+        if (entity.blocked || held(toDid) || !devices.get().mayCall(ourRoot, toDid)) return null
         return CallPeer(entity.id, ourDid = ourRoot, peerDid = peerRoot, hidden = entity.isHidden, mailbox = mailboxes.get().isMailboxOrUnknown(toDid), muted = ConversationMapper.toDomainModel(entity).isMutedAt(System.currentTimeMillis()), deviceDid = toDid.takeIf { it != ourRoot })
     }
+
+    /** Whether nothing of a call is written from [toDid], a DID of this device, yet or at this level. The main device takes a call to it. */
+    suspend fun refuses(toDid: String): Boolean = held(toDid) || !devices.get().mayCall(devices.get().rootOf(toDid), toDid)
 
     /** The chat the pair belongs to is one the person blocked. */
     suspend fun blocked(fromDid: String, toDid: String): Boolean = chatOf(fromDid, toDid)?.first?.blocked == true
@@ -65,6 +69,7 @@ class CallPeerResolver @Inject constructor(
         // Nothing is asked of the mediator and nothing paid for a chat this device speaks as nothing in
         val wire = devices.get().ownDevice(ours) ?: return refused("no DID of this device in the chat")
         if (held(wire)) return refused("chat not set up yet")
+        if (!devices.get().mayCall(ours, wire)) return refused("no mailbox of this device in the chat")
         return CallPeer(entity.id, ourDid = ours, peerDid = peer, hidden = entity.isHidden, mailbox = mailboxes.get().isMailboxOrUnknown(wire), deviceDid = wire.takeIf { it != ours })
     }
 

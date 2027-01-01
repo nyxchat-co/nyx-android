@@ -41,6 +41,7 @@ internal fun WindowChatMenu(ui: ChatMenuUi, alone: Boolean, place: LayoutCoordin
             item(NyxIcons.Phone, R.string.call_voice_call) { ui.onCall(CallMedia.AUDIO) }
             item(NyxIcons.Video, R.string.call_video_call) { ui.onCall(CallMedia.VIDEO) }
         }
+        item(NyxIcons.DeviceLaptop, R.string.linked_chat_use_here, ui.onUseHere)
         if (alone) item(NyxIcons.Search, R.string.chat_menu_action_search, ui.onSearch)
         item(NyxIcons.Photo, R.string.chat_menu_action_media, ui.onMedia)
         ui.onTimer?.let { onTimer ->

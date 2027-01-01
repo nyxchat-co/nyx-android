@@ -60,7 +60,7 @@ class WindowChatMenusTest {
 
     private fun entry(name: String): () -> Unit = { done += name }
 
-    private fun chatMenu(type: ConversationType, muted: Boolean = false, headerCalls: Boolean = false, full: Boolean = true) = ChatMenuUi(
+    private fun chatMenu(type: ConversationType, muted: Boolean = false, headerCalls: Boolean = false, full: Boolean = true, useHere: Boolean = false) = ChatMenuUi(
         conversation = conversation(type, muted),
         callEntry = if (type == ConversationType.WHISTLE || type == ConversationType.NOTE_TO_SELF) ChatCallEntry.Hidden else ChatCallEntry.Ready,
         headerCalls = headerCalls,
@@ -74,6 +74,7 @@ class WindowChatMenusTest {
         onReport = entry("report").takeIf { type == ConversationType.DIRECT || type == ConversationType.GROUP },
         onCloseWhistle = entry("close").takeIf { type == ConversationType.WHISTLE },
         onLeaveGroup = entry("leave").takeIf { type == ConversationType.GROUP },
+        onUseHere = entry("here").takeIf { useHere },
         onAction = { done += it.name },
         onDismiss = entry("dismissed"),
     )
@@ -105,6 +106,7 @@ class WindowChatMenusTest {
                 listOf("Voice call", "Video call", "Media, links and files", "Disappearing messages", "Unmute", "Report", "Leave group", "Delete"),
             chatMenu(ConversationType.WHISTLE, full = false) to listOf("Media, links and files", "Mute", "Close whistle", "Delete"),
             chatMenu(ConversationType.NOTE_TO_SELF, full = false) to listOf("Media, links and files", "Delete"),
+            chatMenu(ConversationType.NOTE_TO_SELF, full = false, useHere = true) to listOf("Use on this device", "Media, links and files", "Delete"),
         )
 
         cases.forEach { (ui, expected) ->

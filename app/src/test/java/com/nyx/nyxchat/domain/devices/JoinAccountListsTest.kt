@@ -6,6 +6,7 @@ import com.nyx.nyxchat.data.attachments.transfer.transactionRunner
 import com.nyx.nyxchat.data.devices.RoomDeviceBook
 import com.nyx.nyxchat.data.local.database.TestAppDatabase
 import com.nyx.nyxchat.data.local.database.entity.DeviceEntity
+import com.nyx.nyxchat.data.local.database.entity.DeviceListEntity
 import com.nyx.nyxchat.data.local.database.entity.OwnDeviceEntity
 import com.nyx.nyxchat.domain.backup.BackupWorkHold
 import com.nyx.nyxchat.domain.control.WireResult
@@ -113,6 +114,24 @@ class JoinAccountListsTest {
         join.onLists(OwnLists(listOf(OwnList(OLD, list(OLD, MINE)), OwnList(NEW, list(NEW, SIBLING))), emptyList()))
 
         verify(rootMove, never()).move(any(), any())
+    }
+
+    @Test
+    fun `a DID a newer list of its root no longer names is forgotten and closed, and one no list named yet is kept`() = runTest {
+        val dao = database.deviceDao()
+        join.onLists(OwnLists(listOf(OwnList(OLD, list(OLD, SIBLING))), emptyList()))
+        assertEquals("its report has no answer yet", MINE, dao.thisDeviceOf(OLD))
+
+        dao.putList(DeviceListEntity(OLD, own = true, version = 1, tag = "tag", blob = list(OLD, MINE)))
+        join.onLists(OwnLists(listOf(OwnList(OLD, list(OLD, SIBLING, MINE))), emptyList()))
+        assertEquals(MINE, dao.thisDeviceOf(OLD))
+        verify(transport, never()).discardDeviceDid(any())
+
+        dao.putList(DeviceListEntity(OLD, own = true, version = 1, tag = "tag", blob = list(OLD, MINE)))
+        join.onLists(OwnLists(listOf(OwnList(OLD, list(OLD))), emptyList()))
+
+        assertNull(dao.thisDeviceOf(OLD))
+        verify(transport).discardDeviceDid(MINE)
     }
 
     @Test

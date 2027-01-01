@@ -3,6 +3,7 @@ package com.nyx.nyxchat.data.sync
 import androidx.room.Room
 import com.nyx.nyxchat.data.devices.DeviceDirectory
 import com.nyx.nyxchat.data.local.database.TestAppDatabase
+import com.nyx.nyxchat.data.local.database.dao.MAIN_HOLDS_SCOPE
 import com.nyx.nyxchat.data.local.database.entity.DeviceEntity
 import com.nyx.nyxchat.data.local.database.entity.GroupMemberEntity
 import com.nyx.nyxchat.data.local.database.entity.OwnDeviceEntity
@@ -373,6 +374,37 @@ class SyncApplierTest {
     }
 
     @Test
+    fun `only a linked device whose read names ids or whose sent says when it left is heard to run 1-0-3, and a failure there costs the frame nothing`() = runTest {
+        val heard = mutableListOf<String>()
+        var fails = false
+        val applier = SyncApplier(database.deviceDao(), DeviceDirectory(database.deviceDao()), store, mainReplaced = guard, clock = { CLOCK }, heard103 = {
+            heard += it
+            check(!fails) { "closed" }
+        }) { _, _ -> }
+
+        fun read() = JSONObject().put("t", "read").put("conv", "c1").put("until", 9)
+        fun readByName() = read().put("ids", JSONArray())
+        fun sent() = JSONObject().put("t", "sent").put("conv", "c1").put("inner", JSONObject(INNER))
+        suspend fun heardOf(vararg items: JSONObject): List<String> {
+            heard.clear()
+            applier.apply(PEER_LINK, OUR_LINK, body(*items))
+            return heard.toList()
+        }
+
+        pairWith(otherIsMain = false)
+        assertEquals("as 1.0.2 writes them", emptyList<String>(), heardOf(read(), sent()))
+        assertEquals(listOf("d1"), heardOf(readByName()))
+        assertEquals(listOf("d1"), heardOf(sent().put("sent_at", 5)))
+        assertEquals("once a frame", listOf("d1"), heardOf(readByName(), sent().put("sent_at", 5)))
+        fails = true
+        store.appliedConvs.clear()
+        assertEquals(listOf("d1"), heardOf(readByName(), conv(1)))
+        assertEquals(1, store.appliedConvs.size)
+        pairWith(otherIsMain = true)
+        assertEquals("from the main device", emptyList<String>(), heardOf(readByName()))
+    }
+
+    @Test
     fun `a linked device's ask and device keys reach the main device only`() = runTest {
         pairWith(otherIsMain = false)
         applier.apply(PEER_LINK, OUR_LINK, body(item("ask"), item("device-keys")))
@@ -433,6 +465,23 @@ class SyncApplierTest {
         applier.apply(PEER_LINK, OUR_LINK, body(settings(1)))
 
         assertEquals(1, store.settings.size)
+    }
+
+    @Test
+    fun `that the main device keeps reports is noted from its settings, an old rev included, and from no other device's`() = runTest {
+        suspend fun noted() = database.deviceDao().revOf(MAIN_HOLDS_SCOPE) != null
+        val settings = { rev: Long, holds: Boolean -> JSONObject().put("t", "settings").put("rev", rev).apply { if (holds) put("holds_unmoved", true) } }
+        pairWith(otherIsMain = false)
+        applier.apply(PEER_LINK, OUR_LINK, body(settings(1, true)))
+        assertFalse("a linked device's", noted())
+
+        pairWith(otherIsMain = true)
+        applier.apply(PEER_LINK, OUR_LINK, body(settings(5, false)))
+        assertFalse("without the member", noted())
+
+        // Told again under the rev already held
+        applier.apply(PEER_LINK, OUR_LINK, body(settings(5, true)))
+        assertTrue(noted())
     }
 
     @Test

@@ -101,6 +101,22 @@ class RelinkViewModelTest {
     }
 
     @Test
+    fun `a sheet closed without an answer is gone until the app is opened again`() = runTest(dispatcher) {
+        val viewModel = viewModel()
+        advanceUntilIdle()
+
+        viewModel.onClose(listOf(tablet))
+        advanceUntilIdle()
+        assertEquals(emptyList<OwnDevice>(), viewModel.asked.first())
+        verify(relink, never()).keep(any())
+
+        locked.value = true
+        advanceUntilIdle()
+        locked.value = false
+        assertEquals(listOf(tablet), viewModel.asked.first())
+    }
+
+    @Test
     fun `unlinking takes the PIN, and closing the keypad leaves the question open`() = runTest(dispatcher) {
         val viewModel = viewModel()
 

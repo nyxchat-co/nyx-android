@@ -69,4 +69,13 @@
     <string name="backup_restore_relink_note">Устройства, привязанные после создания этой копии, не восстанавливаются. Привяжите их снова.</string>
     <string name="linked_chat_not_set_up">Этот чат не настроен на этом устройстве. Чтобы писать, используй основное устройство.</string>
     <string name="linked_chat_being_set_up">Этот чат настраивается на этом устройстве. Обычно это занимает от одного до трёх дней. А пока пиши с основного устройства.</string>
+    <string name="linked_chat_use_here">Использовать на этом устройстве</string>
+    <string name="linked_chat_use_here_cost">Обычно этот чат начинает работать здесь примерно через минуту, если Nyx открыт на вашем телефоне. Если уровень на телефоне только что повышен, это может занять несколько дней. Сервер сможет понять, что он и другие чаты, которые вы ускорили, принадлежат одному человеку, и, вероятно, чаты, которые это устройство настроило само. Читать их он не может.</string>
+    <string name="linked_chat_use_here_by_itself">Он также настроится сам за один–три дня.</string>
+    <string name="linked_chat_yes">Да</string>
+    <string name="linked_chat_no">Нет</string>
+    <string name="linked_chat_not_set_up_title">Не настроен здесь</string>
+    <string name="linked_chat_use_here_line">Этот чат не настроен на этом устройстве. Чтобы пользоваться им здесь, выберите «Использовать на этом устройстве» в настройках чата.</string>
+    <string name="linked_chat_setting_up">Настраиваем… не закрывайте Nyx на телефоне.</string>
+    <string name="linked_chat_finish_on_phone">Откройте Nyx на телефоне, чтобы завершить.</string>
 </resources>

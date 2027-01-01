@@ -39,8 +39,9 @@ class CallInfoViewModel @Inject constructor(
         flow { emitAll(getConversation(conversationId)) },
         confirmingDelete,
         observeChatSetup(conversationId),
-    ) { calls, contact, confirming, setup ->
-        CallInfoUiState(calls = calls, contact = contact, isLoaded = true, confirmingDelete = confirming, isSetUp = setup == null)
+        observeChatSetup.noCall(),
+    ) { calls, contact, confirming, setup, noCall ->
+        CallInfoUiState(calls = calls, contact = contact, isLoaded = true, confirmingDelete = confirming, isSetUp = setup == null && conversationId !in noCall)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CallInfoUiState())
 
     fun onDeleteLogClicked() = confirmingDelete.update { true }
@@ -62,7 +63,7 @@ data class CallInfoUiState(
     val contact: Conversation? = null,
     val isLoaded: Boolean = false,
     val confirmingDelete: Boolean = false,
-    /** False in a chat this linked device cannot write in yet, which takes no call. */
+    /** False in a chat this linked device cannot write in yet or may not call from. */
     val isSetUp: Boolean = true,
 ) {
     val canCall: Boolean get() = isSetUp && contact?.canBeCalled() == true

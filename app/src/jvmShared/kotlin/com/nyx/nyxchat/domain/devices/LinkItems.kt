@@ -65,8 +65,11 @@ class DeviceKeyBundle(val owner: String, val peer: String, val otk: ByteArray, v
     override fun toString() = "DeviceKeyBundle([REDACTED])"
 }
 
-/** What a linked device tells the main device of the DID it minted under our [root]: the DID, its identity key and the bundles peers start a session from. */
-class DeviceKeys(val root: String, val did: String, val ik: ByteArray, val bundles: List<DeviceKeyBundle>) {
+/**
+ * What a linked device tells the main device of the DID it minted under our [root]: the DID, its identity key and the bundles peers start
+ * a session from. [mailbox] says the DID is one: a main device at Maximum keeps the report of no other for a root it has yet to move.
+ */
+class DeviceKeys(val root: String, val did: String, val ik: ByteArray, val bundles: List<DeviceKeyBundle>, val mailbox: Boolean = false) {
     override fun toString() = "DeviceKeys([REDACTED])"
 }
 
@@ -189,7 +192,7 @@ object LinkItems {
                         )
                     }
                 },
-            ),
+            ).apply { if (keys.mailbox) put("mailbox", true) },
     )
 
     /**
@@ -217,7 +220,7 @@ object LinkItems {
                 caps = (entry.opt("caps") as? Int)?.takeIf { it in 0..PeerBundle.MAX_CAPS } ?: return@parse null,
             )
         }
-        DeviceKeys(root, did, ik, bundles)
+        DeviceKeys(root, did, ik, bundles, mailbox = json.opt("mailbox") == true)
     }
 
     fun lists(value: OwnLists): SyncItem.Other = other(

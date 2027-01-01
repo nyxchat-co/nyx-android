@@ -509,6 +509,17 @@ class SyncOutboxTest {
         val item = wire.sent.single().items.single() as SyncItem.Settings
         assertEquals("Ana", item.name)
         assertEquals(null, item.level)
+        assertTrue("a main device says it keeps reports, whatever the item tells", item.holdsUnmoved)
+    }
+
+    @Test
+    fun `a linked device's settings say nothing of keeping reports`() = runTest {
+        pairWith(otherIsMain = true)
+
+        outbox.settingsChanged(name = "Ana")
+        outbox.flush()
+
+        assertFalse((wire.sent.single().items.single() as SyncItem.Settings).holdsUnmoved)
     }
 
     @Test

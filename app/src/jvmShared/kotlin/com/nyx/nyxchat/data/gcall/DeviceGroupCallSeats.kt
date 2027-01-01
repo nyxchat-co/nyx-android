@@ -1,5 +1,6 @@
 package com.nyx.nyxchat.data.gcall
 
+import com.nyx.nyxchat.data.call.CallDevices
 import com.nyx.nyxchat.data.devices.DeviceDirectory
 import com.nyx.nyxchat.data.devices.NewMailboxWait
 import com.nyx.nyxchat.data.local.database.dao.DeviceDao
@@ -22,13 +23,16 @@ class DeviceGroupCallSeats @Inject constructor(
     private val devices: DeviceDao,
     private val ratchet: RatchetDao,
     private val waits: dagger.Lazy<NewMailboxWait>? = null,
+    private val calls: dagger.Lazy<CallDevices>? = null,
 ) : GroupCallSeats {
 
-    /** A new mailbox that writes nothing yet is no seat: the keys of a room are sealed under the seat's DID. */
+    /** A new mailbox that writes nothing yet is no seat: the keys of a room are sealed under the seat's DID. Nor is a DID no call is taken from ([CallDevices.mayCall]). */
     override suspend fun ours(root: String): String? {
-        val own = devices.thisDeviceOf(root) ?: return root.takeIf { devices.isMain() }
-        return own.takeUnless { waits?.get()?.holdsSealing(it) == true }
+        val own = devices.thisDeviceOf(root) ?: return standing(root)
+        return own.takeUnless { waits?.get()?.holdsSealing(it) == true || calls?.get()?.mayCall(root, it) == false }
     }
+
+    override suspend fun standing(root: String): String? = devices.thisDeviceOf(root) ?: root.takeIf { devices.isMain() }
 
     override suspend fun of(roots: List<String>): Map<String, String> = directory.fanOut(roots)
 

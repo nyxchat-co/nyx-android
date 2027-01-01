@@ -235,7 +235,11 @@ class GroupCallRuntimeTest {
         val devices = MutableStateFlow(emptyMap<String, String>())
         val keys = MutableStateFlow(emptyMap<String, String>())
 
-        override suspend fun ours(root: String) = own
+        /** Whether no call may be joined from [own] now. */
+        var isRefused = false
+
+        override suspend fun ours(root: String) = own.takeUnless { isRefused }
+        override suspend fun standing(root: String) = own
         override suspend fun of(roots: List<String>) = roots.associateWith { it } + devices.value.filterValues { it in roots }
         override suspend fun siblings(root: String, ours: String) = (devices.value.filterValues { it == root }.keys + root) - ours
         override fun changes(ours: String) = combine(devices, keys) { _, pinned -> pinned }
@@ -1401,7 +1405,10 @@ class GroupCallRuntimeTest {
         val member = GroupMember("Member", MEMBER_DID)
         val members = MutableSharedFlow<List<GroupMember>>(replay = 1).apply { tryEmit(listOf(member, GroupMember("Us", OUR_GROUP_DID))) }
         whenever(groups.getGroupMembers(any())).thenReturn(members)
-        val call = Joined(this, Seats(own = OUR_DEVICE)).join()
+        val seats = Seats(own = OUR_DEVICE)
+        val call = Joined(this, seats).join()
+        // A level raised since would refuse a join from this seat: the call that is on goes on all the same
+        seats.isRefused = true
 
         whenever(groups.getOurGroupDid(GROUP_ID)).thenReturn(MOVED_GROUP_DID)
         members.emit(listOf(member, GroupMember("Us", MOVED_GROUP_DID)))

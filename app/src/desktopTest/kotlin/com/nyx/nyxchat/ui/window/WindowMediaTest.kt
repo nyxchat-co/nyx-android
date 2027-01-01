@@ -4,6 +4,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -66,6 +67,7 @@ import com.nyx.nyxchat.ui.chat.MessageInputSection
 import com.nyx.nyxchat.ui.chat.PendingAttachment
 import com.nyx.nyxchat.ui.chat.SendUi
 import com.nyx.nyxchat.ui.chat.VoiceCapture
+import com.nyx.nyxchat.ui.chat.VoiceMeter
 import com.nyx.nyxchat.ui.chat.components.formatMessageTime
 import com.nyx.nyxchat.ui.chat.sharedContentOf
 import com.nyx.nyxchat.ui.components.ModalFrame
@@ -397,6 +399,8 @@ class WindowMediaTest {
         }
     }
 
+    private val recorded = MutableStateFlow(VoiceMeter(12_000, listOf(40, 200)))
+
     @Test
     fun `while it records hands-free the composer holds the bin, the time and Send`() = window({
         WindowChatLook(alone = false) {
@@ -412,9 +416,9 @@ class WindowMediaTest {
                 showTooLong = false,
                 onFooterHeightChange = {},
                 showsVoiceRecorder = true,
-                voiceRecordingMs = 12_000,
+                recorderStarted = true,
                 voiceCapture = VoiceCapture.LOCKED,
-                voiceLevels = listOf(40, 200),
+                voiceMeter = recorded,
                 onVoiceCancel = { done += "discard" },
                 onVoiceSend = { done += "send" },
             )
@@ -444,9 +448,9 @@ class WindowMediaTest {
                 showTooLong = false,
                 onFooterHeightChange = {},
                 showsVoiceRecorder = true,
-                voiceRecordingMs = 12_000,
+                recorderStarted = true,
                 voiceCapture = VoiceCapture.HELD,
-                voiceLevels = listOf(40, 200),
+                voiceMeter = recorded,
             )
         }
     }) {
@@ -456,6 +460,57 @@ class WindowMediaTest {
         onNodeWithContentDescription("Cancel recording").assertDoesNotExist()
         onNodeWithText("Slide to cancel").assertExists()
         onNodeWithText("Type your message").assertDoesNotExist()
+    }
+
+    @Test
+    fun `no key does anything in the field the strip covers`() {
+        var recording by mutableStateOf(false)
+        val field = TextFieldState()
+        window({
+            WindowChatLook(alone = false) {
+                MessageInputSection(
+                    fieldState = field,
+                    onImagesReceived = null,
+                    onSendMessage = {},
+                    onEditLast = { done += "edit" },
+                    onScheduleClick = null,
+                    canSendDraft = false,
+                    characterLimit = null,
+                    isOverLimit = false,
+                    showTooLong = false,
+                    onFooterHeightChange = {},
+                    showsVoiceRecorder = true,
+                    recorderStarted = recording,
+                    voiceCapture = if (recording) VoiceCapture.LOCKED else VoiceCapture.IDLE,
+                )
+            }
+        }) {
+            onNode(hasSetTextAction()).performClick()
+            onNode(hasSetTextAction()).performTextInput("Hello")
+            // As a send leaves the field
+            field.setTextAndPlaceCursorAtEnd("")
+            recording = true
+            waitForIdle()
+            onNode(isFocused()).performKeyInput {
+                // Undo: Ctrl here, Cmd on a Mac
+                withKeyDown(Key.CtrlLeft) { pressKey(Key.Z) }
+                withKeyDown(Key.MetaLeft) { pressKey(Key.Z) }
+                pressKey(Key.DirectionUp)
+                withKeyDown(Key.ShiftLeft) { pressKey(Key.Enter) }
+            }
+
+            assertEquals(emptyList<String>(), done)
+            assertEquals("", field.text.toString())
+
+            recording = false
+            waitForIdle()
+            field.setTextAndPlaceCursorAtEnd("Draft")
+            recording = true
+            waitForIdle()
+            recording = false
+            waitForIdle()
+            assertEquals("Draft", field.text.toString())
+        }
     }
 
     private fun link(id: String, month: Int) = LinkEntry(

@@ -21,6 +21,7 @@
     <string name="max_anonymity_cost_calls">Le chiamate mostrano il tuo indirizzo IP al server delle chiamate di Nyx, dopo un avviso, e possono collegare un contatto a te.</string>
     <string name="max_anonymity_cost_battery">Usa più batteria e dati.</string>
     <string name="max_anonymity_cost_existing">Le chat che hai già vengono spostate nei prossimi giorni. I server potrebbero averle già viste insieme; aggiungi di nuovo un contatto con un nuovo codice per la protezione più forte.</string>
+    <string name="max_anonymity_cost_existing_linked">Questo dispositivo non sposta le tue chat, lo fa il dispositivo principale. Una chat che sposta smette di funzionare qui finché non la configuri di nuovo dalle sue opzioni. I server potrebbero aver già visto le tue chat insieme.</string>
     <string name="max_anonymity_cost_timing">Un server che misurasse di nascosto i tempi delle tue connessioni per molto tempo potrebbe comunque indovinare.</string>
     <string name="max_anonymity_turn_on">Attiva</string>
     <string name="max_anonymity_cancel">Annulla</string>

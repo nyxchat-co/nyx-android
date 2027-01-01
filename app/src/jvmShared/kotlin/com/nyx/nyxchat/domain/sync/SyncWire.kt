@@ -59,8 +59,11 @@ sealed interface SyncItem {
         override fun toString() = "LocalDelete(ids=${ids.size})"
     }
 
-    /** [nameRev] is the profile revision of [name], which an app before 1.0.3 does not send. */
-    class Settings(val rev: Long, val name: String?, val level: String?, val nameRev: Long? = null) : SyncItem {
+    /**
+     * [nameRev] is the profile revision of [name], which an app before 1.0.3 does not send. [holdsUnmoved], which only a main device
+     * says: it keeps the report of a linked device for a chat it has not moved to a mailbox yet, until it has.
+     */
+    class Settings(val rev: Long, val name: String?, val level: String?, val nameRev: Long? = null, val holdsUnmoved: Boolean = false) : SyncItem {
         override val t get() = SETTINGS
         override fun toString() = "Settings(rev=$rev)"
     }
@@ -136,6 +139,9 @@ object SyncWire {
 
     fun body(items: List<SyncItem>): JSONObject = JSONObject().put(FIELD_ITEMS, JSONArray().apply { items.forEach { put(encode(it)) } })
 
+    /** Whether [item] has a member that no app before 1.0.3 writes, the `ids` of a `read` or the `sent_at` of a `sent`. */
+    fun isOf103(item: SyncItem): Boolean = item is SyncItem.Read && item.ids != null || item is SyncItem.Sent && item.sentAt != null
+
     /** A `read` naming the newest of [wireIds], the newest last, that it has room for: a peer chooses its ids, and they can be longer than ours. */
     fun read(conv: String, until: Long, wireIds: List<String>): SyncItem.Read {
         var room = MAX_READ_BYTES - bytesOf(SyncItem.Read(conv, until))
@@ -166,6 +172,7 @@ object SyncWire {
             .apply { item.name?.let { put("name", it) } }
             .apply { item.nameRev?.takeIf { item.name != null }?.let { put("name_rev", it) } }
             .apply { item.level?.let { put("level", it) } }
+            .apply { if (item.holdsUnmoved) put("holds_unmoved", true) }
         is SyncItem.Picture -> JSONObject().put("t", item.t).putOpt("conv", item.conv).put("rev", item.rev)
             .putOpt("jpeg", item.jpeg?.let { Base64.getEncoder().encodeToString(it) })
         is SyncItem.Other -> JSONObject(item.json)
@@ -206,6 +213,7 @@ object SyncWire {
                 name = cut(json.opt("name")),
                 level = (json.opt("level") as? String)?.takeIf { it.isNotEmpty() },
                 nameRev = (json.opt("name_rev") as? Number)?.toLong()?.takeIf { it >= 0 },
+                holdsUnmoved = json.opt("holds_unmoved") == true,
             )
             SyncItem.PICTURE -> SyncItem.Picture(
                 // A `conv` that names no chat must not read as the account's own picture
