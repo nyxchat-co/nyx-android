@@ -47,6 +47,12 @@ interface LinkTransport {
     /** Closes a DID made by [mintDeviceDid] that no list names any more; only a mailbox has anything to close. */
     suspend fun discardDeviceDid(did: String) = Unit
 
+    /**
+     * Has the device DIDs [dids], which are kept by now, advertised as their chats ask, and returns at once. [mintDeviceDid] cannot:
+     * which chat and contact a DID is for is known once it is kept, and until this the mediator refuses every call signal to it.
+     */
+    fun deviceDidsKept(dids: List<String>)
+
     /** A pre-key bundle of [ourDid] for one peer to start a session from, or null. Each call is a bundle of its own. */
     suspend fun mintBundle(ourDid: String): PeerBundle?
 

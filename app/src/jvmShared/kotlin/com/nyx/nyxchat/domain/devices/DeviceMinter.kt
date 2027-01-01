@@ -108,13 +108,22 @@ class DeviceMinter @Inject constructor(
         val beganAtMaximum = atMaximum()
         val done = devices.thisDeviceRoots()
         var count = 0
-        for (chat in inOrder(waiting(done), smallestFirst = done.isEmpty() && !beganAtMaximum)) {
-            if (count >= limit || atMaximum() && (!beganAtMaximum || count > 0)) break
-            val did = transport.mintDeviceDid(chat.conversationId) ?: continue
-            if (!report(chat, did, isAsked = false)) continue
-            // At Maximum the report waits for the link pair's own link: sent behind the mint, it would tie the new mailbox to the account
-            if (!atMaximum()) outbox.flush()
-            count++
+        val later = mutableListOf<String>()
+        try {
+            for (chat in inOrder(waiting(done), smallestFirst = done.isEmpty() && !beganAtMaximum)) {
+                if (count >= limit || atMaximum() && (!beganAtMaximum || count > 0)) break
+                val did = transport.mintDeviceDid(chat.conversationId) ?: continue
+                if (!report(chat, did, isAsked = false)) continue
+                if (mailboxes?.get()?.isMailbox(did) != true) {
+                    if (done.size + count < CALLABLE_AT_ONCE) transport.deviceDidsKept(listOf(did)) else later += did
+                }
+                // At Maximum the report waits for the link pair's own link: sent behind the mint, it would tie the new mailbox to the account
+                if (!atMaximum()) outbox.flush()
+                count++
+            }
+        } finally {
+            // A pass that stopped at its limit has chats left to mint for, and the mints come first: the next connect advertises these
+            if (later.isNotEmpty() && count < limit) transport.deviceDidsKept(later)
         }
         count
     }
@@ -131,5 +140,11 @@ class DeviceMinter @Inject constructor(
 
     companion object {
         const val MAX_PER_PASS = 400
+
+        /**
+         * How many DIDs are advertised as soon as they are kept, so their chats can be called while the rest are made. The mediator counts a
+         * new DID and its call verifier alike against the 500 changes of an account's day, and a chat without a DID gets no messages.
+         */
+        const val CALLABLE_AT_ONCE = 40
     }
 }

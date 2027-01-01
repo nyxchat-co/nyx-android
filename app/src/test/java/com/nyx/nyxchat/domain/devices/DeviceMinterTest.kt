@@ -4,6 +4,7 @@ import com.nyx.nyxchat.TEST_PEER_BUNDLE
 import com.nyx.nyxchat.domain.tor.MaxAnonymityMode
 import com.nyx.nyxchat.domain.tor.model.PrivacyLevel
 import com.nyx.nyxchat.domain.whistle.MailboxDids
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runCurrent
@@ -164,6 +165,50 @@ class DeviceMinterTest {
             DeviceMinter({ emptyList() }, transport, devices, mock(), mock()).closeUnnamed()
 
             verify(transport, times(if (main) 0 else 1)).discardDeviceDid("did:peer:left")
+        }
+    }
+
+    @Test
+    fun `new DIDs are advertised once kept, the first at once and the rest after the pass, and a mailbox never is`() = runTest {
+        val atOnce = DeviceMinter.CALLABLE_AT_ONCE
+        class Case(val name: String, val limit: Int = DeviceMinter.MAX_PER_PASS, val mailbox: Boolean = false, val lockedAfter: Int = Int.MAX_VALUE, val rest: List<String>)
+        val cases = listOf(
+            Case("whole pass", rest = listOf("kept 41", "kept 42", "advertised [41, 42]")),
+            Case("cut short by the lock", lockedAfter = atOnce + 1, rest = listOf("kept 41", "advertised [41]")),
+            Case("stopped at its limit", limit = atOnce + 1, rest = listOf("kept 41")),
+            Case("mailboxes", mailbox = true, rest = listOf("kept 41", "kept 42")),
+        )
+        for (case in cases) {
+            val order = mutableListOf<String>()
+            var made = 0
+            var kept = 0
+            val devices: DeviceBook = mock {
+                onBlocking { isMain() } doReturn false
+                onBlocking { thisDeviceRoots() } doReturn emptySet()
+                onBlocking { putThisDevice(any(), any(), anyOrNull(), any()) } doSuspendableAnswer { call ->
+                    if (kept == case.lockedAfter) throw CancellationException("locked")
+                    call.getArgument<suspend () -> Unit>(3).invoke()
+                    kept++
+                    order += "kept ${call.getArgument<String>(0)}"
+                }
+            }
+            val transport: LinkTransport = mock {
+                onBlocking { mintDeviceDid(any()) } doSuspendableAnswer { "${++made}" }
+                onBlocking { mintBundle(any()) } doReturn TEST_PEER_BUNDLE
+                on { deviceDidsKept(any()) } doAnswer { call -> order += "advertised ${call.getArgument<List<String>>(0)}" }
+            }
+            val mode = object : MaxAnonymityMode {
+                override fun isOn() = false
+
+                override val isLevelChosen = true
+            }
+            val dids: MailboxDids = mock { onBlocking { isMailbox(any()) } doReturn case.mailbox }
+            val chats = (1..atOnce + 2).map { RootChat("did:peer:root$it", "c$it", emptyList()) }
+
+            runCatching { DeviceMinter({ chats }, transport, devices, mock(), mode, mailboxes = dagger.Lazy { dids }).mintAll(case.limit) }
+
+            val first = (1..atOnce).flatMap { if (case.mailbox) listOf("kept $it") else listOf("kept $it", "advertised [$it]") }
+            assertEquals(case.name, first + case.rest, order)
         }
     }
 
