@@ -391,9 +391,10 @@ internal suspend fun GroupRepositoryImpl.deliverQueuedLeave(groupId: String, tak
     val endedAt = pending.map { it.ourGroupDid }.distinct().associateWith { endedGroupMembershipDao.endedAt(it) }
     val (members, others) = pending.partition { it.queuedAt == endedAt[it.ourGroupDid] }
     var sent = 0
-    // One envelope per DID of ours and per erase flag: a recipient owed both a plain leave and an
-    // erasing one gets each, and the receiver applies the leave once
-    deliveries@ for (rows in members.groupBy { it.ourGroupDid to it.erase }.values + others.map { listOf(it) }) {
+    // One envelope per DID of ours, per erase flag and per next admin named: a recipient owed both a plain leave and an
+    // erasing one gets each, and the receiver applies the leave once. The next admin is told first
+    val successorFirst = members.sortedByDescending { it.recipientDid == it.successorDid }
+    deliveries@ for (rows in successorFirst.groupBy { Triple(it.ourGroupDid, it.erase, it.successorDid) }.values + others.map { listOf(it) }) {
         val ourGroupDid = rows.first().ourGroupDid
         val erase = rows.first().erase
         val envelope = leaveEnvelope(
@@ -402,6 +403,7 @@ internal suspend fun GroupRepositoryImpl.deliverQueuedLeave(groupId: String, tak
             recipientDids = rows.map { it.recipientDid },
             erase = erase,
             type = if (endedAt[ourGroupDid] == null) DidCommTypes.GROUP_REFUSED else DidCommTypes.GROUP_LEAVE,
+            successor = rows.first().successorDid,
         )
         for (row in rows) {
             // Packed through NaviaManager for the reason deliverQueuedRoster gives: a cancelled
@@ -450,7 +452,8 @@ internal suspend fun GroupRepositoryImpl.deliverQueuedLeave(groupId: String, tak
 
 /**
  * The `group-leave` or `group-refused` envelope ([type]) from [ourGroupDid], naming the group and, with
- * [erase], asking the members to delete the messages we sent to it. Each call mints a fresh message id.
+ * [erase], asking the members to delete the messages we sent to it; a leave of the admin names the
+ * [successor]. Each call mints a fresh message id.
  */
 internal fun GroupRepositoryImpl.leaveEnvelope(
     groupId: String,
@@ -458,6 +461,7 @@ internal fun GroupRepositoryImpl.leaveEnvelope(
     recipientDids: List<String>,
     erase: Boolean = false,
     type: String = DidCommTypes.GROUP_LEAVE,
+    successor: String? = null,
 ): String = JSONObject().apply {
     put("id", UUID.randomUUID().toString())
     put("type", type)
@@ -468,6 +472,7 @@ internal fun GroupRepositoryImpl.leaveEnvelope(
         JSONObject().apply {
             put("group_id", groupId)
             if (erase) put("erase", true)
+            if (successor != null && type == DidCommTypes.GROUP_LEAVE) put("admin", successor)
         },
     )
 }.toString()

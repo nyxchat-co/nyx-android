@@ -708,7 +708,7 @@ class IncomingGroupMessageHandlerTest {
 
     @Test
     fun `should leave the group here too when our other device left it, and take the roster our main device sent the group as our own`() = runTest {
-        whenever(groupRepository.leaveGroup(any(), any(), any())).thenReturn(Result.success(GroupFanOutResult(sent = 1, queued = 0)))
+        whenever(groupRepository.leaveGroup(any(), any(), any(), anyOrNull())).thenReturn(Result.success(GroupFanOutResult(sent = 1, queued = 0)))
         whenever(groupRepository.updateGroupMembers(any(), any(), any(), any(), any())).thenReturn(Result.success(Unit))
 
         handler.handleMessage(JSONObject(groupLeaveMessage(from = "did:key:zOurGroup0000000", erase = true)).put("sync_conv", GROUP_ID).put("id", "l1").put("received_at", 1_800_000_000_000L).toString())

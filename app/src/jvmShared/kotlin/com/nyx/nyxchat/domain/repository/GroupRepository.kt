@@ -552,7 +552,7 @@ interface GroupRepository {
      * The transaction also owes the leave to our other devices ([SentSync]). [heard] is the leave of one
      * of them; one from before we joined is refused, since it meant a membership that is over.
      */
-    suspend fun leaveGroup(groupId: String, eraseMine: Boolean = false, heard: HeardAction? = null): Result<GroupFanOutResult>
+    suspend fun leaveGroup(groupId: String, eraseMine: Boolean = false, heard: HeardAction? = null, successor: String? = null): Result<GroupFanOutResult>
 
     /**
      * Carries out each leave the user confirmed and the app died in: where the other devices of the account are told before the group

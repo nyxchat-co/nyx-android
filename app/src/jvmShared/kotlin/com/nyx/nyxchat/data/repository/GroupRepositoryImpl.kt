@@ -22,6 +22,7 @@ import com.nyx.nyxchat.data.local.database.transaction.DatabaseTransactionRunner
 import com.nyx.nyxchat.data.navia.MediatorAuthAdvertiser
 import com.nyx.nyxchat.data.navia.NaviaManager
 import com.nyx.nyxchat.domain.control.SystemLine
+import com.nyx.nyxchat.domain.devices.LinkedDevices
 import com.nyx.nyxchat.domain.devices.PeerDevices
 import com.nyx.nyxchat.domain.group.GroupCatchUpSchedule
 import com.nyx.nyxchat.domain.group.GroupFailure
@@ -115,6 +116,7 @@ class GroupRepositoryImpl @Inject constructor(
     internal val groupMoves: dagger.Lazy<com.nyx.nyxchat.domain.rebind.GroupMoveLeave> = dagger.Lazy { com.nyx.nyxchat.domain.rebind.GroupMoveLeave.None },
     rosterGate: RosterLock = RosterLock(),
     internal val devices: PeerDevices = PeerDevices.None,
+    internal val linkedDevices: LinkedDevices = LinkedDevices.Single,
     private val catchUps: GroupCatchUpSchedule = GroupCatchUpSchedule.None,
     internal val sync: dagger.Lazy<SentSync> = dagger.Lazy { SentSync.None },
     internal val mailboxes: MailboxHold = MailboxHold.None,
@@ -545,7 +547,7 @@ class GroupRepositoryImpl @Inject constructor(
 
     override suspend fun deleteKeysOfEndedMemberships(endedBefore: Long): Result<Int> = purgeEndedKeys(endedBefore)
 
-    override suspend fun leaveGroup(groupId: String, eraseMine: Boolean, heard: HeardAction?): Result<GroupFanOutResult> = try {
+    override suspend fun leaveGroup(groupId: String, eraseMine: Boolean, heard: HeardAction?, successor: String?): Result<GroupFanOutResult> = try {
         // NonCancellable: the user confirmed the leave, and once it commits, its closing advertise
         // and first delivery have to follow. The caller is the chat screen's scope, and the
         // delivery can wait on rosterLock behind a reconnect sweep; a screen closed in that wait
@@ -556,7 +558,7 @@ class GroupRepositoryImpl @Inject constructor(
         withContext(NonCancellable) {
             leavesUnderWay += groupId
             try {
-                leaveAndTell(groupId, eraseMine, heard)
+                leaveAndTell(groupId, eraseMine, heard, successor)
             } finally {
                 leavesUnderWay -= groupId
             }

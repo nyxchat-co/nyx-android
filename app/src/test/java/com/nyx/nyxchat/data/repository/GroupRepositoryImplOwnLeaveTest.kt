@@ -2,6 +2,7 @@ package com.nyx.nyxchat.data.repository
 
 import androidx.room.Room
 import com.nyx.nyxchat.TEST_PEER_BUNDLE
+import com.nyx.nyxchat.constants.AppConstants
 import com.nyx.nyxchat.data.attachments.transfer.transactionRunner
 import com.nyx.nyxchat.data.directory.MediatorOriginConfig
 import com.nyx.nyxchat.data.local.database.TestAppDatabase
@@ -13,6 +14,7 @@ import com.nyx.nyxchat.data.local.database.mapper.ConversationMapper
 import com.nyx.nyxchat.data.navia.MediatorAuthAdvertiser
 import com.nyx.nyxchat.data.navia.NaviaManager
 import com.nyx.nyxchat.domain.chat.handler.IncomingChatMessageHandler
+import com.nyx.nyxchat.domain.devices.LinkedDevices
 import com.nyx.nyxchat.domain.group.GroupFailure
 import com.nyx.nyxchat.domain.group.handler.IncomingGroupMessageHandler
 import com.nyx.nyxchat.domain.model.Conversation
@@ -115,6 +117,9 @@ class GroupRepositoryImplOwnLeaveTest {
 
     /** Our DIDs that are mailboxes at Maximum, their links down. */
     private val held = mutableSetOf<String>()
+
+    /** Whether this phone is the account's main device. */
+    private var main = true
     private var moves: com.nyx.nyxchat.domain.rebind.GroupMoveLeave = com.nyx.nyxchat.domain.rebind.GroupMoveLeave.None
 
     /** Every envelope packed, with the DIDs it was packed from and for, in call order. */
@@ -151,6 +156,9 @@ class GroupRepositoryImplOwnLeaveTest {
             groupMoves = dagger.Lazy { moves },
             sync = dagger.Lazy { sync },
             mailboxes = MailboxHold { it in held },
+            linkedDevices = object : LinkedDevices by LinkedDevices.Single {
+                override suspend fun isMain() = main
+            },
         )
 
         whenever(webSocketRepository.isConnected).thenReturn(connected)
@@ -671,6 +679,77 @@ class GroupRepositoryImplOwnLeaveTest {
     }
 
     /** Our self row, Bob, Carol and Dave's tombstone, the conversation, a roster owed to Bob and an invite to Erin. */
+    // handing the group over
+
+    /** We are the group's admin, and Carol's app has said that it knows; Bob's never has. */
+    private suspend fun givenWeAreAdmin() {
+        database.groupMemberDao().fillAdminDid(GROUP_ID, OUR_GROUP_DID)
+        database.groupMemberDao().markKnowsUsAdmin(OUR_GROUP_DID, CAROL_GROUP_DID)
+    }
+
+    @Test
+    fun `should name the next admin in every frame of the leave, tell them first, and keep the name for the retries`() = runTest {
+        givenWeAreAdmin()
+        connected.value = false
+        repository.leaveGroup(GROUP_ID, eraseMine = true, successor = CAROL_GROUP_DID).getOrThrow()
+        assertEquals(listOf(CAROL_GROUP_DID, CAROL_GROUP_DID), database.groupLeaveOutboxDao().getQueued(GROUP_ID).map { it.successorDid })
+
+        connected.value = true
+        repository.resendPendingLeave(GROUP_ID).getOrThrow()
+
+        val vector = JSONObject(checkNotNull(javaClass.getResourceAsStream("/group_handover_fixture.json")).use { String(it.readBytes()) }).getJSONObject("group_leave_admin")
+        assertEquals("the next admin joined after Bob and is still told first", listOf(CAROL_GROUP_DID, BOB_GROUP_DID), packed.map { it.third })
+        for ((envelope, _, _) in packed) {
+            val body = JSONObject(envelope).getJSONObject("body")
+            assertEquals(vector.getJSONObject("body").keys().asSequence().toSet(), body.keys().asSequence().toSet())
+            assertEquals(CAROL_GROUP_DID, body.getString("admin"))
+        }
+    }
+
+    @Test
+    fun `should leave nothing when the member named cannot take over`() = runTest {
+        class Case(val what: String, val successor: String, val main: Boolean = true, val admin: String = OUR_GROUP_DID, val heard: Boolean = false)
+
+        val cases = listOf(
+            Case("a member whose app never said it knows", BOB_GROUP_DID),
+            Case("a member who left", DAVE_GROUP_DID),
+            Case("we are not the admin", CAROL_GROUP_DID, admin = BOB_GROUP_DID),
+            Case("a linked device", CAROL_GROUP_DID, main = false),
+            Case("a leave another device made", CAROL_GROUP_DID, heard = true),
+        )
+        for (case in cases) {
+            database.clearAllTables()
+            givenGroup()
+            database.groupMemberDao().fillAdminDid(GROUP_ID, case.admin)
+            database.groupMemberDao().markKnowsUsAdmin(OUR_GROUP_DID, CAROL_GROUP_DID)
+            main = case.main
+            val heard = HeardAction("h", Long.MAX_VALUE).takeIf { case.heard }
+
+            val result = repository.leaveGroup(GROUP_ID, heard = heard, successor = case.successor)
+
+            assertTrue(case.what, result.exceptionOrNull() is GroupFailure)
+            assertEquals(case.what, "ACTIVE", database.conversationDao().getConversationById(GROUP_ID)?.status)
+            assertTrue(case.what, database.groupLeaveOutboxDao().getQueued(GROUP_ID).isEmpty())
+        }
+        verifyNoInteractions(sync)
+    }
+
+    @Test
+    fun `a linked device should not leave a group the account administers, and should hold its frames when the main device did`() = runTest {
+        givenWeAreAdmin()
+        main = false
+        assertTrue(repository.leaveGroup(GROUP_ID).exceptionOrNull() is GroupFailure.AdminOnMainDevice)
+        assertEquals("ACTIVE", database.conversationDao().getConversationById(GROUP_ID)?.status)
+
+        val before = System.currentTimeMillis()
+        repository.leaveGroup(GROUP_ID, heard = HeardAction("main", Long.MAX_VALUE)).getOrThrow()
+
+        val rows = database.groupLeaveOutboxDao().getQueued(GROUP_ID)
+        assertEquals(2, rows.size)
+        assertTrue(rows.all { it.notBefore >= before + AppConstants.Group.LINKED_ADMIN_LEAVE_HOLD_MS && it.successorDid == null })
+        assertTrue(packed.isEmpty())
+    }
+
     private suspend fun givenGroup() {
         val members = database.groupMemberDao()
         members.insertMember(member(OUR_GROUP_DID, "Alice", isSelf = true, addedAt = 1_000L))

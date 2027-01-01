@@ -116,7 +116,7 @@ class DeleteConversationUseCaseTest {
         assertTrue(here("group-1", true) is DeleteConversationUseCase.Result.Success)
 
         verify(messageRepository).deleteConversation("group-1")
-        verify(groupRepository, never()).leaveGroup(any(), any(), anyOrNull())
+        verify(groupRepository, never()).leaveGroup(any(), any(), anyOrNull(), anyOrNull())
         verifyNoInteractions(messageDeletion)
         verifyNoInteractions(flush)
     }
@@ -200,7 +200,7 @@ class DeleteConversationUseCaseTest {
 
         // Then
         assertTrue(result is DeleteConversationUseCase.Result.Success)
-        verify(groupRepository, never()).leaveGroup(any(), any(), anyOrNull())
+        verify(groupRepository, never()).leaveGroup(any(), any(), anyOrNull(), anyOrNull())
         verify(messageRepository).deleteConversation("group-1")
     }
 
@@ -215,7 +215,7 @@ class DeleteConversationUseCaseTest {
 
         // Then
         assertTrue(result is DeleteConversationUseCase.Result.Success)
-        verify(groupRepository, never()).leaveGroup(any(), any(), anyOrNull())
+        verify(groupRepository, never()).leaveGroup(any(), any(), anyOrNull(), anyOrNull())
         verify(messageRepository).deleteConversation("group-1")
     }
 

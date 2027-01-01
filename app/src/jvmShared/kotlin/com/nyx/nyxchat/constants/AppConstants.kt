@@ -830,6 +830,12 @@ object AppConstants {
         const val PENDING_REMOVAL_MAX_AGE_MS = 30L * 24 * 60 * 60 * 1000
 
         /**
+         * How long a linked device holds its own `group-leave` of a group the account administers, when it leaves because its main
+         * device did. Only the main device's frames name the next admin, so they have to land first.
+         */
+        const val LINKED_ADMIN_LEAVE_HOLD_MS = 10L * 60 * 1000
+
+        /**
          * The most chat and attachment frames one group keeps for senders its roster does not name
          * yet. A frame past the bound pushes out the oldest one of the sender who holds the most
          * ([MAX_PENDING_FRAMES_PER_SENDER] caps each), so a stranger's flood loses its own frames

@@ -3,6 +3,7 @@ package com.nyx.nyxchat.data.repository
 import com.nyx.nyxchat.constants.AppConstants
 import com.nyx.nyxchat.data.local.database.entity.EndedGroupMembershipEntity
 import com.nyx.nyxchat.data.local.database.entity.GroupLeaveOutboxEntity
+import com.nyx.nyxchat.data.local.database.entity.GroupMemberEntity
 import com.nyx.nyxchat.data.navia.NaviaClosedException
 import com.nyx.nyxchat.data.navia.advertiseLaterWithin
 import com.nyx.nyxchat.data.repository.GroupRepositoryImpl.Companion.GROUP_FLOW_TAG
@@ -207,15 +208,22 @@ private suspend fun GroupRepositoryImpl.deleteKeysIfNothingOwed(membership: Ende
 // Our Own Leave
 
 /** The body of [leaveGroup]: the leave's transaction, then its closing advertise and its first delivery. */
-internal suspend fun GroupRepositoryImpl.leaveAndTell(groupId: String, eraseMine: Boolean, heard: HeardAction?): Result<GroupFanOutResult> {
+internal suspend fun GroupRepositoryImpl.leaveAndTell(groupId: String, eraseMine: Boolean, heard: HeardAction?, successor: String?): Result<GroupFanOutResult> {
     val leftAt = System.currentTimeMillis()
+    // A linked device hands no group on, and a leave from it would leave the group without an admin
+    if (heard == null && !linkedDevices.isMain() && administersWithOthers(groupId)) return Result.failure(GroupFailure.AdminOnMainDevice())
     // The checks share the transaction with the writes they guard, and rosterLock keeps an
     // accept or a roster delivery from working on the group's rows halfway through.
     // The new DID's link is dialled before the leave picks the DIDs it goes from, and never inside the transaction
     groupMoves.get().beforeLeave(groupId)
+    // Asked before our other devices are told, so that they are not told of a leave that is then refused, and again in the transaction
+    if (successor != null && !canHandTo(groupId, successor, heard)) return Result.failure(GroupFailure.SuccessorUnavailable())
     if (canLeave(groupId, heard)) sync.get().leaving(groupId, eraseMine, heard)
     val left = withRosterLock {
-        transaction { applyOwnLeave(groupId, leftAt, eraseMine, heard)?.also { sync.get().groupLeft(groupId, eraseMine, heard) } }
+        transaction {
+            if (successor != null && !canHandTo(groupId, successor, heard)) throw GroupFailure.SuccessorUnavailable()
+            applyOwnLeave(groupId, leftAt, eraseMine, heard, successor)?.also { sync.get().groupLeft(groupId, eraseMine, heard) }
+        }
     }
 
     if (left == null) {
@@ -254,6 +262,28 @@ private suspend fun GroupRepositoryImpl.canLeave(groupId: String, heard: HeardAc
     return heard == null || heard.at >= ourRow.addedAt
 }
 
+/** Whether our row of [groupId] says that we are its admin, and other members are in it. */
+internal suspend fun GroupRepositoryImpl.administersWithOthers(groupId: String): Boolean {
+    val us = groupMemberDao.getSelfMember(groupId) ?: return false
+    return us.adminDid == us.groupDid && groupMemberDao.getOtherMemberDids(groupId).isNotEmpty()
+}
+
+/**
+ * Whether [member] can take over [groupId] from us, who speak in it as [ourGroupDid]: they are in it, and a frame of theirs has
+ * said that they know us as its admin, which only an app that takes a handover says. Our own move to a new DID is followed.
+ */
+internal suspend fun GroupRepositoryImpl.canTakeOver(groupId: String, ourGroupDid: String, member: GroupMemberEntity): Boolean =
+    !member.isSelf && member.leftAt == null && member.adminDid?.let { groupMemberDao.currentDidOf(groupId, it) } == ourGroupDid
+
+/** Whether our own leave of [groupId] may name [successor]: the person's own, on the main device, by the admin, naming a member who can take over. */
+private suspend fun GroupRepositoryImpl.canHandTo(groupId: String, successor: String, heard: HeardAction?): Boolean {
+    if (heard != null || !linkedDevices.isMain()) return false
+    val us = groupMemberDao.getSelfMember(groupId) ?: return false
+    if (us.adminDid != us.groupDid) return false
+    val member = groupMemberDao.getMember(groupId, successor) ?: return false
+    return canTakeOver(groupId, us.groupDid, member)
+}
+
 /** What [applyOwnLeave] committed: the group DID we left from and how many members are owed the leave. */
 internal class OwnLeave(val ourGroupDid: String, val recipients: Int, val otherDids: List<String> = emptyList())
 
@@ -277,14 +307,17 @@ internal class OwnLeave(val ourGroupDid: String, val recipients: Int, val otherD
  * - The membership is recorded as ended by our leave, with the group DID we left from, whose
  *   keys are deleted once nothing is owed from it ([deleteKeysOfEndedMemberships]).
  * - A removal we sent as the creator and still owe stays queued: it goes out ahead of the leave.
- * - [eraseMine] marks every row, so that its frame carries `"erase": true` on every retry.
+ * - [eraseMine] marks every row, so that its frame carries `"erase": true` on every retry, and [successor] likewise, for `"admin"`.
+ * - A linked device that leaves because its main device left a group the account administers holds its frames
+ *   ([AppConstants.Group.LINKED_ADMIN_LEAVE_HOLD_MS]).
  *
  * @return null when the group cannot be left, and nothing was written
  */
-internal suspend fun GroupRepositoryImpl.applyOwnLeave(groupId: String, leftAt: Long, eraseMine: Boolean = false, heard: HeardAction? = null): OwnLeave? {
+internal suspend fun GroupRepositoryImpl.applyOwnLeave(groupId: String, leftAt: Long, eraseMine: Boolean = false, heard: HeardAction? = null, successor: String? = null): OwnLeave? {
     if (!canLeave(groupId, heard)) return null
     val ourGroupDid = groupMemberDao.getOurGroupDid(groupId) ?: return null
 
+    val hold = if (heard != null && !linkedDevices.isMain() && administersWithOthers(groupId)) AppConstants.Group.LINKED_ADMIN_LEAVE_HOLD_MS else 0L
     val recipients = groupMemberDao.getOtherMemberDids(groupId)
     // A group that is moving onto a mailbox has two DIDs: each member is told from the one they know
     val routes = groupMoves.get().leaveRoutes(groupId, ourGroupDid, recipients)
@@ -296,7 +329,8 @@ internal suspend fun GroupRepositoryImpl.applyOwnLeave(groupId: String, leftAt: 
                 ourGroupDid = route.did,
                 queuedAt = leftAt,
                 erase = eraseMine,
-                notBefore = leftAt + route.delayMs,
+                notBefore = leftAt + hold + route.delayMs,
+                successorDid = successor,
             )
         }
     }
