@@ -6,6 +6,7 @@ import com.nyx.nyxchat.data.gcall.GroupStartRings
 import com.nyx.nyxchat.data.local.database.TestAppDatabase
 import com.nyx.nyxchat.data.local.database.entity.ContactEntity
 import com.nyx.nyxchat.data.local.database.entity.ControlOutboxKind
+import com.nyx.nyxchat.data.local.database.entity.DeviceEntity
 import com.nyx.nyxchat.data.local.database.entity.GroupMemberEntity
 import com.nyx.nyxchat.data.local.database.entity.MessageControlOutboxEntity
 import com.nyx.nyxchat.data.local.database.mapper.ConversationMapper
@@ -13,6 +14,7 @@ import com.nyx.nyxchat.domain.control.ChatTimerCodec
 import com.nyx.nyxchat.domain.control.ControlWire
 import com.nyx.nyxchat.domain.control.WireResult
 import com.nyx.nyxchat.domain.devices.DeviceFrames
+import com.nyx.nyxchat.domain.devices.PeerDevices
 import com.nyx.nyxchat.domain.gcall.GroupCallCodec
 import com.nyx.nyxchat.domain.gcall.GroupCallMedia
 import com.nyx.nyxchat.domain.gcall.GroupCallStart
@@ -42,6 +44,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import java.util.UUID
 import java.util.concurrent.Executor
 
 /**
@@ -126,7 +129,7 @@ class ControlOutboxQuietTest {
     private val repo by lazy(::newRepo)
 
     /** The outbox over what the database holds, as a start of the app makes it. */
-    private fun newRepo() = ControlOutboxRepositoryImpl(
+    private fun newRepo(devices: PeerDevices = PeerDevices.None) = ControlOutboxRepositoryImpl(
         database.conversationDao(),
         database.messageDao(),
         database.messageControlOutboxDao(),
@@ -140,6 +143,7 @@ class ControlOutboxQuietTest {
         scope,
         receipts,
         removePacked = {},
+        devices = devices,
         rings = { GroupStartRings { _, callId, ourRoot, recipient, _ -> rung += Triple(callId, ourRoot, recipient) } },
         awaits = { _, to -> to in noSession },
     ) { now }
@@ -430,6 +434,17 @@ class ControlOutboxQuietTest {
     }
 
     @Test
+    fun `a start has left once the mediator took it or may have, and not while it waits for a session`() = runTest {
+        for ((answer, left) in listOf(WireResult.NO_SESSION to false, WireResult.HELD to false, WireResult.UNCONFIRMED to true, WireResult.ACKED to true)) {
+            result = answer
+            val start = GroupCallStart(OWN_GROUP, UUID.randomUUID().toString(), ByteArray(32), GroupCallMedia.AUDIO)
+            repo.startGroupCall(start)
+            repo.flush()
+            assertEquals(answer.name, left, repo.groupStartLeft(start.callId))
+        }
+    }
+
+    @Test
     fun `a member is rung once its start is taken, and not for a start the mediator refused`() = runTest {
         result = WireResult.REFUSED
         repo.startGroupCall(call)
@@ -594,6 +609,28 @@ class ControlOutboxQuietTest {
         assertTrue(repo.reconcileGroupRingKey(OWN_GROUP))
         repo.releaseBehind(MEMBER_A)
         assertEquals("nothing for a member that left", 4, sent.size)
+    }
+
+    @Test
+    fun `a linked device's ring key is of its own DID and goes as a type of its own`() = runTest {
+        val tablet = "did:key:zOurTablet"
+        database.deviceDao().putDevice(DeviceEntity(deviceDid = tablet, rootDid = OWN_GROUP_DID, ik = null, thisDevice = true))
+        val linked = newRepo(
+            object : PeerDevices by PeerDevices.None {
+                override suspend fun ourDeviceDid(root: String) = if (root == OWN_GROUP_DID) tablet else root
+            },
+        )
+
+        assertTrue("the first pass makes a key", linked.reconcileGroupRingKey(OWN_GROUP))
+        assertFalse("the next one finds it", linked.reconcileGroupRingKey(OWN_GROUP))
+        linked.flush()
+        assertEquals("it never leaves alone", emptyList<Pair<String, String>>(), sent)
+        linked.releaseBehind(MEMBER_A)
+
+        assertEquals(listOf(DidCommTypes.GCALL_RING_KEY_DEVICE to MEMBER_A), sent)
+        val keys = database.groupRingKeyDao()
+        assertArrayEquals(keys.keyOf(OWN_GROUP, tablet), GroupCallCodec.parseRingKey(JSONObject(envelopes.last()).getJSONObject("body"))!!.key)
+        assertEquals("nothing under the root the phone's key would have", null, keys.keyOf(OWN_GROUP, OWN_GROUP_DID))
     }
 
     @Test

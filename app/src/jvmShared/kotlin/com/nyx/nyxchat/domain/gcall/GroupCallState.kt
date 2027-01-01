@@ -82,6 +82,9 @@ sealed interface GroupCallEvent {
         override fun toString(): String = "Join"
     }
 
+    /** The start of [callId] reached no member and cannot: this linked device is not one they know yet. */
+    data class NotAnnounced(val callId: String) : GroupCallEvent
+
     /** Nothing took the place of the call [callId]. */
     data class NotReplaced(val callId: String) : GroupCallEvent
 

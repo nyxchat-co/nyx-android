@@ -9,6 +9,9 @@ package com.nyx.nyxchat.domain.push.repository
  * which packs them only on a Navia that is open already.
  */
 interface PushRegistrationRepository {
+    /** Whether a push can wake this platform at all, whatever the choice and the level say. A desktop cannot be woken. */
+    val isAvailable: Boolean get() = true
+
     /**
      * Brings the registration in line with the push intent on the current connection: registers,
      * refreshes or unregisters as it requires, one push frame at a time. Sends nothing on a

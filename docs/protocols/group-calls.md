@@ -40,15 +40,16 @@ All of this is on a connection whose session lists `gcall/1`. A whistle's sessio
 
 A message wake shows a notification and cannot ring, so the starter rings each member as a 1:1 call does. Once a member's `gcall-start`
 is ACKed, the starter sends that DID a `call-relay` with `wake: {"kind": "ring"}`, `ttl_s` = `max(0, 45 - age)` with the age of
-the start in whole seconds, and as `json` a direct pack (no ratchet) of a `gcall-ring` with the body `{group_id, call_id}` from our
-group DID: the root group DID the start went from, never a linked device's DID. Only for a group of at most 8 members, a start
+the start in whole seconds, and as `json` a direct pack (no ratchet) of a `gcall-ring` with the body `{group_id, call_id}` from the
+starter's seat DID (see "Seats"): the root group DID on the main device, and on a linked one, which holds no key of the root, the
+device's own DID, which a receiver leads back to the member by the member's device list. Only for a group of at most 8 members, a start
 queued less than 45 s ago, a call that has not ended here, never to a DID whose root is ours and never from a mailbox DID. One
 attempt: `not_callable` ends it, `payment_required` funds the DID's `ring` mark and sends once more.
 
 An Android starter lets each ring wait 0 to 3 s, drawn at random for each member, so the phones are not woken at one moment, which would
 show the push service that they belong together. The start itself does not wait, and the time counts against the 45 s. A call that ends
 first rings nobody. One that ends within the 45 s cancels each ring the mediator took, after a wait of the same kind and unless a later call
-of the group is live by then, one whose start came after this one's or another member's from up to 3 s before it, whose ring the mediator
+of the group is live by then, one whose start came after this one's or from up to 3 s before it, whose ring the mediator
 may hold under the same token; an older call still open here says nothing, as its end may never have come. A ring whose answer was lost counts as taken. The cancel is a `call-relay` with
 `wake: {"kind": "cancel"}`, the same `auth`, `ttl_s` 60 and as `json` a direct pack of a `gcall-end`. The mediator pushes a cancel only for
 a ring whose wake went out and whose `gcall-ring` is still unread, always as a message wake and never as a VoIP push (see
@@ -57,12 +58,15 @@ counts is the group frame. Without a connection or an answer the same frame goes
 live; a refusal ends it. A session held for the end of the call is held for the cancels too, within the same 5 s.
 
 `auth` is the ring token of the DID: HKDF-SHA256 of the ring key that DID handed us, empty salt, info `navia/gcall-ring/2`
-followed by the DID, 32 bytes. A DID that handed us no key is not rung. The ring key is 32 random bytes and an `n`
-(`max(now_ms, previous n + 1)`) that a phone makes for each group DID it advertises, never a mailbox DID and never on a linked device. It goes in a quiet
-`gcall-ring-key` to every DID a start would fan out to, only in a group of at most 8 members, and is made again when a DID it went
-to leaves the roster, so a member who left cannot ring. Android makes none for a larger group, and keeps it when a member only moved to
+followed by the DID, 32 bytes. A DID that handed us no key is not rung. A member's key reaches a linked device quietly, behind a frame
+of that member to it, so a call such a device starts may ring only some members. The ring key is 32 random bytes and an `n`
+(`max(now_ms, previous n + 1)`) that a phone makes for each group DID it advertises (the root on the main device, its own on a linked
+one), never a mailbox DID. It goes in a quiet `gcall-ring-key`, from a linked device a `gcall-ring-key-device`, to every DID a start
+would fan out to, only in a group of at most 8 members, and is made again when a DID it went to leaves the roster, so a member who left cannot ring. Android makes none for a larger group, and keeps it when a member only moved to
 another DID. A receiver keeps it per group and DID, only from a member that has not
-left, only a 32-byte key and only over a lower `n`. The first key it takes from a member it had sent its own makes it send its own once more,
+left, only a 32-byte key and only over a lower `n`, and takes an `n` more than 24 hours above its clock as
+exactly 24 hours above it, the later of two such keys staying, so a phone whose clock was once far ahead, which numbers on from
+there, can still be rung. A key it kept with a higher `n` than that gives way to the next one. The first key it takes from a member it had sent its own makes it send its own once more,
 since an app older than 1.0.2 dropped it. A later key sends nothing, or a member could send one after another to see when the phone is in use. A
 member that set Nyx up anew under the same DID is sent the key again over its new session, and one whose session was made in a call's
 room once the pair is released (see "Sessions made in the room"), the key marked unsent in the write that made the session. It forgets the key of a DID that leaves the roster; keys are never part of a
@@ -71,6 +75,18 @@ message wake while it has a key and the group has at most 8 members, is not mute
 advertises `call: false`, and iOS leaves out `ring` alone. A ring with a key the DID has already replaced is `not_callable`, a missed ring
 and never a wrong one. Android up to 1.0.1 hands out no key, so a ring to it is never sent, and drops a `gcall-ring`. At Maximum the
 key is taken back and the DID says `call: false`; below it a new key goes out.
+
+A linked phone or tablet is rung as a phone is, with a key of its own under its own DID. A desktop has no push, so it makes none and
+is rung by no one. The frame has a type of its own because an app up to 1.0.2 files a linked device's frame under its person, and a
+`gcall-ring-key` from one would replace the phone's key there; such an app drops the new type and rings no linked device. A receiver
+files the key under the device the frame came from and drops one that came from no linked device. The plain type is the main
+device's alone: one that a linked device sent is dropped. As every quiet frame it goes only
+behind a frame the linked device sends that member, so a member who has heard nothing from a linked device cannot ring it yet. The key
+goes to no device of the account that made it, and a starter rings no DID of its own root, so nobody is rung for their own call. Each
+listed device of a member that handed over a key is rung, after a wait of its own, and an answer or a decline on one of them stops the
+others at the Standard level ([calls](calls.md), "Handled on another device"). Each rung DID needs its own `ring` mark for the month,
+shared by all who call it: a member who links devices costs one mark for the phone and one for each linked phone or tablet, at most
+five, so a group of 8 costs a starter's side at most 35 marks a month.
 
 On iOS the VoIP push is the ring of a 1:1 call until the call lane says otherwise. The generic CallKit call is reported, and a
 `gcall-ring` takes over the one that holds the `ring_id` of its frame, unless a later push of another caller shares that ring or
@@ -150,7 +166,8 @@ to the group the frame names as a member that has not left.
 |---|---|---|
 | `gcall-start` | `group_id`, `call_id` (UUID v4), `secret` (32 bytes, base64url), `media` (`["audio"]` or `["audio","video"]`) | Control outbox, waking, once the starter's own media has connected to the room |
 | `gcall-end` | `group_id`, `call_id` | By the last participant to leave. Quiet: it goes only behind another frame to the same member, but at once to a member whose start was ACKed less than 60 s ago |
-| `gcall-ring-key` | `group_id`, `key` (32 bytes, base64url), `n` | By a phone, for the DID it sends from, to each DID a start fans out to. Quiet |
+| `gcall-ring-key` | `group_id`, `key` (32 bytes, base64url), `n` | By the main device, for the DID it sends from, to each DID a start fans out to. Quiet. Dropped from a linked device |
+| `gcall-ring-key-device` | as `gcall-ring-key` | By a linked device whose platform has push, for its own DID. Quiet. Filed under the device, dropped without one |
 
 The start is held back until the starter is in the room, so a peek that follows it finds someone. A starter who hangs up before
 that has announced nothing, and so tells nobody that anything ended.
@@ -275,14 +292,11 @@ Every refusal is one sentence:
 | Any other refusal or silence of the mediator (`forbidden`, `invalid`, no session, no answer), a 404 on the starter's own new room, a group with nobody else in it | The group call is not available right now |
 | The media did not connect over a relay | The call could not be connected |
 | No `room` token to spend | Starting a group call needs a subscription, then the paywall |
-| A start on a linked device | Group calls work on your main device |
-| A join on a linked device that has no DID of its own in the group yet, or none that may write ([mailboxes](mailboxes.md)) | This group is not ready on this device yet. Join from your main device. |
+| A start or a join on a linked device that has no DID of its own in the group yet, or none that may write ([mailboxes](mailboxes.md)), and a start there that no member can get, as they do not know the device yet | This device isn’t ready for this call yet. Use your main device. |
 | The IP sheet was not confirmed, or Tor came on after it was not needed | The sheet, again |
 
 A start or a join reads the lock again at the moment the room is entered: after a lock, or past its deadline, the call is not
 available, though a backup or a transfer may still hold the session open. A call that was joined reconnects and changes rooms as before.
-
-A linked device joins a call and starts none. A start says so before a room is named or a mark is funded.
 
 ### Ring
 
@@ -341,7 +355,8 @@ the pid and the pair session are the seat's. A member can be in the call on two 
   asks for the chat (`announce`, `{conv, at}`), or a message of that contact that names an older list reached the mediator within
   10 s of the main device's clock, and the list goes right behind it, once for each recipient and list. A linked device sends a
   contact it has not heard from, by a frame or an `init`, no `init` and no call until the chat is announced: it asks when a message
-  waits for a session, when it places a call and before it joins a group call, and a call waits 3 s for the answer. What waits is
+  waits for a session, when it places a call, before it joins a group call and before the start of a call it made leaves. A
+  call waits 3 s for the answer. What waits is
   found in the stored messages, at each connect, so a closed or locked device loses none, and a message that waits looks unsent.
   The answer is `{"announced": …}`, naming the asked chat, with `"owed": [did, …]` for the recipients whose list cannot leave yet.
   The asking device takes an answer with `announced` also when it no longer waits for the ask, as after a lock, in an open session
@@ -352,10 +367,20 @@ the pid and the pair session are the seat's. A member can be in the call on two 
   recipient it has no session with, which would ask for one. It sends nothing for an ask whose `at` is more than ten minutes from
   its clock and answers `stale` with its time in `now`. An ask answered so within ten minutes of being made gives the time by
   which the next writes `at`, and that one goes after the pause; one that had lain longer tells nothing of the clocks and is
-  asked again at once. It answers `main-only` at Maximum; a main device up to 1.0.2 answers `unsupported`,
+  asked again at once. It answers `main-only` at Maximum, and at every level for a chat that still speaks from a mailbox, which the linked device
+  never asks for from a mailbox of its own either; a main device up to 1.0.2 answers `unsupported`,
   which counts as announced, as it sends the list at linking. A linked device asks a waiting contact for a session again no sooner
   than a day later while the chat is a day old or less, and a week later after that, and asks nothing for a pair of no chat. A main
   device that removes a device sends the new list at once below Maximum.
+- **A start on a linked device.** The room is opened with the device's seat DID, which takes the `room` mark, and the
+  `gcall-start`, the `gcall-end` and the `gcall-ring` go from that DID. A receiver takes each as the member's, so the call, its
+  line and its ring name the person. The chat is announced only once the device is in its room, right before the start leaves, so
+  a start that fails sends no list that would wake a member for nothing. Nothing is asked where every member knows the device, or for
+  a chat that still speaks from its mailbox, which the ask would tie to the account. A member still owed a list does not end a
+  call that another member can get. Where no member knows the device after the ask, or none was made, and no start has left,
+  the call ends with the sentence of a device that is not ready. The
+  account's other devices get the start as a `sent`
+  item: a call of their own, with its line and no ring or notification.
 - **A start from a member with an old list.** A main device that receives a `gcall-start` whose `dl` is stale relays
   the start to its linked devices, as it relays a message, so their ring is counted from when the main device received
   it; an app up to 1.0.2 drops that relay. It owes the sender the list and, below Maximum, sends it at once, only for a

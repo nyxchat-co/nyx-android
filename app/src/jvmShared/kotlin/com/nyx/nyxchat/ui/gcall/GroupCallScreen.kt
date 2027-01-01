@@ -176,7 +176,6 @@ internal fun groupCallFailureText(failure: GroupCallFailure): Int = when (failur
     GroupCallFailure.GONE -> R.string.gcall_error_gone
     GroupCallFailure.RATE_LIMITED -> R.string.gcall_error_rate_limited
     GroupCallFailure.BUSY -> R.string.gcall_error_busy
-    GroupCallFailure.MAIN_DEVICE_ONLY -> R.string.gcall_main_device_only
     GroupCallFailure.NOT_READY -> R.string.gcall_not_ready_here
     GroupCallFailure.MEDIA -> R.string.call_error_media
     GroupCallFailure.UNAVAILABLE, GroupCallFailure.NOT_CONFIRMED -> R.string.gcall_error_unavailable

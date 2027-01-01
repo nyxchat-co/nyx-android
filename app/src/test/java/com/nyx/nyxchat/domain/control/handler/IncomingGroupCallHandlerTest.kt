@@ -13,6 +13,7 @@ import com.nyx.nyxchat.domain.gcall.GroupCallParticipant
 import com.nyx.nyxchat.domain.gcall.GroupCallPeek
 import com.nyx.nyxchat.domain.gcall.GroupCallPhase
 import com.nyx.nyxchat.domain.gcall.GroupCallRepository
+import com.nyx.nyxchat.domain.gcall.GroupCallRules
 import com.nyx.nyxchat.domain.gcall.GroupCallStart
 import com.nyx.nyxchat.domain.gcall.GroupCallState
 import com.nyx.nyxchat.domain.gcall.GroupCallStatus
@@ -61,6 +62,7 @@ class IncomingGroupCallHandlerTest {
     private val announced = mutableListOf<String>()
     private val unrung = mutableListOf<String>()
     private val ringKeys = mutableMapOf<String, Pair<Long, String>>()
+    private val upTo = mutableListOf<Long>()
     private val sender: ControlFrameSender = mock()
 
     private val calls = object : GroupCallRepository {
@@ -83,7 +85,8 @@ class IncomingGroupCallHandlerTest {
 
         override suspend fun expire(beforeMs: Long, nowMs: Long) = Unit
 
-        override suspend fun storeRingKey(groupId: String, did: String, key: GroupRingKey) {
+        override suspend fun storeRingKey(groupId: String, did: String, key: GroupRingKey, latest: Long) {
+            upTo += latest
             if ((ringKeys["$groupId $did"]?.first ?: -1) < key.n) ringKeys["$groupId $did"] = key.n to Base64Url.encode(key.key)
         }
 
@@ -261,5 +264,31 @@ class IncomingGroupCallHandlerTest {
         whenever(sender.resolve(MEMBER)).thenReturn(null)
         handler.handleMessage(ringKey(first, 7))
         assertEquals(mapOf("$GROUP $MEMBER" to (6L to second)), ringKeys)
+    }
+
+    @Test
+    fun `the plain ring key a linked device sent is dropped, and a key is taken up to a day ahead of the clock`() = runTest {
+        val key = Base64Url.encode(ByteArray(32) { 1 })
+        resolvesTo(ConversationType.GROUP)
+
+        handler.handleMessage(JSONObject(ringKey(key, 5)).put("via", "did:peer:2.EzMemberTablet").toString())
+        assertEquals(emptyMap<String, Pair<Long, String>>(), ringKeys)
+
+        handler.handleMessage(ringKey(key, 5))
+        assertEquals(mapOf("$GROUP $MEMBER" to (5L to key)), ringKeys)
+        assertEquals(listOf(NOW + GroupCallRules.RING_KEY_MAX_AHEAD_MS), upTo)
+    }
+
+    @Test
+    fun `a linked device's ring key is filed under that device, and one that names no device is dropped`() = runTest {
+        val key = Base64Url.encode(ByteArray(32) { 1 })
+        resolvesTo(ConversationType.GROUP)
+        val frame = JSONObject(ringKey(key, 5)).put("type", DidCommTypes.GCALL_RING_KEY_DEVICE)
+
+        handler.handleMessage(frame.toString())
+        assertEquals(emptyMap<String, Pair<Long, String>>(), ringKeys)
+
+        handler.handleMessage(frame.put("via", "did:peer:2.EzMemberTablet").toString())
+        assertEquals(mapOf("$GROUP did:peer:2.EzMemberTablet" to (5L to key)), ringKeys)
     }
 }

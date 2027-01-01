@@ -26,6 +26,7 @@ class GroupRingKeyDaoTest {
         const val BOB = "did:peer:2.EzBob"
         const val BOB_PHONE = "did:peer:2.EzBobPhone"
         const val CAROL = "did:peer:2.EzCarol"
+        const val OUR_TABLET = "did:peer:2.EzOurTablet"
     }
 
     private lateinit var database: TestAppDatabase
@@ -95,14 +96,17 @@ class GroupRingKeyDaoTest {
     }
 
     @Test
-    fun `our keys are taken back and those of members stay`() = runTest {
+    fun `our keys are taken back, those under this linked device's DID too, and those of members stay`() = runTest {
         database.groupMemberDao().insertMember(GroupMemberEntity(groupId = GROUP, groupDid = OURS, displayName = "", isSelf = true, addedAt = 1_000L))
+        database.deviceDao().putDevice(DeviceEntity(deviceDid = OUR_TABLET, rootDid = OURS, ik = null, thisDevice = true))
         dao.renew(GROUP, OURS, key(1), 5)
+        dao.store(GROUP, OUR_TABLET, key(2), 7)
         dao.store(GROUP, BOB, key(9), 1)
+        dao.store(GROUP, BOB_PHONE, key(8), 1)
 
-        assertEquals(1, dao.withdraw())
+        assertEquals(2, dao.withdraw())
         assertEquals(0, dao.withdraw())
-        assertEquals(null to 9, keyOf(OURS) to keyOf(BOB))
+        assertEquals(listOf(null, null, 9, 8), listOf(OURS, OUR_TABLET, BOB, BOB_PHONE).map { keyOf(it) })
         assertEquals(5L, dao.rows(GROUP).single { it.did == OURS }.n)
     }
 

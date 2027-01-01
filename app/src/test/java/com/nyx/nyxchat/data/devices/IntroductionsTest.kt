@@ -66,6 +66,7 @@ class IntroductionsTest {
     private val ran = mutableListOf<String>()
     private var elapsed = 0L
     private var open = true
+    private var mailbox = false
     private lateinit var made: Introductions
 
     @Before
@@ -108,6 +109,7 @@ class IntroductionsTest {
             { reread += it },
             backgroundScope,
             { open },
+            { mailbox && it == OURS },
         )
         return made
     }
@@ -159,6 +161,29 @@ class IntroductionsTest {
         main = false
         assertTrue(introductions.ensure(CHAT))
         assertTrue("nothing is asked where nothing waits", asks().isEmpty())
+    }
+
+    @Test
+    fun `below Maximum a chat on a mailbox is never asked for, by a call, a message or a connect`() = runTest {
+        val introductions = introductions()
+        mailbox = true
+
+        assertFalse("a call", introductions.ensureFrom(OURS, CHAT, 100))
+        introductions.waitFor(PEER)
+        introductions.resume(OURS, PEER) { ran += PEER }
+        runCurrent()
+
+        assertTrue(asks().isEmpty())
+        assertTrue(ran.isEmpty())
+
+        maximum = true
+        assertTrue("at Maximum nothing waits for an ask", introductions.ensureFrom(OURS, CHAT, 100))
+        maximum = false
+        mailbox = false
+        val ensured = async { introductions.ensureFrom(OURS, CHAT, 100) }
+        runCurrent()
+        answer(asks().single())
+        assertTrue(ensured.await())
     }
 
     @Test

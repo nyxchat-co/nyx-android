@@ -127,7 +127,6 @@ class GroupCallHandOverTest {
         var joined = false
         val controller: GroupCallController = mock {
             on { state } doReturn call
-            onBlocking { worksHere() } doReturn true
             onBlocking { callOf(any()) } doReturn GroupCall("call", "group", "did:peer:2.s", GroupCallMedia.AUDIO, GroupCallStatus.LIVE, ByteArray(32), 0, 0, null, ownStart = false, joinedAtMs = null)
             onBlocking { needsWarning(any()) } doReturn false
             onBlocking { join(any(), any()) } doSuspendableAnswer {

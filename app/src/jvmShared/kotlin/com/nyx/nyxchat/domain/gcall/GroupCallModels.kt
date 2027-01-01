@@ -110,9 +110,6 @@ enum class GroupCallFailure {
     /** This device is in another call. */
     BUSY,
 
-    /** Only the main device starts a group call. */
-    MAIN_DEVICE_ONLY,
-
     /** This linked device has no DID of its own in the group yet, so it has no seat to sit under. */
     NOT_READY,
 
@@ -144,6 +141,12 @@ object GroupCallRules {
 
     /** A group of at most this many members rings in the app. */
     const val RING_MAX_MEMBERS = 8
+
+    /**
+     * How far above our clock the `n` of a ring key is taken, the sender's clock when it made the key. A higher one is cut down to
+     * this: as the higher `n` is kept, it would otherwise stand over every later key.
+     */
+    const val RING_KEY_MAX_AHEAD_MS = 24L * 60 * 60 * 1000
 
     /** A start older than this, by the time it was received, does not ring. */
     const val RING_MAX_AGE_MS = 45_000L
