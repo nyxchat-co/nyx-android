@@ -87,10 +87,11 @@ fun LinkedDevicesScreen(
                     if (index > 0) SettingsSectionDivider()
                     SettingsRow(
                         label = row.name.ifBlank { stringResource(R.string.linked_devices_pending_name) },
-                        supportingText = if (row.pending) {
-                            stringResource(R.string.linked_devices_pending)
-                        } else {
-                            platformName(row.platform, stringResource(R.string.linked_devices_platform_computer))
+                        supportingText = when {
+                            row.pending -> stringResource(R.string.linked_devices_pending)
+                            // Tapping the row removes it, the first half of linking it again
+                            row.linkedBelowMaximum -> stringResource(R.string.max_anonymity_relink_row)
+                            else -> platformName(row.platform, stringResource(R.string.linked_devices_platform_computer))
                         },
                         onClick = { viewModel.onRemoveClicked(row) },
                         onClickLabel = stringResource(R.string.linked_devices_remove),

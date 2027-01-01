@@ -2,6 +2,7 @@ package com.nyx.nyxchat.data.devices
 
 import androidx.room.Room
 import com.nyx.nyxchat.data.local.database.TestAppDatabase
+import com.nyx.nyxchat.data.local.database.entity.ControlOutboxKind
 import com.nyx.nyxchat.data.local.database.entity.DeviceEntity
 import com.nyx.nyxchat.data.local.database.entity.DeviceListEntity
 import com.nyx.nyxchat.data.local.database.entity.OwnDeviceEntity
@@ -10,8 +11,10 @@ import com.nyx.nyxchat.data.sync.RecordingStore
 import com.nyx.nyxchat.data.sync.RecordingWire
 import com.nyx.nyxchat.data.sync.SyncOutbox
 import com.nyx.nyxchat.data.sync.deviceListBlob
+import com.nyx.nyxchat.domain.devices.DeviceKeys
 import com.nyx.nyxchat.domain.devices.LinkItems
 import com.nyx.nyxchat.domain.devices.ListSigner
+import com.nyx.nyxchat.domain.devices.ListVersions
 import com.nyx.nyxchat.domain.devices.SignedList
 import com.nyx.nyxchat.domain.model.Conversation
 import com.nyx.nyxchat.domain.model.ConversationStatus
@@ -53,6 +56,7 @@ class OwnDeviceListsRebindTest {
     private lateinit var lists: OwnDeviceLists
     private val wire = RecordingWire()
     private val signed = mutableListOf<Signed>()
+    private var mailboxes = emptySet<String>()
 
     private val signer = object : ListSigner {
         override suspend fun sign(root: String, version: Long, devices: List<Pair<String, ByteArray>>): SignedList {
@@ -91,8 +95,18 @@ class OwnDeviceListsRebindTest {
             },
             { false },
             { 5L },
+            isMailbox = { it in mailboxes },
         )
     }
+
+    private suspend fun givenTheChatMoved() {
+        val moved = listOf(Participant(NEW, "me", null, ParticipantRole.MEMBER, 0L, true), Participant(PEER, "them", null, ParticipantRole.MEMBER, 0L, false))
+        database.conversationDao().updateParticipants("c1", ConversationMapper.serializeParticipants(moved))
+    }
+
+    private suspend fun namedUnder(root: String) = database.deviceDao().getList(root)?.let { DeviceListBlob.devicesOf(it.blob) }
+
+    private suspend fun owedToThePeer() = database.messageControlOutboxDao().getAll().filter { it.recipientDid == PEER }
 
     @After
     fun tearDown() {
@@ -155,8 +169,7 @@ class OwnDeviceListsRebindTest {
             signed.clear()
             wire.sent.clear()
             // The chat has moved by the time the lists are asked to follow it
-            val moved = listOf(Participant(NEW, "me", null, ParticipantRole.MEMBER, 0L, true), Participant(PEER, "them", null, ParticipantRole.MEMBER, 0L, false))
-            database.conversationDao().updateParticipants("c1", ConversationMapper.serializeParticipants(moved))
+            givenTheChatMoved()
 
             lists.moved(OLD, NEW)
 
@@ -164,6 +177,68 @@ class OwnDeviceListsRebindTest {
             assertEquals(setOf(D1, "did:peer:device-2"), signed.single().devices.toSet())
             assertArrayEquals(database.deviceDao().getList(NEW)!!.blob, LinkItems.parseLists(wire.sent.single().items.single() as SyncItem.Other)!!.lists.single().blob)
             assertEquals(PEER, database.messageControlOutboxDao().getAll().single().recipientDid)
+        }
+    }
+
+    @Test
+    fun `a device removed while a chat moves is off the list of the move, and the peer is told`() = runTest {
+        for (repeated in listOf(false, true)) {
+            database.close()
+            build()
+            givenLinkedDevice()
+            val first = ListVersions.of(lists.listFor(OLD, NEW)!!)!!
+
+            lists.withdraw(LAPTOP)
+            if (repeated) assertEquals("repeated", emptyList<String>(), DeviceListBlob.devicesOf(lists.listFor(OLD, NEW)!!))
+            database.messageControlOutboxDao().removeAll(ControlOutboxKind.DEVICES.name, PEER)
+            givenTheChatMoved()
+            lists.moved(OLD, NEW)
+
+            assertEquals("repeated: $repeated", emptyList<String>(), namedUnder(NEW))
+            assertTrue("repeated: $repeated", ListVersions.of(database.deviceDao().getList(NEW)!!.blob)!! > first)
+            assertEquals("repeated: $repeated", 1, owedToThePeer().size)
+        }
+    }
+
+    @Test
+    fun `the linked devices stay behind at a move from a plain root to a mailbox`() = runTest {
+        givenLinkedDevice()
+        mailboxes = setOf(NEW)
+
+        assertNull(lists.listFor(OLD, NEW))
+        givenTheChatMoved()
+        lists.moved(OLD, NEW)
+        // A report of the old DID that was still on its way
+        lists.takeKeys(database.deviceDao().ownDevices().single(), DeviceKeys(OLD, D1, ByteArray(32) { 3 }, emptyList()))
+
+        assertTrue(database.deviceDao().linkedDevicesOf(NEW).isEmpty())
+        assertTrue(database.deviceDao().linkedDevicesOf(OLD).isEmpty())
+        assertNull(database.deviceDao().getList(NEW))
+        assertTrue(wire.sent.isEmpty())
+        assertTrue(owedToThePeer().isEmpty())
+    }
+
+    @Test
+    fun `a list made for a move before that names none of them once it is repeated`() = runTest {
+        givenLinkedDevice()
+        val first = lists.listFor(OLD, NEW)!!
+
+        mailboxes = setOf(NEW)
+        val again = lists.listFor(OLD, NEW)!!
+
+        assertEquals(emptyList<String>(), DeviceListBlob.devicesOf(again))
+        assertTrue(ListVersions.of(again)!! > ListVersions.of(first)!!)
+    }
+
+    @Test
+    fun `between two mailboxes, and back from one, the devices follow`() = runTest {
+        for (both in listOf(true, false)) {
+            database.close()
+            build()
+            givenLinkedDevice()
+            mailboxes = if (both) setOf(OLD, NEW) else setOf(OLD)
+
+            assertEquals("both: $both", listOf(D1), DeviceListBlob.devicesOf(lists.listFor(OLD, NEW)!!))
         }
     }
 

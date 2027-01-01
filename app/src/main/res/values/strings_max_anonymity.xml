@@ -26,4 +26,8 @@
     <string name="max_anonymity_cancel">Cancel</string>
     <string name="max_anonymity_off_note">New contacts will use the normal mode. Your chats move back to your main account one at a time while Nyx is open, and get notifications and background calls again. Nyx servers will again be able to see that these contacts belong to one account. Whistles stay as they are.</string>
     <string name="tor_for_all_turn_off">Turn off</string>
+    <string name="max_anonymity_relink_devices">Devices linked before Maximum will be unlinked and have to be linked again: %1$s. Chats on them and messages not sent yet from them are lost.</string>
+    <string name="max_anonymity_relink_this">This device was linked before Maximum. To use it at Maximum, unlink it and link it again from your phone. Chats on it and messages not sent yet from it are lost.</string>
+    <string name="max_anonymity_relink_keep">If you keep them, each chat stops working on them once it has moved to Maximum.</string>
+    <string name="max_anonymity_relink_row">Linked before Maximum. Chats stop working on it as they move to that level. Remove it and link it again.</string>
 </resources>

@@ -64,6 +64,7 @@ class OwnDeviceListsTest {
     private val peerDevices = mutableListOf<String>()
     private var ringTokensFail = false
     private var signFails = false
+    private var keylessRoots = emptySet<String>()
     private val forgotten = mutableListOf<Pair<String, Boolean>>()
     private val signedVersions = mutableListOf<Long>()
 
@@ -81,7 +82,7 @@ class OwnDeviceListsTest {
     private val signer = object : ListSigner {
         override suspend fun sign(root: String, version: Long, devices: List<Pair<String, ByteArray>>): SignedList {
             signedVersions += version
-            if (signFails) throw IllegalStateException("not signed")
+            if (signFails || root in keylessRoots) throw IllegalStateException("not signed")
             return SignedList(deviceListBlob(root, devices.map { it.first }, version.toInt()), "tag-$version")
         }
 
@@ -177,6 +178,28 @@ class OwnDeviceListsTest {
 
         assertEquals(listOf(DEVICE to true), forgotten)
         assertEquals(listOf(DEVICE to true), retiredWithTheForgetting)
+    }
+
+    @Test
+    fun `a removal run again signs the device off the list that an unfinished run left naming it`() = runTest {
+        lists.takeKeys(linkedRow, keys())
+        // Where the earlier run ended: the row retired, the list not signed anew
+        database.deviceDao().retireDevice(DEVICE, 1)
+
+        lists.withdraw("d1")
+
+        assertEquals(emptyList<String>(), DeviceListBlob.devicesOf(database.deviceDao().getList(ROOT)!!.blob))
+    }
+
+    @Test
+    fun `a removal passes over a root that no chat has and whose keys are gone`() = runTest {
+        lists.takeKeys(linkedRow, keys())
+        database.deviceDao().putDevice(DeviceEntity(OTHER_DEVICE, "did:peer:gone-root", ByteArray(32) { 9 }, ownerDeviceId = "d1"))
+        keylessRoots = setOf("did:peer:gone-root")
+
+        assertEquals(listOf(ROOT), lists.withdraw("d1"))
+
+        assertEquals(emptyList<String>(), DeviceListBlob.devicesOf(database.deviceDao().getList(ROOT)!!.blob))
     }
 
     @Test
