@@ -134,7 +134,7 @@ class GroupCallRuntime @Inject constructor(
      * @property seat the DID we sit under in the room: [root] on the main device, this device's own DID on a linked one
      * @property confirmed the person confirmed the IP sheet for this very call
      */
-    private class Live(val call: GroupCall, val secret: ByteArray, val root: String, val seat: String, val confirmed: Boolean) {
+    private class Live(val call: GroupCall, val secret: ByteArray, var root: String, val seat: String, val confirmed: Boolean) {
         var pid: String? = null
 
         /** Our pseudonyms of earlier seats, which the SFU can keep in the room until it notices that they are gone. */
@@ -180,6 +180,9 @@ class GroupCallRuntime @Inject constructor(
 
         /** The participants whose pseudonym belongs to no one on the roster yet, with whether they were there before us. */
         val unmapped = LinkedHashMap<String, Boolean>()
+
+        /** The participants a later list dropped while they were in the room: a move told in two steps lists their seat again. */
+        val dropped = LinkedHashSet<String>()
 
         /** The member and the seat each pid's key proved, kept for a key that arrives before its sender is present. */
         val keyed = HashMap<String, Pair<String, String>>()
@@ -553,6 +556,7 @@ class GroupCallRuntime @Inject constructor(
         current.plan = GroupCallKeyPlan()
         current.present.clear()
         current.unmapped.clear()
+        current.dropped.clear()
         current.own.clear()
         current.keyed.clear()
         // A new room says it all again
@@ -642,6 +646,7 @@ class GroupCallRuntime @Inject constructor(
 
     private fun appeared(current: Live, keys: GroupCallKeys, pid: String, existing: Boolean) {
         keys.arrived(pid)
+        current.dropped.remove(pid)
         if (ownSeat(current, pid) != null) {
             appearedOwn(current, keys, pid)
             return
@@ -686,6 +691,7 @@ class GroupCallRuntime @Inject constructor(
         keys.departed(pid)
         current.present.remove(pid)
         current.unmapped.remove(pid)
+        current.dropped.remove(pid)
         current.own.remove(pid)
         current.keyed.remove(pid)
         manager.handle(GroupCallEvent.RemoteLeft(pid))
@@ -697,6 +703,7 @@ class GroupCallRuntime @Inject constructor(
         val keys = current.keys ?: return
         current.keysLock.withLock {
             val room = media.participants() - current.leftPids
+            current.dropped.retainAll(room)
             (current.present + current.unmapped.keys + current.own).filter { it !in room }.forEach {
                 current.heard.remove(it)
                 departed(current, keys, it)
@@ -778,11 +785,17 @@ class GroupCallRuntime @Inject constructor(
         rosterJob = scope.launch {
             var pinned = emptyMap<String, String>()
             combine(groups.get().getGroupMembers(current.call.groupId), seats.get().changes(current.seat), ::Pair).collect { (members, identities) ->
-                if (members.none { it.groupDid == current.root }) {
-                    manager.handle(GroupCallEvent.Removed)
+                // Our group DID may have moved to a new root meanwhile: the call goes on where this device's seat is still the same
+                val root = groups.get().getOurGroupDid(current.call.groupId)?.takeIf { it == current.root || seats.get().ours(it) == current.seat }
+                if (root == null || members.none { it.groupDid == root }) {
+                    // A set read before our root moved again lacks the new DID, which the next one has: we are gone when the stored set lacks it too
+                    val older = root != null && root != current.root && groups.get().getGroupMembers(current.call.groupId).firstOrNull()?.any { it.groupDid == root } != false
+                    if (!older) manager.handle(GroupCallEvent.Removed)
                     return@collect
                 }
                 current.keysLock.withLock {
+                    current.root = root
+                    keys.ourRoot = root
                     val next = members.filter { it.groupDid != current.root }.associate { it.groupDid to it.entry() }
                     val siblings = seats.get().siblings(current.root, current.seat)
                     val nextSeats = seatsOf(current, next.keys, siblings)
@@ -798,8 +811,14 @@ class GroupCallRuntime @Inject constructor(
                     current.siblings = siblings
                     manager.handle(GroupCallEvent.Roster(next))
                     pids.forEach { departed(current, keys, it) }
+                    // Dropped by an earlier set and listed by this one: it joins anew and proves itself before it is keyed or heard
+                    current.dropped.filter { keys.memberOf(it) != null || ownSeat(current, it) != null }.forEach { appeared(current, keys, it, existing = false) }
+                    current.dropped.addAll(pids)
                     back.forEach { appeared(current, keys, it, existing = false) }
-                    current.own.filter { ownSeat(current, it) == null }.forEach { departed(current, keys, it) }
+                    current.own.filter { ownSeat(current, it) == null }.forEach {
+                        departed(current, keys, it)
+                        current.dropped.add(it)
+                    }
                     current.unmapped.keys.toList().forEach { pid ->
                         if (ownSeat(current, pid) != null) {
                             current.unmapped.remove(pid)

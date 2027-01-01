@@ -1,5 +1,8 @@
 package com.nyx.nyxchat.ui.chat
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
+import androidx.compose.runtime.produceState
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nyx.nyxchat.domain.auth.unlessLocked
@@ -33,6 +36,13 @@ sealed interface ChatCallEntry {
 
 /** Whether the call button is live: it places the call, or asks first. */
 fun ChatCallEntry.isCallable(): Boolean = this == ChatCallEntry.Ready || this == ChatCallEntry.Warned
+
+/**
+ * Whether the calls of the chat whose own DID is [ownDid] ride a mailbox, asked again when the chat starts or stops taking
+ * actions: a linked device gets a DID of its own then, under the same [ownDid].
+ */
+@Composable
+internal fun rememberCallMailbox(ownDid: String?, takesActions: Boolean, isMailbox: suspend (String?) -> Boolean): State<Boolean> = produceState(false, ownDid, takesActions) { value = isMailbox(ownDid) }
 
 /**
  * The header's call buttons. Kept out of `ChatViewModel` so the call layer is built only when a

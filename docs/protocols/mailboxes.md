@@ -57,7 +57,8 @@ A leave the app died in is finished when the group's mailbox link is next up.
 
 Which account may be asked to delete the blobs of a chat that goes is also read while the chat's row stands, and a blob is
 only ever named to the account that uploaded it: one uploaded before a chat moved, or moved back, and one whose chat is
-already gone, is left to expire. A linked device asks no delete from a mailbox, as the blob may be another device's.
+already gone, is left to expire. A linked device asks no delete from a mailbox, as the blob may be another device's: the
+delete counts as done.
 
 Chats moving to mailboxes are sent again one mailbox at a time, minutes apart, and never as the answer to a frame. The
 linked devices of a contact hear of a move in such a turn too, so chats that are answered together are not written together.
@@ -122,7 +123,11 @@ in case the process ends.
 The blobs of a mailbox chat are asked for on that mailbox's link ([attachments.md](attachments.md)). On a linked device the
 mailbox is the DID it speaks as under the one the chat names. A mailbox that writes nothing yet is asked nothing, and its
 transfers wait as for a link that is down. What was queued under the account's grant before the chat's blobs went this way
-is encrypted again under a new key and uploaded by the mailbox. At Maximum the blobs move in turns, one chat at a time:
+is encrypted again under a new key and uploaded by the mailbox. A chat a linked device at Maximum has no working DID in yet
+(none, or one that is no mailbox and that the main device's list does not name) has nothing asked of the account: it fetches,
+uploads and deletes nothing, and a tap or a send there does not count as one that goes at once. What waits is taken up by
+the chat's own mailbox when that authenticates, at a foreground or a PIN once the DID is named, and at once when the level is
+lowered. At Maximum the blobs move in turns, one chat at a time:
 
 - what the person just did in one chat goes at once and may dial its link: a send there until it has left, and a tap on an
   item. Nothing else that is queued goes with it;

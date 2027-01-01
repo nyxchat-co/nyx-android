@@ -629,6 +629,8 @@ class TransferRunner internal constructor(
             if (lane == TransferLane.MAIN && !webSocketRepository.get().awaitConnected(AppConstants.WebSocket.SEND_WAIT_FOR_AUTH_MS)) {
                 return MessageOutcome.End(TransferPassResult.WaitForConnection)
             }
+            // Asked again: the chat may have got its mailbox while this pass ran, and an object the account was granted is not named from it
+            if (store.get().holdsAccountBlobs(messageId)) return MessageOutcome.Done
             onPhase(TransferPhase.UPLOAD)
             dispatch.get().dispatchUploaded(messageId)
             usedNetwork()

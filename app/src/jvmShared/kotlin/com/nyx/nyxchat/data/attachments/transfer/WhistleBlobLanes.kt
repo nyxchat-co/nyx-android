@@ -1,8 +1,11 @@
 package com.nyx.nyxchat.data.attachments.transfer
 
+import com.nyx.nyxchat.data.attachments.control.BlobControlFailure
+import com.nyx.nyxchat.data.attachments.control.BlobControlResult
+import com.nyx.nyxchat.data.attachments.control.BlobDownloadGrant
 import com.nyx.nyxchat.data.attachments.control.BlobFeatureJudge
-import com.nyx.nyxchat.data.attachments.control.BlobGrantCodec
 import com.nyx.nyxchat.data.attachments.control.BlobGrants
+import com.nyx.nyxchat.data.attachments.control.BlobUploadGrant
 import com.nyx.nyxchat.data.attachments.control.WhistleBlobControl
 import com.nyx.nyxchat.data.devices.NewMailboxWait
 import com.nyx.nyxchat.data.local.database.dao.ConversationDao
@@ -89,8 +92,10 @@ internal object NoWhistleBlobLanes : WhistleBlobLanes {
  * A mailbox chat's account is its own mailbox DID; its grants go on that mailbox's link with no target, and its bytes
  * on the isolation key `<DID>/blob`. On a linked device that DID is the one it speaks as under the DID the chat names.
  * A mailbox that writes nothing yet is answered as a link that is down, with nothing asked, and a linked device asks no
- * delete from a mailbox: the blob may be one the account was granted or another device uploaded. What an account keeps beside its lane, across items and passes, is its two places
- * for transfers, its onion host and its judgement of `blob/1`.
+ * delete from a mailbox: the blob may be one the account was granted or another device uploaded, so the delete is answered
+ * done and the object expires. A chat a linked device at Maximum has no DID in yet has a lane that asks nothing
+ * ([MailboxChats.awaitsMailbox]): it waits as a link that is down. What an account keeps beside its lane, across items and
+ * passes, is its two places for transfers, its onion host and its judgement of `blob/1`.
  *
  * A thread that is closed, or gone, has a lane whose grants and transfers refuse every call.
  */
@@ -107,6 +112,7 @@ class TorWhistleBlobLanes internal constructor(
     private val ownDids: DeviceReceiveDids = DeviceReceiveDids.None,
     private val writesNothingYet: suspend (String) -> Boolean = { false },
     private val linkedDevice: suspend () -> Boolean = { false },
+    private val awaitsMailbox: suspend (String) -> Boolean = { false },
 ) : WhistleBlobLanes {
 
     @Inject
@@ -121,6 +127,7 @@ class TorWhistleBlobLanes internal constructor(
         ownDids: DeviceReceiveDids,
         mailboxWait: NewMailboxWait,
         linked: LinkedAccount,
+        mailboxChats: MailboxChats,
     ) : this(
         conversations,
         control,
@@ -133,12 +140,13 @@ class TorWhistleBlobLanes internal constructor(
         ownDids,
         mailboxWait::holdsSealing,
         linked::isLinkedDevice,
+        mailboxChats::awaitsMailbox,
     )
 
-    /** [mailboxControl] for the requests that may go: one that may not is answered as one whose link is down. */
+    /** [mailboxControl] for a mailbox that writes: one that does not yet is answered as one whose link is down. */
     private val askedOfMailbox: WhistleControl = object : WhistleControl {
         override suspend fun request(whistleDid: String, type: String, requires: Set<MediatorFeature>, members: JSONObject, timeoutMs: Long): ControlReply {
-            if (writesNothingYet(whistleDid) || (type == BlobGrantCodec.TYPE_DELETE && linkedDevice())) {
+            if (writesNothingYet(whistleDid)) {
                 return ControlReply(ControlResult.NotSent(ControlResult.NotSent.Reason.NOT_CONNECTED), 0)
             }
             return mailboxControl.request(whistleDid, type, requires, members, timeoutMs)
@@ -156,6 +164,7 @@ class TorWhistleBlobLanes internal constructor(
     private val accounts = ConcurrentHashMap<String, Account>()
 
     override suspend fun laneOf(conversationId: String): BlobLane? {
+        if (awaitsMailbox(conversationId)) return BlobLane(grants = WaitingForMailbox, uploads = WaitingForMailbox, downloads = WaitingForMailbox, mailbox = true)
         val account = laneAccountOf(conversationId)?.takeIf { it.did.isNotBlank() } ?: return null
         return laneFor(account, isOpen = { laneAccountOf(conversationId)?.isOpen == true }, organisation = { laneAccountOf(conversationId)?.organisation })
     }
@@ -175,7 +184,7 @@ class TorWhistleBlobLanes internal constructor(
             isOpen = isOpen,
         )
         val grants = if (account.mailbox) {
-            WhistleBlobControl(account.did, isOpen, { null }, askedOfMailbox, kept.judge, needsTarget = false)
+            NoDeleteOnLinked(WhistleBlobControl(account.did, isOpen, { null }, askedOfMailbox, kept.judge, needsTarget = false))
         } else {
             WhistleBlobControl(account.did, isOpen, organisation, control, kept.judge)
         }
@@ -185,6 +194,11 @@ class TorWhistleBlobLanes internal constructor(
             return BlobLane(grants = grants, uploads = held, downloads = held, mailbox = true)
         }
         return BlobLane(grants = grants, uploads = transfers, downloads = transfers)
+    }
+
+    /** A mailbox's grants, but for the delete a linked device does not ask: its row is done with. */
+    private inner class NoDeleteOnLinked(private val asked: BlobGrants) : BlobGrants by asked {
+        override suspend fun delete(blobId: String): BlobControlResult<Unit> = if (linkedDevice()) BlobControlResult.Success(Unit) else asked.delete(blobId)
     }
 
     /** The accounts' places, onion hosts and judgements of `blob/1` go with the session, as the app lock or a logout ends it. */
@@ -215,6 +229,26 @@ class TorWhistleBlobLanes internal constructor(
         val organisation = participants.firstOrNull { !it.isCurrentUser }?.userId?.takeIf { it.isNotBlank() && it != own }
         return LaneAccount(own, organisation, isOpen, mailbox = false)
     }
+}
+
+/**
+ * The lane of a chat that waits for its mailbox: nothing is asked and nothing sent, what waits stays as one whose link is down
+ * leaves it, and a delete is done with, as the chat only has such a lane on a linked device.
+ */
+private object WaitingForMailbox : BlobGrants, BlobUploads, BlobDownloads {
+    private val down = BlobControlResult.Failed(BlobControlFailure.NotSent(ControlResult.NotSent.Reason.NOT_CONNECTED))
+
+    override suspend fun requestUpload(ciphertextSize: Long, transports: List<BlobTransport>): BlobControlResult<BlobUploadGrant> = down
+
+    override suspend fun requestDownload(blobId: String, ciphertextSize: Long, transports: List<BlobTransport>): BlobControlResult<BlobDownloadGrant> = down
+
+    override suspend fun delete(blobId: String): BlobControlResult<Unit> = BlobControlResult.Success(Unit)
+
+    override suspend fun put(target: BlobTarget, ciphertextSize: Long, file: java.io.File, offset: Long, length: Long): BlobPutResult = BlobPutResult.Failed(BlobHttpFailure.Network)
+
+    override suspend fun queryUpload(target: BlobTarget, ciphertextSize: Long): BlobPutResult = BlobPutResult.Failed(BlobHttpFailure.Network)
+
+    override suspend fun get(target: BlobTarget, blobId: String, ciphertextSize: Long, offset: Long, sink: java.io.OutputStream): BlobGetResult = BlobGetResult.Failed(BlobHttpFailure.Network)
 }
 
 /** The bytes of a mailbox chat, with the mailbox's link held for as long as one call runs, so the link's idle release cannot cut the transfer. */

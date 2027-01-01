@@ -46,6 +46,12 @@ class DeviceDirectory @Inject constructor(
     /** The DID this device speaks as for our [root]: its own device DID on a linked device, [root] on the main one. */
     suspend fun ourDeviceDid(root: String): String = dao.thisDeviceOf(root) ?: root
 
+    /**
+     * [ourDeviceDid] for what is asked of the mediator or paid for: null where this device speaks as nothing, which is a root a
+     * linked device has no DID under. A DID this device made itself stays.
+     */
+    suspend fun speakingDid(did: String): String? = dao.thisDeviceOf(did) ?: did.takeIf { dao.isMain() || dao.thisDeviceRootOf(did) != null }
+
     /** Whether this device is the account's main device: no other device of the account holds that role. */
     suspend fun isMain(): Boolean = dao.isMain()
 

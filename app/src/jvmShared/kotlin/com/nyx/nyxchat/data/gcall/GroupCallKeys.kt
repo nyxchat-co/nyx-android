@@ -41,8 +41,8 @@ internal class GroupCallKeys(
     private val cipher: GroupCallPairCipher,
     private val frameKeys: GroupCallFrameKeys,
     private val random: SecureRandom = SecureRandom(),
-    /** Our root; [ourDid], our seat, differs from it on a linked device. */
-    private val ourRoot: String = ourDid,
+    /** Our root; [ourDid], our seat, differs from it on a linked device. A move of the group during the call changes it alone. */
+    var ourRoot: String = ourDid,
 ) {
     private val dcKey = GroupCallSecrets.dcKey(secret)
 

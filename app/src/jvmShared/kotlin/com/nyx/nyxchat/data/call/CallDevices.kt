@@ -14,8 +14,11 @@ interface CallDevices {
     /** The devices that ring for the contact [peerRoot], the root first, then its live linked devices. */
     suspend fun calleeDevices(peerRoot: String): List<String>
 
-    /** The DID this device speaks as for our [ourRoot]: the root on the main device, the device's own DID on a linked one. */
-    suspend fun ownDevice(ourRoot: String): String
+    /**
+     * The DID this device speaks as for our [ourRoot]: the root on the main device, the device's own DID on a linked one, and
+     * null on a linked one that has none under that root yet.
+     */
+    suspend fun ownDevice(ourRoot: String): String?
 
     /** The root [did] belongs to, or [did] itself when it is a root or names no live device. */
     suspend fun rootOf(did: String): String
@@ -45,7 +48,7 @@ class DirectoryCallDevices @Inject constructor(
 
     override suspend fun calleeDevices(peerRoot: String): List<String> = directory.fanOut(listOf(peerRoot)).keys.toList()
 
-    override suspend fun ownDevice(ourRoot: String): String = directory.ourDeviceDid(ourRoot)
+    override suspend fun ownDevice(ourRoot: String): String? = directory.speakingDid(ourRoot)
 
     override suspend fun rootOf(did: String): String = directory.rootOf(did)
 

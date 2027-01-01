@@ -44,6 +44,7 @@ import com.nyx.nyxchat.domain.model.ConversationType
 import com.nyx.nyxchat.domain.model.Message
 import com.nyx.nyxchat.domain.model.MessageStatus
 import com.nyx.nyxchat.domain.repository.WebSocketRepository
+import com.nyx.nyxchat.domain.tor.model.PrivacyLevel
 import com.nyx.nyxchat.domain.websocket.model.NackCode
 import com.nyx.nyxchat.domain.whistle.MailboxReach
 import com.nyx.nyxchat.domain.whistle.SentByItself
@@ -171,6 +172,8 @@ class TransferManagerTest {
     private var usable = true
     private var visible = true
     private var connected = true
+    private val level = MutableStateFlow(PrivacyLevel.STANDARD)
+    private var linked = false
 
     /** The local clock the replay window is read by. */
     private var now = NOW
@@ -297,6 +300,8 @@ class TransferManagerTest {
         clock = { now },
         visible = { visible },
         connected = { connected },
+        level = level,
+        linkedDevice = { linked },
         whistleTransfers = dagger.Lazy { whistleDriver },
         whistleLanes = dagger.Lazy { whistleLanes },
     )
@@ -1068,6 +1073,41 @@ class TransferManagerTest {
         triggers.emit(Unit)
 
         // Then - the reschedule reads the queue on Room's own thread first
+        scheduler.firstScheduled.await()
+        assertEquals(1, scheduler.scheduled.size)
+    }
+
+    @Test
+    fun `should hand over what a chat kept back as soon as the level is lowered from Maximum`() = runTest {
+        // Given - work the main lane was never asked for, on a device at Maximum
+        level.value = PrivacyLevel.MAXIMUM
+        uploadableWork()
+        manager()
+        runCurrent()
+
+        // When
+        level.value = PrivacyLevel.STANDARD
+        runCurrent()
+
+        // Then
+        scheduler.firstScheduled.await()
+        assertEquals(1, scheduler.scheduled.size)
+        verify(autoDownloads).recheck()
+    }
+
+    @Test
+    fun `should look at the main lane on each trigger on a linked device at Maximum with nothing armed`() = runTest {
+        // Given - a chat that was kept back is the main lane's now, and nothing waits by the manager's own account
+        level.value = PrivacyLevel.MAXIMUM
+        linked = true
+        uploadableWork()
+        manager()
+        runCurrent()
+
+        // When - the app comes back
+        triggers.emit(Unit)
+
+        // Then
         scheduler.firstScheduled.await()
         assertEquals(1, scheduler.scheduled.size)
     }

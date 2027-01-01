@@ -8,6 +8,7 @@ import com.nyx.nyxchat.data.attachments.transfer.TappedDownloads
 import com.nyx.nyxchat.data.attachments.transfer.sealObject
 import com.nyx.nyxchat.data.attachments.transfer.testAutoDownloadPolicy
 import com.nyx.nyxchat.data.attachments.transfer.testReceivedItem
+import com.nyx.nyxchat.data.devices.NewMailboxWait
 import com.nyx.nyxchat.data.local.database.TestAppDatabase
 import com.nyx.nyxchat.data.local.database.entity.ConversationEntity
 import com.nyx.nyxchat.data.local.database.entity.GroupInviteEntity
@@ -28,6 +29,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.mock
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
@@ -156,6 +158,26 @@ class MailboxOwingTest {
 
         network.value = DownloadNetwork.UNMETERED
         assertEquals(setOf("did:mb:held", "did:mb:tapped"), registry.owing(now, held::held))
+    }
+
+    @Test
+    fun `a download that waits for a new mailbox to write owes no dial until the wait ends`() = runTest {
+        val now = 10_000_000L
+        downloadsAt(now, "waiting" to now - 6 * 60_000L)
+        var waiting = true
+        val waits: NewMailboxWait = mock { onBlocking { holdsSealing("did:mb:waiting") } doAnswer { waiting } }
+        val held = HeldDownloads(testAutoDownloadPolicy { now }, MetNetwork, TappedDownloads(), dagger.Lazy { waits })
+        val registry = MailboxRegistry(mock(), dagger.Lazy { database.mailboxDao() })
+
+        assertEquals(emptySet<String>(), registry.owing(now, held::held))
+
+        waiting = false
+        assertEquals(setOf("did:mb:waiting"), registry.owing(now, held::held))
+    }
+
+    private object MetNetwork : DownloadConditions {
+        override val foreground = MutableStateFlow(true)
+        override val network = MutableStateFlow(DownloadNetwork.UNMETERED)
     }
 
     /** A chat on a mailbox for each name, its link last up at the time given, with one item started; done for "done". */

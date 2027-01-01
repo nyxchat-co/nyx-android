@@ -104,6 +104,7 @@ class AutoDownloadsTest {
 
     /** The chats on a mailbox at Maximum, and the mailboxes whose link is up. */
     private val onMailbox = mutableSetOf<String>()
+    private val awaiting = mutableSetOf<String>()
     private val up = mutableSetOf<String>()
     private val authentications = MutableSharedFlow<String>()
 
@@ -159,6 +160,8 @@ class AutoDownloadsTest {
         sleep = { },
         mailboxChats = object : MailboxChats {
             override suspend fun mailboxDidOf(conversationId: String): String? = mailboxOf(conversationId).takeIf { conversationId in onMailbox }
+
+            override suspend fun awaitsMailbox(conversationId: String) = conversationId in awaiting
         },
         hold = hold,
         authentications = authentications,
@@ -739,6 +742,47 @@ class AutoDownloadsTest {
         // Then - asked, and under the reach of that mailbox alone, so that nothing is woken
         assertEquals(TransferState.AVAILABLE.name, state(item))
         assertEquals(MAILBOX, asked)
+    }
+
+    @Test
+    fun `should ask nothing for a chat that waits for its mailbox, and download once the mailbox it got authenticates`() = runTest {
+        awaiting += TEST_CONVERSATION_ID
+        val item = received("early")
+        answers(1)
+        val auto = autoDownloads()
+
+        auto.enqueue("early")
+        connections.emit(Unit)
+        runCurrent()
+
+        assertEquals(TransferState.REMOTE.name, state(item))
+        assertEquals(0, grants.downloadRequests.size)
+
+        awaiting.clear()
+        onMailbox += TEST_CONVERSATION_ID
+        up += MAILBOX
+        authentications.emit(MAILBOX)
+        runCurrent()
+
+        assertEquals(TransferState.AVAILABLE.name, state(item))
+    }
+
+    @Test
+    fun `should look again at what a waiting chat kept back when told to`() = runTest {
+        awaiting += TEST_CONVERSATION_ID
+        val item = received("early")
+        answers(1)
+        val auto = autoDownloads()
+        auto.enqueue("early")
+        runCurrent()
+        assertEquals(TransferState.REMOTE.name, state(item))
+
+        // The level was lowered, and no connection or network says so
+        awaiting.clear()
+        auto.recheck()
+        runCurrent()
+
+        assertEquals(TransferState.AVAILABLE.name, state(item))
     }
 
     @Test

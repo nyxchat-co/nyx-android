@@ -643,7 +643,8 @@ class PayEngine internal constructor(
     }
 
     override suspend fun fund(dids: Collection<String>, kind: MarkKind, ownDid: String?, group: Boolean): FundResult = fundLock.withLock {
-        val own = ownDid?.let { devices.ourDid(it) }
+        // No mark for an own DID that is none of this device's. A mailbox is ours before its device row is filed
+        val own = ownDid?.let { devices.ourDid(it) ?: it.takeIf { did -> funds.isMailbox(did) } }
         fundIn(funds.sessionEpoch(linkOf(own)) ?: PayEpoch.of(clock()), dids, kind, own, group)
     }
 

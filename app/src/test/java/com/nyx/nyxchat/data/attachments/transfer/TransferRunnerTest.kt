@@ -459,6 +459,34 @@ class TransferRunnerTest {
     }
 
     @Test
+    fun `should not name from a linked device's chat what the account was granted while it got its mailbox`() = runTest {
+        // Given - a chat that is on no mailbox when the main pass begins, and is on one by the end of its upload
+        var mailbox: String? = null
+        store = TransferStore(
+            database.attachmentDao(),
+            database.messageDao(),
+            database.transactionRunner(),
+            mailboxChats = { mailbox },
+            linked = object : LinkedAccount {
+                override suspend fun sharesNoteAttachments() = false
+
+                override suspend fun isLinkedDevice() = true
+            },
+        )
+        encryptedItem()
+        grants.grant()
+        uploads.putAnswers += BlobPutResult.Complete
+        uploads.onPut = { mailbox = "did:mailbox" }
+
+        // When
+        runner().run(setOf(TransferPhase.UPLOAD))
+
+        // Then - the object is up, and no descriptor of it leaves
+        assertEquals(1, uploads.calls.size)
+        assertEquals(emptyList<String>(), dispatched)
+    }
+
+    @Test
     fun `should not send from a row read before the preparing pass made it again`() = runTest {
         // Given - the preparing pass takes the account's object back between this pass's read of the queue and its check
         database.attachmentDao().insertAttachments(

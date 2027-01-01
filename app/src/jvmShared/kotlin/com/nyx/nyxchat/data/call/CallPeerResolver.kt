@@ -53,7 +53,7 @@ class CallPeerResolver @Inject constructor(
     suspend fun live(fromDid: String, toDid: String, calls: List<CallPeer>): CallPeer? {
         val peerRoot = devices.get().rootOf(fromDid)
         val ourRoot = devices.get().rootOf(toDid)
-        return calls.firstOrNull { it.peerDid == peerRoot && it.ourDid == ourRoot }
+        return calls.firstOrNull { it.peerDid == peerRoot && (it.ourDid == ourRoot || it.wireDid == toDid) }
     }
 
     /** The peer of [conversationId], or null when the chat cannot call: not `DIRECT`, not `ACTIVE`, or blocked. */
@@ -62,7 +62,8 @@ class CallPeerResolver @Inject constructor(
         if (entity.type != DIRECT || entity.status != ACTIVE || entity.blocked) return refused("chat not callable")
         val ours = ConversationMapper.currentUserIds(entity.participants).singleOrNull() ?: return refused("participants without exactly one own DID")
         val peer = ConversationMapper.participantIds(entity.participants).singleOrNull { it != ours } ?: return refused("participants without exactly one peer DID")
-        val wire = devices.get().ownDevice(ours)
+        // Nothing is asked of the mediator and nothing paid for a chat this device speaks as nothing in
+        val wire = devices.get().ownDevice(ours) ?: return refused("no DID of this device in the chat")
         if (held(wire)) return refused("chat not set up yet")
         return CallPeer(entity.id, ourDid = ours, peerDid = peer, hidden = entity.isHidden, mailbox = mailboxes.get().isMailboxOrUnknown(wire), deviceDid = wire.takeIf { it != ours })
     }

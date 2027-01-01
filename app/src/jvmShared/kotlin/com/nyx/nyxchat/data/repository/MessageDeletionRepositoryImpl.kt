@@ -88,6 +88,7 @@ class MessageDeletionRepositoryImpl internal constructor(
     private val mailboxDidOf: suspend (conversationId: String) -> String? = { null },
     private val devices: PeerDevices = PeerDevices.None,
     private val deleteMailboxBlobs: suspend (did: String, blobIds: List<String>) -> Unit = { _, _ -> },
+    private val awaitsMailbox: suspend (conversationId: String) -> Boolean = { false },
 ) : MessageDeletionRepository {
 
     @Inject
@@ -131,6 +132,7 @@ class MessageDeletionRepositoryImpl internal constructor(
         deleteMailboxBlobs = { did, blobIds ->
             whistleLanes.get().laneOfMailbox(did)?.let { lane -> blobIds.forEach { lane.grants.delete(it) } }
         },
+        awaitsMailbox = { mailboxChats.get().awaitsMailbox(it) },
     )
 
     override suspend fun applyDelete(conversationId: String, authorDid: String, wireIds: List<String>): RemoteDeleteResult = withContext(NonCancellable) {
@@ -265,6 +267,7 @@ class MessageDeletionRepositoryImpl internal constructor(
         val lane = when {
             row == null -> BlobsOf.Unknown
             row.type == ConversationType.WHISTLE.name -> BlobsOf.WhistleThread
+            awaitsMailbox(conversationId) -> BlobsOf.Unknown
             else -> mailboxDidOf(conversationId)?.let { BlobsOf.Mailbox(it) } ?: BlobsOf.MainAccount
         }
         return ConversationLeftovers(blobIds = messageDao.getOwnBlobIds(conversationId).distinct(), hadUnread = (row?.unreadCount ?: 0) > 0, lane = lane)
@@ -392,7 +395,7 @@ class MessageDeletionRepositoryImpl internal constructor(
     }
 
     /** Whether the blobs of [conversationId] go by their own lane: a whistle thread's and a mailbox chat's, never the main account's. */
-    private suspend fun hasOwnBlobLane(conversationId: String): Boolean = isWhistleThread(conversationId) || mailboxDidOf.invoke(conversationId) != null
+    private suspend fun hasOwnBlobLane(conversationId: String): Boolean = isWhistleThread(conversationId) || mailboxDidOf.invoke(conversationId) != null || awaitsMailbox(conversationId)
 
     private suspend fun isWhistleThread(conversationId: String): Boolean = conversationDao.getConversationById(conversationId)?.type == ConversationType.WHISTLE.name
 

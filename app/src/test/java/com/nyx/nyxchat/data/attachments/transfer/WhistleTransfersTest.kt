@@ -227,6 +227,29 @@ class WhistleTransfersTest {
     }
 
     @Test
+    fun `should keep no mark of a tap or a send made in a chat that waits for its mailbox`() = runTest {
+        // Given - two chats of a linked device with no mailbox yet, the person's tap and send in each
+        working += ACCOUNT_B
+        accounts.clear()
+        val transfers = transfers()
+        transfers.kickAll()
+        runCurrent()
+        passes.toList().forEach { it.complete(TransferPassResult.WaitForConnection) }
+        runCurrent()
+
+        // When - their mailboxes come together
+        accounts[ACCOUNT_A] = BlobAccount(DID_A, mailbox = true)
+        accounts[ACCOUNT_B] = BlobAccount(DID_B, mailbox = true)
+        authentications.emit(DID_A)
+        authentications.emit(DID_B)
+        runCurrent()
+
+        // Then - one has its turn, and the other waits for it and the gap
+        assertEquals(listOf(DID_A), dialled)
+        assertTrue(passesOf(download, ACCOUNT_B).isEmpty())
+    }
+
+    @Test
     fun `should tell that an account is transferring only while a pass of it runs`() = runTest {
         val transfers = transfers()
         transfers.kickAll()

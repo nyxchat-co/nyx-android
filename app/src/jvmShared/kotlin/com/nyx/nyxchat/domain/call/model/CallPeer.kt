@@ -32,8 +32,11 @@ data class CallPeer(
      */
     val wireDid: String get() = deviceDid ?: ourDid
 
-    /** [mailbox] counts: simultaneous calls answer without a tap, and that must not pass the warning about the IP address. */
-    fun isSame(other: CallPeer): Boolean = conversationId == other.conversationId && ourDid == other.ourDid && peerDid == other.peerDid && mailbox == other.mailbox
+    /**
+     * [wireDid] and not [ourDid]: a move of the account's root during a call files the same device DID under a new root.
+     * [mailbox] counts: simultaneous calls answer without a tap, and that must not pass the warning about the IP address.
+     */
+    fun isSame(other: CallPeer): Boolean = conversationId == other.conversationId && wireDid == other.wireDid && peerDid == other.peerDid && mailbox == other.mailbox
 
     override fun toString(): String = "CallPeer(…)"
 }

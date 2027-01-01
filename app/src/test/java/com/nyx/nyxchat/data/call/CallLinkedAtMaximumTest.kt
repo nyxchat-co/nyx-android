@@ -54,6 +54,7 @@ import org.mockito.kotlin.whenever
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import java.util.concurrent.Executor
 
 /**
  * A linked device whose own DID of a chat is a mailbox, through a whole call: the chat names the account's root, every signal, the
@@ -105,7 +106,13 @@ class CallLinkedAtMaximumTest {
 
     @Before
     fun setUp() = runTest {
-        database = Room.inMemoryDatabaseBuilder(RuntimeEnvironment.getApplication(), TestAppDatabase::class.java).allowMainThreadQueries().build()
+        // Room on the calling thread: a query on a thread of its own would let the call's timers run ahead of the test
+        val direct = Executor { it.run() }
+        database = Room.inMemoryDatabaseBuilder(RuntimeEnvironment.getApplication(), TestAppDatabase::class.java)
+            .allowMainThreadQueries()
+            .setQueryExecutor(direct)
+            .setTransactionExecutor(direct)
+            .build()
         database.conversationDao().insertConversation(
             ConversationEntity(
                 id = "c1",

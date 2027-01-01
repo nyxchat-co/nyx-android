@@ -124,6 +124,15 @@ class CallModelTest {
     }
 
     @Test
+    fun `a linked device's call is the same one after the root of the chat moved, and a main device's is not`() {
+        val linked = CallPeer("c1", "did:peer:2.root", "did:peer:2.peer", deviceDid = "did:peer:2.own")
+
+        assertTrue(linked.isSame(linked.copy(ourDid = "did:peer:2.moved")))
+        assertFalse(linked.isSame(linked.copy(deviceDid = "did:peer:2.another")))
+        assertFalse(linked.copy(deviceDid = null).isSame(linked.copy(ourDid = "did:peer:2.moved", deviceDid = null)))
+    }
+
+    @Test
     fun `should keep ids, DIDs, descriptions, candidates and credentials out of every toString`() {
         val secrets = listOf(id.value, "conv-secret", "did:peer:2.secret", "a=ice-ufrag:Xy7q", "104.30.0.9", "turn-secret-user", "turn-secret-cred")
         val peer = CallPeer("conv-secret", "did:peer:2.secret", "did:peer:2.secret")

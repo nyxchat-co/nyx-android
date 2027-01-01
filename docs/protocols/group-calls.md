@@ -378,7 +378,8 @@ the pid and the pair session are the seat's. A member can be in the call on two 
   `pid` and, for a device seat, `root`. A `need` proves as a `key` does. Proof ends at a leave or a roster removal. The LiveKit identity alone proves nothing: the
   join token is shared by everyone who has the secret, so anyone with it can pick any pid.
 - **Shown only when proven.** A participant appears only after it is proven, whenever that is. A pid that maps to no one on the
-  roster is looked at again when the roster grows.
+  roster is looked at again when the roster grows. So is a pid a later roster or device list dropped while it stayed in the room,
+  since a member's move can be stored in two steps: it joins anew and proves itself again.
 - **Heard only when proven.** Nothing is subscribed by itself. A remote track is subscribed only when it is published with GCM
   encryption and its pid holds a key, which only a proof sets; a track published with no encryption is never subscribed, since the
   SDKs play it as it comes. A camera is subscribed only while it is shown.
@@ -425,7 +426,8 @@ the server can add blanks under any name and nothing else. The Android build fai
   sent after it, in the order they were decided. The leaver's key is overwritten with random bytes at every index of the ring and
   forgotten at once, so what it held opens nothing, even under a pseudonym it comes back with. A key from a pid that has left,
   still on its way, is dropped. A key at any index other than 0 is dropped, since only index 0 is overwritten at a leave. The removed member's pseudonyms map to nobody from then on. If we are
-  the one removed from the group, the call ends and nobody is told. There is no room-level kick: a removed member holding the
+  the one removed from the group, the call ends and nobody is told. A linked device whose account root moved twice can read a
+  roster of the first move beside the DID of the second: it waits for the next one while the stored roster names us. There is no room-level kick: a removed member holding the
   secret can keep a seat and see the shape of the traffic until the room lapses.
 - **Reconnect.** When the room comes back under the same pseudonym, who is in it is compared with who we thought was: a missing
   participant is a leave, an unknown one a join. Then our current key goes to every proven participant and one `need` to

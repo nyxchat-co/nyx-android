@@ -298,7 +298,7 @@ class WhistleTransfers internal constructor(
             if (conversationId !in working()) return@launch
             // A send takes nothing with it that a tap would fetch
             val sends = loopsOf(conversationId).filter { it.phases != DOWNLOAD_PHASES }
-            if (asked) sends.forEach { it.byHand.set(true) }
+            if (asked && goesByHand(conversationId)) sends.forEach { it.byHand.set(true) }
             offer(conversationId, sends)
         }
     }
@@ -308,10 +308,16 @@ class WhistleTransfers internal constructor(
         scope.launch {
             if (conversationId !in working()) return@launch
             val fetches = loopsOf(conversationId).filter { it.phases == DOWNLOAD_PHASES }
-            fetches.forEach { it.byHand.set(true) }
+            if (goesByHand(conversationId)) fetches.forEach { it.byHand.set(true) }
             offer(conversationId, fetches)
         }
     }
+
+    /**
+     * Whether what the person does in [conversationId] can go at once. A chat that waits for a mailbox that writes keeps no such
+     * mark: several that get their DIDs together would all dial at once.
+     */
+    private suspend fun goesByHand(conversationId: String): Boolean = accountOf(conversationId)?.let { !writesNothingYet(it) } == true
 
     override fun kickInTurn(conversationId: String) {
         if (!spacing.isMaximum) return kick(conversationId)
