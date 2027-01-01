@@ -44,4 +44,9 @@
         <item quantity="one">%d new message</item>
         <item quantity="other">%d new messages</item>
     </plurals>
+
+    <plurals name="linked_devices_untold">
+        <item quantity="one">%d contact does not know yet that a device was removed</item>
+        <item quantity="other">%d contacts do not know yet that a device was removed</item>
+    </plurals>
 </resources>

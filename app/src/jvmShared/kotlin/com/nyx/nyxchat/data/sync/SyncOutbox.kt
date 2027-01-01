@@ -1003,8 +1003,9 @@ class SyncOutbox internal constructor(
         return if (filled) LinkItems.filled(item) else item
     }
 
-    /** Every pass asks this of each row, so only a row that can be a report is parsed. */
-    private fun isKeysReport(row: SyncOutboxEntity): Boolean = LinkItems.DEVICE_KEYS in row.item && (SyncWire.parseItem(row.item) as? SyncItem.Other)?.t == LinkItems.DEVICE_KEYS
+    /** A report of this device's keys or of its closings, which names its DIDs. Every pass asks this of each row, so only a row that can be one is parsed. */
+    private fun isKeysReport(row: SyncOutboxEntity): Boolean = (LinkItems.DEVICE_KEYS in row.item || LinkItems.CLOSINGS in row.item) &&
+        (SyncWire.parseItem(row.item) as? SyncItem.Other)?.t.let { it == LinkItems.DEVICE_KEYS || it == LinkItems.CLOSINGS }
 
     /** The root an item of linking is about: at Maximum one frame carries the items of one root. */
     private fun rootOf(row: SyncOutboxEntity): String? = try {

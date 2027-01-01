@@ -44,6 +44,7 @@ import com.nyx.nyxchat.data.local.database.entity.ContactEntity
 import com.nyx.nyxchat.data.local.database.entity.ContactPictureEntity
 import com.nyx.nyxchat.data.local.database.entity.ConversationAvatarEntity
 import com.nyx.nyxchat.data.local.database.entity.ConversationEntity
+import com.nyx.nyxchat.data.local.database.entity.DeviceClosingEntity
 import com.nyx.nyxchat.data.local.database.entity.DeviceEntity
 import com.nyx.nyxchat.data.local.database.entity.DeviceListEntity
 import com.nyx.nyxchat.data.local.database.entity.EndedGroupMembershipEntity
@@ -206,10 +207,11 @@ import com.nyx.nyxchat.data.local.database.entity.WhistleFeaturesEntity
         OwnDeviceEntity::class,
         SyncOutboxEntity::class,
         PendingUnlinkEntity::class,
+        DeviceClosingEntity::class,
         SyncRevEntity::class,
         DiagEventEntity::class,
     ],
-    version = 37,
+    version = 38,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {

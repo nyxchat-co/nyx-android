@@ -61,4 +61,11 @@
         <item quantity="few">%d nove poruke</item>
         <item quantity="other">%d novih poruka</item>
     </plurals>
+
+    <plurals name="linked_devices_untold">
+        <item quantity="one">%d kontakt još ne zna da je uređaj uklonjen</item>
+        <item quantity="few">%d kontakta još ne znaju da je uređaj uklonjen</item>
+        <item quantity="many">%d kontakata još ne zna da je uređaj uklonjen</item>
+        <item quantity="other">%d kontakata još ne zna da je uređaj uklonjen</item>
+    </plurals>
 </resources>

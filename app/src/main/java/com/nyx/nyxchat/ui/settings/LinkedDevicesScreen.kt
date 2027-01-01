@@ -7,6 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -17,6 +18,7 @@ import com.nyx.nyxchat.ui.backup.BackupBottomActions
 import com.nyx.nyxchat.ui.backup.ErrorLine
 import com.nyx.nyxchat.ui.backup.ProgressPanel
 import com.nyx.nyxchat.ui.components.FlatButton
+import com.nyx.nyxchat.ui.components.InfoModal
 import com.nyx.nyxchat.ui.navigation.NavigationHandler
 import com.nyx.nyxchat.ui.qrscan.QrCodeSquare
 import com.nyx.nyxchat.ui.security.PinStepUpHost
@@ -91,6 +93,7 @@ fun LinkedDevicesScreen(
                             row.pending -> stringResource(R.string.linked_devices_pending)
                             // Tapping the row removes it, the first half of linking it again
                             row.linkedBelowMaximum -> stringResource(R.string.max_anonymity_relink_row)
+                            row.cannotBeCut -> stringResource(R.string.linked_devices_cannot_cut)
                             else -> platformName(row.platform, stringResource(R.string.linked_devices_platform_computer))
                         },
                         onClick = { viewModel.onRemoveClicked(row) },
@@ -105,20 +108,68 @@ fun LinkedDevicesScreen(
                 color = MaterialTheme.colorScheme.onBackground.copy(alpha = SettingsDefaults.SECONDARY_ALPHA),
             )
         }
+
+        if (state.untold > 0 || state.held) RemovedDeviceLine(state.untold, state.mayDeclare, viewModel::onRemovedClicked)
     }
 
     state.removing?.let { row ->
-        com.nyx.nyxchat.ui.components.InfoModal(
-            isVisible = true,
-            title = stringResource(R.string.linked_devices_remove_title),
-            message = stringResource(R.string.linked_devices_remove_message, row.name.ifBlank { stringResource(R.string.linked_devices_pending_name) }),
-            primaryButtonText = stringResource(R.string.linked_devices_remove),
-            secondaryButtonText = stringResource(R.string.backup_action_cancel),
-            onPrimaryClick = viewModel::onRemoveConfirmed,
-            onSecondaryClick = viewModel::onRemoveDismissed,
-            onDismiss = viewModel::onRemoveDismissed,
+        RemoveDeviceModal(row, state.maximum, onRemove = viewModel::onRemoveConfirmed, onLost = viewModel::onLostOrStolen, onCancel = viewModel::onRemoveDismissed)
+    }
+    if (state.declaring) RemovedDeviceModal(state.maximum, onLost = viewModel::onRemovedLost, onCancel = viewModel::onRemovedDismissed)
+}
+
+/** What is left of a removal: a button to say the device was lost or stolen, while that would still send something. */
+@Composable
+internal fun RemovedDeviceLine(untold: Int, mayDeclare: Boolean, onClick: () -> Unit) {
+    val line = if (untold > 0) pluralStringResource(R.plurals.linked_devices_untold, untold, untold) else stringResource(R.string.linked_devices_not_cut)
+    if (mayDeclare) {
+        val lost = stringResource(R.string.linked_devices_lost)
+        SettingsCard { SettingsRow(label = line, supportingText = lost, onClick = onClick, onClickLabel = lost) }
+    } else {
+        Text(
+            text = line,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onBackground.copy(alpha = SettingsDefaults.SECONDARY_ALPHA),
         )
     }
+}
+
+/** What saying so of a device already removed costs at this level. */
+@Composable
+internal fun RemovedDeviceModal(maximum: Boolean, onLost: () -> Unit, onCancel: () -> Unit) {
+    InfoModal(
+        isVisible = true,
+        title = stringResource(R.string.linked_devices_removed_title),
+        message = stringResource(if (maximum) R.string.linked_devices_lost_cost_maximum else R.string.linked_devices_lost_cost),
+        primaryButtonText = stringResource(R.string.linked_devices_lost),
+        secondaryButtonText = stringResource(R.string.backup_action_cancel),
+        onPrimaryClick = onLost,
+        onSecondaryClick = onCancel,
+        onDismiss = onCancel,
+    )
+}
+
+/** Removing a device, with the second choice for one that was lost or stolen and what that one costs at this level. */
+@Composable
+internal fun RemoveDeviceModal(row: LinkedDeviceRow, maximum: Boolean, onRemove: () -> Unit, onLost: () -> Unit, onCancel: () -> Unit) {
+    val removal = stringResource(R.string.linked_devices_remove_message, row.name.ifBlank { stringResource(R.string.linked_devices_pending_name) })
+    val cancel = stringResource(R.string.backup_action_cancel)
+    // A device that never answered holds nothing, and no contact has heard of it
+    val cost = if (row.pending) null else stringResource(if (maximum) R.string.linked_devices_lost_cost_maximum else R.string.linked_devices_lost_cost)
+    // At Maximum, and for a device with no closing, the dialog says when to choose the other
+    val choice = stringResource(R.string.linked_devices_lost_when).takeIf { cost != null && (maximum || row.cannotBeCut) }
+    InfoModal(
+        isVisible = true,
+        title = stringResource(R.string.linked_devices_remove_title),
+        message = listOfNotNull(removal, choice, cost).joinToString("\n\n"),
+        primaryButtonText = stringResource(R.string.linked_devices_remove),
+        secondaryButtonText = if (cost == null) cancel else stringResource(R.string.linked_devices_lost),
+        onPrimaryClick = onRemove,
+        onSecondaryClick = if (cost == null) onCancel else onLost,
+        tertiaryButtonText = cancel.takeIf { cost != null },
+        onTertiaryClick = onCancel,
+        onDismiss = onCancel,
+    )
 }
 
 /**

@@ -110,9 +110,27 @@ class MigrationTest {
 
         assertEquals(before, filled.associateWith { db.all(it) })
         assertEquals(0, db.count("contact_pictures"))
+        assertEquals("no closing is held of a device that was linked before", 0, db.count("device_closings"))
         db.execSQL("INSERT INTO contact_pictures (conversation_id, jpeg, rev) VALUES ('c1', x'ffd8ff', 1)")
         db.execSQL("DELETE FROM conversations WHERE id = 'c1'")
         assertEquals("the picture goes with the chat", 0, db.count("contact_pictures"))
+    }
+
+    @Test
+    fun `a control frame queued before the upgrade stays queued and tells of no removal`() {
+        val old = released()
+        old.row("conversations", "id" to "c1", "participants" to "[]", "type" to "DIRECT", "status" to "ACTIVE")
+        old.row("message_control_outbox", "kind" to "DEVICES", "conversation_id" to "c1", "recipient_did" to "did:peer:ana", "queued_at" to 5)
+        val before = old.rawQuery("SELECT * FROM message_control_outbox", null).rows().single()
+        old.close()
+
+        val database = Room.databaseBuilder(context, AppDatabase::class.java, file.name)
+            .addMigrations(*MIGRATIONS)
+            .allowMainThreadQueries()
+            .build()
+            .also { opened = it }
+
+        assertEquals(before + "0", database.openHelper.writableDatabase.all("message_control_outbox").single())
     }
 
     @Test

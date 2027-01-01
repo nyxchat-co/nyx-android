@@ -101,7 +101,7 @@ call was turned down or joined here, or another group ring from a push is up. Fo
 answered ring alone, and the call is joined, which withdraws a missed-call notice left for it. It rings as "Group call" once a
 start of the call from the member that rang is known, unless the call is ours, it is older than 45 s (an answered ring is not
 dropped for its age), the group has more than 8 members, or another call is on. In all of those cases, and when the start does not
-come in time, the call is ended at once. Do Not Disturb filters the report itself. Answer joins, Decline only stops this phone,
+come in time, the call is ended at once. Do Not Disturb filters the report itself. Answer joins, Decline stops the ring and tells the group nothing,
 and the ring stops on the call's end and at 45 s. A locked app rings as for a 1:1 call: nothing is read until Answer and the PIN,
 and the call then joins. A `gcall-ring` read after its push ring was over takes nothing over. A declined one brings no
 notification and its start never rings; one nobody answered leaves the start's notification with no ring, though a new push of the
@@ -377,7 +377,7 @@ the pid and the pair session are the seat's. A member can be in the call on two 
   never asks for from a mailbox of its own either; a main device up to 1.0.2 answers `unsupported`,
   which counts as announced, as it sends the list at linking. A linked device asks a waiting contact for a session again no sooner
   than a day later while the chat is a day old or less, and a week later after that, and asks nothing for a pair of no chat. A main
-  device that removes a device sends the new list at once below Maximum.
+  device that removes a device sends no list of its own either, unless the person says that device is lost or stolen.
 - **A start on a linked device.** The room is opened with the device's seat DID, which takes the `room` mark, and the
   `gcall-start`, the `gcall-end` and the `gcall-ring` go from that DID. A receiver takes each as the member's, so the call, its
   line and its ring name the person. The chat is announced only once the device is in its room, right before the start leaves, so
@@ -436,7 +436,8 @@ the pid and the pair session are the seat's. A member can be in the call on two 
   SDKs play it as it comes. A camera is subscribed only while it is shown.
 - **Held to it on the device.** The apps switch off a track that arrives outside this rule, give it back and do not draw it.
   Android also checks the audio it receives against the tracks of the call: it mutes the call for audio that belongs to none
-  of them, and leaves when that stays.
+  of them, and leaves when that stays. Both checks act on what the media library tells the app, and the check of the audio is
+  Android's alone: the rule is the app's own and not a proof against the media server.
 - **Sessions.** The SDKs key participants by identity, so a second session under a pid in use can replace the first in place. The
   participant sid is followed per pid: a new sid is a leave and a join, and the leave of a session already replaced is no leave.
 

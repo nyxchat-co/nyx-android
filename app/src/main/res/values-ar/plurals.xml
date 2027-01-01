@@ -80,4 +80,13 @@
         <item quantity="many">%d رسالة جديدة</item>
         <item quantity="other">%d رسالة جديدة</item>
     </plurals>
+
+    <plurals name="linked_devices_untold">
+        <item quantity="zero">لا توجد جهة اتصال لا تعرف أن جهازًا أُزيل</item>
+        <item quantity="one">جهة اتصال واحدة لا تعرف بعد أن جهازًا أُزيل</item>
+        <item quantity="two">جهتا اتصال لا تعرفان بعد أن جهازًا أُزيل</item>
+        <item quantity="few">%d جهات اتصال لا تعرف بعد أن جهازًا أُزيل</item>
+        <item quantity="many">%d جهة اتصال لا تعرف بعد أن جهازًا أُزيل</item>
+        <item quantity="other">%d جهة اتصال لا تعرف بعد أن جهازًا أُزيل</item>
+    </plurals>
 </resources>

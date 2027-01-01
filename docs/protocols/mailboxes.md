@@ -82,7 +82,11 @@ A kept due time that lies further ahead than any gap is long was left by a clock
 Items that belong to no chat (settings, contacts, device lists, tokens) go on the link pair. A link pair that is a mailbox
 is written when its own link authenticates, behind a frame that arrived on it or a note to self sent on it, or by a
 linking action the person started (linking, unlinking, signing out, deleting the account, a request to the main device and
-its answer). A removed device is told to leave when its own pair authenticates. The report of a new mailbox (`device-keys`)
+its answer). A removed device is told to leave when its own pair authenticates. A closing of one of its DIDs that is a
+mailbox (`did-close`) goes on that mailbox's own link, and at Maximum never on the main socket. Below Maximum the closing of a
+link pair's DID goes on the main socket, as the pair never leaves its mailbox. The sweep takes a mailbox that has one waiting;
+a closing whose mailbox of ours is closed is left out. The closing of the device's account DID follows the others, and at
+Maximum it goes only where one of them takes the main socket. A `closings` item keeps the rules of a `device-keys` report. The report of a new mailbox (`device-keys`)
 is the exception: it leaves only on a link-up of the pair that the sweep itself dialled (until it is days late, see below), never
 behind a frame or the mint. A
 note to self that goes to several devices writes the first pair at once and each further one after a gap.
@@ -181,8 +185,8 @@ fetched item asks its own account alone, and what is being asked ends when the a
 ## What an act that could not go does
 
 A mailbox that holds something of the person's that is still queued is due at once: a deleted chat, a leave, a removal, an
-invite or its answer, a roster, a delete, edit, reaction, pin, timer or verification frame, a message still not sent, or the
-`chat-delete` owed to another device. It counts when it was queued after the mailbox last authenticated, or has been queued
+invite or its answer, a roster, a delete, edit, reaction, pin, timer or verification frame, a message still not sent, the
+`chat-delete` owed to another device, or the device list of a removal that the person said goes at once. It counts when it was queued after the mailbox last authenticated, or has been queued
 for more than 5 minutes. The sweep takes such mailboxes at random, still one mailbox at a time and 30 to 90 s apart, in turns
 with the mailboxes that are due by their age. One that did not come up is not put first again for 10 minutes. Nothing else
 dials for them. A link pair is never put first for what it holds: it keeps its ordinary turn, since a report of a new mailbox

@@ -4,13 +4,9 @@ import androidx.room.Dao
 import androidx.room.Query
 import androidx.room.Upsert
 import com.nyx.nyxchat.data.local.database.entity.MessageControlOutboxEntity
+import com.nyx.nyxchat.data.local.database.entity.RemovalTelling
+import kotlinx.coroutines.flow.Flow
 
-/**
- * The shared outbox of the control frames about a message (a delete, an edit, a reaction, the chat
- * timer, a contact confirmation). A row is "recipient R is owed the current state of target T":
- * queuing it again moves `queued_at` on, and the flusher removes a row only if `queued_at` is still
- * what it read ([removeIfUnchanged]), so a change queued while a frame was in flight stays owed.
- */
 @Dao
 interface MessageControlOutboxDao {
 
@@ -34,6 +30,26 @@ interface MessageControlOutboxDao {
         targetWireId: String,
         recipientDid: String,
     ): Long?
+
+    /** [MessageControlOutboxEntity.removal] of the queued `devices` row for [recipientDid], or null when there is none. */
+    @Query("SELECT removal FROM message_control_outbox WHERE kind = 'DEVICES' AND conversation_id = :conversationId AND recipient_did = :recipientDid")
+    suspend fun removalOf(conversationId: String, recipientDid: String): Int?
+
+    /**
+     * How many contacts, chat by chat, are still owed the news of a removed linked device. A contact is counted by its root
+     * alone: what is queued for one of its own linked devices says nothing of whether the contact knows. A blocked contact
+     * is not counted, and a hidden chat never shows that it exists. [upTo] is the highest [MessageControlOutboxEntity.removal] counted.
+     */
+    @Query(
+        "SELECT COUNT(*) FROM message_control_outbox o JOIN conversations c ON c.id = o.conversation_id AND c.blocked = 0 AND c.is_hidden = 0 " +
+            "WHERE o.kind = 'DEVICES' AND o.removal > 0 AND o.removal <= :upTo " +
+            "AND NOT EXISTS (SELECT 1 FROM devices d WHERE d.device_did = o.recipient_did AND d.root_did <> d.device_did)",
+    )
+    fun observeRemovalOwed(upTo: Int): Flow<Int>
+
+    /** Every row of a removal that waits for the next frame goes at once. */
+    @Query("UPDATE message_control_outbox SET removal = ${RemovalTelling.AT_ONCE} WHERE removal = ${RemovalTelling.QUIET}")
+    suspend fun tellRemovalsNow()
 
     @Query("SELECT COUNT(*) FROM message_control_outbox WHERE conversation_id = :conversationId")
     suspend fun countFor(conversationId: String): Int

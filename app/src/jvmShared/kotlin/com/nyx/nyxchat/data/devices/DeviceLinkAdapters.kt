@@ -2,6 +2,7 @@ package com.nyx.nyxchat.data.devices
 
 import com.nyx.nyxchat.data.diag.DiagLog
 import com.nyx.nyxchat.data.local.database.dao.DeviceDao
+import com.nyx.nyxchat.data.local.database.dao.GIVES_CLOSINGS_SCOPE
 import com.nyx.nyxchat.data.local.database.dao.MAIN_HOLDS_SCOPE
 import com.nyx.nyxchat.data.local.database.dao.MOVED_ROOT_SCOPE
 import com.nyx.nyxchat.data.local.database.dao.MOVED_ROOT_SCOPE_END
@@ -10,6 +11,7 @@ import com.nyx.nyxchat.data.local.database.entity.DeviceEntity
 import com.nyx.nyxchat.data.local.database.entity.DeviceListEntity
 import com.nyx.nyxchat.data.local.database.entity.OwnDeviceEntity
 import com.nyx.nyxchat.data.local.database.entity.PendingUnlinkEntity
+import com.nyx.nyxchat.data.local.database.entity.SyncRevEntity
 import com.nyx.nyxchat.data.local.database.transaction.DatabaseTransactionRunner
 import com.nyx.nyxchat.data.ratchet.RatchetService
 import com.nyx.nyxchat.data.sync.SyncOutbox
@@ -56,12 +58,15 @@ class RoomDeviceBook @Inject constructor(
 
     override suspend fun deleteOwnDevice(id: String) {
         dao.deleteOwnDevice(id)
+        dao.dropRev("$GIVES_CLOSINGS_SCOPE$id")
         dao.dropHeldKeysOf(id)
         // With no other device left, nothing will report a DID for a root that moved
         if (dao.ownDevices().isEmpty()) dao.dropScopesBetween(MOVED_ROOT_SCOPE, MOVED_ROOT_SCOPE_END)
     }
 
     override suspend fun nameOwnDevice(id: String, name: String, platform: String) = dao.nameOwnDevice(id, name, platform) > 0
+
+    override suspend fun noteGivesClosings(id: String) = dao.putRev(SyncRevEntity("$GIVES_CLOSINGS_SCOPE$id", 1))
 
     override suspend fun isListed(ownDeviceId: String) = dao.devicesOfOwn(ownDeviceId).isNotEmpty()
 
@@ -173,7 +178,7 @@ class OwnRootChats @Inject constructor(private val roots: OwnRoots, private val 
 @Singleton
 class ListsDeviceWithdrawal @Inject constructor(private val lists: dagger.Lazy<OwnDeviceLists>) : DeviceWithdrawal {
 
-    override suspend fun withdraw(ownDeviceId: String) = lists.get().withdraw(ownDeviceId)
+    override suspend fun withdraw(ownDeviceId: String, atOnce: Boolean) = lists.get().withdraw(ownDeviceId, atOnce)
 }
 
 @Singleton

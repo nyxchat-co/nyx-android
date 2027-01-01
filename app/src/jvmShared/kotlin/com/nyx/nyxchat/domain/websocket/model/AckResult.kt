@@ -18,8 +18,9 @@ sealed interface AckResult {
      *
      * @property code why it was refused
      * @property retryAfterSeconds `retry_after_s`, when the NACK carried one
+     * @property closed the DID a forward was for is closed ([NackCode.GONE] only)
      */
-    data class Nacked(val code: NackCode, val retryAfterSeconds: Long?) : AckResult
+    data class Nacked(val code: NackCode, val retryAfterSeconds: Long?, val closed: Boolean = false) : AckResult
 
     /** No matching ACK arrived within the timeout. */
     data object TimedOut : AckResult
@@ -41,7 +42,7 @@ sealed interface AckResult {
 fun AckResult.requireAcked() {
     when (this) {
         is AckResult.Acked -> Unit
-        is AckResult.Nacked -> throw MediatorNackedException(code, retryAfterSeconds)
+        is AckResult.Nacked -> throw MediatorNackedException(code, retryAfterSeconds, closed)
         is AckResult.TimedOut -> throw SendUnconfirmedException("The mediator did not answer in time")
         is AckResult.NotConnected -> throw IllegalStateException("WebSocket is not connected")
         is AckResult.Failed -> throw SendUnconfirmedException("The send failed: $reason")

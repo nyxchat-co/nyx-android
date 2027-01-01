@@ -161,7 +161,7 @@ class NewChatOnLinkedDeviceTest {
                 return true
             }
         }
-        private val items = LinkSyncItems({ join }, { mock() }, { mock() }, { mock() }, { mock() }, { mock() }, { mock() }, { mock() }, { contactsOf(db) })
+        private val items = LinkSyncItems({ join }, { mock() }, { mock() }, { mock() }, { mock() }, { mock() }, { mock() }, { mock() }, { contactsOf(db) }, { mock() }, { mock() })
         val applier = SyncApplier(db.deviceDao(), DeviceDirectory(db.deviceDao()), store) { device, item -> items.take(device, item) }
 
         init {

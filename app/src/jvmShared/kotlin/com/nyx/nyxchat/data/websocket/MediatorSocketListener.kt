@@ -60,7 +60,11 @@ internal class MediatorSocketListener(
             authDid: String,
             hello: CompletableDeferred<String>,
             route: MediatorRoute,
+            onAuthSending: () -> Unit,
         )
+
+        /** The mediator answered the AUTH of [did] with [closing] (protocol 5.2). */
+        fun onClosedRefusal(did: String, closing: ByteArray)
 
         fun onPowRequired(socket: WebSocket, generation: Int)
 
@@ -76,6 +80,9 @@ internal class MediatorSocketListener(
      */
     private val hello = CompletableDeferred<String>()
     private val helloTaken = AtomicBoolean(false)
+
+    /** True once this socket's AUTH is on its way: a `closed` refusal is read only after that. */
+    private val authSent = AtomicBoolean(false)
 
     /** True once a newer dial attempt has superseded this listener's connection. */
     private fun isSuperseded(): Boolean = host.isSuperseded(generation)
@@ -107,7 +114,7 @@ internal class MediatorSocketListener(
         // `webSocket = okHttpClient.newWebSocket(...)` has assigned, and reading null there
         // would abandon the handshake without ever sending AUTH.
         scope.launch {
-            host.authenticate(webSocket, generation, authMessageId, authDid, hello, route)
+            host.authenticate(webSocket, generation, authMessageId, authDid, hello, route) { authSent.set(true) }
         }
     }
 
@@ -127,6 +134,13 @@ internal class MediatorSocketListener(
             if (MediatorDirectFrame.helloChallengeOf(text) != null && helloTaken.compareAndSet(false, true)) {
                 Logger.d(TAG, "Mediator hello received")
                 hello.complete(text)
+                return
+            }
+        }
+
+        if (authSent.get() && !connection.authenticatedOn(generation)) {
+            MediatorDirectFrame.closingOf(text)?.let {
+                host.onClosedRefusal(authDid, it)
                 return
             }
         }

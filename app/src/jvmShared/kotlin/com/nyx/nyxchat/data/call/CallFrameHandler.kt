@@ -1,5 +1,6 @@
 package com.nyx.nyxchat.data.call
 
+import com.nyx.nyxchat.data.devices.CallerListRelease
 import com.nyx.nyxchat.data.navia.NaviaClosedException
 import com.nyx.nyxchat.data.navia.NaviaManager
 import com.nyx.nyxchat.data.websocket.CallFrameSink
@@ -8,6 +9,8 @@ import com.nyx.nyxchat.data.websocket.MediatorEnvelope
 import com.nyx.nyxchat.domain.call.CallConstants
 import com.nyx.nyxchat.domain.call.CallEvent
 import com.nyx.nyxchat.domain.call.model.CallEndReason
+import com.nyx.nyxchat.domain.call.model.CallId
+import com.nyx.nyxchat.domain.call.model.CallPhase
 import com.nyx.nyxchat.domain.call.model.CallSignal
 import com.nyx.nyxchat.domain.gcall.GroupCallAnnouncer
 import com.nyx.nyxchat.domain.gcall.GroupCallCodec
@@ -32,6 +35,7 @@ class CallFrameHandler @Inject constructor(
     private val peers: CallPeerResolver,
     private val runtime: Provider<CallRuntime>,
     private val announcer: Provider<GroupCallAnnouncer>,
+    private val callerLists: Provider<CallerListRelease>,
     private val routes: CallRoutes = CallRoutes(),
 ) : CallFrameSink {
 
@@ -100,11 +104,17 @@ class CallFrameHandler @Inject constructor(
             if (!routes.settle(signal.callId, unpacked.from)) return unrung("call is settled with another device")
             val taken = runtime.get().onSignal(peer, signal, ageOf(frame), ringId)
             if (taken && routes.isPlaced(signal.callId) && settlesOurCall(signal)) runtime.get().releaseOtherDevices(peer, signal.callId)
+            // Only for a call that rings: one that is filed with no ring sends nothing at all, and this phone stays as quiet
+            if (taken && rings(signal.callId)) callerLists.get().heard(peer.conversationId, unpacked.from, signal, ageOf(frame))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             Logger.w(TAG, "Call frame dropped (${e.javaClass.simpleName})")
         }
+    }
+
+    private fun rings(callId: CallId): Boolean = runtime.get().state.value.let { state ->
+        state.waiting?.callId == callId || (state.call?.callId == callId && state.phase in RINGING_PHASES)
     }
 
     /** An answer, a decline or a busy from one device of the callee: the callee's other devices stop ringing. */
@@ -134,6 +144,7 @@ class CallFrameHandler @Inject constructor(
 
     private companion object {
         const val TAG = "CallFrameHandler"
+        val RINGING_PHASES = setOf(CallPhase.RINGING, CallPhase.PENDING_UNLOCK, CallPhase.UNLOCKING)
         val RING_ID = Regex("[0-9a-f]{16}")
     }
 }

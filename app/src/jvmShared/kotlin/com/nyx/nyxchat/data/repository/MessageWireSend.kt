@@ -116,6 +116,7 @@ internal suspend fun <K> MessageRepositoryImpl.sendConfirmed(
                     NackCode.GONE -> {
                         Logger.w(TAG, "The mediator answered gone to a message copy - not sent again")
                         gone = true
+                        if (answer.closed) devices.closed(payment.recipient(copy.first))
                         onGone(copy.first)
                     }
                     else -> Logger.w(TAG, "The mediator refused a message copy (${answer.code.wire})")
@@ -161,7 +162,7 @@ internal suspend fun MessageRepositoryImpl.answersTo(frames: List<RoutedFrame>, 
         } catch (e: CancellationException) {
             throw e
         } catch (e: MediatorNackedException) {
-            AckResult.Nacked(e.code, e.retryAfterSeconds)
+            AckResult.Nacked(e.code, e.retryAfterSeconds, e.closed)
         } catch (e: Exception) {
             Logger.e(TAG, "$failureLog: ${e.javaClass.simpleName}")
             AckResult.NotConnected

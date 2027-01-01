@@ -190,11 +190,15 @@ class StaleListRelayTest {
     }
 
     @Test
-    fun `a single-device account relays nothing`() = runTest {
-        check(message("stale-tag"))
+    fun `with no linked device left nothing is relayed, and a stale sender is still sent the list`() = runTest {
+        leaves = false
+
+        check(received(0))
+        outbox.flush()
 
         assertTrue(wire.sent.isEmpty())
-        assertTrue(owedLists().isEmpty())
+        assertEquals(PEER, owedLists().single().recipientDid)
+        verify(control).releaseDevices("c1", PEER)
     }
 
     @Test

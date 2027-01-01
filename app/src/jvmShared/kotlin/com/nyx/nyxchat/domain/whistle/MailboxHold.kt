@@ -21,6 +21,7 @@ class MailboxHold internal constructor(
     private val speakingAs: suspend (String) -> String = { it },
     private val linkUp: (String) -> Boolean = { false },
     private val mailbox: suspend (String) -> Boolean = { false },
+    private val closed: suspend (String) -> Boolean = { false },
     private val test: suspend (String) -> Boolean,
 ) {
 
@@ -29,6 +30,7 @@ class MailboxHold internal constructor(
         speakingAs = { did -> if (mode.isLevelChosen && mode.isOn()) devices.get().speakingAs(listOf(did)).firstOrNull() ?: did else did },
         linkUp = { did -> links.get().isUp(did) || whistles.get().isUp(did) },
         mailbox = { did -> mailboxes.get().isMailbox(did) },
+        closed = { did -> mailboxes.get().isClosed(did) },
         test = { did -> (mode.isLevelChosen && mode.isOn() && mailboxes.get().isMailboxOrUnknown(did)) || whistles.get().isWhistleOrUnknown(did) },
     )
 
@@ -39,6 +41,9 @@ class MailboxHold internal constructor(
 
     /** Whether [ourDid] is a mailbox, whatever the level is. */
     suspend fun isMailbox(ourDid: String): Boolean = mailbox(ourDid)
+
+    /** Whether [ourDid] is a mailbox that is closed: nothing goes on it any more. */
+    suspend fun isClosedMailbox(ourDid: String): Boolean = closed(ourDid)
 
     /**
      * Whether what an event calls for may leave from [ourDid] now: nothing holds it, or its link is up, so nothing is

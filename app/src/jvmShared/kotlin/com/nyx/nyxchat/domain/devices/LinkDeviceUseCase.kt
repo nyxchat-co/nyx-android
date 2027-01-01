@@ -237,6 +237,8 @@ class LinkDeviceUseCase @Inject constructor(
         if (current.get()?.id != device.id) return Logger.d(TAG, "A link-accept for a link that was undone dropped")
         // Ahead of the name, which tells the outbox that the device answered and may be sent what is said in the chats
         outbox.snapshotBegins(device.id)
+        // Noted ahead of the name, which puts the device on the screen
+        if (accept.closings) devices.noteGivesClosings(device.id)
         // Only a row that is still unnamed is named: a Cancel that ran meanwhile has deleted it, and it stays deleted
         if (!devices.nameOwnDevice(device.id, accept.name.ifBlank { accept.platform }, accept.platform)) return Logger.d(TAG, "A link-accept for a pair that is gone dropped")
         if (current.get()?.id != device.id) return
@@ -318,7 +320,7 @@ class LinkDeviceUseCase @Inject constructor(
                 transport.send(SyncWire.TYPE, LinkItems.unlinkBody(), device.linkOurDid, device.linkPeerDid)
             }
             told = result == WireResult.ACKED || result == WireResult.REFUSED
-            lists.withdraw(device.id)
+            lists.withdraw(device.id, atOnce = false)
             if (!told) devices.oweUnlink(device)
         }
         devices.deleteOwnDevice(device.id)

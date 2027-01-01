@@ -47,4 +47,10 @@
         <item quantity="one">%d mensagem nova</item>
         <item quantity="other">%d mensagens novas</item>
     </plurals>
+
+    <plurals name="linked_devices_untold">
+        <item quantity="one">%d contato ainda não sabe que um dispositivo foi removido</item>
+        <item quantity="many">%d contatos ainda não sabem que um dispositivo foi removido</item>
+        <item quantity="other">%d contatos ainda não sabem que um dispositivo foi removido</item>
+    </plurals>
 </resources>

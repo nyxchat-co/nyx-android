@@ -9,6 +9,7 @@ import com.nyx.nyxchat.data.local.database.entity.ControlOutboxKind
 import com.nyx.nyxchat.data.local.database.entity.DeviceEntity
 import com.nyx.nyxchat.data.local.database.entity.GroupMemberEntity
 import com.nyx.nyxchat.data.local.database.entity.MessageControlOutboxEntity
+import com.nyx.nyxchat.data.local.database.entity.RemovalTelling
 import com.nyx.nyxchat.data.local.database.mapper.ConversationMapper
 import com.nyx.nyxchat.domain.control.ChatTimerCodec
 import com.nyx.nyxchat.domain.control.ControlWire
@@ -200,6 +201,19 @@ class ControlOutboxQuietTest {
 
         assertEquals(setOf(DeviceFrames.TYPE_DEVICES to PEER, DeviceFrames.TYPE_SPARE to PEER), sent.toSet())
         assertTrue(owed().isEmpty())
+    }
+
+    @Test
+    fun `a list the person said goes at once leaves on a plain pass with nothing kept in memory, and a quiet removal's waits`() = runTest {
+        val dao = database.messageControlOutboxDao()
+        val list = JSONObject().put("list", "removed").toString()
+        dao.enqueue(MessageControlOutboxEntity(ControlOutboxKind.DEVICES.name, DIRECT, "", "", PEER, now, list, RemovalTelling.AT_ONCE))
+        dao.enqueue(MessageControlOutboxEntity(ControlOutboxKind.DEVICES.name, OTHER, "", "", OTHER_PEER, now, list, RemovalTelling.QUIET))
+
+        repo.flush()
+
+        assertEquals(listOf(DeviceFrames.TYPE_DEVICES to PEER), sent)
+        assertEquals(listOf(ControlOutboxKind.DEVICES to OTHER_PEER), owed())
     }
 
     @Test

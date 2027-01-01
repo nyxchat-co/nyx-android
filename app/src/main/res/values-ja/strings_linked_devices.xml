@@ -25,6 +25,13 @@
     <string name="linked_devices_notice_failed">新しいデバイスに接続できませんでした。コードをもう一度表示してやり直してください。</string>
     <string name="linked_devices_notice_not_a_code">これはリンク用のコードではありません。新しいデバイスの「これはリンクされたデバイスです」のコードを使ってください。</string>
     <string name="linked_devices_notice_unreached">デバイスは削除されましたが、連絡がつきませんでした。削除を知るまでそのまま残ります。</string>
+    <string name="linked_devices_lost">紛失または盗難にあった</string>
+    <string name="linked_devices_lost_cost">「紛失または盗難」を選ぶと、連絡先にはすぐに知らされ、古いバージョンの Nyx を使っている相手には空の通知が届くことがあります。</string>
+    <string name="linked_devices_lost_cost_maximum">「紛失または盗難」を選ぶと、このデバイスのチャットが同じ人のものだとサーバーに分かる可能性があります。</string>
+    <string name="linked_devices_lost_when">ほかの人が持っているかもしれない場合は「紛失または盗難」を選んでください。そうしないと、メッセージを受け取り続けるおそれがあります。</string>
+    <string name="linked_devices_cannot_cut">紛失したときに遮断できるよう、このデバイスの Nyx をアップデートしてください</string>
+    <string name="linked_devices_not_cut">削除したデバイスはまだ遮断されていません</string>
+    <string name="linked_devices_removed_title">削除したデバイス</string>
     <string name="link_join_title">リンクされたデバイス</string>
     <string name="link_join_scan_hint">メインデバイスで設定、リンクされたデバイスを開き、このコードをスキャンしてください。</string>
     <string name="link_join_qr_content_desc">メインデバイスがスキャンするコード</string>

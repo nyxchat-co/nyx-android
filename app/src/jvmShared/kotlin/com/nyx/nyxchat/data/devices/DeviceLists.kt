@@ -153,7 +153,11 @@ class DeviceLists internal constructor(
             return null
         }
         val stored = dao.getList(root)
-        if (!generation && stored != null && verifiedList.version.toLong() <= stored.version) return null
+        if (!generation && stored != null) {
+            // The list we hold, sent again by its root itself, is taken when a device of it stands as closed
+            val again = vouchedBy == null && verifiedList.version.toLong() == stored.version && devices.anyClosed(root)
+            if (verifiedList.version.toLong() <= stored.version && !again) return null
+        }
         val retired = dao.retiredOf(root).map { it.deviceDid }.toSet()
         val list = if (generation) verifiedList.copy(devices = verifiedList.devices.filter { it.did !in retired }) else verifiedList
         if (list.devices.any { it.did == root || it.did in retired || usedLocally(it.did) || claimedByAnother(it.did, root, vouchedBy) }) {
@@ -171,6 +175,7 @@ class DeviceLists internal constructor(
      */
     private suspend fun commit(ourDid: String, root: String, list: VerifiedDeviceList?, blob: ByteArray?, vouchedBy: String?) {
         val kept = list?.devices?.map { it.did }?.toSet().orEmpty()
+        devices.listed(dao.linkedDevicesOf(root).map { it.deviceDid } + kept)
         for (gone in dao.linkedDevicesOf(root).filter { it.deviceDid !in kept }) {
             dao.retireDevice(gone.deviceDid, clock())
             ratchet.get().forgetPeer(ourDid, gone.deviceDid)

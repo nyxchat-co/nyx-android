@@ -15,6 +15,7 @@ import com.nyx.nyxchat.data.wake.WakeTags
 import com.nyx.nyxchat.di.IoDispatcher
 import com.nyx.nyxchat.di.WebSocketScope
 import com.nyx.nyxchat.domain.auth.firstOrRefusal
+import com.nyx.nyxchat.domain.devices.OwedCloses
 import com.nyx.nyxchat.domain.devices.UnlinkRetry
 import com.nyx.nyxchat.domain.invite.repository.InviteRepository
 import com.nyx.nyxchat.domain.ratchet.RatchetSessions
@@ -78,6 +79,7 @@ class MailboxSessionWiring @Inject internal constructor(
     private val clock: StorageClock,
     private val dials: PairDials = PairDials(),
     private val waits: dagger.Lazy<NewMailboxWait>? = null,
+    private val closes: dagger.Lazy<OwedCloses>? = null,
 ) {
     private var jobs: List<Job> = emptyList()
 
@@ -194,6 +196,8 @@ class MailboxSessionWiring @Inject internal constructor(
             } else {
                 retries.get().fromMailbox(did)
                 messages.get().flushMailboxQueue(conversation, did)
+                // A removed device's DID under this chat's root is closed on this mailbox and no other socket
+                closes?.get()?.run(did)
             }
         }
     }

@@ -194,8 +194,8 @@ Most libraries are Apache-2.0 (the AndroidX, Kotlin, kotlinx, Dagger, Hilt, Room
 | com.google.j2objc:j2objc-annotations | 3.0.0 | Apache-2.0 |
 | com.google.protobuf:protobuf-javalite | 3.25.9 | BSD-3-Clause |
 | com.google.zxing:core | 3.5.4 | Apache-2.0 |
-| com.nyx:navia | 6.8.0 | AGPL-3.0 (Nyx) |
-| com.nyx:navia-pt | 6.8.0 | AGPL-3.0 (Nyx) |
+| com.nyx:navia | 6.9.0 | AGPL-3.0 (Nyx) |
+| com.nyx:navia-pt | 6.9.0 | AGPL-3.0 (Nyx) |
 | com.squareup.okhttp3:logging-interceptor | 5.3.2 | Apache-2.0 |
 | com.squareup.okhttp3:okhttp | 5.3.2 | Apache-2.0 |
 | com.squareup.okhttp3:okhttp-android | 5.3.2 | Apache-2.0 |

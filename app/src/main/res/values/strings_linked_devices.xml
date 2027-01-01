@@ -25,6 +25,13 @@
     <string name="linked_devices_notice_failed">The new device could not be reached. Show the code again and retry.</string>
     <string name="linked_devices_notice_not_a_code">That is not a linking code. Use the code under \"This is a linked device\" on the new device.</string>
     <string name="linked_devices_notice_unreached">The device was removed, but it was not reached. It stays in place until it hears of the removal.</string>
+    <string name="linked_devices_lost">It is lost or stolen</string>
+    <string name="linked_devices_lost_cost">If you choose lost or stolen, your contacts are told now, and those on an older version of Nyx may get an empty notification.</string>
+    <string name="linked_devices_lost_cost_maximum">If you choose lost or stolen, the server can tell that the chats on this device belong to one person.</string>
+    <string name="linked_devices_lost_when">If someone else may have it, choose lost or stolen: otherwise it could go on receiving messages.</string>
+    <string name="linked_devices_cannot_cut">Update Nyx on this device, so that it can be cut off if it gets lost</string>
+    <string name="linked_devices_not_cut">A removed device is not cut off yet</string>
+    <string name="linked_devices_removed_title">Removed device</string>
     <string name="link_join_title">Linked device</string>
     <string name="link_join_scan_hint">On your main device, open Settings, Linked devices, and scan this code.</string>
     <string name="link_join_qr_content_desc">Code for your main device to scan</string>

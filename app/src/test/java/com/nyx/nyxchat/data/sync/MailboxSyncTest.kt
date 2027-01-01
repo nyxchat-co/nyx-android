@@ -17,6 +17,7 @@ import com.nyx.nyxchat.domain.control.handler.IncomingSyncHandler
 import com.nyx.nyxchat.domain.control.usecase.FlushControlOutboxUseCase
 import com.nyx.nyxchat.domain.devices.ContactRow
 import com.nyx.nyxchat.domain.devices.DeviceKeys
+import com.nyx.nyxchat.domain.devices.DidClosings
 import com.nyx.nyxchat.domain.devices.LinkItems
 import com.nyx.nyxchat.domain.devices.MainReplacedGuard
 import com.nyx.nyxchat.domain.devices.OwnList
@@ -150,7 +151,7 @@ class MailboxSyncTest {
             override suspend fun <R> invoke(block: suspend () -> R): R = block()
         }
 
-        UnlinkDeviceUseCase(RoomDeviceBook(database.deviceDao(), transaction), { emptyList() }, OutboxSyncQueue(outbox(twoChats)), mock(), mock())("d1")
+        UnlinkDeviceUseCase(RoomDeviceBook(database.deviceDao(), transaction), { _, _ -> emptyList() }, OutboxSyncQueue(outbox(twoChats)), mock(), mock(), mock(), this, { mock() })("d1")
 
         assertEquals(listOf("did:mb:link"), wire.sent.map { it.from })
         assertEquals(1, database.deviceDao().syncItemsOf("d2").size)
@@ -657,6 +658,23 @@ class MailboxSyncTest {
         outbox.userFrame()
         outbox.queueForByPerson("d1", listOf(LinkItems.bare(LinkItems.LEFT)))
         assertEquals(listOf(listOf(LinkItems.LEFT)), wire.sent.map { it.items.map { item -> item.t } })
+    }
+
+    @Test
+    fun `closings wait and leave as a report of keys does`() = runTest {
+        pairWith(otherIsMain = true, ourLink = "did:mb:link")
+        val outbox = outbox(twoChats)
+        outbox.queueQuietFor("d1", listOf(LinkItems.closings(DidClosings(null, byteArrayOf(1), emptyList())), LinkItems.bare(LinkItems.LEFT)))
+
+        withContext(MailboxReach("did:mb:link")) { handler(outbox).handleMessage(arrived) }
+        assertEquals(listOf(listOf(LinkItems.LEFT)), wire.sent.map { it.items.map { item -> item.t } })
+
+        wire.sent.clear()
+        now += DAY
+        // The sweep dials the pair for it, and it leaves on that link-up
+        assertTrue(outbox.reportDue())
+        outbox.fromMailbox("did:mb:link", queuedBy = now, reports = true)
+        assertEquals(listOf(LinkItems.CLOSINGS), wire.sent.flatMap { it.items }.map { it.t })
     }
 
     private fun report(root: String, did: String = "did:mb:$root") = LinkItems.deviceKeys(DeviceKeys(root, did, ByteArray(32), emptyList()))

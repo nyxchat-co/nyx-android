@@ -109,6 +109,7 @@ enum class PendingOpKind { REACTION, EDIT, PIN }
  * name or a group's name);
  * [targetSenderDid] and [targetWireId] name the message, and are empty for a kind with none.
  * [payload] is used by the contact confirmation, for its proof, by the merge and by a group call's start, for its body.
+ * [removal] is used by a `devices` row, and says whether it tells of a removed linked device ([RemovalTelling]).
  */
 @Entity(
     tableName = "message_control_outbox",
@@ -145,8 +146,22 @@ data class MessageControlOutboxEntity(
 
     @ColumnInfo(name = "payload")
     val payload: String? = null,
+
+    @ColumnInfo(name = "removal", defaultValue = "0")
+    val removal: Int = RemovalTelling.NONE,
 ) {
     override fun toString(): String = "MessageControlOutboxEntity(kind=$kind)"
+}
+
+/** What [MessageControlOutboxEntity.removal] holds, the higher winning when a row is queued again. */
+object RemovalTelling {
+    const val NONE = 0
+
+    /** The list dropped a removed device, and goes like any list: behind the next frame to its recipient. */
+    const val QUIET = 1
+
+    /** The person said the removed device was lost or stolen: the row goes at once, also after a restart. */
+    const val AT_ONCE = 2
 }
 
 /** The state a [MessageControlOutboxEntity] row owes. */

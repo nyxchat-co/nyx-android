@@ -10,6 +10,7 @@ import com.nyx.nyxchat.data.local.database.KIND_RELAYED_DELETE
 import com.nyx.nyxchat.data.local.database.SYNC_COPY
 import com.nyx.nyxchat.data.local.database.SYNC_PASSING
 import com.nyx.nyxchat.data.local.database.SYNC_RELAYED_DELETE
+import com.nyx.nyxchat.data.local.database.entity.DeviceClosingEntity
 import com.nyx.nyxchat.data.local.database.entity.DeviceEntity
 import com.nyx.nyxchat.data.local.database.entity.DeviceListEntity
 import com.nyx.nyxchat.data.local.database.entity.OwnDeviceEntity
@@ -43,6 +44,15 @@ const val MOVED_ROOT_SCOPE_END = "moved-root;"
 
 /** The scope prefix in `sync_revs` that marks a chat a linked device learned of after the link: `new-chat:<conversation id>`. */
 const val NEW_CHAT_SCOPE = "new-chat:"
+
+/**
+ * The scope prefix in `sync_revs` that marks a linked device of a peer the mediator answered as closed: `closed-device:<did>`.
+ * It is not `retired_at`, which would refuse the next list that names the device.
+ */
+const val CLOSED_DEVICE_SCOPE = "closed-device:"
+
+/** The scope prefix in `sync_revs` that marks a linked device of ours which said in its `link-accept` that it gives closings: `gives-closings:<own device id>`. */
+const val GIVES_CLOSINGS_SCOPE = "gives-closings:"
 
 /** The scope of the wait of a mailbox a linked device has just made, before its DID (`NewMailboxWait`), and the first scope after them. */
 const val NEW_MAILBOX_SCOPE = "mailbox-wait:"
@@ -499,4 +509,43 @@ abstract class DeviceDao {
 
     @Query("DELETE FROM pending_unlinks WHERE own_device_id = :ownDeviceId")
     abstract suspend fun deletePendingUnlink(ownDeviceId: String): Int
+
+    /** Kept as first held: a closing filed again must not lose when it is owed. */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    abstract suspend fun putClosing(closing: DeviceClosingEntity)
+
+    @Query("SELECT * FROM device_closings WHERE own_device_id = :ownDeviceId ORDER BY did")
+    abstract suspend fun closingsOf(ownDeviceId: String): List<DeviceClosingEntity>
+
+    /** The linked devices that gave a closing, or said they give them ([GIVES_CLOSINGS_SCOPE]). */
+    @Query(
+        "SELECT own_device_id FROM device_closings UNION " +
+            "SELECT substr(scope, length('$GIVES_CLOSINGS_SCOPE') + 1) FROM sync_revs WHERE scope >= '$GIVES_CLOSINGS_SCOPE' AND scope < 'gives-closings;'",
+    )
+    abstract fun observeClosingOwners(): kotlinx.coroutines.flow.Flow<List<String>>
+
+    /** Whether a closing holds at [held] on a mailbox of ours that still stands. */
+    @Query("SELECT EXISTS (SELECT 1 FROM device_closings c JOIN mailboxes m ON m.did = c.via WHERE c.owed_at = :held)")
+    abstract fun observeHeldClosings(held: Long): Flow<Boolean>
+
+    /** Every closing of each device that is owed one, those that are not owed with them. */
+    @Query("SELECT * FROM device_closings WHERE own_device_id IN (SELECT own_device_id FROM device_closings WHERE owed_at IS NOT NULL) ORDER BY own_device_id, did")
+    abstract suspend fun closingsOfOwingDevices(): List<DeviceClosingEntity>
+
+    @Query("UPDATE device_closings SET owed_at = :at WHERE did IN (:dids)")
+    abstract suspend fun oweClosings(dids: List<String>, at: Long)
+
+    /** The closing of a DID the device reported itself takes the place of one it gave as its account's. */
+    @Transaction
+    open suspend fun putReportedClosing(closing: DeviceClosingEntity) {
+        dropAccountClosing(closing.did)
+        putClosing(closing)
+    }
+
+    @Query("DELETE FROM device_closings WHERE did = :did AND account = 1")
+    protected abstract suspend fun dropAccountClosing(did: String)
+
+    /** The closings that went on the root [old] of ours go on [new]: the devices of the root moved with it. */
+    @Query("UPDATE device_closings SET via = :new WHERE via = :old")
+    abstract suspend fun moveClosings(old: String, new: String)
 }

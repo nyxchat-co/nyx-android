@@ -1,7 +1,9 @@
 package com.nyx.nyxchat.data.devices
 
+import com.nyx.nyxchat.data.local.database.dao.CLOSED_DEVICE_SCOPE
 import com.nyx.nyxchat.data.local.database.dao.DeviceDao
 import com.nyx.nyxchat.data.local.database.entity.SpareInEntity
+import com.nyx.nyxchat.data.local.database.entity.SyncRevEntity
 import com.nyx.nyxchat.domain.devices.PeerDevices
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -24,16 +26,28 @@ class DeviceDirectory @Inject constructor(
         for (root in roots) {
             all.putIfAbsent(root, root)
             // A list can name another account's root as its device: that root stays itself
-            linked[root]?.forEach { if (it.deviceDid !in asked) all.putIfAbsent(it.deviceDid, root) }
+            linked[root]?.forEach { if (it.deviceDid !in asked && !isClosed(it.deviceDid)) all.putIfAbsent(it.deviceDid, root) }
         }
         return all
     }
 
     /** The root of the device DID [did], or [did] itself when it is a root or names no live device. */
-    override suspend fun rootOf(did: String): String = dao.getDevice(did)?.takeIf { it.retiredAt == null }?.rootDid ?: did
+    override suspend fun rootOf(did: String): String = dao.getDevice(did)?.takeIf { it.retiredAt == null && !isClosed(did) }?.rootDid ?: did
 
-    /** The linked devices of [root] that are not retired, by DID. The root itself is not among them. */
-    override suspend fun linkedOf(root: String): List<String> = dao.linkedDevicesOf(root).map { it.deviceDid }
+    /** The linked devices of [root] that are neither retired nor closed, by DID. The root itself is not among them. */
+    override suspend fun linkedOf(root: String): List<String> = dao.linkedDevicesOf(root).map { it.deviceDid }.filterNot { isClosed(it) }
+
+    override suspend fun closed(did: String) {
+        val device = dao.getDevice(did) ?: return
+        // A peer's only: our own devices are removed by our own list, and no list of a peer's would clear the mark
+        if (device.thisDevice || device.ownerDeviceId != null || device.rootDid == did || dao.getList(device.rootDid)?.own == true) return
+        dao.putRev(SyncRevEntity(CLOSED_DEVICE_SCOPE + did, 1))
+    }
+
+    /** A list of their root was applied: it says what [dids] are, whatever the mediator said before. */
+    suspend fun listed(dids: Collection<String>) = dids.forEach { dao.dropRev(CLOSED_DEVICE_SCOPE + it) }
+
+    private suspend fun isClosed(did: String): Boolean = dao.revOf(CLOSED_DEVICE_SCOPE + did) != null
 
     override suspend fun rootNaming(did: String): String? {
         if (isMain()) return null
@@ -55,11 +69,20 @@ class DeviceDirectory @Inject constructor(
     /** Whether this device is the account's main device: no other device of the account holds that role. */
     suspend fun isMain(): Boolean = dao.isMain()
 
-    /** Whether [did] was a device of its root that a newer list dropped. */
-    suspend fun isRetired(did: String): Boolean = dao.getDevice(did)?.retiredAt != null
+    /** Whether [did] was a device of its root that a newer list dropped, or one the mediator answered as closed. */
+    suspend fun isRetired(did: String): Boolean = dao.getDevice(did)?.retiredAt != null || isClosed(did)
 
-    /** The tag of the list we hold for the peer [root], the `dl` of a message to it, or null when we hold none. */
-    suspend fun listTag(root: String): String? = dao.getList(root)?.takeIf { !it.own }?.tag
+    /**
+     * The tag of the list we hold for the peer [root], the `dl` of a message to it, or null when we hold none. Null too while
+     * a device of it stands as closed: a message with no tag makes its root send the list again, which says whether it is.
+     */
+    suspend fun listTag(root: String): String? {
+        val tag = dao.getList(root)?.takeIf { !it.own }?.tag ?: return null
+        return tag.takeUnless { anyClosed(root) }
+    }
+
+    /** Whether the mediator has called a device of [root] closed and no list of the root has said otherwise since. */
+    suspend fun anyClosed(root: String): Boolean = dao.linkedDevicesOf(root).any { isClosed(it.deviceDid) }
 
     /** The signed list this account holds for our own [root], or null when it has none. */
     suspend fun ownList(root: String): ByteArray? = dao.getList(root)?.takeIf { it.own }?.blob

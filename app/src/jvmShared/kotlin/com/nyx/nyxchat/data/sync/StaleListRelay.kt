@@ -29,16 +29,15 @@ import kotlin.math.abs
  * the tag of the list of our devices the sender used. The main device always receives; when that tag is
  * not the tag of the list it holds, it relays the message to our linked devices as a `recv` item
  * (they deduplicate it with the copy the sender did send them) and owes the sender the list as a quiet
- * `devices` row, which rides behind the sender's next frame. A linked device relays nothing, and an
- * account that has no list has no one to relay to.
+ * `devices` row, which rides behind the sender's next frame. A linked device relays nothing. With no
+ * linked device there is no one to relay to, and the list of an account that had one is still owed.
  *
  * A message the mediator received within the last [LIVE_MS] by our clock shows that its sender is connected: the
  * row leaves right behind it, and wakes nobody. One with no time, or an older one, leaves the row quiet.
  *
  * A `gcall-start` with a stale tag is not relayed, but its sender may seat a removed device in the call it
  * started: the row it is owed leaves at once. At Maximum it waits as every other quiet row does, since a
- * frame to one chat alone there would tell the mediator which pair the start came over. A removed last
- * device leaves no linked one, so this asks for the list alone.
+ * frame to one chat alone there would tell the mediator which pair the start came over.
  */
 @Singleton
 class StaleListRelay @Inject constructor(
@@ -64,7 +63,7 @@ class StaleListRelay @Inject constructor(
             val callStart = type == DidCommTypes.GCALL_START
             if (type !in RELAYED_TYPES) return
             val from = json.optString("from", "")
-            if (from.isBlank() || !directory.isMain() || (!callStart && dao.ownDevices().isEmpty())) return
+            if (from.isBlank() || !directory.isMain()) return
             val resolved = sender.resolve(from) ?: return
             // The device that sent it is the one that used the stale list; a frame of a linked device names it as `via`
             val to = json.optString("via", "").ifBlank { from }
@@ -78,8 +77,8 @@ class StaleListRelay @Inject constructor(
                 // A device is served by the sender once our signed list names its DID, not once it is filed
                 val named = list?.let { DeviceListBlob.devicesOf(it.first) }.orEmpty().toSet()
                 owed = owed.filterNot { device -> dao.devicesOfOwn(device.id).any { it.rootDid == resolved.ourDid && it.deviceDid in named } }
-                if (owed.isEmpty()) return
             }
+            if (missed == null && owed.isEmpty()) return
             // A hidden chat is each device's own: it is relayed for a stale list only, and at Maximum only to a device that has a DID in it
             if (resolved.conversation.isHidden) {
                 if (missed == null) return
@@ -92,7 +91,7 @@ class StaleListRelay @Inject constructor(
                 .put("id", json.getString("id"))
                 .put("type", type)
                 .put("body", body?.toString().orEmpty())
-            outbox.relay(resolved.conversation.id, from, InboundReceivedAt.timestampOf(json, clock.nowMillis()), inner.toString(), owed, tookAway)
+            if (owed.isNotEmpty()) outbox.relay(resolved.conversation.id, from, InboundReceivedAt.timestampOf(json, clock.nowMillis()), inner.toString(), owed, tookAway)
             if (missed == null) return
             val (missedBlob, missedTag) = missed
 

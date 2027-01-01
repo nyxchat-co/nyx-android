@@ -115,6 +115,8 @@ internal class WhistleLink(
     private val clock: () -> Long,
     private val random: Random,
     private val spreadLine: SpreadLine,
+    /** The mediator answered this link's AUTH with a closing (protocol 5.2); only a mailbox of a linked device has one. */
+    private val onClosedRefusal: (ByteArray) -> Unit = {},
 ) {
     private val _state = MutableStateFlow<WhistleLinkState>(WhistleLinkState.Idle)
     val state: StateFlow<WhistleLinkState> = _state.asStateFlow()
@@ -335,7 +337,7 @@ internal class WhistleLink(
                     waiter.await()
                     AckResult.Acked
                 } catch (e: MediatorNackedException) {
-                    AckResult.Nacked(e.code, e.retryAfterSeconds)
+                    AckResult.Nacked(e.code, e.retryAfterSeconds, e.closed)
                 } catch (e: IOException) {
                     AckResult.Failed("The link closed")
                 }
@@ -763,6 +765,10 @@ internal class WhistleLink(
                         }
                         text.startsWith(AUTH_FAILED) -> return@coroutineScope Outcome.FAILED
                     }
+                    MediatorDirectFrame.closingOf(text)?.let {
+                        onClosedRefusal(it)
+                        return@coroutineScope Outcome.FAILED
+                    }
                 }
                 if (text.startsWith(AUTH_FAILED)) return@coroutineScope Outcome.FAILED
                 // Every frame of an authenticated link keeps it from closing as idle: a delivery, an ACK, an answer
@@ -843,7 +849,7 @@ internal class WhistleLink(
             }
             DidCommTypes.NACK -> {
                 val nack = MediatorDirectFrame.nackOf(unpacked.body)
-                ackTracker.onNackReceived(nack.ids, nack.code, nack.retryAfterSeconds)
+                ackTracker.onNackReceived(nack.ids, nack.code, nack.retryAfterSeconds, nack.closed)
                 correlator.onNack(live.connectionId, nack.ids, nack.code, nack.retryAfterSeconds)
                 false
             }

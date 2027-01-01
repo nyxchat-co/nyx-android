@@ -369,7 +369,7 @@ internal class FrameDecoder(
                 Logger.w(INVITE_FLOW_TAG, "NACK ignored: $notFromMediator (${nack.ids.size} id(s))")
             } else {
                 val requests = controlCorrelator.onNack(frame.generation, nack.ids, nack.code, nack.retryAfterSeconds)
-                val sends = ackTracker.onNackReceived(nack.ids, nack.code, nack.retryAfterSeconds)
+                val sends = ackTracker.onNackReceived(nack.ids, nack.code, nack.retryAfterSeconds, nack.closed)
                 Logger.i(
                     INVITE_FLOW_TAG,
                     "NACK received from the mediator - ${nack.code.wire}, ${nack.ids.size} id(s), $requests matched a control request, $sends a pending send",

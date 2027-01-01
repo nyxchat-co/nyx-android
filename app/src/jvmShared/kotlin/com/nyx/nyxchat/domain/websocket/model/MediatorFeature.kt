@@ -39,6 +39,9 @@ enum class MediatorFeature(val wire: String) {
     /** `navia/1.0/fund` and `funded`, and the session's `pay` member (`docs/protocols/pay.md`). Never listed for a whistle. */
     PAY("pay/1"),
 
+    /** `navia/1.0/did-close` and `did-closed`: the closings of a removed linked device's DIDs. Listed on the main and the mailbox sessions. */
+    CLOSE("close/1"),
+
     /** `push-register` with the platform `wakelog`: a mailbox's tag key for the public wake log (`docs/protocols/mailboxes.md`, "The wake log"). */
     WAKELOG("wakelog/1"),
     ;

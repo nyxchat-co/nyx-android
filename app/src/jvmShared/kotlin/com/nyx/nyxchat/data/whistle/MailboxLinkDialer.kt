@@ -9,6 +9,7 @@ import com.nyx.nyxchat.data.wake.MailboxActivity
 import com.nyx.nyxchat.data.wake.MailboxDialer
 import com.nyx.nyxchat.data.wake.WakeSlot
 import com.nyx.nyxchat.data.wake.WakeTagStore
+import com.nyx.nyxchat.domain.devices.OwedCloses
 import com.nyx.nyxchat.domain.storage.StorageClock
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -25,6 +26,7 @@ class MailboxLinkDialer @Inject internal constructor(
     private val pacing: dagger.Lazy<PairPacing>? = null,
     private val waits: dagger.Lazy<NewMailboxWait>? = null,
     private val transfers: dagger.Lazy<WhistleTransfers>? = null,
+    private val closes: dagger.Lazy<OwedCloses>? = null,
 ) : MailboxDialer {
 
     override suspend fun mailboxes(): List<MailboxActivity> {
@@ -36,9 +38,11 @@ class MailboxLinkDialer @Inject internal constructor(
         val held = pacing?.holdsDial() == true
         // A new mailbox whose wait is over writes on a link-up of the sweep's
         val unwritten = unwritten()
+        val closing = closes?.get()?.dueMailboxes().orEmpty()
         return registry.all().filterNot { held && it.did in pairs }.map {
             val owes = it.did in owing ||
                 it.did in unwritten ||
+                it.did in closing ||
                 (hit.isNotEmpty() && WakeSlot.id(it.wakeKey) in hit) ||
                 (it.did in pairs && pacing?.owesReport(it.lastAuthAt) == true)
             MailboxActivity(it.did, it.lastAuthAt, it.lastTrafficAt, owes, first = it.did in unwritten && !busy(it.did))

@@ -544,6 +544,33 @@ The phrase is held as word indices and wiped when the backup is saved or the scr
 Copy button puts it on the clipboard marked sensitive and clears it after 60 seconds if it is still
 there, on a timer that does not survive the process.
 
+## Linked Devices
+
+An account runs on one main device and at most four linked devices. Each device has its own DIDs,
+ratchet sessions and keys, and no key is copied between them.
+
+- **History.** A linked device takes the message history from the main device straight over the local
+  network, never over a server. The code a camera would read comes over the pair of the two devices,
+  so no digits are compared.
+- **Copies the main device keeps.** A received message that a sender did not send to a linked device,
+  and what another linked device did, wait in the main device's encrypted database until they have
+  left for that device, for at most 30 days. Deleting or expiring the message removes the copy.
+- **A level raised to Maximum.** A linked device writes a chat from a mailbox of its own, made only
+  for a chat added after the link or for one the person asks for ([mailboxes](docs/protocols/mailboxes.md)).
+- **A removed device.** It is told to erase itself, and the main device closes its DIDs at the mediator
+  with closings the device signed for each of them while it was linked. Contacts learn of the removal
+  behind your next message to them, so that it sends them no notification. Said to be lost or stolen,
+  a device is closed and every contact told at once. At Maximum its chats on mailboxes are closed only
+  then, because the mediator can tell from it that they belong to one person.
+
+## Calls
+
+- **A declined call.** A decline is not told to the caller or to a group. The server that carries the
+  connection may still infer it from when the phone goes offline.
+- **The account's other devices.** At the Standard level a decline, or a group call joined, is told to
+  the account's other devices so that they stop ringing. The mediator can then tell that a call was
+  declined on an account with several devices ([calls](docs/protocols/calls.md), "Handled on another device").
+
 ## Network Security
 
 ### Certificate Pinning

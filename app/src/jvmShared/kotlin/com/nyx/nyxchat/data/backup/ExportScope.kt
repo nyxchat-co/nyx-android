@@ -261,7 +261,7 @@ internal class ExportScope private constructor(
          * device moved by a restore keeps its lists and its linked devices. `spares_in` and `spares_out` hold
          * bundles whose private halves sit in the ratchet accounts an archive never carries, and `sync_outbox`
          * holds items owed over link pairs that belong to this install, and `sync_revs` the revs of what those items
-         * carried; none is carried. `pending_unlinks` is the removed devices still owed an `unlink` over a pair of this install, and is never carried. `diag_event` is the diagnostic log, which belongs to this install and is never carried.
+         * carried; none is carried. `pending_unlinks` is the removed devices still owed an `unlink` over a pair of this install, and is never carried. `device_closings` is what the linked devices of this install signed over their own DIDs, and is never carried: the device is asked again. `diag_event` is the diagnostic log, which belongs to this install and is never carried.
          */
         val EXCLUDED_TABLES: Set<String> = setOf(
             "whistle_features",
@@ -287,6 +287,7 @@ internal class ExportScope private constructor(
             "spares_out",
             "sync_outbox",
             "pending_unlinks",
+            "device_closings",
             "sync_revs",
             "diag_event",
         )

@@ -8,6 +8,7 @@ import com.nyx.nyxchat.data.ratchet.RatchetNoSessionException
 import com.nyx.nyxchat.data.whistle.WhistleWire
 import com.nyx.nyxchat.domain.control.ControlWire
 import com.nyx.nyxchat.domain.control.WireResult
+import com.nyx.nyxchat.domain.devices.PeerDevices
 import com.nyx.nyxchat.domain.pay.MarkKind
 import com.nyx.nyxchat.domain.pay.PayFunding
 import com.nyx.nyxchat.domain.repository.WebSocketRepository
@@ -41,6 +42,7 @@ class NaviaControlWire @Inject constructor(
     private val webSocketRepository: WebSocketRepository,
     private val whistleWire: WhistleWire,
     private val pay: PayFunding,
+    private val devices: PeerDevices,
 ) : ControlWire {
 
     override suspend fun send(envelope: String, from: String, to: String, dial: Boolean): WireResult {
@@ -90,6 +92,7 @@ class NaviaControlWire @Inject constructor(
         } catch (e: CancellationException) {
             throw e
         } catch (e: MediatorNackedException) {
+            if (e.closed) devices.closed(to)
             if (e.code == NackCode.PAYMENT_REQUIRED) null else resultOf(e.code)
         } catch (e: FrameTooLargeException) {
             WireResult.REFUSED
@@ -106,7 +109,10 @@ class NaviaControlWire @Inject constructor(
     private suspend fun sendFromWhistle(envelope: String, from: String, to: String, dial: Boolean): WireResult = try {
         when (val answer = whistleWire.send(from, to, envelope, openNavia = false, dial = dial)) {
             is AckResult.Acked -> WireResult.ACKED
-            is AckResult.Nacked -> resultOf(answer.code)
+            is AckResult.Nacked -> {
+                if (answer.closed) devices.closed(to)
+                resultOf(answer.code)
+            }
             is AckResult.TimedOut -> WireResult.UNCONFIRMED
             is AckResult.NotConnected, is AckResult.Failed -> WireResult.HELD
         }

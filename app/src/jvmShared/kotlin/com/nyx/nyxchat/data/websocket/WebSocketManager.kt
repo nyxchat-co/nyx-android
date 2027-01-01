@@ -22,6 +22,7 @@ import com.nyx.nyxchat.di.WebSocketScope
 import com.nyx.nyxchat.domain.auth.EngagedCallHook
 import com.nyx.nyxchat.domain.auth.KeyGate
 import com.nyx.nyxchat.domain.auth.LockDeadlineCheck
+import com.nyx.nyxchat.domain.devices.ClosedRefusal
 import com.nyx.nyxchat.domain.message.AppVisibility
 import com.nyx.nyxchat.domain.model.RoutedFrame
 import com.nyx.nyxchat.domain.repository.AccountSupersededRepository
@@ -201,6 +202,8 @@ class WebSocketManager internal constructor(
     private val blocked: BlockedInbound? = null,
     /** Places a ratchet frame among the devices of its sender and ours; null in a test of an account with one device. */
     private val devices: dagger.Lazy<InboundDevices>? = null,
+    /** Takes a `closed` refusal of an AUTH; null in a test of an account with one device. */
+    private val closedRefusal: dagger.Lazy<ClosedRefusal>? = null,
 ) : InboundDeliveries {
     /** The device clock's lead over the mediator's on the current connection; see [MediatorClockOffset]. */
     internal val mediatorClockOffset = MediatorClockOffset()
@@ -230,6 +233,7 @@ class WebSocketManager internal constructor(
         devices: dagger.Lazy<InboundDevices>,
         appVisibility: AppVisibility,
         monotonicClock: MonotonicClock,
+        closedRefusal: dagger.Lazy<ClosedRefusal>,
     ) : this(
         okHttpClient = okHttpClient,
         userPreferences = userPreferences,
@@ -479,7 +483,12 @@ class WebSocketManager internal constructor(
             authDid: String,
             hello: CompletableDeferred<String>,
             route: MediatorRoute,
-        ) = this@WebSocketManager.authenticate(socket, generation, authMessageId, authDid, hello, route)
+            onAuthSending: () -> Unit,
+        ) = this@WebSocketManager.authenticate(socket, generation, authMessageId, authDid, hello, route, onAuthSending)
+
+        override fun onClosedRefusal(did: String, closing: ByteArray) {
+            coroutineScope.launch { closedRefusal?.get()?.take(did, closing) }
+        }
 
         override fun onPowRequired(socket: WebSocket, generation: Int) = this@WebSocketManager.onPowRequired(socket, generation)
 
@@ -1127,8 +1136,9 @@ class WebSocketManager internal constructor(
         authDid: String,
         hello: CompletableDeferred<String>,
         route: MediatorRoute,
+        onAuthSending: () -> Unit,
     ) {
-        val result = handshake.run(socket, authMessageId, authDid, hello, route) {
+        val result = handshake.run(socket, authMessageId, authDid, hello, route, onAuthSending) {
             synchronized(stateLock) { connectionGeneration.get() == generation && webSocket === socket }
         }
 

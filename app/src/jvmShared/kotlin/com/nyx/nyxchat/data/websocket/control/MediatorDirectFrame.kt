@@ -1,9 +1,11 @@
 package com.nyx.nyxchat.data.websocket.control
 
 import com.nyx.nyxchat.data.websocket.MediatorEnvelope
+import com.nyx.nyxchat.domain.model.DidCommTypes
 import com.nyx.nyxchat.domain.model.JsonText
 import com.nyx.nyxchat.domain.websocket.model.MediatorFeature
 import com.nyx.nyxchat.domain.websocket.model.NackCode
+import com.nyx.nyxchat.utils.Base64Url
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -45,10 +47,16 @@ internal object MediatorDirectFrame {
     /** The longest frame read as a hello: the real one is under 100 characters. */
     private const val MAX_HELLO_FRAME_LENGTH = 1024
 
+    private const val FIELD_CLOSING = "closing"
+
+    /** The longest frame read as a `closed` refusal: a closing of a DID of 1000 bytes is 1428 characters. */
+    private const val MAX_CLOSED_FRAME_LENGTH = 2048
+
     /** The largest build number the wire carries: a `u32`. */
     private const val MAX_MIN_CLIENT = 0xFFFF_FFFFL
     private const val FIELD_CODE = "code"
     private const val FIELD_RETRY_AFTER = "retry_after_s"
+    private const val FIELD_CLOSED = "closed"
     private const val FIELD_REQUEST_ID = "request_id"
 
     /** The longest nonce taken, as the mediator takes a control frame's `id` of 1–128 printable ASCII characters. */
@@ -61,11 +69,13 @@ internal object MediatorDirectFrame {
      *   ([MediatorEnvelope.ackIds])
      * @property retryAfterSeconds `retry_after_s` when it is a positive whole number and [code]
      *   may carry one ([NackCode.mayCarryRetryAfter]); null otherwise
+     * @property closed `closed`, beside `gone`: the DID forwarded to was closed by its own signature
      */
     class Nack(
         val ids: List<String>,
         val code: NackCode,
         val retryAfterSeconds: Long?,
+        val closed: Boolean = false,
     ) {
         override fun toString(): String = "Nack(code=${code.wire}, ids=${ids.size}, retryAfterSeconds=$retryAfterSeconds)"
     }
@@ -124,6 +134,18 @@ internal object MediatorDirectFrame {
         val challenge = fields.opt(FIELD_CHALLENGE) as? String ?: return null
         if (challenge.length !in 1..MAX_CHALLENGE_LENGTH || !challenge.all(::isBase64Url)) return null
         return challenge
+    }
+
+    /**
+     * The closing of [frame], the mediator's plaintext answer to the AUTH of a closed DID (`{"type": CLOSED, "closing": "<b64url>"}`),
+     * or null when [frame] is not one. Anybody who reaches the mediator can write such a frame: it says something only once the
+     * closing verifies for our own DID.
+     */
+    fun closingOf(frame: String): ByteArray? {
+        if (frame.length > MAX_CLOSED_FRAME_LENGTH) return null
+        val fields = JsonText.objectOf(frame) ?: return null
+        if (fields.opt(FIELD_TYPE) != DidCommTypes.CLOSED) return null
+        return (fields.opt(FIELD_CLOSING) as? String)?.let(Base64Url::decode)
     }
 
     /**
@@ -193,7 +215,8 @@ internal object MediatorDirectFrame {
             is Long -> raw
             else -> null
         }?.takeIf { it > 0 && code.mayCarryRetryAfter }
-        return Nack(ids = MediatorEnvelope.ackIds(body), code = code, retryAfterSeconds = retryAfter)
+        val closed = code == NackCode.GONE && fields?.opt(FIELD_CLOSED) == true
+        return Nack(ids = MediatorEnvelope.ackIds(body), code = code, retryAfterSeconds = retryAfter, closed = closed)
     }
 
     /** The `request_id` by which a content reply names the request it answers, or null when it is missing, blank or not a string. */

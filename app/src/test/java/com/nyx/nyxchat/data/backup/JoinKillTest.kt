@@ -26,6 +26,7 @@ import com.nyx.nyxchat.domain.control.WireResult
 import com.nyx.nyxchat.domain.devices.DeviceBook
 import com.nyx.nyxchat.domain.devices.DeviceLeaver
 import com.nyx.nyxchat.domain.devices.DeviceMinter
+import com.nyx.nyxchat.domain.devices.FakeCloser
 import com.nyx.nyxchat.domain.devices.FetchHistoryUseCase
 import com.nyx.nyxchat.domain.devices.HistoryState
 import com.nyx.nyxchat.domain.devices.JoinAccountUseCase
@@ -261,7 +262,7 @@ class JoinKillTest(private val kill: Kill, private val found: Found) {
             erased.complete(notice)
         }
 
-        private val minter = DeviceMinter(roots, transport, book, queue, mock<MaxAnonymityMode> { on { isLevelChosen } doReturn true })
+        private val minter = DeviceMinter(roots, transport, book, queue, mock<MaxAnonymityMode> { on { isLevelChosen } doReturn true }, FakeCloser())
         private val confirmation = JoinConfirmation(env, book, roots, minter, queue)
         val join = JoinAccountUseCase(
             env, transport, book, snapshots, minter, signer, mock(), progress, mock(), marker,

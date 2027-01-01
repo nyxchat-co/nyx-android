@@ -1,13 +1,19 @@
 package com.nyx.nyxchat.data.call
 
+import com.nyx.nyxchat.data.devices.CallerListRelease
 import com.nyx.nyxchat.data.navia.NaviaClosedException
 import com.nyx.nyxchat.data.navia.NaviaManager
 import com.nyx.nyxchat.data.websocket.InboundOrigin
 import com.nyx.nyxchat.domain.call.CallConstants
 import com.nyx.nyxchat.domain.call.CallEvent
+import com.nyx.nyxchat.domain.call.model.CallDirection
 import com.nyx.nyxchat.domain.call.model.CallId
+import com.nyx.nyxchat.domain.call.model.CallMedia
 import com.nyx.nyxchat.domain.call.model.CallPeer
+import com.nyx.nyxchat.domain.call.model.CallPhase
+import com.nyx.nyxchat.domain.call.model.CallPresentation
 import com.nyx.nyxchat.domain.call.model.CallState
+import com.nyx.nyxchat.domain.call.model.CallView
 import com.nyx.nyxchat.domain.gcall.GroupCallAnnouncer
 import com.nyx.nyxchat.domain.gcall.GroupRingFrame
 import com.nyx.nyxchat.domain.model.DidCommTypes
@@ -44,7 +50,8 @@ class CallFrameHandlerTest {
     private val peers: CallPeerResolver = mock()
     private val runtime: CallRuntime = mock()
     private val announcer: GroupCallAnnouncer = mock()
-    private val handler = CallFrameHandler(navia, CallSignalCodec(), peers, Provider { runtime }, Provider { announcer })
+    private val callerLists: CallerListRelease = mock()
+    private val handler = CallFrameHandler(navia, CallSignalCodec(), peers, Provider { runtime }, Provider { announcer }, Provider { callerLists })
     private val acked = mutableListOf<String>()
     private companion object {
         const val BOX = "did:peer:2.EzBox"
@@ -221,7 +228,7 @@ class CallFrameHandlerTest {
             Case("on a mailbox link", "[]", told = null, link = true),
         )) {
             clearInvocations(runtime)
-            val handler = CallFrameHandler(navia, CallSignalCodec(), peers, Provider { runtime }, Provider { announcer })
+            val handler = CallFrameHandler(navia, CallSignalCodec(), peers, Provider { runtime }, Provider { announcer }, Provider { callerLists })
             whenever(peers.inbound(any(), any())).thenReturn(CallPeer("c1", "did:peer:2.EzOwnDid", "did:peer:2.EzPeerDid").takeIf { case.chat })
             whenever(peers.blocked(any(), any())).thenReturn(case.blocked)
             whenever(peers.refuses(any())).thenReturn(case.refused)
@@ -258,6 +265,31 @@ class CallFrameHandlerTest {
     }
 
     @Test
+    fun `should release the caller's list only for a call that rings`() = runTest {
+        val callId = checkNotNull(CallId.parse("6f1c2a7e-3b9d-4c51-9a0e-1d2f3b4c5d6e"))
+        val call = CallView(callId, CallDirection.INCOMING, CallPresentation.NAMED, "c1", CallMedia.AUDIO, null, null, null, false)
+        // Case, whether the runtime took the signal, what it shows then, how often the caller is released
+        val cases = listOf(
+            Offered("rings", true, CallState(CallPhase.RINGING, call), 1),
+            Offered("waits beside a call", true, CallState(CallPhase.ACTIVE, waiting = call), 1),
+            Offered("filed with no ring", true, CallState(), 0),
+            Offered("the call that is on already", true, CallState(CallPhase.ACTIVE, call), 0),
+            Offered("not taken", false, CallState(CallPhase.RINGING, call), 0),
+        )
+        for ((case, taken, state, released) in cases) {
+            whenever(runtime.onSignal(any(), any(), any(), anyOrNull())).thenReturn(taken)
+            whenever(runtime.state).thenReturn(MutableStateFlow(state))
+            clearInvocations(callerLists)
+
+            handOver(frame, """{"call_id":"${callId.value}","seq":1}""")
+
+            verify(callerLists, times(released).description(case)).heard(eq("c1"), eq("did:peer:2.EzPeerDid"), any(), eq(1840L))
+        }
+    }
+
+    private data class Offered(val case: String, val taken: Boolean, val state: CallState, val released: Int)
+
+    @Test
     fun `should take no signal from a second device of the peer once the first has settled the call`() = runTest {
         whenever(runtime.onSignal(any(), any(), any(), anyOrNull())).thenReturn(true)
 
@@ -277,7 +309,7 @@ class CallFrameHandlerTest {
         clearInvocations(runtime)
 
         val routes = CallRoutes().also { it.placed(callId) }
-        val placing = CallFrameHandler(navia, CallSignalCodec(), peers, Provider { runtime }, Provider { announcer }, routes)
+        val placing = CallFrameHandler(navia, CallSignalCodec(), peers, Provider { runtime }, Provider { announcer }, Provider { callerLists }, routes)
         placing.onCallFrame(frame, null) { acked += it }
 
         verify(runtime).releaseOtherDevices(any(), eq(callId))
@@ -287,7 +319,7 @@ class CallFrameHandlerTest {
     fun `should not release the other devices for an answer the call did not take`() = runTest {
         whenever(runtime.onSignal(any(), any(), any(), anyOrNull())).thenReturn(false)
         val callId = requireNotNull(CallId.parse("6f1c2a7e-3b9d-4c51-9a0e-1d2f3b4c5d6e"))
-        val placing = CallFrameHandler(navia, CallSignalCodec(), peers, Provider { runtime }, Provider { announcer }, CallRoutes().also { it.placed(callId) })
+        val placing = CallFrameHandler(navia, CallSignalCodec(), peers, Provider { runtime }, Provider { announcer }, Provider { callerLists }, CallRoutes().also { it.placed(callId) })
         answerFrom("did:peer:2.EzPhone")
 
         placing.onCallFrame(frame, null) { acked += it }

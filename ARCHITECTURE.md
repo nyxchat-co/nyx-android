@@ -39,7 +39,7 @@ text: only a string resource id or an enum, which the screen resolves.
 | Concern | Code |
 |---|---|
 | PIN, key vault, lockout, duress | `data/crypto/KeyVault`, `data/security/PinAttemptManager`, `domain/auth` |
-| Local database | Room on SQLCipher, `data/local/database/AppDatabase` (schema 30, exported to `app/schemas/`) |
+| Local database | Room on SQLCipher, `data/local/database/AppDatabase` (schema 38, exported to `app/schemas/`) |
 | Navia | `data/navia/NaviaManager`, `NaviaRepositoryImpl` |
 | Mediator socket | `data/websocket/`, below |
 | Inbound handlers | registered by `domain/websocket/WebSocketInitializer`; each feature owns its handler under `domain/<feature>/handler/` |
@@ -107,8 +107,8 @@ packs the AUTH. `FrameDecoder` and `InboundPipeline` receive, `MediatorSender` s
 - `UpdateRequiredGate` raises a read-only state when the AUTH ACK's `min_client` exceeds the build or the mediator
   NACKs `update_required`; the chat list then offers Play's in-app update. `ClockFault` is raised when the
   mediator's own frames fail as `Expired` or `NotYetValid`.
-- Delivered receipts wait a random 2 to 8 seconds per (conversation, sender) and go out batched
-  (`DeliveredReceiptBatcher`). The queue is in memory.
+- Delivered receipts go out batched, behind the next frame the user sends to the same sender; in a whistle
+  thread after a random hold of 2 to 8 seconds (`DeliveredReceiptBatcher`). The queue is in memory.
 
 ## Inbound journal
 
@@ -167,9 +167,9 @@ ratchet sessions; see "Backup and restore" in [SECURITY.md](SECURITY.md).
 
 A linked device gets the account from the main device over the mediator, and the message history straight from it over the
 local network, never over a server. `OwedHistory` brings it with nobody asking: as the last stage of the join and, where
-the two did not meet then, in every open session until it is there once. With all chats over Tor it comes only when the
-person asks for it, one try for each time; the same goes after a history that did not fit on the disk. A device that 1.0
-linked owes no history and gets it by being linked again. `HistoryFiling` decides which rows are taken, so a history that
+the two did not meet then, in every open session until it is there once. With all chats over Tor, at Medium or Maximum,
+it comes only when the person asks for it or comes to the setup screen that waits for it, one try for each time; the same
+goes after a history that did not fit on the disk. A device that owes no history gets it by being linked again. `HistoryFiling` decides which rows are taken, so a history that
 is filed again, or late, adds only what the device has neither shown nor deleted.
 
 ## Security in one paragraph
