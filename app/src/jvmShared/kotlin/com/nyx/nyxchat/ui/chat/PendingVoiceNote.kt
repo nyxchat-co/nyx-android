@@ -8,7 +8,7 @@ import androidx.compose.runtime.Immutable
  *
  * @property durationMs how long the note is, 1 s to 30 min
  * @property id what the player opens the draft by, and what [PlaybackUi.attachmentId] reads while it plays
- * @property waveform the levels the recording made, 0 to 255, fitted to the bars the strip draws; null for none
+ * @property waveform the levels the recording made, 0 to 255, which the chip fits to its width; null for none
  */
 @Immutable
 data class PendingVoiceNote(

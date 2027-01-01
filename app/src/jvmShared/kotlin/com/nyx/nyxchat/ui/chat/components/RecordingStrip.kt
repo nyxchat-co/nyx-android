@@ -43,7 +43,6 @@ import com.nyx.nyxchat.ui.theme.Dimensions
 import com.nyx.nyxchat.ui.theme.Inter
 import com.nyx.nyxchat.ui.theme.NyxTheme
 
-private val BarPitch = 6.dp
 private val ItemGap = 10.dp
 
 /** The fewest bars the waveform keeps before the cue leaves its line. */
@@ -84,7 +83,7 @@ fun RecordingStrip(recording: RecordingUi, modifier: Modifier = Modifier) {
     val waveform: @Composable () -> Unit = {
         BoxWithConstraints(Modifier.padding(vertical = 10.dp)) {
             // As many bars as fit, the newest of the recording; what is still to come stands faded, so they fill as it goes
-            val bars = (maxWidth / BarPitch).toInt().coerceIn(1, ChatVoice.VOICE_LEVEL_BARS)
+            val bars = (maxWidth / WaveformPitch).toInt().coerceIn(1, ChatVoice.VOICE_LEVEL_BARS)
             val shown = recording.levels.takeLast(bars)
             WaveformBars(levels = shown + List(bars - shown.size) { 0 }, progress = shown.size.toFloat() / bars, onBubble = colors.content)
         }
@@ -97,7 +96,7 @@ fun RecordingStrip(recording: RecordingUi, modifier: Modifier = Modifier) {
         val room = constraints.maxWidth - start.sumOf { it.width + gap }
         val cueMeasured = after.firstOrNull()?.measure(loose)
         val cueWidth = after.firstOrNull()?.maxIntrinsicWidth(constraints.maxHeight)
-        val beside = cueWidth == null || cueWidth + gap + (BarPitch * LEAST_BARS).roundToPx() <= room
+        val beside = cueWidth == null || cueWidth + gap + (WaveformPitch * LEAST_BARS).roundToPx() <= room
         val cueRoom = if (beside && cueMeasured != null) cueMeasured.width + gap else 0
         val wave = bars.single().measure(Constraints.fixedWidth((room - cueRoom).coerceAtLeast(0)))
         val line = maxOf(wave.height, start.maxOf { it.height }, if (beside) cueMeasured?.height ?: 0 else 0)
