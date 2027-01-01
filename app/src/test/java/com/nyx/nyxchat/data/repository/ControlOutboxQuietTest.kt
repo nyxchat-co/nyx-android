@@ -44,6 +44,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import java.util.UUID
 import java.util.concurrent.Executor
 
 /**
@@ -430,6 +431,17 @@ class ControlOutboxQuietTest {
 
         assertEquals(listOf(DidCommTypes.GCALL_START to MEMBER_A), sent)
         assertEquals(emptyList<Pair<ControlOutboxKind, String>>(), owed())
+    }
+
+    @Test
+    fun `a start has left once the mediator took it or may have, and not while it waits for a session`() = runTest {
+        for ((answer, left) in listOf(WireResult.NO_SESSION to false, WireResult.HELD to false, WireResult.UNCONFIRMED to true, WireResult.ACKED to true)) {
+            result = answer
+            val start = GroupCallStart(OWN_GROUP, UUID.randomUUID().toString(), ByteArray(32), GroupCallMedia.AUDIO)
+            repo.startGroupCall(start)
+            repo.flush()
+            assertEquals(answer.name, left, repo.groupStartLeft(start.callId))
+        }
     }
 
     @Test

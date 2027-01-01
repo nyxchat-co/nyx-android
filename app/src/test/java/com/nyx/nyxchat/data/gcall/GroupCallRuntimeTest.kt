@@ -76,6 +76,7 @@ import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
@@ -122,6 +123,11 @@ class GroupCallRuntimeTest {
             check(!closed)
             asked += "end"
         }
+
+        /** Whether a member got the start. */
+        var startLeft = false
+
+        override suspend fun groupStartLeft(callId: String): Boolean = startLeft
 
         override suspend fun flush(cause: FlushCause?): ControlFlushSummary {
             asked += "flush"
@@ -576,7 +582,10 @@ class GroupCallRuntimeTest {
     fun `a linked device joins a call under its own DID once its members were asked to know it`() = runTest {
         whenever(calls.get("live")).thenReturn(liveCall("live", ageMs = 0, secret = ByteArray(32) { 1 }))
         val room = Room()
-        val introductions: Introductions = mock { onBlocking { ensure(any(), any()) } doReturn true }
+        val introductions: Introductions = mock {
+            onBlocking { knownFrom(any(), any()) } doReturn false
+            onBlocking { ensure(any(), any()) } doReturn true
+        }
         val ready = runtime(RecordingOutbox(), Gate(grant), room, seats = Seats(own = OUR_DEVICE), introductions = introductions)
         assertNull(ready.join(GroupCallJoin("live", GroupCallOrigin.STRIP)))
         verify(introductions).ensure(GROUP_ID, 3_000L)
@@ -594,6 +603,7 @@ class GroupCallRuntimeTest {
             override suspend fun open(ourDid: String, room: String, roomAuth: String): GroupCallOpenResult = GroupCallOpenResult.Opened.also { opened += ourDid }
         }
         val introductions: Introductions = mock {
+            onBlocking { knownFrom(any(), any()) } doReturn false
             onBlocking { ensure(any(), any()) } doAnswer {
                 outbox.asked += "announce"
                 true
@@ -611,6 +621,49 @@ class GroupCallRuntimeTest {
         assertEquals(OUR_DEVICE, GroupCallSecrets.memberOf(outbox.start!!.secret, room.ownPid!!, setOf(OUR_DEVICE, OUR_GROUP_DID)))
         runtime.hangUp()
         runCurrent()
+    }
+
+    @Test
+    fun `a linked device asks for no list where every member knows it, or for a chat that still speaks from its mailbox`() = runTest {
+        whenever(calls.get("live")).thenReturn(liveCall("live", ageMs = 0, secret = ByteArray(32) { 1 }))
+        for ((knows, mailbox) in listOf(true to null, false to OUR_DEVICE)) {
+            val outbox = RecordingOutbox()
+            val introductions: Introductions = mock { onBlocking { knownFrom(any(), any()) } doReturn knows }
+            val runtime = runtime(outbox, Gate(grant), Room(), seats = Seats(own = OUR_DEVICE), mailbox = mailbox, introductions = introductions)
+
+            assertNull(runtime.start(GROUP_ID, video = false, warned = true))
+            runCurrent()
+            assertEquals(listOf("start", "flush"), outbox.asked)
+            assertNull(runtime.state.value.failure)
+            runtime.hangUp()
+            runCurrent()
+            assertNull(runtime.join(GroupCallJoin("live", GroupCallOrigin.STRIP), warned = true))
+            runCurrent()
+            runtime.hangUp()
+            runCurrent()
+
+            verify(introductions, never()).ensure(any(), any())
+        }
+    }
+
+    @Test
+    fun `a start that no member can get, with the main device out of reach, ends the call as not ready and is taken back`() = runTest {
+        for ((left, failure) in listOf(false to GroupCallFailure.NOT_READY, true to null)) {
+            val outbox = RecordingOutbox().apply { startLeft = left }
+            val introductions: Introductions = mock {
+                onBlocking { knownFrom(any(), any()) } doReturn false
+                onBlocking { ensure(any(), any()) } doReturn false
+            }
+            val runtime = runtime(outbox, Gate(grant), Room(), seats = Seats(own = OUR_DEVICE), introductions = introductions)
+
+            assertNull(runtime.start(GROUP_ID, video = false, warned = true))
+            runCurrent()
+
+            assertEquals(failure, runtime.state.value.failure)
+            assertEquals(!left, "end" in outbox.asked)
+            runtime.hangUp()
+            runCurrent()
+        }
     }
 
     @Test

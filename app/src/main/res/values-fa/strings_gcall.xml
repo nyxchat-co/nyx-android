@@ -22,5 +22,5 @@
     <string name="gcall_screen_of">صفحه %1$s</string>
     <string name="gcall_needs_update">%1$s باید Nyx را به‌روزرسانی کند تا در این دستگاه صدای یکدیگر را بشنوید.</string>
     <string name="gcall_other_device">%1$s (در دستگاهی دیگر)</string>
-    <string name="gcall_not_ready_here">این گروه هنوز در این دستگاه آماده نیست. از دستگاه اصلی خود بپیوندید.</string>
+    <string name="gcall_not_ready_here">این دستگاه هنوز برای این تماس آماده نیست. از دستگاه اصلی خود استفاده کنید.</string>
 </resources>

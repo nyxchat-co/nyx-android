@@ -279,7 +279,8 @@ class ChatGroupCallViewModel @Inject constructor(
             startedAtMs = call.startedAtMs,
             durationMs = duration,
             canCall = false,
-            outcomeKnown = joined || call.endedAtMs != null,
+            // One of ours this device was never in was started on another device, which alone knows whether anyone answered
+            outcomeKnown = joined || (call.endedAtMs != null && !call.ownStart),
         )
     }
 }

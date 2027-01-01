@@ -22,5 +22,5 @@
     <string name="gcall_screen_of">Bildschirm von %1$s</string>
     <string name="gcall_needs_update">%1$s muss Nyx aktualisieren, damit ihr euch auf diesem Gerät hören könnt.</string>
     <string name="gcall_other_device">%1$s (auf einem anderen Gerät)</string>
-    <string name="gcall_not_ready_here">Diese Gruppe ist auf diesem Gerät noch nicht bereit. Tritt mit deinem Hauptgerät bei.</string>
+    <string name="gcall_not_ready_here">Dieses Gerät ist für diesen Anruf noch nicht bereit. Nutze dein Hauptgerät.</string>
 </resources>

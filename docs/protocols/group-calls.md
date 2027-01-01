@@ -49,7 +49,7 @@ attempt: `not_callable` ends it, `payment_required` funds the DID's `ring` mark 
 An Android starter lets each ring wait 0 to 3 s, drawn at random for each member, so the phones are not woken at one moment, which would
 show the push service that they belong together. The start itself does not wait, and the time counts against the 45 s. A call that ends
 first rings nobody. One that ends within the 45 s cancels each ring the mediator took, after a wait of the same kind and unless a later call
-of the group is live by then, one whose start came after this one's or another member's from up to 3 s before it, whose ring the mediator
+of the group is live by then, one whose start came after this one's or from up to 3 s before it, whose ring the mediator
 may hold under the same token; an older call still open here says nothing, as its end may never have come. A ring whose answer was lost counts as taken. The cancel is a `call-relay` with
 `wake: {"kind": "cancel"}`, the same `auth`, `ttl_s` 60 and as `json` a direct pack of a `gcall-end`. The mediator pushes a cancel only for
 a ring whose wake went out and whose `gcall-ring` is still unread, always as a message wake and never as a VoIP push (see
@@ -289,7 +289,7 @@ Every refusal is one sentence:
 | Any other refusal or silence of the mediator (`forbidden`, `invalid`, no session, no answer), a 404 on the starter's own new room, a group with nobody else in it | The group call is not available right now |
 | The media did not connect over a relay | The call could not be connected |
 | No `room` token to spend | Starting a group call needs a subscription, then the paywall |
-| A start or a join on a linked device that has no DID of its own in the group yet, or none that may write ([mailboxes](mailboxes.md)) | This group is not ready on this device yet. Join from your main device. |
+| A start or a join on a linked device that has no DID of its own in the group yet, or none that may write ([mailboxes](mailboxes.md)), and a start there that no member can get, as they do not know the device yet | This device isn’t ready for this call yet. Use your main device. |
 | The IP sheet was not confirmed, or Tor came on after it was not needed | The sheet, again |
 
 A start or a join reads the lock again at the moment the room is entered: after a lock, or past its deadline, the call is not
@@ -371,7 +371,10 @@ the pid and the pair session are the seat's. A member can be in the call on two 
 - **A start on a linked device.** The room is opened with the device's seat DID, which takes the `room` mark, and the
   `gcall-start`, the `gcall-end` and the `gcall-ring` go from that DID. A receiver takes each as the member's, so the call, its
   line and its ring name the person. The chat is announced only once the device is in its room, right before the start leaves, so
-  a start that fails sends no list that would wake a member for nothing. The account's other devices get the start as a `sent`
+  a start that fails sends no list that would wake a member for nothing. Nothing is asked where every member knows the device, or for
+  a chat that still speaks from its mailbox, which the ask would tie to the account. Where a member does not know it, the main
+  device cannot be reached and the start reaches no member, the call ends with the sentence of a device that is not ready. The
+  account's other devices get the start as a `sent`
   item: a call of their own, with its line and no ring or notification.
 - **A start from a member with an old list.** A main device that receives a `gcall-start` whose `dl` is stale relays
   the start to its linked devices, as it relays a message, so their ring is counted from when the main device received

@@ -22,5 +22,5 @@
     <string name="gcall_screen_of">%1$sの画面</string>
     <string name="gcall_needs_update">このデバイスで互いの声を聞くには、%1$sがNyxを更新する必要があります。</string>
     <string name="gcall_other_device">%1$s（別のデバイス）</string>
-    <string name="gcall_not_ready_here">このグループは、このデバイスではまだ準備ができていません。メインデバイスから参加してください。</string>
+    <string name="gcall_not_ready_here">このデバイスは、この通話の準備がまだできていません。メインデバイスを使用してください。</string>
 </resources>

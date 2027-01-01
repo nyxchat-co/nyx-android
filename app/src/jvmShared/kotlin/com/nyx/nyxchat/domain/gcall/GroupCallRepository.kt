@@ -17,9 +17,9 @@ interface GroupCallRepository {
     suspend fun get(callId: String): GroupCall?
 
     /**
-     * Whether a call of [groupId] other than [callId] is open whose start reached this device at [sinceMs] or later, or, from another
-     * member, so shortly before that its rings may have left after ours ([GroupCallRules.RING_SPREAD_MAX_MS]). An older one can stay open
-     * long after everyone left it, as nobody says the end of a call that failed.
+     * Whether a call of [groupId] other than [callId] is open whose start reached this device at [sinceMs] or later, or so shortly
+     * before that its rings may have left after ours ([GroupCallRules.RING_SPREAD_MAX_MS]): another member's or another device of ours.
+     * An older one can stay open long after everyone left it, as nobody says the end of a call that failed.
      */
     suspend fun hasLaterLive(groupId: String, callId: String, sinceMs: Long): Boolean
 

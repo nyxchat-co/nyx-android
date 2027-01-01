@@ -22,5 +22,5 @@
     <string name="gcall_screen_of">%1$s의 화면</string>
     <string name="gcall_needs_update">이 기기에서 서로의 목소리를 들으려면 %1$s님이 Nyx를 업데이트해야 합니다.</string>
     <string name="gcall_other_device">%1$s(다른 기기)</string>
-    <string name="gcall_not_ready_here">이 기기에서는 아직 이 그룹을 사용할 준비가 되지 않았습니다. 주 기기에서 참여하세요.</string>
+    <string name="gcall_not_ready_here">이 기기는 아직 이 통화를 할 준비가 되지 않았습니다. 주 기기를 사용하세요.</string>
 </resources>

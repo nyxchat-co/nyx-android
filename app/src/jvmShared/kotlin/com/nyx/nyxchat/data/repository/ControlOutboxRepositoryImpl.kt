@@ -443,6 +443,17 @@ class ControlOutboxRepositoryImpl internal constructor(
         }
     }
 
+    override suspend fun groupStartLeft(callId: String): Boolean {
+        // A flush asked for while a pass ran returned without one of its own
+        passLock.withLock { }
+        drain()
+        return passLock.withLock {
+            // A row that was tried and stays was sent with no answer: the mediator may have it
+            startsTaken.keys.any { it.startsWith("$callId|") } ||
+                outboxDao.getAll().any { it.kind == ControlOutboxKind.GCALL_START.name && it.targetWireId == callId && (attempts[keyOf(it)] ?: 0) > 0 }
+        }
+    }
+
     override suspend fun endGroupCall(groupId: String, callId: String) {
         withContext(NonCancellable) {
             transaction {

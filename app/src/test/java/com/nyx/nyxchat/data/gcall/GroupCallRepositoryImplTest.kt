@@ -46,15 +46,16 @@ class GroupCallRepositoryImplTest {
     @Test
     fun `only another open call of the group whose ring may have followed ours is a later one`() = runTest {
         record("ours", NOW, ownStart = true)
-        record("our older one", NOW - 1, ownStart = true)
+        record("our older one", NOW - GroupCallRules.RING_SPREAD_MAX_MS - 1, ownStart = true)
         record("older", NOW - GroupCallRules.RING_SPREAD_MAX_MS - 1)
         record("other group", NOW + 1, groupId = "group-2")
         record("ended", NOW + 1)
         calls.end("ended", NOW + 2)
         assertEquals(false, calls.hasLaterLive(GROUP, "ours", NOW))
 
-        for ((later, receivedAt) in listOf("after" to NOW, "within the spread" to NOW - GroupCallRules.RING_SPREAD_MAX_MS)) {
-            record(later, receivedAt)
+        val within = NOW - GroupCallRules.RING_SPREAD_MAX_MS
+        for ((later, receivedAt, ownStart) in listOf(Triple("after", NOW, false), Triple("within the spread", within, false), Triple("another device of ours", within, true))) {
+            record(later, receivedAt, ownStart = ownStart)
             assertEquals(later, true, calls.hasLaterLive(GROUP, "ours", NOW))
             calls.end(later, NOW + 2)
         }
