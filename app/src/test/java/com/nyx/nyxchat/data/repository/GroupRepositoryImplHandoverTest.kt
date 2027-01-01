@@ -486,6 +486,23 @@ class GroupRepositoryImplHandoverTest {
         assertEquals(GroupAdmin(), adminState())
     }
 
+    @Test
+    fun `should keep naming the DID we left a handed group from, and owe its leave from it`() = runTest {
+        whenever(webSocketRepository.isConnected).thenReturn(MutableStateFlow(false))
+        givenGroup(admin = US, addedBy = null)
+        database.groupMemberDao().markKnowsUsAdmin(US, CAROL)
+        val routing = MediatorRoutingRepositoryImpl(database.conversationDao(), database.groupMemberDao(), mock(), database.endedGroupMembershipDao())
+
+        repository.leaveGroup(GROUP_ID, successor = CAROL).getOrThrow()
+
+        assertEquals(false, adminState().isUs)
+        assertEquals(listOf(GROUP_ID), repository.getGroupsWithPendingLeave())
+        assertEquals(listOf(US), repository.getPendingLeaveDids(GROUP_ID))
+        assertEquals(listOf(emptyList(), listOf(US)), listOf(routing.conversationReceiveDids(), routing.endedGroupReceiveDids()))
+        database.endedGroupMembershipDao().markKeysDeleted(US, 1)
+        assertEquals(emptyList<String>(), routing.endedGroupReceiveDids())
+    }
+
     private suspend fun adminState() = repository.observeGroupAdmin(GROUP_ID).first()
 
     private suspend fun queued() = database.groupLeaveOutboxDao().getQueued(GROUP_ID)

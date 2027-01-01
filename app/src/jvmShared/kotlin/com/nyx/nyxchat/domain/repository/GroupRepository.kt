@@ -580,6 +580,9 @@ interface GroupRepository {
      */
     suspend fun getGroupsWithPendingLeave(): List<String>
 
+    /** The DIDs of ours that the leave still owed for [groupId] goes from. */
+    suspend fun getPendingLeaveDids(groupId: String): List<String>
+
     /**
      * Replays the leave outbox of [groupId]: a fresh `group-leave` from the group DID we left
      * from to every member still queued. A row goes once its frame has been ACKed by the mediator.

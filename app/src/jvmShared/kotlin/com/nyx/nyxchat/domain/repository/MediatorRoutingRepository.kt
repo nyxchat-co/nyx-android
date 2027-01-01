@@ -29,6 +29,9 @@ interface MediatorRoutingRepository {
      */
     suspend fun conversationReceiveDids(): List<String>
 
+    /** Our group DIDs in groups we are out of, while their keys are still here. Read-only. */
+    suspend fun endedGroupReceiveDids(): List<String>
+
     /**
      * Those of [conversationReceiveDids] whose PENDING conversation has waited for the inviter's accept longer
      * than [ageMs]. Read-only.

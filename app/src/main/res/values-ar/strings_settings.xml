@@ -142,7 +142,8 @@
     <string name="settings_delete_account">امسح كل شيء</string>
     <string name="settings_delete_account_description">يمسح كل ما يحتفظ به الخادم لتسليم رسائلك، ويمسح Nyx من هذا الهاتف.</string>
     <string name="delete_account_body">سيمسح هذا كل ما يحتفظ به الخادم لتسليم رسائلك وكل ما في Nyx على هذا الهاتف: الرسائل وجهات الاتصال والوسائط والمفاتيح. لا يمكن التراجع عن ذلك.</string>
-    <string name="delete_account_limit_contacts">لا يُبلَّغ أصدقاؤك، إلا في المجموعات التي تسلّمها. تبقى الرسائل التي أرسلتها على هواتفهم.</string>
+    <string name="delete_account_limit_contacts">لا يُبلَّغ أصدقاؤك. تبقى الرسائل التي أرسلتها على هواتفهم.</string>
+    <string name="delete_account_limit_contacts_handover">لا يُبلَّغ أصدقاؤك، إلا في المجموعات التي تشرف عليها، حتى المخفية منها، فهي تنتقل إلى المشرف التالي. تبقى الرسائل التي أرسلتها على هواتفهم.</string>
     <string name="delete_account_limit_subscription">لا يُلغى الاشتراك. ألغِه في المتجر أولًا.</string>
     <string name="delete_account_limit_backups">لا تُمسح ملفات النسخ الاحتياطي التي صدّرتها.</string>
     <string name="delete_account_limit_mailboxes">لا تُغلق صناديق البريد الخاصة وقنوات الإبلاغ معًا، فلا شيء يدل على أنها لك. تنتهي صلاحيتها خلال 90 يومًا.</string>
@@ -152,6 +153,7 @@
     <string name="delete_account_step_up_subtitle">أدخل رمز PIN لمسح كل شيء.</string>
     <string name="delete_account_progress">جارٍ المسح…</string>
     <string name="delete_account_failed">تعذّر على Nyx مسح كل شيء من الخادم. حاول مرة أخرى، أو امسح هذا الهاتف الآن: وما يحتفظ به الخادم تنتهي صلاحيته من تلقاء نفسه خلال 90 يومًا.</string>
+    <string name="delete_account_failed_groups_left">تعذّر على Nyx مسح كل شيء من الخادم، لكنك غادرت بالفعل مجموعات كنت تشرف عليها. حاول مرة أخرى، أو امسح هذا الهاتف الآن: وما يحتفظ به الخادم تنتهي صلاحيته من تلقاء نفسه خلال 90 يومًا.</string>
     <string name="delete_account_retry">حاول مرة أخرى</string>
     <string name="delete_account_erase_only">امسح هذا الهاتف فقط</string>
     <string name="delete_account_wipe_failed">لم يعد الخادم يحتفظ بأي شيء لك، لكن Nyx لم يتمكن من مسح هذا الهاتف. امسحه الآن.</string>

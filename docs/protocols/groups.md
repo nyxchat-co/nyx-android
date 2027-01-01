@@ -164,8 +164,11 @@ leave hands the group on although the admin is already shown as gone.
 **At an account delete.** On the main device below Maximum, once the mediator is reached and before the account is
 closed there, each administered group with a member who can take over is left naming the longest standing one, with
 nobody asked. The delete screen lists the groups and who gets each, hidden chats not among them. Nobody else is told of
-the delete. A group with nobody to take over, one on a mailbox, and every group at Maximum stay as they are. The delete
-gives the frames 10 seconds and goes on whatever happens. "Erase this phone only", the duress PIN and the presence check
+the delete. A group with nobody to take over, one on a mailbox or on its way to or from one, and every group at Maximum stay as they are;
+this is looked at again right before each leave and before each frame of an earlier one is sent. The delete
+gives the leaves and their frames 10 seconds and goes on whatever happens, with no further group left after that. A delete
+that fails leaves the handed groups handed over: the screen says so, the next try waits for their frames too, and
+`account-close` names the group DIDs we left from while their keys are here. "Erase this phone only", the duress PIN and the presence check
 send nothing.
 
 **What the new admin sends.** What the person does: a removal, a new name or picture, invites. What an admin sends by

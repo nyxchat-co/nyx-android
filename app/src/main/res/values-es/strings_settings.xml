@@ -153,7 +153,8 @@
     <string name="settings_delete_account">Borrar todo</string>
     <string name="settings_delete_account_description">Borra todo lo que el servidor conserva para entregar tus mensajes y borra Nyx de este teléfono.</string>
     <string name="delete_account_body">Esto borra todo lo que el servidor conserva para entregar tus mensajes y todo lo que hay en Nyx en este teléfono: mensajes, contactos, archivos y claves. No se puede deshacer.</string>
-    <string name="delete_account_limit_contacts">Tus contactos no reciben ningún aviso, salvo en los grupos que traspasas. Los mensajes que enviaste siguen en sus teléfonos.</string>
+    <string name="delete_account_limit_contacts">Tus contactos no reciben ningún aviso. Los mensajes que enviaste siguen en sus teléfonos.</string>
+    <string name="delete_account_limit_contacts_handover">Tus contactos no reciben ningún aviso, salvo en los grupos donde eres admin, también los ocultos, que pasan al próximo admin. Los mensajes que enviaste siguen en sus teléfonos.</string>
     <string name="delete_account_limit_subscription">Una suscripción no se cancela. Cancélala antes en la tienda.</string>
     <string name="delete_account_limit_backups">Las copias de seguridad que exportaste no se borran.</string>
     <string name="delete_account_limit_mailboxes">Los buzones privados y los whistles no se cierran juntos, para que nada indique que son tuyos. Caducan en 90 días.</string>
@@ -163,11 +164,12 @@
     <string name="delete_account_step_up_subtitle">Introduce tu PIN para borrar todo.</string>
     <string name="delete_account_progress">Borrando…</string>
     <string name="delete_account_failed">Nyx no pudo borrar todo del servidor. Inténtalo de nuevo o borra este teléfono ahora: lo que conserve el servidor caducará solo en 90 días.</string>
+    <string name="delete_account_failed_groups_left">Nyx no pudo borrar todo del servidor, pero ya has salido de grupos donde eras admin. Inténtalo de nuevo o borra este teléfono ahora: lo que conserve el servidor caducará solo en 90 días.</string>
     <string name="delete_account_retry">Reintentar</string>
     <string name="delete_account_erase_only">Borrar solo este teléfono</string>
     <string name="delete_account_wipe_failed">El servidor ya no conserva nada para ti, pero Nyx no pudo borrar este teléfono. Bórralo ahora.</string>
     <string name="delete_account_how_it_works">Cómo funciona el borrado</string>
     <string name="delete_account_groups">Grupos donde eres admin</string>
-    <string name="delete_account_group_next">Siguiente admin: %1$s</string>
+    <string name="delete_account_group_next">Próximo admin: %1$s</string>
     <string name="delete_account_group_none">Se quedará sin admin</string>
 </resources>

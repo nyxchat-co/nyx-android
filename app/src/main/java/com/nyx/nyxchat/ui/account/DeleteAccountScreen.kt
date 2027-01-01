@@ -49,6 +49,7 @@ fun DeleteAccountScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val groups by viewModel.groups.collectAsStateWithLifecycle()
+    val handsOver by viewModel.handsOver.collectAsStateWithLifecycle()
 
     PinStepUpHost(viewModel.stepUp, subtitle = stringResource(R.string.delete_account_step_up_subtitle))
 
@@ -83,13 +84,13 @@ fun DeleteAccountScreen(
                 textAlign = TextAlign.Center,
             )
         } else {
-            DeleteAccountBody(state, groups, viewModel)
+            DeleteAccountBody(state, handsOver, groups, viewModel)
         }
     }
 }
 
 @Composable
-private fun ColumnScope.DeleteAccountBody(state: DeleteAccountUiState, groups: List<AdminGroup>, viewModel: DeleteAccountViewModel) {
+private fun ColumnScope.DeleteAccountBody(state: DeleteAccountUiState, handsOver: Boolean, groups: List<AdminGroup>, viewModel: DeleteAccountViewModel) {
     val context = rememberPlatformContext()
     val notifier = LocalInAppNotifier.current
     val siteLanguage = stringResource(R.string.site_language)
@@ -100,7 +101,7 @@ private fun ColumnScope.DeleteAccountBody(state: DeleteAccountUiState, groups: L
     )
     Column(verticalArrangement = Arrangement.spacedBy(Dimensions.spacingSmall)) {
         listOf(
-            R.string.delete_account_limit_contacts,
+            if (handsOver) R.string.delete_account_limit_contacts_handover else R.string.delete_account_limit_contacts,
             R.string.delete_account_limit_subscription,
             R.string.delete_account_limit_backups,
             R.string.delete_account_limit_mailboxes,
@@ -129,7 +130,8 @@ private fun ColumnScope.DeleteAccountBody(state: DeleteAccountUiState, groups: L
     if (state.wipeFailed) {
         ErrorBanner(message = stringResource(R.string.delete_account_wipe_failed))
     } else if (state.failed) {
-        ErrorBanner(message = stringResource(R.string.delete_account_failed))
+        val message = if (state.groupsLeft) R.string.delete_account_failed_groups_left else R.string.delete_account_failed
+        ErrorBanner(message = stringResource(message))
     }
 }
 

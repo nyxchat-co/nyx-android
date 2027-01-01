@@ -636,6 +636,8 @@ class GroupRepositoryImpl @Inject constructor(
 
     override suspend fun getGroupsWithPendingLeave(): List<String> = groupLeaveOutboxDao.getGroupsWithQueuedLeave()
 
+    override suspend fun getPendingLeaveDids(groupId: String): List<String> = groupLeaveOutboxDao.getQueued(groupId).map { it.ourGroupDid }.distinct()
+
     override suspend fun resendPendingLeave(groupId: String, from: String?): Result<GroupFanOutResult> = deliverLeave(groupId) { mailboxes.takes(it, from) }
 
     // Roster Outbox

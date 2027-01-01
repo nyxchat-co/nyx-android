@@ -22,6 +22,8 @@ data class DeleteAccountUiState(
     val confirming: Boolean = false,
     val working: Boolean = false,
     val failed: Boolean = false,
+    /** With [failed]: we are already out of a group that a try handed over. */
+    val groupsLeft: Boolean = false,
     /** The server deleted the account but this phone could not be wiped: only "Erase this phone only" is left. */
     val wipeFailed: Boolean = false,
 )
@@ -50,9 +52,22 @@ constructor(
     /** The groups the account administers with others in them, without the hidden ones, whose names stay off this screen. */
     val groups: StateFlow<List<AdminGroup>> = _groups.asStateFlow()
 
+    private val _handsOver = MutableStateFlow(true)
+
+    /** Whether the delete hands groups over at all, which at Maximum and on a linked device it does not. */
+    val handsOver: StateFlow<Boolean> = _handsOver.asStateFlow()
+
+    /** Stays once a try has handed a group over, whatever the next one does. */
+    private var groupsLeft = false
+
     init {
+        loadGroups()
+    }
+
+    private fun loadGroups() {
         viewModelScope.launch {
             try {
+                _handsOver.value = deleteAccount.get().handsOverGroups()
                 _groups.value = deleteAccount.get().adminGroups().filterNot { it.hidden }
             } catch (e: CancellationException) {
                 throw e
@@ -113,7 +128,11 @@ constructor(
             }
             // Deleted: the use case restarts the app itself, so the screen stays on its progress
             when (outcome) {
-                DeleteAccountUseCase.Outcome.Failed -> _uiState.value = DeleteAccountUiState(failed = true)
+                DeleteAccountUseCase.Outcome.Failed, DeleteAccountUseCase.Outcome.FailedHandedOver -> {
+                    groupsLeft = groupsLeft || outcome == DeleteAccountUseCase.Outcome.FailedHandedOver
+                    _uiState.value = DeleteAccountUiState(failed = true, groupsLeft = groupsLeft)
+                    loadGroups()
+                }
                 DeleteAccountUseCase.Outcome.WipeFailed -> _uiState.value = DeleteAccountUiState(wipeFailed = true)
                 DeleteAccountUseCase.Outcome.Deleted -> Unit
             }

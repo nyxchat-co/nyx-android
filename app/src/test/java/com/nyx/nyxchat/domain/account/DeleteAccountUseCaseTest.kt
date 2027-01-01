@@ -19,6 +19,7 @@ import kotlinx.coroutines.withContext
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.mockito.kotlin.any
 import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
@@ -69,13 +70,18 @@ class DeleteAccountUseCaseTest {
         conversation: List<String> = emptyList(),
         agedOut: List<String> = emptyList(),
         expired: List<String> = emptyList(),
+        ended: List<String> = emptyList(),
+        planned: List<AdminGroup> = emptyList(),
     ) {
         whenever(invites.pendingInviteDidsStrict()).thenReturn(invite)
         whenever(invites.expiredInviteDidsStrict()).thenReturn(expired)
         whenever(routing.conversationReceiveDids()).thenReturn(conversation)
         whenever(routing.agedOutPendingDids()).thenReturn(agedOut)
+        whenever(routing.endedGroupReceiveDids()).thenReturn(ended)
+        whenever(handOver.plan()).thenReturn(planned)
+        whenever(handOver.anyLeft(any())).thenReturn(false)
         whenever(retire.invoke(null)).doSuspendableAnswer { steps += "retire" }
-        whenever(handOver.invoke()).doSuspendableAnswer { steps += "hand-over" }
+        whenever(handOver.invoke(any())).doSuspendableAnswer { steps += "hand-over" }
     }
 
     private fun TestScope.useCase(
@@ -240,7 +246,7 @@ class DeleteAccountUseCaseTest {
         for ((what, handing) in cases) {
             steps.clear()
             stub(conversation = dids(3))
-            whenever(handOver.invoke()).doSuspendableAnswer { handing() }
+            whenever(handOver.invoke(any())).doSuspendableAnswer { handing() }
             val began = testScheduler.currentTime
 
             assertEquals(what, Outcome.Deleted, useCase()())
@@ -251,12 +257,40 @@ class DeleteAccountUseCaseTest {
     }
 
     @Test
+    fun `the DIDs of groups left whose keys remain are named with the rest`() = runTest {
+        stub(conversation = listOf("here"), ended = listOf("left", "here"))
+
+        useCase()()
+
+        assertEquals(listOf("here", "left"), pages.single().first)
+    }
+
+    @Test
+    fun `a failure says that groups were left only when one the screen lists was`() = runTest {
+        val shown = AdminGroup("shown", "Projekat", "did:b", "Bob", hidden = false)
+        val hidden = shown.copy(groupId = "hidden", hidden = true)
+        val staying = shown.copy(groupId = "staying", successor = null)
+        val cases = listOf(
+            Triple("handed over", listOf(shown, hidden, staying), Outcome.FailedHandedOver),
+            Triple("only a hidden one", listOf(hidden), Outcome.Failed),
+            Triple("nobody to take over", listOf(staying), Outcome.Failed),
+        )
+        for ((what, planned, outcome) in cases) {
+            channel.answers.addAll(listOf(false, false, false))
+            stub(planned = planned)
+            whenever(handOver.anyLeft(any())).doSuspendableAnswer { it.getArgument<List<AdminGroup>>(0) == listOf(shown) }
+
+            assertEquals(what, outcome, useCase()())
+        }
+    }
+
+    @Test
     fun `erase only wipes the phone with no frame`() = runTest {
         stub()
 
         useCase().eraseOnly()
 
         assertEquals(listOf("retire"), steps)
-        verify(handOver, never()).invoke()
+        verify(handOver, never()).invoke(any())
     }
 }

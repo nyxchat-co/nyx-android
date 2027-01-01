@@ -161,7 +161,8 @@
     <string name="settings_delete_account">پاک کردن همه چیز</string>
     <string name="settings_delete_account_description">هر چیزی را که سرور برای رساندن پیام‌های شما نگه می‌دارد پاک می‌کند و Nyx را از این گوشی پاک می‌کند.</string>
     <string name="delete_account_body">این کار هر چیزی را که سرور برای رساندن پیام‌های شما نگه می‌دارد و همه چیز را در Nyx روی این گوشی پاک می‌کند: پیام‌ها، مخاطبان، رسانه‌ها و کلیدها. بازگشت‌پذیر نیست.</string>
-    <string name="delete_account_limit_contacts">به مخاطبان شما خبر داده نمی‌شود، مگر در گروه‌هایی که واگذار می‌کنید. پیام‌هایی که فرستاده‌اید روی گوشی آن‌ها می‌ماند.</string>
+    <string name="delete_account_limit_contacts">به مخاطبان شما خبر داده نمی‌شود. پیام‌هایی که فرستاده‌اید روی گوشی آن‌ها می‌ماند.</string>
+    <string name="delete_account_limit_contacts_handover">به مخاطبان شما خبر داده نمی‌شود، مگر در گروه‌هایی که مدیرشان هستید، حتی گروه‌های پنهان، که به مدیر بعدی سپرده می‌شوند. پیام‌هایی که فرستاده‌اید روی گوشی آن‌ها می‌ماند.</string>
     <string name="delete_account_limit_subscription">اشتراک لغو نمی‌شود. ابتدا آن را در فروشگاه لغو کنید.</string>
     <string name="delete_account_limit_backups">فایل‌های پشتیبانی که صادر کرده‌اید پاک نمی‌شوند.</string>
     <string name="delete_account_limit_mailboxes">صندوق‌های خصوصی و سوت‌ها با هم بسته نمی‌شوند تا چیزی نشان ندهد که مال شما هستند. ظرف ۹۰ روز منقضی می‌شوند.</string>
@@ -171,6 +172,7 @@
     <string name="delete_account_step_up_subtitle">برای پاک کردن همه چیز، رمز PIN را وارد کنید.</string>
     <string name="delete_account_progress">در حال پاک کردن…</string>
     <string name="delete_account_failed">Nyx نتوانست همه‌چیز را از سرور پاک کند. دوباره تلاش کنید یا همین حالا فقط این گوشی را پاک کنید: آنچه سرور نگه داشته ظرف ۹۰ روز خودبه‌خود منقضی می‌شود.</string>
+    <string name="delete_account_failed_groups_left">Nyx نتوانست همه‌چیز را از سرور پاک کند، اما از گروه‌هایی که مدیرشان بودید خارج شده‌اید. دوباره تلاش کنید یا همین حالا فقط این گوشی را پاک کنید: آنچه سرور نگه داشته ظرف ۹۰ روز خودبه‌خود منقضی می‌شود.</string>
     <string name="delete_account_retry">تلاش دوباره</string>
     <string name="delete_account_erase_only">فقط این گوشی را پاک کن</string>
     <string name="delete_account_wipe_failed">سرور دیگر چیزی برای شما نگه نمی‌دارد، اما Nyx نتوانست این گوشی را پاک کند. همین حالا آن را پاک کنید.</string>

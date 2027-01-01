@@ -153,7 +153,8 @@
     <string name="settings_delete_account">Alles löschen</string>
     <string name="settings_delete_account_description">Löscht alles, was der Server für die Zustellung deiner Nachrichten speichert, und löscht Nyx auf diesem Telefon.</string>
     <string name="delete_account_body">Das löscht alles, was der Server für die Zustellung deiner Nachrichten speichert, und alles in Nyx auf diesem Telefon: Nachrichten, Kontakte, Medien und Schlüssel. Das lässt sich nicht rückgängig machen.</string>
-    <string name="delete_account_limit_contacts">Deine Kontakte werden nicht benachrichtigt, außer in Gruppen, die du übergibst. Nachrichten, die du gesendet hast, bleiben auf ihren Telefonen.</string>
+    <string name="delete_account_limit_contacts">Deine Kontakte werden nicht benachrichtigt. Nachrichten, die du gesendet hast, bleiben auf ihren Telefonen.</string>
+    <string name="delete_account_limit_contacts_handover">Deine Kontakte werden nicht benachrichtigt, außer in Gruppen, in denen du Admin bist, auch versteckten: Diese gehen an den nächsten Admin. Nachrichten, die du gesendet hast, bleiben auf ihren Telefonen.</string>
     <string name="delete_account_limit_subscription">Ein Abo wird nicht gekündigt. Kündige es zuerst im Store.</string>
     <string name="delete_account_limit_backups">Exportierte Backup-Dateien werden nicht gelöscht.</string>
     <string name="delete_account_limit_mailboxes">Private Postfächer und Whistles werden nicht gemeinsam geschlossen, damit nichts zeigt, dass sie dir gehören. Sie laufen innerhalb von 90 Tagen ab.</string>
@@ -163,6 +164,7 @@
     <string name="delete_account_step_up_subtitle">Gib deine PIN ein, um alles zu löschen.</string>
     <string name="delete_account_progress">Wird gelöscht…</string>
     <string name="delete_account_failed">Nyx konnte auf dem Server nicht alles löschen. Versuche es erneut oder lösche jetzt nur dieses Telefon: Was der Server dann noch hat, läuft innerhalb von 90 Tagen von selbst ab.</string>
+    <string name="delete_account_failed_groups_left">Nyx konnte auf dem Server nicht alles löschen, aber du hast Gruppen, in denen du Admin warst, schon verlassen. Versuche es erneut oder lösche jetzt nur dieses Telefon: Was der Server dann noch hat, läuft innerhalb von 90 Tagen von selbst ab.</string>
     <string name="delete_account_retry">Erneut versuchen</string>
     <string name="delete_account_erase_only">Nur dieses Telefon löschen</string>
     <string name="delete_account_wipe_failed">Der Server speichert nichts mehr für dich, aber Nyx konnte dieses Telefon nicht löschen. Lösche es jetzt.</string>

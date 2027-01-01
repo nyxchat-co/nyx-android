@@ -153,7 +153,8 @@
     <string name="settings_delete_account">Apagar tudo</string>
     <string name="settings_delete_account_description">Apaga tudo o que o servidor guarda para entregar as suas mensagens e apaga o Nyx deste telemóvel.</string>
     <string name="delete_account_body">Isto apaga tudo o que o servidor guarda para entregar as suas mensagens e tudo o que está no Nyx neste telemóvel: mensagens, contactos, multimédia e chaves. Não pode ser desfeito.</string>
-    <string name="delete_account_limit_contacts">Os seus contactos não são avisados, exceto nos grupos que passa a outra pessoa. As mensagens que enviou ficam nos telemóveis deles.</string>
+    <string name="delete_account_limit_contacts">Os seus contactos não são avisados. As mensagens que enviou ficam nos telemóveis deles.</string>
+    <string name="delete_account_limit_contacts_handover">Os seus contactos não são avisados, exceto nos grupos em que é admin, mesmo os ocultos, que passam ao próximo admin. As mensagens que enviou ficam nos telemóveis deles.</string>
     <string name="delete_account_limit_subscription">Uma subscrição não é cancelada. Cancele-a primeiro na loja.</string>
     <string name="delete_account_limit_backups">Os ficheiros de cópia de segurança que exportou não são apagados.</string>
     <string name="delete_account_limit_mailboxes">As caixas privadas e os whistles não são fechados em conjunto, para que nada mostre que são seus. Expiram em 90 dias.</string>
@@ -163,6 +164,7 @@
     <string name="delete_account_step_up_subtitle">Introduza o seu PIN para apagar tudo.</string>
     <string name="delete_account_progress">A apagar…</string>
     <string name="delete_account_failed">O Nyx não conseguiu apagar tudo do servidor. Tente novamente ou apague já este telemóvel: o que o servidor guarda expira sozinho em 90 dias.</string>
+    <string name="delete_account_failed_groups_left">O Nyx não conseguiu apagar tudo do servidor, mas já saiu de grupos em que era admin. Tente novamente ou apague já este telemóvel: o que o servidor guarda expira sozinho em 90 dias.</string>
     <string name="delete_account_retry">Tentar novamente</string>
     <string name="delete_account_erase_only">Apagar só este telemóvel</string>
     <string name="delete_account_wipe_failed">O servidor já não guarda nada para si, mas o Nyx não conseguiu apagar este telemóvel. Apague-o agora.</string>

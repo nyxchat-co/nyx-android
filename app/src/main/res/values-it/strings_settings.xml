@@ -153,7 +153,8 @@
     <string name="settings_delete_account">Cancella tutto</string>
     <string name="settings_delete_account_description">Cancella tutto ciò che il server conserva per consegnare i tuoi messaggi e cancella Nyx da questo telefono.</string>
     <string name="delete_account_body">Questo cancella tutto ciò che il server conserva per consegnare i tuoi messaggi e tutto ciò che c’è in Nyx su questo telefono: messaggi, contatti, media e chiavi. Non si può annullare.</string>
-    <string name="delete_account_limit_contacts">I tuoi contatti non vengono avvisati, tranne nei gruppi che passi ad altri. I messaggi che hai inviato restano sui loro telefoni.</string>
+    <string name="delete_account_limit_contacts">I tuoi contatti non vengono avvisati. I messaggi che hai inviato restano sui loro telefoni.</string>
+    <string name="delete_account_limit_contacts_handover">I tuoi contatti non vengono avvisati, tranne nei gruppi in cui sei admin, anche quelli nascosti, che passano al prossimo admin. I messaggi che hai inviato restano sui loro telefoni.</string>
     <string name="delete_account_limit_subscription">Un abbonamento non viene annullato. Annullalo prima nello store.</string>
     <string name="delete_account_limit_backups">I file di backup che hai esportato non vengono cancellati.</string>
     <string name="delete_account_limit_mailboxes">Le caselle private e i whistle non vengono chiusi insieme, così nulla mostra che sono tuoi. Scadono entro 90 giorni.</string>
@@ -163,6 +164,7 @@
     <string name="delete_account_step_up_subtitle">Inserisci il PIN per cancellare tutto.</string>
     <string name="delete_account_progress">Cancellazione…</string>
     <string name="delete_account_failed">Nyx non è riuscita a cancellare tutto dal server. Riprova, oppure cancella ora questo telefono: ciò che il server conserva scade da solo entro 90 giorni.</string>
+    <string name="delete_account_failed_groups_left">Nyx non è riuscita a cancellare tutto dal server, ma hai già lasciato gruppi in cui eri admin. Riprova, oppure cancella ora questo telefono: ciò che il server conserva scade da solo entro 90 giorni.</string>
     <string name="delete_account_retry">Riprova</string>
     <string name="delete_account_erase_only">Cancella solo questo telefono</string>
     <string name="delete_account_wipe_failed">Il server non conserva più nulla per te, ma Nyx non è riuscito a cancellare questo telefono. Cancellalo ora.</string>

@@ -30,7 +30,7 @@ import javax.inject.Inject
  *
  * The mediator is told the receive DIDs in pages of [PAGE_SIZE] (`account-close`; the mediator keeps
  * no list of an account's DIDs, so the phone names them): the DIDs of the unexpired invites, of the
- * direct conversations and of the groups, once each, none of a mailbox. The `last` page also ends
+ * direct conversations, of the groups and of the groups left whose keys are still here, once each, none of a mailbox. The `last` page also ends
  * the account's queue, registrations and slots, and the mediator then ends the socket. The close is
  * marked as expected BEFORE that page goes out, and advertising stops before the first page, so no
  * reconnect or readvertise pass can bind a DID again behind a page. A page is sent up to [TRIES] times under a fresh id,
@@ -56,9 +56,15 @@ class DeleteAccountUseCase @Inject constructor(
         Deleted,
         Failed,
 
+        /** [Failed], after a group that is not hidden was already handed over: we are out of it. */
+        FailedHandedOver,
+
         /** The mediator deleted the account but this phone could not be wiped: only [eraseOnly] is left. */
         WipeFailed,
     }
+
+    /** Whether a delete hands groups over, so that the screen says what is true. */
+    suspend fun handsOverGroups(): Boolean = handOver.applies()
 
     /** The groups a delete would find this account administering, for the screen that asks before it. */
     suspend fun adminGroups(): List<AdminGroup> = handOver.plan()
@@ -98,13 +104,13 @@ class DeleteAccountUseCase @Inject constructor(
             Logger.w(TAG, "Receive DIDs not read: ${e.javaClass.simpleName}")
             return Outcome.Failed
         }
-        handOverGroups()
+        val tried = handOverGroups()
         for (page in pages.dropLast(1)) {
-            if (!sendWithRetries(page, last = false)) return Outcome.Failed
+            if (!sendWithRetries(page, last = false)) return failedAfter(tried)
         }
         // From here nothing may stop half way: a cancelled caller must not leave a closed account on a live phone
         return withContext(NonCancellable) {
-            if (!sendWithRetries(pages.last(), last = true)) return@withContext Outcome.Failed
+            if (!sendWithRetries(pages.last(), last = true)) return@withContext failedAfter(tried)
             try {
                 retire(notice)
                 Outcome.Deleted
@@ -118,12 +124,17 @@ class DeleteAccountUseCase @Inject constructor(
 
     /**
      * In a job of its own, since a leave that has begun is not stopped by a cancel: after [HAND_OVER_WAIT_MS] the delete goes on
-     * whether or not it is done, and what it could not do is left undone.
+     * whether or not it is done, and no further group is left.
+     *
+     * @return the groups it set out to leave that the screen lists, none of them hidden
      */
-    private suspend fun handOverGroups() {
+    private suspend fun handOverGroups(): List<AdminGroup> {
+        var listed = emptyList<AdminGroup>()
         val leaving = scope.launch {
             try {
-                handOver()
+                val planned = handOver.plan()
+                listed = planned.filter { it.successor != null && !it.hidden }
+                handOver(planned)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -132,16 +143,19 @@ class DeleteAccountUseCase @Inject constructor(
         }
         withTimeoutOrNull(HAND_OVER_WAIT_MS) { leaving.join() }
         leaving.cancel()
+        return listed
     }
+
+    private suspend fun failedAfter(tried: List<AdminGroup>): Outcome = if (handOver.anyLeft(tried)) Outcome.FailedHandedOver else Outcome.Failed
 
     /**
      * The DIDs of the sources, deduped in order, with the empty and the mailbox ones out: the live invites, the
-     * conversations and groups, and the two that can still be bound with no row to receive on: a
+     * conversations and groups, those of groups left whose keys remain, and the two that can still be bound with no row to receive on: a
      * PENDING direct row that aged out and an expired invite not yet swept. The mediator skips a DID
      * that is not bound to this account.
      */
     private suspend fun receiveDids(): List<String> {
-        val all = invites.pendingInviteDidsStrict() + devices.speakingAs(routing.conversationReceiveDids()) +
+        val all = invites.pendingInviteDidsStrict() + devices.speakingAs(routing.conversationReceiveDids() + routing.endedGroupReceiveDids()) +
             routing.agedOutPendingDids() + invites.expiredInviteDidsStrict() + devices.linkDids()
         return mailboxDids.withoutMailboxes(all.filter { it.isNotBlank() }).distinct()
     }

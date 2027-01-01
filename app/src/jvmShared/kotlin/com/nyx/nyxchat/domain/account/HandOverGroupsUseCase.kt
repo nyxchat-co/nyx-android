@@ -1,13 +1,18 @@
 package com.nyx.nyxchat.domain.account
 
+import com.nyx.nyxchat.domain.devices.LinkedDevices
+import com.nyx.nyxchat.domain.model.Conversation
 import com.nyx.nyxchat.domain.model.ConversationStatus
 import com.nyx.nyxchat.domain.model.ConversationType
 import com.nyx.nyxchat.domain.model.GroupFanOutResult
+import com.nyx.nyxchat.domain.rebind.GroupMoveLeave
 import com.nyx.nyxchat.domain.repository.GroupRepository
 import com.nyx.nyxchat.domain.repository.MessageRepository
 import com.nyx.nyxchat.domain.whistle.ChatSpacing
 import com.nyx.nyxchat.domain.whistle.MailboxDids
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.first
 import javax.inject.Inject
 
@@ -30,39 +35,63 @@ class HandOverGroupsUseCase @Inject constructor(
     private val groups: GroupRepository,
     private val mailboxDids: MailboxDids,
     private val spacing: ChatSpacing,
+    private val devices: LinkedDevices,
+    private val moves: GroupMoveLeave,
 ) {
-    /** The groups we administer with others in them, hidden ones included; none at Maximum and none on a linked device. */
+    /** Whether a delete of this account hands groups over: on the main device below Maximum. */
+    suspend fun applies(): Boolean = !spacing.isMaximum && devices.isMain()
+
+    /** The groups we administer with others in them, hidden ones included; none where a delete hands nothing over. */
     suspend fun plan(): List<AdminGroup> {
-        if (spacing.isMaximum) return emptyList()
+        if (!applies()) return emptyList()
         return messages.getConversationsIncludingHidden().first()
             .filter { it.type == ConversationType.GROUP && it.status == ConversationStatus.ACTIVE }
             .mapNotNull { group ->
                 val admin = groups.observeGroupAdmin(group.id).first()
-                if (!admin.leavesOthers || !admin.onMainDevice) return@mapNotNull null
-                val ours = group.participants.firstOrNull { it.isCurrentUser }?.userId
-                val successor = admin.successors.firstOrNull()?.takeUnless { ours != null && mailboxDids.isMailbox(ours) }
+                if (!admin.leavesOthers) return@mapNotNull null
+                val ours = group.ourDid()
+                val successor = admin.successors.firstOrNull()?.takeIf { maySpeak(group.id, ours) }
                 val name = successor?.let { did -> groups.getGroupMembers(group.id).first().firstOrNull { it.groupDid == did }?.shownName }
                 AdminGroup(group.id, group.name.orEmpty(), successor, name, group.isHidden)
             }
     }
 
     /**
-     * Leaves each group that has a successor, naming them, and returns once every frame that is due now has been handed to the
-     * socket. It waits for as long as that takes: the caller bounds it.
+     * Leaves each of [planned] that has a successor, naming them, and returns once every leave frame that is due now has been
+     * handed to the socket, those of an earlier try included: a group that was left is not planned again. It waits for as long
+     * as that takes: the caller bounds it, and no further group is left once it has cancelled. Each group is looked at again
+     * right before a frame of it goes (see [maySpeak]).
      */
-    suspend operator fun invoke() {
-        var owed = plan().mapNotNull { group ->
-            val successor = group.successor ?: return@mapNotNull null
-            group.groupId.takeIf { stillOwes(groups.leaveGroup(group.groupId, successor = successor), whenFailed = false) }
+    suspend operator fun invoke(planned: List<AdminGroup>) {
+        if (!applies()) return
+        for (group in planned) {
+            val successor = group.successor ?: continue
+            if (!maySpeak(group.groupId, messages.getConversationsIncludingHidden().first().firstOrNull { it.id == group.groupId }?.ourDid())) continue
+            // A leave that has begun is finished whatever becomes of the caller, so a cancel is looked at between two
+            currentCoroutineContext().ensureActive()
+            groups.leaveGroup(group.groupId, successor = successor)
         }
-        while (owed.isNotEmpty()) {
+        var owed = groups.getGroupsWithPendingLeave()
+        while (true) {
+            owed = owed.filter { id -> groups.getPendingLeaveDids(id).all { maySpeak(id, it) } && stillOwes(groups.resendPendingLeave(id)) }
+            if (owed.isEmpty()) return
             delay(RESEND_MS)
-            owed = owed.filter { stillOwes(groups.resendPendingLeave(it), whenFailed = true) }
         }
     }
 
+    /** Whether any of [planned] has been left: we are its admin no more. */
+    suspend fun anyLeft(planned: List<AdminGroup>): Boolean = planned.any { !groups.observeGroupAdmin(it.groupId).first().isUs }
+
+    /**
+     * Whether a frame of [groupId] may go from [ourDid] at a delete: not from a mailbox, not while the group is on its way to or
+     * from one, and not from a DID we do not know. The account is closed right after, which would tie the DIDs to each other.
+     */
+    private suspend fun maySpeak(groupId: String, ourDid: String?): Boolean = ourDid != null && !mailboxDids.isMailbox(ourDid) && moves.ownMoveEnds(groupId).isEmpty()
+
+    private fun Conversation.ourDid(): String? = participants.firstOrNull { it.isCurrentUser }?.userId
+
     /** Whether frames that are due now are still queued: those held for later are not waited for. */
-    private fun stillOwes(result: Result<GroupFanOutResult>, whenFailed: Boolean): Boolean = result.getOrNull()?.let { it.queued > it.held } ?: whenFailed
+    private fun stillOwes(result: Result<GroupFanOutResult>): Boolean = result.getOrNull()?.let { it.queued > it.held } ?: true
 
     private companion object {
         const val RESEND_MS = 500L
