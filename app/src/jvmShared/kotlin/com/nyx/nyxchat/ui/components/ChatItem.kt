@@ -84,7 +84,9 @@ fun ChatItem(
 ) {
     val isUnread = conversation.hasUnreadMessages
     val previewColor = if (isUnread) NyxTheme.colors.content else NyxTheme.colors.contentSecondary
-    val timeFormatter = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
+    // Keyed on the app's language: a desktop changes it without building the row again
+    val language = currentLocale()
+    val timeFormatter = remember(language) { SimpleDateFormat("HH:mm", Locale.getDefault()) }
 
     Row(
         modifier = modifier

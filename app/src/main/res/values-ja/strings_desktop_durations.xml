@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="desktop_duration_second_wide">
+        <item quantity="other">%d秒</item>
+    </plurals>
+    <plurals name="desktop_duration_second_short">
+        <item quantity="other">%d秒</item>
+    </plurals>
+    <plurals name="desktop_duration_second_narrow">
+        <item quantity="other">%d秒</item>
+    </plurals>
+    <plurals name="desktop_duration_minute_wide">
+        <item quantity="other">%d分</item>
+    </plurals>
+    <plurals name="desktop_duration_minute_short">
+        <item quantity="other">%d分</item>
+    </plurals>
+    <plurals name="desktop_duration_minute_narrow">
+        <item quantity="other">%d分</item>
+    </plurals>
+    <plurals name="desktop_duration_hour_wide">
+        <item quantity="other">%d時間</item>
+    </plurals>
+    <plurals name="desktop_duration_hour_short">
+        <item quantity="other">%d時間</item>
+    </plurals>
+    <plurals name="desktop_duration_hour_narrow">
+        <item quantity="other">%d時間</item>
+    </plurals>
+    <plurals name="desktop_duration_day_wide">
+        <item quantity="other">%d日</item>
+    </plurals>
+    <plurals name="desktop_duration_day_short">
+        <item quantity="other">%d日</item>
+    </plurals>
+    <plurals name="desktop_duration_day_narrow">
+        <item quantity="other">%d日</item>
+    </plurals>
+    <plurals name="desktop_duration_week_wide">
+        <item quantity="other">%d週間</item>
+    </plurals>
+    <plurals name="desktop_duration_week_short">
+        <item quantity="other">%d週間</item>
+    </plurals>
+    <plurals name="desktop_duration_week_narrow">
+        <item quantity="other">%dw</item>
+    </plurals>
+</resources>

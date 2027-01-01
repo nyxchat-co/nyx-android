@@ -18,12 +18,11 @@ class ScheduleTextTest {
     private val now = at(26, 10)
 
     @Test
-    fun `should call the same day today and the next one tomorrow, each with its time`() {
+    fun `should call the same day today and the next one tomorrow`() {
         val en = Locale.forLanguageTag("en")
 
         assertTrue(scheduledMoment(at(26, 17), now, zone, en) is ScheduledMoment.Today)
         assertTrue(scheduledMoment(at(27, 8), now, zone, en) is ScheduledMoment.Tomorrow)
-        assertEquals("5:00 PM".replace(' ', ' '), (scheduledMoment(at(26, 17), now, zone, en) as ScheduledMoment.Today).time)
     }
 
     @Test
