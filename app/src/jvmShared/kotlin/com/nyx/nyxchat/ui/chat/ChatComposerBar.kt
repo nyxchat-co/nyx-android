@@ -423,7 +423,7 @@ internal fun MessageInputSection(
                 // passes input through untouched when `enabled` is false, so the field keeps its state.
                 val asksIncognito = ComposerKeyboard.asksIncognito(isWhistle, incognitoKeyboard)
                 NoPersonalizedLearning(enabled = asksIncognito) {
-                    // A window draws its own recording, whose first button stands at the field's edge
+                    // A window draws its own recording; locked, it begins with a button at the field's edge
                     val windowRecording = LocalChatLook.current.recording
                     // What a 48dp control leaves to be padded around its 24dp glyph, so the glyph stands 14dp off
                     val attachInset = Dimensions.composerAttachInset - (Dimensions.minTouchTarget - Dimensions.iconSizeMedium) / 2
@@ -439,7 +439,7 @@ internal fun MessageInputSection(
                                 // (docs/protocols/attachments.md, "On the device") and the text 14dp from it. The control is
                                 // a 48dp target around that glyph, so the pill pads only what the target does not; without
                                 // the control the text input starts at a text field's usual inset.
-                                start = if ((showsAttach && !isRecording) || (isRecording && windowRecording != null)) {
+                                start = if ((showsAttach && !isRecording) || (voiceLocked && windowRecording != null)) {
                                     attachInset
                                 } else {
                                     Dimensions.paddingMedium

@@ -430,7 +430,7 @@ class WindowMediaTest {
     }
 
     @Test
-    fun `while the mic is held the composer shows the same strip, with the cue that a slide cancels`() = window({
+    fun `while the mic is held the composer shows the strip with the cue that a slide cancels, and no bin`() = window({
         WindowChatLook(alone = false) {
             MessageInputSection(
                 fieldState = TextFieldState(),
@@ -453,7 +453,7 @@ class WindowMediaTest {
         mainClock.advanceTimeBy(1_000)
 
         onNodeWithText("0:12").assertExists()
-        onNodeWithContentDescription("Cancel recording").assertExists()
+        onNodeWithContentDescription("Cancel recording").assertDoesNotExist()
         onNodeWithText("Slide to cancel").assertExists()
         onNodeWithText("Type your message").assertDoesNotExist()
     }

@@ -34,15 +34,20 @@ import com.nyx.nyxchat.ui.theme.NyxTheme
 private val BarPitch = 6.dp
 private val TimerText = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Normal, fontSize = 14.sp, lineHeight = 20.sp, fontFeatureSettings = "tnum")
 
-/** A recording in the composer: delete it, its length, how loud it has been and, while the mic is held, the cue that a slide cancels it. */
+/**
+ * A recording in the composer: its length and how loud it has been. While the mic is held, the cue says that a slide cancels it; once it is
+ * locked the hand is free, and a button deletes it.
+ */
 @Composable
 internal fun RowScope.RecordingStrip(recording: RecordingUi) {
     val colors = NyxTheme.colors
-    Box(
-        modifier = Modifier.size(Dimensions.minTouchTarget).clip(CircleShape).clickable(role = Role.Button, onClick = recording.onDiscard),
-        contentAlignment = Alignment.Center,
-    ) {
-        NyxIcon(NyxIcons.Trash, stringResource(R.string.attachment_voice_record_cancel), tint = colors.content, modifier = Modifier.size(20.dp))
+    if (recording.locked) {
+        Box(
+            modifier = Modifier.size(Dimensions.minTouchTarget).clip(CircleShape).clickable(role = Role.Button, onClick = recording.onDiscard),
+            contentAlignment = Alignment.Center,
+        ) {
+            NyxIcon(NyxIcons.Trash, stringResource(R.string.attachment_voice_record_cancel), tint = colors.content, modifier = Modifier.size(20.dp))
+        }
     }
     Box(Modifier.size(10.dp).background(colors.errorText, CircleShape))
     // Said as the phone's locked bar says it: the recording goes on by itself
