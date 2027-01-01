@@ -20,6 +20,9 @@ class HeldClosing(val did: String, val ownDeviceId: String, val via: String, val
     override fun toString() = "HeldClosing([REDACTED])"
 }
 
+/** The time of a held closing of a removed device ([HeldClosing]): it has none yet. */
+const val HELD_BACK = Long.MAX_VALUE
+
 /** The closings the main device holds for the DIDs of its linked devices. */
 interface ClosingBook {
 
@@ -61,14 +64,15 @@ fun interface DidCloser {
  * Closes the DIDs of a removed device at the mediator with the closings the device signed (protocol 7.6, "Removing a device").
  *
  * Each closing goes only on the socket that already forwards to its DID: on the main connection, or on a mailbox's own link.
- * One of a mailbox goes at Maximum by the person's choice alone. A level lowered and raised again
- * changes nothing of what is still held; what was presented in between stays presented. A closing whose mailbox of ours is closed,
- * as that of a deleted chat, can go on no link: it is neither dialled for nor waited for.
- * Below Maximum that of a link pair that is a mailbox goes on the main connection, as the pair never leaves its mailbox. The account DID goes after every other
- * owed DID of its device, and never alone; at Maximum only where one of those goes on the main connection too, so a device whose
- * DIDs are all on mailboxes keeps its account DID held. A closing the mediator answered with `ok` or `invalid` is kept and presented again about
- * a week later: a mediator restored from an older copy would have forgotten it, and `invalid` is also what a DID it could not
- * resolve gets.
+ * One of a mailbox goes at Maximum by the person's choice alone. A level lowered and raised again changes nothing of what is still
+ * held; what was presented in between stays presented. A closing whose mailbox of ours is closed, as that of a deleted chat, can
+ * go on no link: it is neither dialled for nor waited for. Below Maximum that of a link pair that is a mailbox goes on the main
+ * connection, as the pair never leaves its mailbox.
+ *
+ * The account DID goes after every other owed DID of its device, and never alone; at Maximum only where one of those goes on the
+ * main connection too, so a device whose DIDs are all on mailboxes keeps its account DID held. A closing the mediator answered with
+ * `ok` or `invalid` is kept and presented again about a week later: a mediator restored from an older copy would have forgotten it,
+ * and `invalid` is also what a DID it could not resolve gets.
  */
 @Singleton
 class OwedCloses internal constructor(
@@ -95,6 +99,12 @@ class OwedCloses internal constructor(
         if (free.isNotEmpty()) book.dueAt(free.map { it.did }, now())
         // The mark is how the book knows the device as removed
         if (held.isNotEmpty()) book.dueAt(held.map { it.did }, HELD_BACK)
+    }
+
+    /** The person says a removed device was lost or stolen: what is held for the removed ones is due now. */
+    suspend fun hurry() {
+        val held = book.owed().filter { it.dueAt == HELD_BACK }.map { it.did }
+        if (held.isNotEmpty()) book.dueAt(held, now())
     }
 
     /** The mailboxes of ours on which a closing waits to be presented. */
@@ -181,7 +191,6 @@ class OwedCloses internal constructor(
         private const val MILLIS = 1000L
         private const val RATE_LIMITED_S = 3600L
         private const val UNAVAILABLE_S = 60L
-        private const val HELD_BACK = Long.MAX_VALUE
         const val AGAIN_MIN_MS = 5L * 24 * 60 * 60 * 1000
         const val AGAIN_MAX_MS = 9L * 24 * 60 * 60 * 1000
     }

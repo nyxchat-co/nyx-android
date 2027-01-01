@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Query
 import androidx.room.Upsert
 import com.nyx.nyxchat.data.local.database.entity.MessageControlOutboxEntity
+import com.nyx.nyxchat.data.local.database.entity.RemovalTelling
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -37,14 +38,18 @@ interface MessageControlOutboxDao {
     /**
      * How many contacts, chat by chat, are still owed the news of a removed linked device. A contact is counted by its root
      * alone: what is queued for one of its own linked devices says nothing of whether the contact knows. A blocked contact
-     * is not counted, and a hidden chat never shows that it exists.
+     * is not counted, and a hidden chat never shows that it exists. [upTo] is the highest [MessageControlOutboxEntity.removal] counted.
      */
     @Query(
         "SELECT COUNT(*) FROM message_control_outbox o JOIN conversations c ON c.id = o.conversation_id AND c.blocked = 0 AND c.is_hidden = 0 " +
-            "WHERE o.kind = 'DEVICES' AND o.removal > 0 " +
+            "WHERE o.kind = 'DEVICES' AND o.removal > 0 AND o.removal <= :upTo " +
             "AND NOT EXISTS (SELECT 1 FROM devices d WHERE d.device_did = o.recipient_did AND d.root_did <> d.device_did)",
     )
-    fun observeRemovalOwed(): Flow<Int>
+    fun observeRemovalOwed(upTo: Int): Flow<Int>
+
+    /** Every row of a removal that waits for the next frame goes at once. */
+    @Query("UPDATE message_control_outbox SET removal = ${RemovalTelling.AT_ONCE} WHERE removal = ${RemovalTelling.QUIET}")
+    suspend fun tellRemovalsNow()
 
     @Query("SELECT COUNT(*) FROM message_control_outbox WHERE conversation_id = :conversationId")
     suspend fun countFor(conversationId: String): Int

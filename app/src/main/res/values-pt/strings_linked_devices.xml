@@ -28,7 +28,10 @@
     <string name="linked_devices_lost">Ele foi perdido ou roubado</string>
     <string name="linked_devices_lost_cost">Se você escolher perdido ou roubado, seus contatos são avisados agora, e quem usa uma versão antiga do Nyx pode receber uma notificação vazia.</string>
     <string name="linked_devices_lost_cost_maximum">Se você escolher perdido ou roubado, o servidor pode saber que as conversas deste dispositivo são de uma mesma pessoa.</string>
+    <string name="linked_devices_lost_when">Se outra pessoa puder estar com ele, escolha perdido ou roubado: caso contrário, ele pode continuar recebendo mensagens.</string>
     <string name="linked_devices_cannot_cut">Atualize o Nyx neste dispositivo, para que ele possa ser cortado se for perdido</string>
+    <string name="linked_devices_not_cut">Um dispositivo removido ainda não foi cortado</string>
+    <string name="linked_devices_removed_title">Dispositivo removido</string>
     <string name="link_join_title">Dispositivo vinculado</string>
     <string name="link_join_scan_hint">No dispositivo principal, abra Configurações, Dispositivos vinculados, e escaneie este código.</string>
     <string name="link_join_qr_content_desc">Código que o dispositivo principal escaneia</string>

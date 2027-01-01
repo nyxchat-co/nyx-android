@@ -1,6 +1,7 @@
 package com.nyx.nyxchat.ui.settings
 
 import androidx.lifecycle.viewModelScope
+import com.nyx.nyxchat.domain.devices.DeclareLostUseCase
 import com.nyx.nyxchat.domain.devices.LinkCode
 import com.nyx.nyxchat.domain.devices.LinkDeviceUseCase
 import com.nyx.nyxchat.domain.devices.LinkRefusal
@@ -49,7 +50,16 @@ data class LinkedDevicesUiState(
     val maximum: Boolean = false,
     /** Contacts that have not been told of a removed device yet. */
     val untold: Int = 0,
-)
+    /** The closings of a removed device are held. */
+    val held: Boolean = false,
+    /** A contact not told yet waits for the next frame to it. */
+    val waiting: Boolean = false,
+    /** The choice of "lost or stolen" for a device already removed is open. */
+    val declaring: Boolean = false,
+) {
+    /** Whether saying that a removed device was lost or stolen would still send something. */
+    val mayDeclare: Boolean get() = held || waiting
+}
 
 /** Settings -> Linked devices: the main device's list of linked devices, the scanner that links a new one and the removal of one. */
 @HiltViewModel
@@ -57,6 +67,7 @@ class LinkedDevicesViewModel @Inject constructor(
     private val devices: LinkedDevices,
     private val link: LinkDeviceUseCase,
     private val unlink: UnlinkDeviceUseCase,
+    private val declareLost: DeclareLostUseCase,
     pinStepUp: PinStepUp,
     private val relink: RelinkAtMaximum,
     level: ObservePrivacyLevelUseCase,
@@ -84,6 +95,8 @@ class LinkedDevicesViewModel @Inject constructor(
             )
         }.launchIn(viewModelScope)
         removals.observeUntold().onEach { _uiState.value = _uiState.value.copy(untold = it) }.launchIn(viewModelScope)
+        removals.observeHeld().onEach { _uiState.value = _uiState.value.copy(held = it) }.launchIn(viewModelScope)
+        removals.observeWaiting().onEach { _uiState.value = _uiState.value.copy(waiting = it) }.launchIn(viewModelScope)
         link.stage.onEach { stage ->
             _uiState.value = _uiState.value.copy(
                 linking = stage.active,
@@ -161,6 +174,21 @@ class LinkedDevicesViewModel @Inject constructor(
                 }
             }
         }
+    }
+
+    fun onRemovedClicked() {
+        if (_uiState.value.mayDeclare) _uiState.value = _uiState.value.copy(declaring = true)
+    }
+
+    fun onRemovedDismissed() {
+        _uiState.value = _uiState.value.copy(declaring = false)
+    }
+
+    /** A device removed before was lost or stolen. */
+    fun onRemovedLost() {
+        if (!_uiState.value.declaring) return
+        _uiState.value = _uiState.value.copy(declaring = false)
+        stepUp.require { launchWithErrorHandling { declareLost() } }
     }
 
     fun onNoticeDismissed() {

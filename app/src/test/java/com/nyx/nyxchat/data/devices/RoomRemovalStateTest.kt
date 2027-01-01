@@ -7,9 +7,11 @@ import com.nyx.nyxchat.data.local.database.entity.ControlOutboxKind
 import com.nyx.nyxchat.data.local.database.entity.ConversationEntity
 import com.nyx.nyxchat.data.local.database.entity.DeviceClosingEntity
 import com.nyx.nyxchat.data.local.database.entity.DeviceEntity
+import com.nyx.nyxchat.data.local.database.entity.MailboxEntity
 import com.nyx.nyxchat.data.local.database.entity.MessageControlOutboxEntity
 import com.nyx.nyxchat.data.local.database.entity.OwnDeviceEntity
 import com.nyx.nyxchat.data.local.database.entity.RemovalTelling
+import com.nyx.nyxchat.domain.devices.HELD_BACK
 import com.nyx.nyxchat.domain.model.ConversationStatus
 import com.nyx.nyxchat.domain.model.ConversationType
 import kotlinx.coroutines.flow.first
@@ -80,5 +82,24 @@ class RoomRemovalStateTest {
         owe("hidden", "did:peer:fifth", RemovalTelling.AT_ONCE)
 
         assertEquals(2, state.observeUntold().first())
+    }
+
+    @Test
+    fun `a removal stays open while a closing is held on a mailbox that stands or a row waits`() = runTest {
+        database.conversationDao().insertConversation(ConversationEntity(id = "c1", displayName = null, participants = "[]", timestamp = 0, type = ConversationType.DIRECT.name, status = ConversationStatus.ACTIVE.name))
+        suspend fun closing(did: String, via: String, at: Long) = database.deviceDao().putClosing(DeviceClosingEntity(did, "d1", via, ByteArray(64), account = false, owedAt = at))
+        closing("did:given-a-time", "did:mb:open", at = 5)
+        closing("did:of-a-deleted-chat", "did:mb:gone", at = HELD_BACK)
+        database.mailboxDao().insert(MailboxEntity(did = "did:mb:open", wakeKey = "k", state = "ACTIVE"))
+
+        assertEquals(listOf(false, false), listOf(state.observeHeld().first(), state.observeWaiting().first()))
+
+        closing("did:held", "did:mb:open", at = HELD_BACK)
+        database.messageControlOutboxDao().enqueue(MessageControlOutboxEntity(ControlOutboxKind.DEVICES.name, "c1", "", "", "did:peer:their-root", 1, "{}", RemovalTelling.QUIET))
+        assertEquals(listOf(true, true), listOf(state.observeHeld().first(), state.observeWaiting().first()))
+
+        state.tellNow()
+        assertEquals(false, state.observeWaiting().first())
+        assertEquals(RemovalTelling.AT_ONCE, database.messageControlOutboxDao().removalOf("c1", "did:peer:their-root"))
     }
 }

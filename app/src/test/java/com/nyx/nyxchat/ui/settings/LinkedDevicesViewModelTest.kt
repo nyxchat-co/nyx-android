@@ -1,6 +1,7 @@
 package com.nyx.nyxchat.ui.settings
 
 import com.nyx.nyxchat.domain.devices.AccountDevice
+import com.nyx.nyxchat.domain.devices.DeclareLostUseCase
 import com.nyx.nyxchat.domain.devices.LinkDeviceUseCase
 import com.nyx.nyxchat.domain.devices.LinkStage
 import com.nyx.nyxchat.domain.devices.LinkedDevices
@@ -31,6 +32,7 @@ import org.junit.Before
 import org.junit.Test
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyBlocking
 import org.mockito.kotlin.whenever
@@ -47,9 +49,12 @@ class LinkedDevicesViewModelTest {
     private val relink: RelinkAtMaximum = mock { onBlocking { atMaximum() } doReturn RelinkNeed() }
     private val level: ObservePrivacyLevelUseCase = mock { on { invoke() } doReturn MutableStateFlow(PrivacyLevel.MAXIMUM) }
     private val untold = MutableStateFlow(0)
+    private val held = MutableStateFlow(false)
     private val removals: RemovalState = mock {
         on { observeUncuttable() } doReturn flowOf(setOf("d1"))
         on { observeUntold() } doReturn untold
+        on { observeHeld() } doReturn held
+        on { observeWaiting() } doReturn flowOf(false)
     }
 
     @Before
@@ -62,7 +67,7 @@ class LinkedDevicesViewModelTest {
         Dispatchers.resetMain()
     }
 
-    private fun viewModel(unlink: UnlinkDeviceUseCase = mock()) = LinkedDevicesViewModel(devices, link, unlink, PinStepUpTestKit().pinStepUp, relink, level, removals)
+    private fun viewModel(unlink: UnlinkDeviceUseCase = mock(), declareLost: DeclareLostUseCase = mock()) = LinkedDevicesViewModel(devices, link, unlink, declareLost, PinStepUpTestKit().pinStepUp, relink, level, removals)
 
     @Test
     fun `Remove and lost or stolen each remove the device, and only the second as lost`() = runTest(dispatcher) {
@@ -78,6 +83,28 @@ class LinkedDevicesViewModelTest {
             advanceUntilIdle()
             verifyBlocking(unlink) { invoke("d1", lost) }
         }
+    }
+
+    @Test
+    fun `a removed device can be said lost while that would send something, once the PIN is entered`() = runTest(dispatcher) {
+        val declareLost: DeclareLostUseCase = mock()
+        val viewModel = viewModel(declareLost = declareLost)
+        advanceUntilIdle()
+        viewModel.onRemovedClicked()
+        assertFalse(viewModel.uiState.value.declaring)
+
+        held.value = true
+        advanceUntilIdle()
+        viewModel.onRemovedClicked()
+        assertTrue(viewModel.uiState.value.declaring)
+        viewModel.onRemovedLost()
+        advanceUntilIdle()
+        verifyBlocking(declareLost, never()) { invoke() }
+
+        viewModel.stepUp.typePin()
+        advanceUntilIdle()
+        verifyBlocking(declareLost) { invoke() }
+        assertFalse(viewModel.uiState.value.declaring)
     }
 
     @Test

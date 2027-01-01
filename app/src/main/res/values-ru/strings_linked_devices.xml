@@ -28,7 +28,10 @@
     <string name="linked_devices_lost">Оно потеряно или украдено</string>
     <string name="linked_devices_lost_cost">Если выбрать «потеряно или украдено», контакты узнают об этом сразу, а те, у кого старая версия Nyx, могут получить пустое уведомление.</string>
     <string name="linked_devices_lost_cost_maximum">Если выбрать «потеряно или украдено», сервер сможет понять, что чаты на этом устройстве принадлежат одному человеку.</string>
+    <string name="linked_devices_lost_when">Если оно может быть у кого-то другого, выберите «потеряно или украдено»: иначе оно может и дальше получать сообщения.</string>
     <string name="linked_devices_cannot_cut">Обновите Nyx на этом устройстве, чтобы его можно было отрезать, если оно потеряется</string>
+    <string name="linked_devices_not_cut">Удалённое устройство ещё не отрезано</string>
+    <string name="linked_devices_removed_title">Удалённое устройство</string>
     <string name="link_join_title">Связанное устройство</string>
     <string name="link_join_scan_hint">На основном устройстве открой Настройки, Связанные устройства, и отсканируй этот код.</string>
     <string name="link_join_qr_content_desc">Код, который сканирует основное устройство</string>

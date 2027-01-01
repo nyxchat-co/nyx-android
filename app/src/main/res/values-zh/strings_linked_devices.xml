@@ -28,7 +28,10 @@
     <string name="linked_devices_lost">它已丢失或被盗</string>
     <string name="linked_devices_lost_cost">如果选择“丢失或被盗”，会立即告知你的联系人，使用旧版 Nyx 的联系人可能会收到一条空通知。</string>
     <string name="linked_devices_lost_cost_maximum">如果选择“丢失或被盗”，服务器可能得知此设备上的聊天属于同一个人。</string>
+    <string name="linked_devices_lost_when">如果它可能在别人手里，请选择“丢失或被盗”：否则它可能会继续收到消息。</string>
     <string name="linked_devices_cannot_cut">请更新此设备上的 Nyx，这样设备丢失时可以切断其连接</string>
+    <string name="linked_devices_not_cut">有一台已移除的设备尚未切断连接</string>
+    <string name="linked_devices_removed_title">已移除的设备</string>
     <string name="link_join_title">关联设备</string>
     <string name="link_join_scan_hint">在主设备上打开“设置”，“关联设备”，然后扫描此二维码。</string>
     <string name="link_join_qr_content_desc">供主设备扫描的二维码</string>

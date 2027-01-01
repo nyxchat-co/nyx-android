@@ -524,6 +524,10 @@ abstract class DeviceDao {
     )
     abstract fun observeClosingOwners(): kotlinx.coroutines.flow.Flow<List<String>>
 
+    /** Whether a closing holds at [held] on a mailbox of ours that still stands. */
+    @Query("SELECT EXISTS (SELECT 1 FROM device_closings c JOIN mailboxes m ON m.did = c.via WHERE c.owed_at = :held)")
+    abstract fun observeHeldClosings(held: Long): Flow<Boolean>
+
     /** Every closing of each device that is owed one, those that are not owed with them. */
     @Query("SELECT * FROM device_closings WHERE own_device_id IN (SELECT own_device_id FROM device_closings WHERE owed_at IS NOT NULL) ORDER BY own_device_id, did")
     abstract suspend fun closingsOfOwingDevices(): List<DeviceClosingEntity>

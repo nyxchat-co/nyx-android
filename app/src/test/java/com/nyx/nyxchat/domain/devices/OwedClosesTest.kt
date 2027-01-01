@@ -333,6 +333,21 @@ class OwedClosesTest {
         )
     }
 
+    @Test
+    fun `a removed device said lost afterwards has its held closings presented and what waits sent`() = runTest {
+        maximum = true
+        book.hold("did:device", via = "did:box:1")
+        closes.owe("d1")
+        val devices: DeviceBook = mock { onBlocking { isMain() } doReturn true }
+        val removals: RemovalState = mock()
+
+        DeclareLostUseCase(devices, removals, closes, CoroutineScope(Dispatchers.Unconfined)) { control }()
+
+        verify(removals).tellNow()
+        verify(control).flush()
+        assertEquals(setOf("did:box:1"), closes.dueMailboxes())
+    }
+
     private companion object {
         const val MAIN = "did:our-root"
         const val WEEK = 7L * 24 * 60 * 60 * 1000
