@@ -87,7 +87,7 @@ interface SentSync {
      * We are about to leave [groupId]. Where the items of a chat travel on the chat's own mailbox, the leave closes it: the other devices
      * are told now, and [groupLeft] then only drops what did not go. Does nothing at the other levels.
      */
-    suspend fun leaving(groupId: String, erase: Boolean, heard: HeardAction? = null)
+    suspend fun leaving(groupId: String, erase: Boolean, heard: HeardAction? = null, successor: String? = null)
 
     /** The leaves the other devices are still to be told of. One of a group we are still in was cut off between [leaving] and the leave itself. */
     suspend fun queuedLeaves(): List<QueuedLeave>
@@ -136,7 +136,7 @@ interface SentSync {
         override suspend fun chatDeleting(conversationId: String) = Unit
         override suspend fun memberRemoved(groupId: String, memberDid: String, heard: HeardAction?) = Unit
         override suspend fun groupLeft(groupId: String, erase: Boolean, heard: HeardAction?) = Unit
-        override suspend fun leaving(groupId: String, erase: Boolean, heard: HeardAction?) = Unit
+        override suspend fun leaving(groupId: String, erase: Boolean, heard: HeardAction?, successor: String?) = Unit
         override suspend fun queuedLeaves(): List<QueuedLeave> = emptyList()
         override suspend fun joined(groupId: String) = Unit
         override suspend fun rosterSent(groupId: String, envelope: String) = Unit
@@ -147,5 +147,8 @@ interface SentSync {
 /** What another device of ours did, as its `sent` item carries it: the [id] of the frame and when it was [at]. */
 data class HeardAction(val id: String, val at: Long)
 
-/** A leave of [groupId] made here [at] that is queued for the other devices; [erase] is what it asks the members. */
-data class QueuedLeave(val groupId: String, val erase: Boolean, val at: Long)
+/**
+ * A leave of [groupId] made here [at] that is queued for the other devices; [erase] is what it asks the members, and [successor]
+ * is the member it was to hand the group to.
+ */
+data class QueuedLeave(val groupId: String, val erase: Boolean, val at: Long, val successor: String? = null)
