@@ -1,7 +1,6 @@
 package com.nyx.nyxchat.desktop.media
 
 import com.nyx.nyxchat.data.attachments.media.VoiceAudioSource
-import java.io.IOException
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import javax.sound.sampled.AudioFormat
@@ -15,12 +14,12 @@ import javax.sound.sampled.TargetDataLine
  * offered rates the line opens at, with a buffer of half a second so a slow read loses nothing. [stop] ends a blocked
  * [read], which then hands back what is left and 0.
  */
-class DesktopVoiceAudioSource private constructor(private val line: TargetDataLine, override val sampleRate: Int) : VoiceAudioSource {
+class DesktopVoiceAudioSource internal constructor(private val line: TargetDataLine, override val sampleRate: Int) : VoiceAudioSource {
     private var bytes = ByteArray(0)
 
+    /** The line turns active only with its first samples, so that is not asked here: a line that gives none ends the recording at [read]. */
     override fun start() {
         line.start()
-        if (!line.isActive) throw IOException("Microphone did not start")
     }
 
     override fun read(buffer: ShortArray, count: Int): Int {
