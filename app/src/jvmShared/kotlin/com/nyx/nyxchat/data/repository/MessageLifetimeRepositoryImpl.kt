@@ -95,6 +95,10 @@ class MessageLifetimeRepositoryImpl internal constructor(
 
     override fun observeViewOnceBacklog(): Flow<Int> = messageDao.observeViewOnceBacklog().endOnLock()
 
+    override suspend fun startMissingClocks() {
+        messageDao.startClocksOfSentCopies()
+    }
+
     override suspend fun expireDue(): ExpiryResult {
         val now = clock.nowMillis()
         var expired = 0

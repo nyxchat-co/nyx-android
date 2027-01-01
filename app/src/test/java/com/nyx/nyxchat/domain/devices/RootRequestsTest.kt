@@ -115,6 +115,7 @@ class RootRequestsTest {
     }
 
     private val arrival = FakeHistoryArrival()
+    private val lateChats = mutableListOf<String>()
     private val linkedDevice = OwnDeviceEntity("d-linked", "Tablet", "android", main = false, linkOurDid = "did:peer:l1", linkPeerDid = "did:peer:l2")
     private val mainDevice = OwnDeviceEntity("d-main", "Phone", "android", main = true, linkOurDid = "did:peer:l3", linkPeerDid = "did:peer:l4")
 
@@ -132,7 +133,7 @@ class RootRequestsTest {
     /** The asks of a process that has just started. */
     private fun startedRequests(over: ControlWire = wire): RootRequests {
         val queue = OutboxSyncQueue(SyncOutbox(database.deviceDao(), DeviceDirectory(database.deviceDao()), RecordingStore(), over) { 1L })
-        return RootRequests(RoomDeviceBook(database.deviceDao(), InlineTransactionRunner), queue, ops, maximumMode { maximum }, mainLevel, arrival, CoroutineScope(Dispatchers.Unconfined)) { elapsedMs }
+        return RootRequests(RoomDeviceBook(database.deviceDao(), InlineTransactionRunner), queue, ops, maximumMode { maximum }, mainLevel, arrival, CoroutineScope(Dispatchers.Unconfined), dagger.Lazy { LateAnnouncements { chat, _ -> lateChats += chat } }) { elapsedMs }
     }
 
     @After
@@ -269,6 +270,48 @@ class RootRequestsTest {
 
         assertEquals(listOf(true, false), told)
         assertEquals(5_000 + ahead.toDouble(), asks().last().args.getLong("at").toDouble(), 60_000.0)
+    }
+
+    @Test
+    fun `only a young ask that is still waited for tells the time of the main device`() = runTest {
+        asLinked()
+        suspend fun announce(chat: String) = requests.askOnce(LinkItems.OP_ANNOUNCE, JSONObject().put("conv", chat), timeoutMs = 100, nowMs = 5_000)
+        fun asks() = wire.sent.map { LinkItems.parseAsk(it.items.single() as SyncItem.Other)!! }
+        fun stale(id: String) = requests.onAnswer(Answer(id, false, JSONObject().put("error", RootRequests.ERROR_STALE).put("now", System.currentTimeMillis() + 3 * 60 * 60_000L)), fromMain = true)
+
+        announce("c1")
+        elapsedMs += 10 * 60_000L + 1
+        stale(asks().last().id)
+        stale("an-ask-nobody-waits-for")
+        announce("c2")
+
+        assertEquals(5_000L, asks().last().args.getLong("at"))
+    }
+
+    @Test
+    fun `an answer nobody waits for is an announcement only where it names an announced chat`() = runTest {
+        asLinked()
+
+        // A code the main device took names its chat too, and its ask can be of a process before this one
+        requests.onAnswer(Answer("a-take-of-before", true, JSONObject().put("conv", "conv-1")), fromMain = true)
+        assertTrue(lateChats.isEmpty())
+        requests.onAnswer(Answer("an-announce-of-before", true, JSONObject().put("announced", "conv-2")), fromMain = true)
+        assertEquals(listOf("conv-2"), lateChats)
+    }
+
+    @Test
+    fun `an announce that waited its turn while its asker was removed is not served`() = runTest {
+        asMain()
+        sending = CompletableDeferred()
+        announceAt(id = "a1")
+        announceAt(id = "a2")
+        runCurrent()
+
+        database.deviceDao().deleteOwnDevice(linkedDevice.toDomain().id)
+        sending!!.complete(Unit)
+        runCurrent()
+
+        assertEquals(1, announced.size)
     }
 
     @Test

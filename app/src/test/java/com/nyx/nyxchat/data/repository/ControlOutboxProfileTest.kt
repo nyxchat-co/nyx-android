@@ -28,13 +28,16 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.json.JSONObject
 import org.junit.After
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.any
+import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
@@ -186,6 +189,33 @@ class ControlOutboxProfileTest {
     }
 
     @Test
+    fun `a rename taken from another device of ours writes what a rename here writes, and owes no peer`() = runTest {
+        assertTrue(repo.takeDisplayName("Ana", NOW + 5))
+
+        assertTrue(owed(ControlOutboxKind.PROFILE_NAME).isEmpty())
+        assertEquals("Ana" to NOW + 5, database.accountDao().get()!!.let { it.displayName to it.nameRev })
+        assertEquals("a roster built from the member rows carries the new name", "Ana", database.groupMemberDao().getMembersForGroupSnapshot(OWN_GROUP).single { it.isSelf }.displayName)
+        assertEquals("Ana", ConversationMapper.toDomainModel(database.conversationDao().getConversationById(OWN_GROUP)!!).participants.single { it.isCurrentUser }.displayName)
+
+        assertFalse("one older than ours is left", repo.takeDisplayName("Bea", NOW + 4))
+        assertEquals("Ana", database.accountDao().get()!!.displayName)
+        assertTrue("one from an app that names no revision is taken, and ours stays", repo.takeDisplayName("Cec", null))
+        assertEquals("Cec" to NOW + 5, database.accountDao().get()!!.let { it.displayName to it.nameRev })
+    }
+
+    @Test
+    fun `a picture taken from another device of ours is stored with its revision or the higher one held, and owes no peer`() = runTest {
+        repo.takeAvatar(byteArrayOf(1), NOW + 5)
+        repo.takeAvatar(byteArrayOf(2), NOW + 4)
+
+        assertArrayEquals(byteArrayOf(2), database.avatarDao().own())
+        assertEquals(NOW + 5, database.accountDao().get()!!.avatarRev)
+        repo.takeAvatar(null, NOW + 6)
+        assertNull(database.avatarDao().own())
+        assertTrue(owed(ControlOutboxKind.PROFILE_AVATAR).isEmpty())
+    }
+
+    @Test
     fun `a name already held changes nothing, and a revision stored past our clock is not built on`() = runTest {
         assertTrue(repo.setDisplayName("Old"))
         assertEquals(0L, database.accountDao().get()!!.nameRev)
@@ -251,13 +281,13 @@ class ControlOutboxProfileTest {
         repo.renameGroup(OWN_GROUP, "Home")
         repo.setGroupAvatar(OWN_GROUP, byteArrayOf(1))
         flushOut()
-        verify(sync, times(2)).sent(eq(OWN_GROUP), any(), any())
+        verify(sync, times(2)).sent(eq(OWN_GROUP), any(), any(), anyOrNull())
 
         now += 1
         repo.renameGroup(OWN_GROUP, "Family")
         flushOut()
         val told = argumentCaptor<String>()
-        verify(sync, times(3)).sent(eq(OWN_GROUP), told.capture(), any())
+        verify(sync, times(3)).sent(eq(OWN_GROUP), told.capture(), any(), anyOrNull())
         assertEquals("Family", ProfileCodec.parseGroupInfo(JSONObject(told.lastValue).getJSONObject("body"))!!.name!!.value)
     }
 

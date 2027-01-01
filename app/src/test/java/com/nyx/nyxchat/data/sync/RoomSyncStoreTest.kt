@@ -1,6 +1,7 @@
 package com.nyx.nyxchat.data.sync
 
 import androidx.room.Room
+import com.nyx.nyxchat.data.attachments.media.AvatarMaker
 import com.nyx.nyxchat.data.devices.DeviceDirectory
 import com.nyx.nyxchat.data.devices.StoredMainDeviceLevel
 import com.nyx.nyxchat.data.local.database.TestAppDatabase
@@ -38,6 +39,7 @@ import com.nyx.nyxchat.domain.notification.IncomingNotificationsClearer
 import com.nyx.nyxchat.domain.notification.IncomingNotifier
 import com.nyx.nyxchat.domain.notification.model.NotificationKind
 import com.nyx.nyxchat.domain.repository.ContactRepository
+import com.nyx.nyxchat.domain.repository.ControlOutboxRepository
 import com.nyx.nyxchat.domain.repository.DeleteForMeResult
 import com.nyx.nyxchat.domain.repository.MessageDeletionRepository
 import com.nyx.nyxchat.domain.repository.MessageRepository
@@ -55,6 +57,7 @@ import kotlinx.coroutines.test.runTest
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.After
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -63,6 +66,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.argThat
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.clearInvocations
 import org.mockito.kotlin.doReturn
@@ -78,6 +82,7 @@ import org.mockito.kotlin.whenever
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import java.io.InputStream
 import java.util.concurrent.Executor
 
 @RunWith(RobolectricTestRunner::class)
@@ -104,6 +109,12 @@ class RoomSyncStoreTest {
     private val controlHandler: IncomingControlFrameHandler = mock()
     private val mainLevel: MainDeviceLevel = mock()
     private val notifier: IncomingNotifier = mock()
+    private val controlOutbox: ControlOutboxRepository = mock()
+
+    /** Makes a picture anew by adding a byte, and refuses an empty one. */
+    private val avatarMaker = object : AvatarMaker {
+        override fun make(source: InputStream, sizeHint: Long?) = source.readBytes().takeIf { it.isNotEmpty() }?.let { it + 7 }
+    }
     private val conversation = Conversation(
         "c1", null,
         listOf(Participant(OUR, "me", null, ParticipantRole.MEMBER, 0L, true), Participant(PEER, "them", null, ParticipantRole.MEMBER, 0L, false)),
@@ -125,7 +136,8 @@ class RoomSyncStoreTest {
             database.conversationDao(), database.messageDao(), database.groupMemberDao(), database.accountDao(),
             messages, deletions, contacts, notifications, dagger.Lazy { level }, dagger.Lazy { chatHandler }, dagger.Lazy { attachmentHandler },
             dagger.Lazy { groupHandler }, dagger.Lazy { controlHandler },
-            { NOW }, mainLevel, notifier,
+            { NOW }, mainLevel, notifier, dagger.Lazy { controlOutbox },
+            database.avatarDao(), database.contactPictureDao(), avatarMaker,
         )
     }
 
@@ -171,12 +183,13 @@ class RoomSyncStoreTest {
         for ((type, route) in sentTypes) {
             clearInvocations(chatHandler, attachmentHandler, groupHandler, controlHandler)
 
-            assertTrue(type, store.storeSent("c1", inner(type = type)))
+            assertTrue(type, store.storeSent("c1", inner(type = type), NOW - 2))
 
             val document = handedTo(route)
             assertEquals(type, OUR, document.getString("from"))
             assertEquals(type, "c1", document.getString("sync_conv"))
             assertEquals(type, NOW - 5, document.getLong("received_at"))
+            assertEquals(type, NOW - 2, document.getLong("sync_sent_at"))
         }
     }
 
@@ -367,9 +380,9 @@ class RoomSyncStoreTest {
     fun `a name is taken without owing it to peers, and a level no higher than ours is handed over too, for a raise that is kept`() = runTest {
         whenever(level.takeOver(any())).thenReturn(PrivacyLevelResult.APPLIED)
 
-        store.setDisplayName("Bea")
+        whenever(controlOutbox.takeDisplayName("Bea", 7)).thenReturn(true)
+        assertTrue(store.setDisplayName("Bea", 7))
         store.applySettings(SyncItem.Settings(1, null, "standard"))
-        assertEquals("Bea", database.accountDao().get()?.displayName)
         // Whether it is in force and stored is the follower's answer: ours may be a guess or a raise that was never written
         verify(level).takeOver(eq(PrivacyLevel.STANDARD))
         store.applySettings(SyncItem.Settings(2, null, null))
@@ -432,7 +445,8 @@ class RoomSyncStoreTest {
         val store = RoomSyncStore(
             database.conversationDao(), database.messageDao(), database.groupMemberDao(), database.accountDao(),
             messages, deletions, contacts, notifications, { useCase }, { chatHandler }, { attachmentHandler },
-            { groupHandler }, { controlHandler }, { NOW }, told, notifier,
+            { groupHandler }, { controlHandler }, { NOW }, told, notifier, { controlOutbox },
+            database.avatarDao(), database.contactPictureDao(), avatarMaker,
         )
         database.deviceDao().putOwnDevice(OwnDeviceEntity("d1", "Phone", "android", main = true, linkOurDid = OUR, linkPeerDid = PEER))
         useCase(PrivacyLevel.TOR)
@@ -443,6 +457,48 @@ class RoomSyncStoreTest {
 
         assertEquals(PrivacyLevel.MAXIMUM, routes.privacyLevel.value)
         assertEquals(PrivacyLevelResult.BELOW_MAIN, useCase(PrivacyLevel.TOR))
+    }
+
+    @Test
+    fun `a picture of another device is made anew before it is stored, ours for the account and a contact's for a direct chat`() = runTest {
+        val own = store.applyPicture(SyncItem.Picture(null, 5, byteArrayOf(1)))
+        val contact = store.applyPicture(SyncItem.Picture("c1", 6, byteArrayOf(2)))
+        val removed = store.applyPicture(SyncItem.Picture(null, 8, null))
+        assertNull("one that cannot be made anew", store.applyPicture(SyncItem.Picture(null, 9, ByteArray(0))))
+        assertNull("no such chat", store.applyPicture(SyncItem.Picture("c9", 9, byteArrayOf(3))))
+
+        assertArrayEquals(byteArrayOf(1, 7), own!!.jpeg)
+        assertArrayEquals(byteArrayOf(2, 7), contact!!.jpeg)
+        assertNull(removed!!.jpeg)
+        verify(controlOutbox).takeAvatar(argThat { contentEquals(byteArrayOf(1, 7)) }, eq(5L))
+        verify(controlOutbox).takeAvatar(null, 8)
+        verify(contacts).setPicture(eq("c1"), argThat { contentEquals(byteArrayOf(2, 7)) })
+        verifyNoMoreInteractions(controlOutbox)
+        assertNull("a group takes none", store.pictureOf("c9"))
+    }
+
+    @Test
+    fun `a conv item switches our picture off and never on, owing the contact nothing, and marks the chat unread or read`() = runTest {
+        suspend fun row() = database.conversationDao().getConversationById("c1")!!
+        fun item(shareAvatar: Boolean?, unread: Boolean?) = SyncItem.Conv("c1", 1, 0, false, false, false, null, shareAvatar, unread)
+
+        store.applyConv(item(shareAvatar = false, unread = true))
+        assertEquals(false, row().shareAvatar)
+        verify(messages).setConversationsMarkedUnread(listOf("c1"), true)
+
+        store.applyConv(item(shareAvatar = true, unread = null))
+        store.applyConv(item(shareAvatar = null, unread = false))
+
+        assertEquals(false, row().shareAvatar)
+        verify(messages, times(1)).setConversationsMarkedUnread(any(), any())
+        verifyNoInteractions(controlOutbox)
+    }
+
+    @Test
+    fun `a whistle thread is told apart from a chat`() = runTest {
+        database.conversationDao().insertConversation(database.conversationDao().getConversationById("c1")!!.copy(id = "w1", type = "WHISTLE"))
+
+        assertEquals(listOf(true, false, false), listOf("w1", "c1", "gone").map { store.isWhistle(it) })
     }
 
     @Test
@@ -498,7 +554,8 @@ class RoomSyncStoreTest {
         val store = RoomSyncStore(
             database.conversationDao(), database.messageDao(), database.groupMemberDao(), database.accountDao(),
             messages, deletions, contacts, notifications, { level }, { chatHandler }, { attachmentHandler },
-            { groupHandler }, { controlHandler }, { now }, mainLevel, notifier,
+            { groupHandler }, { controlHandler }, { now }, mainLevel, notifier, { controlOutbox },
+            database.avatarDao(), database.contactPictureDao(), avatarMaker,
         )
         suspend fun keep(change: (Conversation) -> Conversation) = database.conversationDao().insertConversation(ConversationMapper.toEntity(change(conversation.copy(unreadCount = 1))))
 

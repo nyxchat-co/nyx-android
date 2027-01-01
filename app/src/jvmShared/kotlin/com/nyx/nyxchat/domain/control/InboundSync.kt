@@ -15,6 +15,7 @@ object InboundSync {
 
     private const val FIELD_CONV = "sync_conv"
     private const val FIELD_LATE = "sync_late"
+    private const val FIELD_SENT_AT = "sync_sent_at"
 
     /** How far behind our clock a relayed message is received before it counts as late. */
     const val LATE_AFTER_MS = 5L * 60 * 1000
@@ -24,8 +25,11 @@ object InboundSync {
 
     fun isLate(document: JSONObject): Boolean = document.optBoolean(FIELD_LATE, false)
 
-    /** [document] marked as our own device's message in [conversationId]. */
-    fun mark(document: JSONObject, conversationId: String): JSONObject = document.put(FIELD_CONV, conversationId)
+    /** [document] marked as our own device's message in [conversationId], which left that device at [sentAt] where it said. */
+    fun mark(document: JSONObject, conversationId: String, sentAt: Long? = null): JSONObject = document.put(FIELD_CONV, conversationId).putOpt(FIELD_SENT_AT, sentAt)
+
+    /** When a marked document left our other device, or null where that one did not say. */
+    fun sentAtOf(document: JSONObject): Long? = document.optLong(FIELD_SENT_AT).takeIf { it > 0 }
 
     /** The chat a marked document belongs to, or null for a document from a peer. */
     fun conversationOf(document: JSONObject): String? = document.optString(FIELD_CONV, "").ifBlank { null }

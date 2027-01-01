@@ -89,14 +89,14 @@ interface SyncQueue {
     /** Sends what is queued for the link pairs; at Maximum the items of a chat wait for a frame of their chat. */
     suspend fun flush()
 
-    /** [items], in order, owed to the one device [ownDeviceId] only. */
-    suspend fun queueFor(ownDeviceId: String, items: List<SyncItem>)
+    /** [items], in order, owed to the one device [ownDeviceId] only. False when they could not be kept: nothing is then owed, and nothing went. */
+    suspend fun queueFor(ownDeviceId: String, items: List<SyncItem>): Boolean
 
     /**
      * [queueFor] for what the person just asked for (linking, unlinking, a request and its answer): at Maximum it may dial that device's link
      * pair. [onQueued] runs between the queue and the send, and not at all when the items cannot be kept.
      */
-    suspend fun queueForPerson(ownDeviceId: String, items: List<SyncItem>, onQueued: () -> Unit = {})
+    suspend fun queueForPerson(ownDeviceId: String, items: List<SyncItem>, onQueued: () -> Unit = {}): Boolean
 
     /** Called before the snapshot of [ownDeviceId] is read: a chat made from then on, and what is said in any, goes to that device behind it. [queueForPerson] of the snapshot ends this. */
     suspend fun snapshotBegins(ownDeviceId: String)

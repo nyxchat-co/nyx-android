@@ -134,7 +134,7 @@ class IncomingAttachmentMessageHandler internal constructor(
             val localId = UUID.randomUUID().toString()
             val receivedAt = InboundReceivedAt.timestampOf(json, clock())
             val stored = if (ownConversationId != null) {
-                incomingAttachments.storeSentDescriptor(conversation, localId, messageId, from, body, bodyBytes, receivedAt)
+                incomingAttachments.storeSentDescriptor(conversation, localId, messageId, from, body, bodyBytes, receivedAt, InboundSync.sentAtOf(json))
             } else {
                 incomingAttachments.storeDescriptor(conversation, localId, messageId, from, body, bodyBytes, receivedAt)
             }

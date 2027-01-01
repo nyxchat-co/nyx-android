@@ -37,7 +37,10 @@ interface IncomingAttachmentRepository {
         receivedAt: Long,
     ): DescriptorStoreResult
 
-    /** [storeDescriptor] for a descriptor our own other device sent (`sync`, protocol 7.7): the row is `SENT` and the unread count stays as it is. */
+    /**
+     * [storeDescriptor] for a descriptor our own other device sent (`sync`, protocol 7.7): the row is `SENT` and the unread count stays as
+     * it is. A disappearing timer runs from [sentAt], when it left that device, and from now where that is not known.
+     */
     suspend fun storeSentDescriptor(
         conversation: Conversation,
         messageId: String,
@@ -46,6 +49,7 @@ interface IncomingAttachmentRepository {
         body: JSONObject,
         bodyBytes: Int,
         receivedAt: Long,
+        sentAt: Long?,
     ): DescriptorStoreResult
 
     /**

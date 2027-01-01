@@ -28,6 +28,12 @@ enum class ViewOnceOpen {
  */
 interface MessageLifetimeRepository {
 
+    /**
+     * Starts the clock of each copy of our own message, from another device of ours, that was filed with a lifetime and no
+     * time: from its send. The sweep then takes those whose time has run out.
+     */
+    suspend fun startMissingClocks()
+
     /** The earliest time a message is due to go, or null when no clock runs. Emits again whenever it moves. */
     fun observeNextExpiry(): Flow<Long?>
 

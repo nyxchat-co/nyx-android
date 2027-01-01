@@ -45,6 +45,9 @@ class RecordingWire(var result: WireResult = WireResult.ACKED) : ControlWire {
 }
 
 /** A [SyncStore] that records what it was told and answers from [convs]. */
+/** What [RecordingStore] adds to a picture it takes, as a new encoding changes the bytes. */
+const val ANEW: Byte = 7
+
 class RecordingStore : SyncStore {
     val convs = mutableMapOf<String, SyncItem.Conv>()
     val appliedConvs = mutableListOf<SyncItem.Conv>()
@@ -52,24 +55,52 @@ class RecordingStore : SyncStore {
     val deletes = mutableListOf<Pair<String, List<String>>>()
     val settings = mutableListOf<SyncItem.Settings>()
     val sentStored = mutableListOf<Pair<String, String>>()
+    val sentTimes = mutableListOf<Long?>()
     val received = mutableListOf<Triple<String, String, String>>()
     val notes = mutableSetOf<String>()
+
+    /** The chats this device does not have: an item of one changes nothing. */
+    val unknownChats = mutableSetOf<String>()
+
+    /** The chats whose own DID is known, for the check of a message that is gone. */
+    val ourDids = mutableMapOf<String, String>()
     val mainLevels = mutableListOf<Pair<String, Long>>()
+
+    val whistles = mutableSetOf<String>()
+
+    override suspend fun isWhistle(conversationId: String) = conversationId in whistles
+
+    /** The chats our picture was switched off for, apart from the rest of their state. */
+    val stoppedSharing = mutableListOf<String>()
+
+    override suspend fun stopSharingAvatar(conversationId: String): Boolean {
+        if (conversationId in unknownChats) return false
+        stoppedSharing += conversationId
+        return true
+    }
 
     override suspend fun isNote(conversationId: String) = conversationId in notes
 
     override suspend fun conversationState(conversationId: String) = convs[conversationId]
-    override suspend fun applyConv(item: SyncItem.Conv) {
+    override suspend fun applyConv(item: SyncItem.Conv): Boolean {
+        if (item.conv in unknownChats) return false
         appliedConvs += item
+        return true
     }
 
-    override suspend fun markRead(conversationId: String, until: Long, wireIds: List<String>?) {
+    override suspend fun markRead(conversationId: String, until: Long, wireIds: List<String>?): Boolean {
+        if (conversationId in unknownChats) return false
         reads += conversationId to until
+        return true
     }
 
-    override suspend fun deleteLocal(conversationId: String, wireIds: List<String>) {
+    override suspend fun deleteLocal(conversationId: String, wireIds: List<String>): Boolean {
+        if (conversationId in unknownChats) return false
         deletes += conversationId to wireIds
+        return true
     }
+
+    override suspend fun ourDid(conversationId: String) = ourDids[conversationId]
 
     override suspend fun wireIdsOf(conversationId: String, messageIds: List<String>) = messageIds.map { "wire-$it" }
     override suspend fun applySettings(item: SyncItem.Settings) {
@@ -81,8 +112,31 @@ class RecordingStore : SyncStore {
 
     override suspend fun displayName() = name
 
-    override suspend fun setDisplayName(name: String) {
+    var nameRev: Long? = null
+
+    override suspend fun nameRev() = nameRev
+
+    override suspend fun setDisplayName(name: String, rev: Long?): Boolean {
+        if (rev != null && rev < (nameRev ?: 0)) return false
         this.name = name
+        if (rev != null) nameRev = rev
+        return true
+    }
+
+    /** The pictures held here, that of the account under null. */
+    val pictures = mutableMapOf<String?, ByteArray?>()
+    var avatarRev = 0L
+
+    /** A picture that cannot be made anew is refused. */
+    var unreadablePictures = false
+
+    override suspend fun pictureOf(conversationId: String?) = if (conversationId in unknownChats) null else SyncItem.Picture(conversationId, if (conversationId == null) avatarRev else 0, pictures[conversationId])
+
+    override suspend fun applyPicture(item: SyncItem.Picture): SyncItem.Picture? {
+        if (item.conv in unknownChats || item.jpeg != null && unreadablePictures) return null
+        val jpeg = item.jpeg?.let { it + ANEW }
+        pictures[item.conv] = jpeg
+        return SyncItem.Picture(item.conv, item.rev, jpeg)
     }
 
     override fun levelInForce() = level
@@ -97,8 +151,10 @@ class RecordingStore : SyncStore {
         levelsTold++
     }
 
-    override suspend fun storeSent(conversationId: String, inner: JSONObject): Boolean {
+    override suspend fun storeSent(conversationId: String, inner: JSONObject, sentAt: Long?): Boolean {
+        if (conversationId in unknownChats) return false
         sentStored += conversationId to inner.getString("id")
+        sentTimes += sentAt
         return true
     }
 

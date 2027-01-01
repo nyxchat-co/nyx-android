@@ -46,6 +46,11 @@ class RunMessageExpiryUseCaseTest {
         var onPass: (Long) -> Unit = {}
         var clock: () -> Long = { 0 }
         var consumed = 0
+        var clocksStarted = 0
+
+        override suspend fun startMissingClocks() {
+            clocksStarted++
+        }
 
         override fun observeNextExpiry(): Flow<Long?> = next
 
@@ -109,6 +114,16 @@ class RunMessageExpiryUseCaseTest {
         inCall.value = false
         launch { useCase(FakeLifetimes())() }.also { runCurrent() }.cancel()
         verify(groupCalls).expire(START - 12 * 60 * MINUTE, START)
+    }
+
+    @Test
+    fun `should start the missing clocks when the session opens, before there is any deadline`() = runTest {
+        val repo = FakeLifetimes()
+        backgroundScope.launch { useCase(repo)() }
+
+        runCurrent()
+
+        assertEquals(1, repo.clocksStarted)
     }
 
     @Test

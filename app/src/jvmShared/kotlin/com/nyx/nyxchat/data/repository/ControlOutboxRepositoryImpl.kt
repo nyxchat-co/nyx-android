@@ -244,6 +244,9 @@ class ControlOutboxRepositoryImpl internal constructor(
     /** [keyOf] the quiet rows owed at once (a handshake profile, a new member's group-info, a session reset's profile): they stay here until ACKed, refused or moot. */
     private val immediate: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
+    /** [keyOf] the `devices` rows [releaseDevicesOf] has marked as owed at once for the length of its pass, apart from [immediate] so that it takes back its own alone. */
+    private val announcing: MutableSet<String> = ConcurrentHashMap.newKeySet()
+
     /** When the mediator took the start of a call, by call and recipient ([startKey]), for [GroupCallRules.END_AT_ONCE_MS]. */
     private val startsTaken = ConcurrentHashMap<String, Long>()
 
@@ -304,14 +307,7 @@ class ControlOutboxRepositoryImpl internal constructor(
             val account = accountDao.get()
             if (account?.displayName == name) return@transaction true
             val rev = nextProfileRev(account?.nameRev ?: 0) ?: return@transaction false
-            accountDao.setDisplayName(name)
-            accountDao.setNameRev(rev)
-            // A roster lets its sender rename themselves with no revision, so a stale self row would revert the name at every member
-            groupMemberDao.setOurName(name)
-            for (groupId in groupMemberDao.getOurGroups()) {
-                val group = conversationDao.getConversationById(groupId) ?: continue
-                MessageControlOps.renameParticipant(conversationDao, group, groupMemberDao.getOurGroupDid(groupId) ?: continue, name)
-            }
+            writeOwnName(name, rev)
 
             val now = clock()
             for (entity in conversationDao.getConversationsByType(ConversationType.DIRECT.name) + conversationDao.getConversationsByType(ConversationType.GROUP.name)) {
@@ -320,6 +316,35 @@ class ControlOutboxRepositoryImpl internal constructor(
                 for (recipient in party.recipients) queue(ControlOutboxKind.PROFILE_NAME, entity.id, "", "", recipient, now)
             }
             true
+        }
+    }
+
+    override suspend fun takeDisplayName(name: String, rev: Long?): Boolean = withContext(NonCancellable) {
+        transaction {
+            val account = accountDao.get() ?: return@transaction false
+            val held = Revisions.held(account.nameRev, clock())
+            if (rev != null && rev < held) return@transaction false
+            writeOwnName(name, rev?.let { maxOf(it, held) })
+            true
+        }
+    }
+
+    override suspend fun takeAvatar(jpeg: ByteArray?, rev: Long) = withContext(NonCancellable) {
+        transaction {
+            if (jpeg == null) avatarDao.deleteOwn() else avatarDao.putOwn(AccountAvatarEntity(jpeg = jpeg))
+            accountDao.setAvatarRev(maxOf(Revisions.held(accountDao.get()?.avatarRev ?: 0, clock()), rev))
+        }
+    }
+
+    /** Our name, its revision when there is one, and the rows that show us in the groups we are in. */
+    private suspend fun writeOwnName(name: String, rev: Long?) {
+        accountDao.setDisplayName(name)
+        rev?.let { accountDao.setNameRev(it) }
+        // A roster lets its sender rename themselves with no revision, so a stale self row would revert the name at every member
+        groupMemberDao.setOurName(name)
+        for (groupId in groupMemberDao.getOurGroups()) {
+            val group = conversationDao.getConversationById(groupId) ?: continue
+            MessageControlOps.renameParticipant(conversationDao, group, groupMemberDao.getOurGroupDid(groupId) ?: continue, name)
         }
     }
 
@@ -684,14 +709,18 @@ class ControlOutboxRepositoryImpl internal constructor(
         passLock.withLock {
             // A row with no session is not packed: the sealer would ask for one, which wakes a contact each time this is called
             val rows = queued().filterNot { row -> frameFor(row)?.let { awaits(it.from, row.recipientDid) } == true }
-            rows.forEach { immediate += keyOf(it) }
-            runPass(clock(), rows, emptySet(), emptyList(), Turn())
+            val marked = rows.map(::keyOf).toSet()
+            announcing += marked
+            // Not left marked, however the pass ends: a later one would send a row alone, with nobody waiting for it any more
+            try {
+                runPass(clock(), rows, emptySet(), emptyList(), Turn())
+            } finally {
+                announcing -= marked
+            }
         }
         // A request that found this pass running
         drain()
         val owed = queued()
-        // Not left marked: a later pass would send it alone, with nobody waiting for it any more
-        owed.forEach { immediate -= keyOf(it) }
         return owed.map { it.recipientDid }.distinct()
     }
 
@@ -821,7 +850,7 @@ class ControlOutboxRepositoryImpl internal constructor(
         }
         if (!tally.held) {
             // An edit before a reaction before a lifetime: what a person wrote matters more than what they added to it
-            val (due, waiting) = rows.filter { it.kind in SINGLE_FRAME_KINDS }.partition { admission.takes(it, open) && (it.kind !in QUIET_KINDS || it.recipientDid in open || keyOf(it) in immediate || endsFreshStart(it, now)) }
+            val (due, waiting) = rows.filter { it.kind in SINGLE_FRAME_KINDS }.partition { admission.takes(it, open) && (it.kind !in QUIET_KINDS || it.recipientDid in open || keyOf(it) in immediate || keyOf(it) in announcing || endsFreshStart(it, now)) }
             for (row in due.sortedBy { SINGLE_FRAME_KINDS.indexOf(it.kind) }) {
                 if (!flushRow(row, now, tally)) break
             }

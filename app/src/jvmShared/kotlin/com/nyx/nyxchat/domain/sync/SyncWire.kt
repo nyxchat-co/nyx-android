@@ -1,8 +1,11 @@
 package com.nyx.nyxchat.domain.sync
 
+import com.nyx.nyxchat.domain.control.ProfileCodec
+import com.nyx.nyxchat.domain.model.LinkPreviewCodec
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
+import java.util.Base64
 
 /**
  * One item of a `navia/1.0/sync` body (protocol 7.7). The items an app applies itself are typed; the
@@ -12,8 +15,11 @@ import org.json.JSONObject
 sealed interface SyncItem {
     val t: String
 
-    /** A message of ours, as the inner message that went to the peer, after its first ACK. */
-    class Sent(val conv: String, val inner: String) : SyncItem {
+    /**
+     * A message of ours, as the inner message that went to the peer, after its first ACK. [sentAt] is when it left the device
+     * that names it, unix milliseconds, from which a disappearing timer runs; null from an app before 1.0.3 and for a frame with none.
+     */
+    class Sent(val conv: String, val inner: String, val sentAt: Long? = null) : SyncItem {
         override val t get() = SENT
         override fun toString() = "Sent([REDACTED])"
     }
@@ -39,6 +45,10 @@ sealed interface SyncItem {
         val archived: Boolean,
         val blocked: Boolean,
         val nickname: String?,
+        /** False when our picture was switched off for this contact. A sync item never switches it on. */
+        val shareAvatar: Boolean? = null,
+        /** Set when the chat was just marked unread by hand, or the mark taken off. */
+        val unread: Boolean? = null,
     ) : SyncItem {
         override val t get() = CONV
         override fun toString() = "Conv(rev=$rev)"
@@ -49,9 +59,19 @@ sealed interface SyncItem {
         override fun toString() = "LocalDelete(ids=${ids.size})"
     }
 
-    class Settings(val rev: Long, val name: String?, val level: String?) : SyncItem {
+    /** [nameRev] is the profile revision of [name], which an app before 1.0.3 does not send. */
+    class Settings(val rev: Long, val name: String?, val level: String?, val nameRev: Long? = null) : SyncItem {
         override val t get() = SETTINGS
         override fun toString() = "Settings(rev=$rev)"
+    }
+
+    /**
+     * The account's own profile picture ([conv] null), or the one the person chose for the contact of [conv]. No [jpeg]
+     * removes it.
+     */
+    class Picture(val conv: String?, val rev: Long, val jpeg: ByteArray?) : SyncItem {
+        override val t get() = PICTURE
+        override fun toString() = "Picture(rev=$rev)"
     }
 
     /** An item of linking, calls or payments: its kind and its JSON as it travelled. */
@@ -66,6 +86,7 @@ sealed interface SyncItem {
         const val CONV = "conv"
         const val LOCAL_DELETE = "local-delete"
         const val SETTINGS = "settings"
+        const val PICTURE = "picture"
     }
 }
 
@@ -79,7 +100,7 @@ object SyncRules {
     val LINKED_ONLY: Set<String> = setOf("device-keys", "ask", "left")
 
     /** Either device sends these. */
-    val EITHER: Set<String> = setOf(SyncItem.SENT, SyncItem.READ, SyncItem.CONV, SyncItem.LOCAL_DELETE, SyncItem.SETTINGS, "contact")
+    val EITHER: Set<String> = setOf(SyncItem.SENT, SyncItem.READ, SyncItem.CONV, SyncItem.LOCAL_DELETE, SyncItem.SETTINGS, SyncItem.PICTURE, "contact")
 
     val KINDS: Set<String> = MAIN_ONLY + LINKED_ONLY + EITHER
 
@@ -111,6 +132,8 @@ object SyncWire {
 
     private const val FIELD_ITEMS = "items"
 
+    private const val MAX_PICTURE_BASE64 = (ProfileCodec.MAX_AVATAR_BYTES + 2) / 3 * 4
+
     fun body(items: List<SyncItem>): JSONObject = JSONObject().put(FIELD_ITEMS, JSONArray().apply { items.forEach { put(encode(it)) } })
 
     /** A `read` naming the newest of [wireIds], the newest last, that it has room for: a peer chooses its ids, and they can be longer than ours. */
@@ -129,17 +152,22 @@ object SyncWire {
     fun typeOf(item: SyncItem): String? = (item as? SyncItem.Sent)?.let { runCatching { JSONObject(it.inner).optString("type") }.getOrNull() }?.takeIf { it.isNotEmpty() }
 
     fun encode(item: SyncItem): JSONObject = when (item) {
-        is SyncItem.Sent -> JSONObject().put("t", item.t).put("conv", item.conv).put("inner", JSONObject(item.inner))
+        is SyncItem.Sent -> JSONObject().put("t", item.t).put("conv", item.conv).put("inner", JSONObject(item.inner)).putOpt("sent_at", item.sentAt)
         is SyncItem.Recv -> JSONObject().put("t", item.t).put("conv", item.conv).put("from", item.from).put("received_at", item.receivedAt).put("inner", JSONObject(item.inner))
         is SyncItem.Read -> JSONObject().put("t", item.t).put("conv", item.conv).put("until", item.until)
             .apply { item.ids?.let { put("ids", JSONArray(it)) } }
         is SyncItem.Conv -> JSONObject().put("t", item.t).put("conv", item.conv).put("rev", item.rev)
             .put("mute_until", item.muteUntil).put("pinned", item.pinned).put("archived", item.archived).put("blocked", item.blocked)
             .apply { if (item.nickname != null) put("nickname", item.nickname) }
+            .putOpt("share_avatar", item.shareAvatar)
+            .putOpt("unread", item.unread)
         is SyncItem.LocalDelete -> JSONObject().put("t", item.t).put("conv", item.conv).put("ids", JSONArray(item.ids))
         is SyncItem.Settings -> JSONObject().put("t", item.t).put("rev", item.rev)
             .apply { item.name?.let { put("name", it) } }
+            .apply { item.nameRev?.takeIf { item.name != null }?.let { put("name_rev", it) } }
             .apply { item.level?.let { put("level", it) } }
+        is SyncItem.Picture -> JSONObject().put("t", item.t).putOpt("conv", item.conv).put("rev", item.rev)
+            .putOpt("jpeg", item.jpeg?.let { Base64.getEncoder().encodeToString(it) })
         is SyncItem.Other -> JSONObject(item.json)
     }
 
@@ -158,7 +186,7 @@ object SyncWire {
 
     private fun decode(json: JSONObject): SyncItem? = try {
         when (val t = json.opt("t") as? String) {
-            SyncItem.SENT -> SyncItem.Sent(text(json, "conv"), obj(json, "inner"))
+            SyncItem.SENT -> SyncItem.Sent(text(json, "conv"), obj(json, "inner"), (json.opt("sent_at") as? Number)?.toLong()?.takeIf { it > 0 })
             SyncItem.RECV -> SyncItem.Recv(text(json, "conv"), text(json, "from"), long(json, "received_at"), obj(json, "inner"))
             SyncItem.READ -> readItem(json)
             SyncItem.CONV -> SyncItem.Conv(
@@ -169,12 +197,21 @@ object SyncWire {
                 archived = bool(json, "archived"),
                 blocked = bool(json, "blocked"),
                 nickname = cut(json.opt("nickname")),
+                shareAvatar = json.opt("share_avatar") as? Boolean,
+                unread = json.opt("unread") as? Boolean,
             )
             SyncItem.LOCAL_DELETE -> SyncItem.LocalDelete(text(json, "conv"), ids(json.opt("ids")))
             SyncItem.SETTINGS -> SyncItem.Settings(
                 rev = long(json, "rev"),
                 name = cut(json.opt("name")),
                 level = (json.opt("level") as? String)?.takeIf { it.isNotEmpty() },
+                nameRev = (json.opt("name_rev") as? Number)?.toLong()?.takeIf { it >= 0 },
+            )
+            SyncItem.PICTURE -> SyncItem.Picture(
+                // A `conv` that names no chat must not read as the account's own picture
+                conv = if (json.has("conv")) text(json, "conv") else null,
+                rev = long(json, "rev"),
+                jpeg = picture(json.opt("jpeg")),
             )
             null -> null
             else -> if (t in SyncRules.KINDS) SyncItem.Other(t, json.toString()) else null
@@ -197,6 +234,19 @@ object SyncWire {
     private fun bool(json: JSONObject, key: String): Boolean = json.opt(key) as? Boolean ?: throw JSONException(key)
 
     private fun obj(json: JSONObject, key: String): String = (json.opt(key) as? JSONObject)?.toString() ?: throw JSONException(key)
+
+    /** The picture [value] holds, null when there is none; one that is too large or no JPEG refuses its item. */
+    private fun picture(value: Any?): ByteArray? {
+        if (value == null || value === JSONObject.NULL) return null
+        // Measured before decoding, so a huge string costs no allocation
+        val encoded = (value as? String)?.takeIf { it.length <= MAX_PICTURE_BASE64 } ?: throw JSONException("jpeg")
+        val bytes = try {
+            Base64.getDecoder().decode(encoded)
+        } catch (e: IllegalArgumentException) {
+            throw JSONException("jpeg")
+        }
+        return bytes.takeIf { it.size <= ProfileCodec.MAX_AVATAR_BYTES && LinkPreviewCodec.looksLikeJpeg(it) } ?: throw JSONException("jpeg")
+    }
 
     /** [value] cut to [MAX_TEXT] characters; null when it is no text or has none. */
     private fun cut(value: Any?): String? = (value as? String)?.takeIf { it.isNotEmpty() }?.take(MAX_TEXT)

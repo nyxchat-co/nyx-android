@@ -150,7 +150,7 @@ class NewChatOnLinkedDeviceTest {
         /** The names and states the list shows now. */
         var list = emptyList<Pair<String?, ConversationStatus>>()
         private val store = object : SyncStore by RecordingStore() {
-            override suspend fun storeSent(conversationId: String, inner: JSONObject): Boolean {
+            override suspend fun storeSent(conversationId: String, inner: JSONObject, sentAt: Long?): Boolean {
                 val chat = db.conversationDao().getConversationById(conversationId) ?: return false
                 if (inner.getString("type") == ChatDeleteCodec.TYPE_CHAT_DELETE) {
                     val ours = ConversationMapper.toDomainModel(chat).participants.single { it.isCurrentUser }.userId

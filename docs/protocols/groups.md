@@ -130,14 +130,21 @@ gets. Each device carries it out as its own: it changes its rows and tells the m
 second copy. Linked devices have a pair with the main one only, so the main device passes on what it carried out,
 with the id and time it came with; a linked device passes nothing on.
 
+- The same holds for the rest of what a linked device does. The `sent`, `read`, `conv` and `local-delete` items the main
+  device took from one, its `picture` items and the name in its `settings` item, are queued for the other linked devices
+  with the ids and revisions they came with. An item it refused, or one that changed nothing there, is not; nor are the words of a ring.
+  Nothing is sent in answer to the frame that brought it: the items leave as anything else owed does, and at Maximum
+  those of a chat only as any item of that chat. The level a linked device hears comes from the main device alone.
+  Where the link pair is still bound as a mailbox, what was passed on does not leave behind a frame that arrived on it.
+  A delete of a chat the main device has is queued before it is carried out. No item of a whistle thread is queued for
+  any device.
+
 - An invite names the root's group DID, and only the main device can open an answer to it. A linked device therefore
   asks the main one to send the invite (`ask`, op `invite-group`, `{group_id, members, at}`). The main device answers `stale` when `at` is
   more than 10 minutes from its own clock, either way, and one on an older app answers `unsupported`; the person is
   told to set the clocks or to update. It invites only whom its own picker lists: a chat that is hidden there, or not
   active yet, is answered like a contact it does not have.
 - An ask that makes something (`take-code`, `create-group`, `invite-group`, `accept-group`) runs once. A frame that runs again brings its asks with it, so the main device keeps the ids of the last 64 asks it served, with how each ended, while its process runs: for one it has had it sends that again, naming nothing (no linked device reads a chat or group id from an answer), or nothing where the first run is still under way. `show-code` and `history` run again, so no code and no transfer secret is kept, and `announce` runs again, as it makes nothing.
-  served, with their answers, while its process runs: for one it has had it sends the answer again, or nothing where the
-  first run is still under way.
 - While the main device is at Maximum a linked device asks it for nothing under a root: `invite-group`, `create-group`,
   `accept-group`, `take-code` or `show-code`. The request would go on the link pair and what the main device does with it
   on a mailbox right after, and the mediator could tie the account's devices to that chat. A linked device goes by the
@@ -160,6 +167,13 @@ with the id and time it came with; a linked device passes nothing on.
   clock, and holds that from then on: a change a linked device made meanwhile and the main device has not had yet stays
   the newer one. A held one more than 366 days past its clock counts for nothing, and the clock is taken then. Where the
   main device takes a name from a linked device, a `settings` item still queued gets that name.
+- A `settings` item that carries a `name` carries `name_rev` too, the profile revision of that name, which an app before
+  1.0.3 does not send. The device that takes the name does all of a local rename but the frames to contacts, which the
+  device that renamed owes: the account's name and `name_rev`, its own member row and participant entry in every group,
+  so a member list it sends later holds the new name. A name with a `name_rev` is ordered by that alone, not by the
+  item's `rev`: one below the `name_rev` held, or more than 366 days past the receiver's clock, is not taken and not
+  passed on, and the item's level is read all the same. A name with no `name_rev` is ordered by the item's `rev`, and the
+  held `name_rev` stays.
 - A level that cannot be taken over, or not stored, leaves its item unapplied: the rest of the frame is applied and the
   frame runs again, a bounded number of times. As a session opens a linked device takes over its main device's level
   when that is higher than its own. A level told under a `rev` more than 366 days past the receiver's clock is refused.
@@ -189,6 +203,31 @@ with the id and time it came with; a linked device passes nothing on.
   beyond that counts as none, so the next change replaces it.
 - A `sent` or `recv` item waiting for another device goes when its message or its chat is deleted here or has expired, and
   after 30 days. One that asks for a delete or says we left stays until it is taken.
+- A `conv` item also carries `share_avatar` and `unread`, which an app before 1.0.3 does not send; absent means no change.
+  `share_avatar: false` goes when the person switched their picture off for that contact. A receiver switches it off
+  whatever the item's `rev`, and never on, whatever the value, so it is switched on on each device by itself, and it sends
+  the contact nothing for it.
+  `unread` goes when the person marked the chat unread by hand or took the mark off.
+- A `picture` item is `{conv?, rev, jpeg?}`. Without `conv` it is the account's own profile picture, with `conv` the one
+  the person chose for the contact of that direct chat; `jpeg` (base64, at most 32,768 bytes) absent removes it. The
+  receiver decodes it and encodes it again before it stores or passes it on, and refuses the item when that fails or
+  when it is no JPEG, over the size, or of a chat that is not direct. It is ordered by its `rev`, apart for the account's
+  picture and for each chat, refused more than 366 days past the receiver's clock, and owes the contacts nothing. The
+  device that made the change sends it with the picture's profile revision or a higher one. A newly linked device gets
+  both kinds of picture with the link snapshot. One with `conv` is an item of its chat, and it goes with its chat: at
+  Maximum it waits for a frame of that chat, or for the chat's mailbox link to come up, and leaves on that mailbox. A
+  repeated pairing that folds one chat into another reports the kept chat's `conv` state, and its picture when one moved,
+  to the other devices.
+- The rest of what was passed on from a linked device goes the same way, with its chat, and every passed-on item goes
+  after 30 days, one that asks for a delete included. At most 2000 of them wait for a device, the oldest dropped first. A
+  `sent` message passed on goes also once its disappearing timer ran out, counted from when it was queued.
+- A `sent` item also carries `sent_at`, unix milliseconds, which an app before 1.0.3 does not send: when the message left
+  the device, the moment its own timer started there, and not when it was written. It is a member of the item, not of the
+  inner message, and it is passed on unchanged.
+- A copy of the person's own disappearing message, of a direct chat or a group, is filed with its timer running from
+  `sent_at`, or from the receiver's clock where that is earlier, and one whose time is up is not filed. Without
+  `sent_at`, or with one that is no positive number, the timer runs from when the copy is filed: it may stay a little
+  longer, and is never lost.
 - A group that was left and joined again goes to the others as a new `contact` item. They take it when we joined later
   than in the membership they hold, whether or not the leave has reached them, so a late item of the old membership
   brings nothing back.
@@ -265,7 +304,7 @@ leave.
   redirect that DID's traffic into A. Closing this needs a `group_id` in group message frames.
 - A leave made offline at Maximum stays on the device it was made on: the person leaves the group on the others by hand.
 - An invite sent for a linked device is not marked as sent there, and a new name or picture given before anyone joined
-  stays on its device until somebody does. One given on a linked device reaches the main device and no other linked one.
+  stays on its device until somebody does.
 - An invite a linked device on the first release sent itself cannot be repaired by inviting again: an invitee who took it
   answers a second invite from the session they have. They have to leave and be invited anew, or be listed by another member.
 - Nothing repairs an item that was lost on the way to another device. Linked devices cannot take part in group calls.

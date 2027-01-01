@@ -70,9 +70,9 @@ constructor(
                     Result.Error("The name can no longer be revised")
                 } else {
                     scope.launch {
-                        flush()
-                        // The other devices hear of a name that changed, not of the same one saved again
+                        // The other devices hear of a name that changed, not of the same one saved again. Queued first, as the flush waits on contacts
                         if (trimmed != before) sync.get().settingsChanged(name = trimmed)
+                        flush()
                     }
                     Result.Success
                 }

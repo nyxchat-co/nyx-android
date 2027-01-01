@@ -413,6 +413,16 @@ internal object MessageControlOps {
     }
 
     /**
+     * When a copy of our own message, which left its device at [sentAt], goes: its [ttlSecs] run from then, and never from a time
+     * still to come. Where that time is not known they run from [now]: a copy may stay a little longer, but is never lost. Null
+     * where no timer runs: a message without one, and a chat that takes none.
+     */
+    fun clockOfSentCopy(conversation: ConversationEntity?, ttlSecs: Int?, sentAt: Long?, now: Long): Long? {
+        if (conversation == null || ttlSecs == null || !carriesTimer(conversation)) return null
+        return minOf(sentAt ?: now, now) + ttlSecs * 1000L
+    }
+
+    /**
      * The timer a message sent into [conversation] carries on the wire: the setting and its
      * revision once the chat has had one (`docs/protocols/whistles.md`, "Messages, receipts and the ratchet"), so a peer that missed the
      * `chat-timer` frame learns it from the next message. Null before the first change, and for a

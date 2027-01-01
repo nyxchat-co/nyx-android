@@ -231,6 +231,21 @@ class LinkedBacklogTest {
     }
 
     @Test
+    fun `an unlink that could not be queued is not said to have reached the device, and stays owed`() = runTest {
+        database.deviceDao().putOwnDevice(OwnDeviceEntity("d2", "Tablet", "android", main = false, linkOurDid = "did:peer:l-ours", linkPeerDid = "did:peer:l-theirs"))
+        database.openHelper.writableDatabase.execSQL("CREATE TRIGGER no_room BEFORE INSERT ON sync_outbox BEGIN SELECT RAISE(ABORT, 'no room'); END")
+        val transaction = object : DatabaseTransactionRunner {
+            override suspend fun <R> invoke(block: suspend () -> R): R = block()
+        }
+        val book = RoomDeviceBook(database.deviceDao(), transaction)
+
+        val outcome = UnlinkDeviceUseCase(book, { emptyList() }, OutboxSyncQueue(outbox), mock(), mock())("d2")
+
+        assertEquals(UnlinkDeviceUseCase.Outcome.RemovedUnreached, outcome)
+        assertEquals(listOf("d2"), book.owedUnlinks().map { it.id })
+    }
+
+    @Test
     fun `what this account asks for itself is neither counted nor dropped for the cap`() = runTest {
         seed(sent("ours-delete", DELETE))
         repeat(1_000) { seed(recv("m$it")) }

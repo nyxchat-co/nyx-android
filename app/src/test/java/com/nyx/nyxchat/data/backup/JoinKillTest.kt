@@ -215,8 +215,9 @@ class JoinKillTest(private val kill: Kill, private val found: Found) {
 
             override suspend fun flush() = Unit
 
-            override suspend fun queueFor(ownDeviceId: String, items: List<SyncItem>) {
+            override suspend fun queueFor(ownDeviceId: String, items: List<SyncItem>): Boolean {
                 if (items.map { it.t } == listOf(LinkItems.LEFT)) left += checkNotNull(book.ownDeviceById(ownDeviceId)).linkOurDid
+                return true
             }
 
             override suspend fun queueForPerson(ownDeviceId: String, items: List<SyncItem>, onQueued: () -> Unit) = queueFor(ownDeviceId, items)

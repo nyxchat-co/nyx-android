@@ -390,6 +390,7 @@ class MessageRepositoryImplSendWritesTest {
         order.verify(advertiser).advertiseLater(OUR_DID)
         order.verify(conversationDao).deleteConversationById(GROUP_ID)
         order.verify(advertiser).advertiseLater(OUR_GROUP_DID)
+        verify(messageDao).deleteRelayedStateIn(DIRECT_ID)
     }
 
     @Test

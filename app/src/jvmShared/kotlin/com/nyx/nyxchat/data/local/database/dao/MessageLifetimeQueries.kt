@@ -28,6 +28,20 @@ internal const val SQL_DUE_AT = "(CASE WHEN status IN ('SENDING', 'FAILED') OR E
  */
 interface MessageLifetimeQueries {
     /**
+     * Starts the clock of each copy of our own message that was filed without one, from the send and never later than now.
+     * A `SENT` message with a lifetime and no time is ours: a received one is never `SENT`, and starts its clock when read.
+     * Rows waiting to go out keep the clock their send gives them.
+     */
+    @Query(
+        "UPDATE messages SET expires_at = MIN(timestamp, $SQL_NOW_MS) + ttl_secs * 1000 WHERE expires_at IS NULL AND ttl_secs IS NOT NULL " +
+            "AND (status = 'SENT' OR (from_sync = 1 AND status IN ('DELIVERED', 'READ'))) " +
+            "AND conversation_id IN (SELECT id FROM conversations WHERE type IN ('DIRECT', 'GROUP')) " +
+            "AND NOT EXISTS (SELECT 1 FROM message_recipients WHERE message_recipients.message_id = messages.id " +
+            "AND message_recipients.status = 'AWAITING_SESSION')",
+    )
+    suspend fun startClocksOfSentCopies(): Int
+
+    /**
      * The earliest time any message of a direct or group chat is due to go, or null when no clock
      * runs. It emits again whenever a message row changes, so a clock that starts (a send settles,
      * a chat is read) moves the next sweep.

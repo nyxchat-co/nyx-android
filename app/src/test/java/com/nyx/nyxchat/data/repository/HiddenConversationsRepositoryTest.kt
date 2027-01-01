@@ -11,6 +11,7 @@ import com.nyx.nyxchat.data.local.database.entity.ConversationEntity
 import com.nyx.nyxchat.data.local.database.entity.GroupInviteEntity
 import com.nyx.nyxchat.data.local.database.transaction.DatabaseTransactionRunner
 import com.nyx.nyxchat.domain.model.ContactLocal
+import com.nyx.nyxchat.domain.sync.SentSync
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -22,6 +23,8 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
+import org.mockito.kotlin.verify
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
@@ -37,6 +40,8 @@ class HiddenConversationsRepositoryTest {
     private lateinit var database: TestAppDatabase
     private lateinit var conversationDao: ConversationDao
     private lateinit var repository: MessageRepositoryImpl
+
+    private val sync: SentSync = mock()
 
     private val transaction = object : DatabaseTransactionRunner {
         override suspend fun <R> invoke(block: suspend () -> R): R = block()
@@ -64,6 +69,7 @@ class HiddenConversationsRepositoryTest {
             chatDeleteOutboxDao = org.mockito.kotlin.mock(),
             outgoingAttachments = NoOutgoingAttachments,
             whistleWire = com.nyx.nyxchat.data.whistle.NoWhistleWire,
+            sync = dagger.Lazy { sync },
         )
     }
 
@@ -329,5 +335,10 @@ class HiddenConversationsRepositoryTest {
 
         assertEquals(ContactLocal("Nick old", 1L), conversationDao.localOf("bare"))
         assertEquals(ContactLocal("Nick kept", 3L), conversationDao.localOf("kept"))
+        // Both kept chats are reported; a picture only where one moved
+        verify(sync).conversationsChanged(listOf("bare"))
+        verify(sync).conversationsChanged(listOf("kept"))
+        verify(sync).pictureChanged("bare")
+        verify(sync, never()).pictureChanged("kept")
     }
 }

@@ -1,6 +1,9 @@
 package com.nyx.nyxchat.data.sync
 
+import com.nyx.nyxchat.data.attachments.media.AvatarMaker
 import com.nyx.nyxchat.data.local.database.dao.AccountDao
+import com.nyx.nyxchat.data.local.database.dao.AvatarDao
+import com.nyx.nyxchat.data.local.database.dao.ContactPictureDao
 import com.nyx.nyxchat.data.local.database.dao.ConversationDao
 import com.nyx.nyxchat.data.local.database.dao.GroupMemberDao
 import com.nyx.nyxchat.data.local.database.dao.MessageDao
@@ -15,6 +18,7 @@ import com.nyx.nyxchat.domain.control.MessageDeleteCodec
 import com.nyx.nyxchat.domain.control.MessageEditCodec
 import com.nyx.nyxchat.domain.control.PinCodec
 import com.nyx.nyxchat.domain.control.ReactionCodec
+import com.nyx.nyxchat.domain.control.Revisions
 import com.nyx.nyxchat.domain.control.handler.IncomingControlFrameHandler
 import com.nyx.nyxchat.domain.devices.LinkCodec
 import com.nyx.nyxchat.domain.devices.MainDeviceLevel
@@ -28,6 +32,7 @@ import com.nyx.nyxchat.domain.notification.IncomingNotifier
 import com.nyx.nyxchat.domain.notification.model.NotificationKind
 import com.nyx.nyxchat.domain.notification.notificationKindOf
 import com.nyx.nyxchat.domain.repository.ContactRepository
+import com.nyx.nyxchat.domain.repository.ControlOutboxRepository
 import com.nyx.nyxchat.domain.repository.MessageDeletionRepository
 import com.nyx.nyxchat.domain.repository.MessageRepository
 import com.nyx.nyxchat.domain.storage.StorageClock
@@ -60,6 +65,10 @@ class RoomSyncStore @Inject constructor(
     private val clock: StorageClock,
     private val mainLevel: MainDeviceLevel,
     private val notifier: IncomingNotifier,
+    private val controlOutbox: Lazy<ControlOutboxRepository>,
+    private val avatarDao: AvatarDao,
+    private val contactPictureDao: ContactPictureDao,
+    private val avatarMaker: AvatarMaker,
 ) : SyncStore {
 
     /** When each chat was last told of its late messages. Memory only. */
@@ -70,9 +79,9 @@ class RoomSyncStore @Inject constructor(
         return SyncItem.Conv(conversationId, 0, row.mutedUntil ?: 0L, row.isPinned, row.isArchived, row.blocked, conversationDao.nicknameOf(conversationId))
     }
 
-    override suspend fun applyConv(item: SyncItem.Conv) {
+    override suspend fun applyConv(item: SyncItem.Conv): Boolean {
         val chat = localChat(item.conv)
-        val row = conversationDao.getConversationById(chat) ?: return
+        val row = conversationDao.getConversationById(chat) ?: return false
         val ids = listOf(chat)
         val muted = item.muteUntil.takeIf { it > 0 }
         if (muted != row.mutedUntil) messages.setConversationMuted(chat, muted)
@@ -81,12 +90,24 @@ class RoomSyncStore @Inject constructor(
         if (item.archived != row.isArchived) messages.setConversationsArchived(ids, item.archived)
         if (item.pinned != conversationDao.getConversationById(chat)?.isPinned) messages.setConversationsPinned(ids, item.pinned)
         if (item.nickname.orEmpty() != conversationDao.nicknameOf(chat).orEmpty()) contacts.setNickname(chat, item.nickname.orEmpty())
+        if (item.unread != null && item.unread != row.markedUnread) messages.setConversationsMarkedUnread(ids, item.unread)
+        // Off only: a device that has not heard of the switch, or one taken from us, must not switch it back on
+        if (item.shareAvatar == false) stopSharingAvatar(chat)
+        return true
     }
 
-    override suspend fun markRead(conversationId: String, until: Long, wireIds: List<String>?) {
+    override suspend fun stopSharingAvatar(conversationId: String): Boolean {
         val chat = localChat(conversationId)
-        val entity = conversationDao.getConversationById(chat) ?: return
-        val own = ConversationMapper.toDomainModel(entity).participants.firstOrNull { it.isCurrentUser }?.userId ?: return
+        if (!isDirect(chat)) return false
+        // The flag alone is written, so the contact is sent nothing from here
+        conversationDao.setShareAvatar(chat, false)
+        return true
+    }
+
+    override suspend fun markRead(conversationId: String, until: Long, wireIds: List<String>?): Boolean {
+        val chat = localChat(conversationId)
+        val entity = conversationDao.getConversationById(chat) ?: return false
+        val own = ConversationMapper.toDomainModel(entity).participants.firstOrNull { it.isCurrentUser }?.userId ?: return true
         conversationDao.setMarkedUnread(listOf(chat), false)
         val named = if (wireIds == null) listOfNotNull(messageDao.nearestIncoming(chat, own, until, COPY_SPREAD_MS)) else receivedAs(chat, own, wireIds)
         messageDao.markIncomingAsReadUntil(chat, own, until, named)
@@ -94,6 +115,7 @@ class RoomSyncStore @Inject constructor(
         if (entity.unreadCount > 0 && conversationDao.countUnreadNotifying(false) == 0) {
             notifications.clearIncoming(setOf(NotificationKind.CHAT, NotificationKind.MESSAGE))
         }
+        return true
     }
 
     /** The messages from others that [wireIds] name. An id two of them carry names none: a member of a group can reuse the id of another member's message. */
@@ -103,13 +125,19 @@ class RoomSyncStore @Inject constructor(
         .groupBy { it.wireId }
         .values.mapNotNull { it.singleOrNull()?.id }
 
-    override suspend fun deleteLocal(conversationId: String, wireIds: List<String>) {
+    override suspend fun deleteLocal(conversationId: String, wireIds: List<String>): Boolean {
         val chat = localChat(conversationId)
+        if (conversationDao.getConversationById(chat) == null) return false
         val ids = wireIds.chunked(CHUNK).flatMap { messageDao.resolveWireIds(chat, it) }.map { it.id }
         if (ids.isNotEmpty()) deletions.deleteForMe(chat, ids)
+        return true
     }
 
+    override suspend fun ourDid(conversationId: String): String? = conversationDao.getConversationById(localChat(conversationId))?.let { ourDidIn(ConversationMapper.toDomainModel(it)) }
+
     override suspend fun isNote(conversationId: String): Boolean = conversationDao.getConversationById(conversationId)?.type == ConversationType.NOTE_TO_SELF.name
+
+    override suspend fun isWhistle(conversationId: String): Boolean = conversationDao.getConversationById(conversationId)?.type == ConversationType.WHISTLE.name
 
     /** The chat of this device that [conversationId], as an item names it, is: the one note-to-self conversation for the note's sync id. */
     private suspend fun localChat(conversationId: String): String = if (conversationId == Conversation.NOTE_TO_SELF_SYNC_ID) messages.getOrCreateNoteToSelf().id else conversationId
@@ -120,9 +148,25 @@ class RoomSyncStore @Inject constructor(
 
     override suspend fun displayName(): String? = accountDao.get()?.displayName
 
-    override suspend fun setDisplayName(name: String) {
-        if (accountDao.get()?.displayName != name) accountDao.setDisplayName(name)
+    override suspend fun nameRev(): Long? = accountDao.get()?.nameRev?.takeIf { it > 0 }
+
+    override suspend fun setDisplayName(name: String, rev: Long?): Boolean = controlOutbox.get().takeDisplayName(name, rev)
+
+    override suspend fun pictureOf(conversationId: String?): SyncItem.Picture? = when {
+        conversationId == null -> SyncItem.Picture(null, Revisions.held(accountDao.get()?.avatarRev ?: 0, clock.nowMillis()), avatarDao.own())
+        isDirect(conversationId) -> SyncItem.Picture(conversationId, 0, contactPictureDao.of(conversationId))
+        else -> null
     }
+
+    override suspend fun applyPicture(item: SyncItem.Picture): SyncItem.Picture? {
+        if (item.conv != null && !isDirect(item.conv)) return null
+        // Decoded and encoded again: nothing a device sent is stored or passed on as it came
+        val jpeg = item.jpeg?.let { avatarMaker.make(it.inputStream(), it.size.toLong()) ?: return null }
+        if (item.conv == null) controlOutbox.get().takeAvatar(jpeg, item.rev) else contacts.setPicture(item.conv, jpeg)
+        return SyncItem.Picture(item.conv, item.rev, jpeg)
+    }
+
+    private suspend fun isDirect(conversationId: String) = conversationDao.getConversationById(conversationId)?.type == ConversationType.DIRECT.name
 
     override fun levelInForce(): String = privacyLevel.get().level.name.lowercase(Locale.ROOT)
 
@@ -147,14 +191,14 @@ class RoomSyncStore @Inject constructor(
     /** An iPhone says "medium" for what this app says "tor", as both do in a link code, so both are read. */
     private fun levelNamed(name: String?) = PrivacyLevel.entries.firstOrNull { it.name.equals(name, ignoreCase = true) } ?: LinkCodec.levelOf(name)
 
-    override suspend fun storeSent(conversationId: String, inner: JSONObject): Boolean {
+    override suspend fun storeSent(conversationId: String, inner: JSONObject, sentAt: Long?): Boolean {
         val type = inner.optString("type")
         if (type !in HANDLED_TYPES) return false
         val chat = localChat(conversationId)
         val entity = conversationDao.getConversationById(chat) ?: return false
         val ourDid = ourDidIn(ConversationMapper.toDomainModel(entity)) ?: return false
-        val sentAt = inner.optLong("created_time", clock.nowMillis())
-        dispatch(type, InboundSync.mark(documentOf(inner, from = ourDid, receivedAt = sentAt), chat))
+        val writtenAt = inner.optLong("created_time", clock.nowMillis())
+        dispatch(type, InboundSync.mark(documentOf(inner, from = ourDid, receivedAt = writtenAt), chat, sentAt))
         return true
     }
 

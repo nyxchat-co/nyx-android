@@ -5,6 +5,7 @@ import com.nyx.nyxchat.domain.chat.usecase.MarkMessagesAsReadParams
 import com.nyx.nyxchat.domain.chat.usecase.MarkMessagesAsReadUseCase
 import com.nyx.nyxchat.domain.control.usecase.FlushControlOutboxUseCase
 import com.nyx.nyxchat.domain.control.usecase.SetContactNicknameUseCase
+import com.nyx.nyxchat.domain.control.usecase.SetContactPictureUseCase
 import com.nyx.nyxchat.domain.conversation.usecase.ChangeConversationsUseCase
 import com.nyx.nyxchat.domain.conversation.usecase.DeleteConversationUseCase
 import com.nyx.nyxchat.domain.conversation.usecase.SetConversationBlockedUseCase
@@ -24,15 +25,21 @@ import com.nyx.nyxchat.domain.sync.SentSync
 import com.nyx.nyxchat.domain.tor.FakeMediatorRouteRepository
 import com.nyx.nyxchat.domain.tor.model.PrivacyLevel
 import com.nyx.nyxchat.domain.tor.usecase.SetPrivacyLevelUseCase
+import com.nyx.nyxchat.domain.user.ProfilePictureRepository
+import com.nyx.nyxchat.domain.user.usecase.SetProfilePictureUseCase
+import com.nyx.nyxchat.domain.user.usecase.SetShareAvatarUseCase
 import com.nyx.nyxchat.domain.user.usecase.UpdateDisplayNameUseCase
 import com.nyx.nyxchat.domain.wake.FakeStayConnectedRepository
 import com.nyx.nyxchat.domain.wake.usecase.SetStayConnectedUseCase
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
@@ -86,7 +93,8 @@ class SyncHooksTest {
         whenever(outbox.displayName()).thenReturn("Old")
         whenever(outbox.setDisplayName("Ana")).thenReturn(true)
         whenever(outbox.setDisplayName("Old")).thenReturn(true)
-        val useCase = UpdateDisplayNameUseCase(outbox, FlushControlOutboxUseCase(mock()), CoroutineScope(Dispatchers.Unconfined), dagger.Lazy { sync })
+        whenever(outbox.flush(anyOrNull())).doSuspendableAnswer { awaitCancellation() }
+        val useCase = UpdateDisplayNameUseCase(outbox, FlushControlOutboxUseCase(outbox), CoroutineScope(Dispatchers.Unconfined), dagger.Lazy { sync })
 
         useCase(UpdateDisplayNameUseCase.Params("Ana"))
         useCase(UpdateDisplayNameUseCase.Params(" "))
@@ -145,6 +153,41 @@ class SyncHooksTest {
         DeleteMessagesUseCase(deletions, FlushControlOutboxUseCase(mock()), CoroutineScope(Dispatchers.Unconfined), sync).forMe("c1", listOf("m1"))
 
         verify(sync, never()).localDelete(any(), any())
+    }
+
+    @Test
+    fun `a picture set here, ours or a contact's, is reported to our other devices`() = runTest {
+        val jpeg = byteArrayOf(1)
+        val pictures: ProfilePictureRepository = mock { onBlocking { makeFrom("uri") } doReturn jpeg }
+        // The contacts' frames take for ever: our own devices are told first
+        val repository: ControlOutboxRepository = mock {
+            onBlocking { setAvatar(jpeg) } doReturn true
+            onBlocking { flush(anyOrNull()) } doSuspendableAnswer { awaitCancellation() }
+        }
+        val scope = CoroutineScope(Dispatchers.Unconfined)
+
+        SetProfilePictureUseCase(pictures, repository, FlushControlOutboxUseCase(repository), scope, sync)("uri")
+        SetContactPictureUseCase(pictures, mock(), scope, sync)("c1", "uri")
+
+        verify(sync).pictureChanged(null)
+        verify(sync).pictureChanged("c1")
+    }
+
+    @Test
+    fun `a chat marked unread and a picture switched off for a contact are reported as such, and switching on is not`() = runTest {
+        val repository: ControlOutboxRepository = mock {
+            onBlocking { setShareAvatar(any(), any()) } doReturn true
+            onBlocking { flush(anyOrNull()) } doSuspendableAnswer { awaitCancellation() }
+        }
+        val share = SetShareAvatarUseCase(repository, FlushControlOutboxUseCase(repository), CoroutineScope(Dispatchers.Unconfined), sync)
+
+        ChangeConversationsUseCase(mock(), sync).markUnread(listOf("c1"), true)
+        share("c1", false)
+        share("c2", true)
+
+        verify(sync).conversationsChanged(listOf("c1"), unread = true)
+        verify(sync).conversationsChanged(listOf("c1"), shareAvatar = false)
+        verify(sync, never()).conversationsChanged(eq(listOf("c2")), anyOrNull(), anyOrNull())
     }
 
     @Test

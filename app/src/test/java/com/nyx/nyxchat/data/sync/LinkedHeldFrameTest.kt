@@ -141,7 +141,7 @@ class LinkedHeldFrameTest {
         store = RoomSyncStore(
             linked.database.conversationDao(), linked.database.messageDao(), linked.database.groupMemberDao(), linked.database.accountDao(),
             linked.messages, mock(), mock(), mock(), dagger.Lazy { mock() }, dagger.Lazy { linked.chat }, dagger.Lazy { mock() },
-            dagger.Lazy { mock() }, dagger.Lazy { mock() }, { NOW }, mock(), notifier,
+            dagger.Lazy { mock() }, dagger.Lazy { mock() }, { NOW }, mock(), notifier, dagger.Lazy { mock() }, mock(), mock(), mock(),
         )
         linked.joinGroup(unread)
         dao.putOwnDevice(OwnDeviceEntity("phone", "Phone", "android", main = true, "did:peer:link-laptop", "did:peer:link-main"))

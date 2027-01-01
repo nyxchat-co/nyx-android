@@ -144,14 +144,14 @@ class IncomingChatMessageHandlerTest {
     fun `should file a message our other device sent as ours, sent, with no notification and no receipt`() = runTest {
         // Given - the sync applier hands it over as ours, from our DID in the chat
         whenever(messageRepository.getConversationById(DIRECT_CONVERSATION_ID)).thenReturn(conversation(DIRECT_CONVERSATION_ID, ConversationType.DIRECT))
-        whenever(messageRepository.saveSentCopy(any(), anyOrNull())).thenReturn(IncomingStore.STORED)
+        whenever(messageRepository.saveSentCopy(any(), anyOrNull(), anyOrNull())).thenReturn(IncomingStore.STORED)
 
         // When
-        handler.handleMessage(JSONObject(chatMessage(from = OUR_DID, body = "hi")).put("sync_conv", DIRECT_CONVERSATION_ID).toString())
+        handler.handleMessage(JSONObject(chatMessage(from = OUR_DID, body = "hi")).put("sync_conv", DIRECT_CONVERSATION_ID).put("sync_sent_at", 5_000L).toString())
 
         // Then
         val stored = argumentCaptor<Message>()
-        verify(messageRepository).saveSentCopy(stored.capture(), anyOrNull())
+        verify(messageRepository).saveSentCopy(stored.capture(), anyOrNull(), eq(5_000L))
         assertEquals(DIRECT_CONVERSATION_ID, stored.firstValue.conversationId)
         assertEquals(OUR_DID, stored.firstValue.senderId)
         assertEquals(MessageStatus.SENT, stored.firstValue.status)

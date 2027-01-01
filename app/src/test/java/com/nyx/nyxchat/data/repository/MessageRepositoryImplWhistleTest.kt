@@ -498,7 +498,7 @@ class MessageRepositoryImplWhistleTest {
         repositoryWith(com.nyx.nyxchat.domain.pay.PayFunding.None, devices, sync).sendMessage(message())
 
         assertEquals(listOf(THREAD_DID, "did:peer:their-tablet"), wire.sent.map { it.to })
-        verify(sync).sent(eq(CONVERSATION_ID), any(), any())
+        verify(sync).sent(eq(CONVERSATION_ID), any(), any(), anyOrNull())
     }
 
     @Test

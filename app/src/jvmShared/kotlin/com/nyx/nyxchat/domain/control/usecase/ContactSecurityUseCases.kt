@@ -44,6 +44,7 @@ class SetContactPictureUseCase @Inject constructor(
     private val pictures: ProfilePictureRepository,
     private val contacts: ContactRepository,
     @ApplicationScope private val scope: CoroutineScope,
+    private val sync: SentSync = SentSync.None,
 ) {
     enum class Result { SET, UNREADABLE }
 
@@ -51,6 +52,7 @@ class SetContactPictureUseCase @Inject constructor(
     suspend operator fun invoke(conversationId: String, uri: String?): Result = scope.async {
         val jpeg = if (uri == null) null else pictures.makeFrom(uri) ?: return@async Result.UNREADABLE
         contacts.setPicture(conversationId, jpeg)
+        sync.pictureChanged(conversationId)
         Result.SET
     }.await()
 }

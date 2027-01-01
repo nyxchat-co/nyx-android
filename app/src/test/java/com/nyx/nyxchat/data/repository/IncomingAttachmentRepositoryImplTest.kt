@@ -160,7 +160,7 @@ class IncomingAttachmentRepositoryImplTest {
     fun `should store a descriptor our other device sent as sent, with its items to fetch and no unread`() = runTest {
         val before = database.conversationDao().getConversationById(DIRECT_ID)!!.unreadCount
 
-        val result = repository().storeSentDescriptor(conversation(DIRECT_ID, ConversationType.DIRECT), MESSAGE_ID, MESSAGE_ID, "did:peer:2.Ez6LSown", body(imageItem()), 1_000, NOW)
+        val result = repository().storeSentDescriptor(conversation(DIRECT_ID, ConversationType.DIRECT), MESSAGE_ID, MESSAGE_ID, "did:peer:2.Ez6LSown", body(imageItem()), 1_000, NOW, null)
 
         assertEquals(DescriptorStoreResult.STORED, result)
         val stored = database.messageDao().getMessageById(MESSAGE_ID)!!

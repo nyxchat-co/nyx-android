@@ -469,7 +469,7 @@ class MessageRepositoryImpl internal constructor(
 
     override suspend fun saveIncomingMessage(message: Message, timer: ChatTimer): IncomingStore = storeIncoming(message, timer)
 
-    override suspend fun saveSentCopy(message: Message, timer: ChatTimer?): IncomingStore = storeIncoming(message, timer, ours = true)
+    override suspend fun saveSentCopy(message: Message, timer: ChatTimer?, sentAt: Long?): IncomingStore = storeIncoming(message, timer, ours = true, sentAt = sentAt)
 
     override suspend fun isTombstoned(senderDid: String, wireId: String): Boolean = messageDao.isTombstoned(senderDid, wireId, clock())
 

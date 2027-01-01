@@ -16,6 +16,7 @@ import com.nyx.nyxchat.domain.devices.OwnLists
 import com.nyx.nyxchat.domain.model.DidCommTypes
 import com.nyx.nyxchat.domain.sync.QueuedLeave
 import com.nyx.nyxchat.domain.sync.SentSync
+import com.nyx.nyxchat.domain.sync.SyncFrameApplier
 import com.nyx.nyxchat.domain.sync.SyncItem
 import com.nyx.nyxchat.domain.sync.SyncWire
 import com.nyx.nyxchat.domain.whistle.ChatSpacing
@@ -262,7 +263,11 @@ class MailboxSyncTest {
 
     private val arrived = """{"type":"${SyncWire.TYPE}","from":"$PEER_LINK","to":["did:mb:link"],"body":{"items":[]}}"""
 
-    private fun handler(outbox: SyncOutbox) = IncomingSyncHandler({ _, _, _ -> }, sync = dagger.Lazy<SentSync> { outbox })
+    private val ignored = object : SyncFrameApplier {
+        override suspend fun apply(fromDid: String, toDid: String, body: Any?, via: String?) = Unit
+    }
+
+    private fun handler(outbox: SyncOutbox) = IncomingSyncHandler(ignored, sync = dagger.Lazy<SentSync> { outbox })
 
     /** A link pair that is a mailbox, with an item of no chat and one of a chat waiting. */
     private suspend fun linkPairOwing(): SyncOutbox {

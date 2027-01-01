@@ -208,9 +208,33 @@ abstract class DeviceDao {
     @Query("DELETE FROM sync_outbox WHERE queued_at < :before AND $SYNC_PASSING")
     abstract suspend fun removeSyncCopiesBefore(before: Long): Int
 
+    /** Nothing passed on from a linked device is kept once it has waited since before [before], a delete included. */
+    @Query("DELETE FROM sync_outbox WHERE queued_at < :before AND json_extract(item, '$.relayed') IS NOT NULL")
+    abstract suspend fun removeRelayedBefore(before: Long): Int
+
+    /**
+     * Drops a passed on message whose disappearing timer ran out while it waited. No message here runs that timer, so it is
+     * read from the message itself and counted from when it was queued, not from the sender's clock: one behind ours would
+     * drop it at once, one ahead would keep it past its time.
+     */
+    @Query(
+        "DELETE FROM sync_outbox WHERE json_extract(item, '$.relayed') IS NOT NULL AND json_extract(item, '$.t') = 'sent' AND " +
+            "queued_at + 1000 * (CASE WHEN json_valid(json_extract(item, '$.inner.body')) AND " +
+            "json_extract(json_extract(item, '$.inner.body'), '$.timer.secs') > 0 " +
+            "THEN MAX(json_extract(json_extract(item, '$.inner.body'), '$.timer.secs'), :minSecs) END) <= :now",
+    )
+    abstract suspend fun removeRunOutRelayed(now: Long, minSecs: Int): Int
+
+    /** Leaves the newest [keep] of the rows passed on from linked devices that wait for [ownDeviceId]. */
+    @Query(
+        "DELETE FROM sync_outbox WHERE id IN (SELECT id FROM sync_outbox WHERE own_device_id = :ownDeviceId " +
+            "AND json_extract(item, '$.relayed') IS NOT NULL ORDER BY id DESC LIMIT -1 OFFSET :keep)",
+    )
+    abstract suspend fun trimRelayed(ownDeviceId: String, keep: Int): Int
+
     /** The state of a chat that is gone here is given up as a copy is, after the same wait. */
     @Query(
-        "DELETE FROM sync_outbox WHERE queued_at < :before AND json_extract(item, '$.t') IN ('conv', 'read', 'local-delete') " +
+        "DELETE FROM sync_outbox WHERE queued_at < :before AND json_extract(item, '$.t') IN ('conv', 'read', 'local-delete', 'picture') " +
             "AND json_extract(item, '$.conv') <> '${Conversation.NOTE_TO_SELF_SYNC_ID}' AND json_extract(item, '$.conv') NOT IN (SELECT id FROM conversations)",
     )
     abstract suspend fun removeSyncStateOfGoneChatsBefore(before: Long): Int
