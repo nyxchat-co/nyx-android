@@ -4,9 +4,9 @@ import com.nyx.nyxchat.data.local.database.dao.ASKED_SCOPE
 import com.nyx.nyxchat.data.local.database.dao.ChatSetupRow
 import com.nyx.nyxchat.data.local.database.dao.DeviceDao
 import com.nyx.nyxchat.data.local.database.dao.EXPLAINED_SCOPE
-import com.nyx.nyxchat.data.local.database.dao.NEW_MAILBOX_SCOPE
 import com.nyx.nyxchat.data.local.database.endOnLock
 import com.nyx.nyxchat.data.local.database.entity.SyncRevEntity
+import com.nyx.nyxchat.di.WebSocketScope
 import com.nyx.nyxchat.domain.auth.isLockRefusal
 import com.nyx.nyxchat.domain.devices.ChatSetup
 import com.nyx.nyxchat.domain.devices.ChatSetups
@@ -17,20 +17,27 @@ import com.nyx.nyxchat.domain.tor.model.PrivacyLevel
 import com.nyx.nyxchat.domain.tor.repository.MediatorRouteRepository
 import com.nyx.nyxchat.domain.whistle.MailboxDids
 import com.nyx.nyxchat.utils.logging.Logger
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.FlowCollector
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.transformLatest
+import kotlinx.coroutines.flow.update
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -40,8 +47,9 @@ import javax.inject.Singleton
  * only a chat whose DID is a mailbox no list names yet keeps the line: what tells the main device of that DID still has its time to
  * wait. On the main device no chat is read.
  *
- * The person may ask for one chat at Maximum ([ask]). The ask is noted under the DID, so it ends with it, and what the chat says says
- * for [ANSWER_WITHIN_MS] that it is being set up, then that the main device has to be opened.
+ * The person may ask for one chat at Maximum ([ask]). The ask runs in the session's scope, so leaving the screen takes nothing back, and
+ * the chat says from then on that it is being set up. Done, it is noted under the DID, so it ends with it, and [ANSWER_WITHIN_MS] later
+ * the chat says that the main device has to be opened.
  */
 @Singleton
 class RoomChatSetups internal constructor(
@@ -50,9 +58,14 @@ class RoomChatSetups internal constructor(
     private val mailboxes: dagger.Lazy<MailboxDids>,
     private val mainPair: dagger.Lazy<MainPair>,
     private val minter: dagger.Lazy<DeviceMinter>,
+    private val waits: dagger.Lazy<NewMailboxWait>,
+    private val scope: CoroutineScope,
     private val clock: () -> Long,
     private val dispatcher: CoroutineDispatcher,
 ) : ChatSetups {
+
+    /** The chats being asked for now, by their id. */
+    private val asking = MutableStateFlow(emptySet<String>())
 
     @Inject
     constructor(
@@ -61,14 +74,19 @@ class RoomChatSetups internal constructor(
         mailboxes: dagger.Lazy<MailboxDids>,
         mainPair: dagger.Lazy<MainPair>,
         minter: dagger.Lazy<DeviceMinter>,
+        waits: dagger.Lazy<NewMailboxWait>,
+        @WebSocketScope scope: CoroutineScope,
         clock: StorageClock,
-    ) : this(dao, routes, mailboxes, mainPair, minter, clock::nowMillis, Dispatchers.Default)
+    ) : this(dao, routes, mailboxes, mainPair, minter, waits, scope, clock::nowMillis, Dispatchers.Default)
 
     override fun observeNotReady(): Flow<Set<String>> = onLinked(emptySet()) { maximum -> notReady(maximum).map { it.keys.toSet() }.catch { report(it) } }.distinctUntilChanged().flowOn(dispatcher)
 
     /** A read that fails here leaves the composer closed: open, it would send from a chat that may not work yet. */
     override fun observe(conversationId: String): Flow<ChatSetup?> = onLinked<ChatSetup?>(null) { maximum ->
-        notReady(maximum).map { it[conversationId] }.transformLatest { tell(it, maximum) }.catch {
+        val isAsking = asking.map { conversationId in it }.distinctUntilChanged()
+        notReady(maximum).map { it[conversationId] }.combine(isAsking, ::Pair).transformLatest { (row, isOnItsWay) ->
+            if (row != null && isOnItsWay) emit(ChatSetup.SETTING_UP) else tell(row, maximum)
+        }.catch {
             report(it)
             if (!it.isLockRefusal()) emit(ChatSetup.NOT_SET_UP)
         }
@@ -78,11 +96,24 @@ class RoomChatSetups internal constructor(
 
     override suspend fun ask(conversationId: String): Boolean {
         if (!offersAsk()) return false
-        return minter.get().ask(conversationId) { did ->
-            // What the person asked for waits for no first hours
-            dao.dropRev(NEW_MAILBOX_SCOPE + did)
-            dao.putRev(SyncRevEntity(ASKED_SCOPE + did, clock()))
+        // One ask for a chat at a time: a second press is the first one's
+        if (conversationId in asking.getAndUpdate { it + conversationId }) return true
+        val run = scope.async {
+            try {
+                minter.get().ask(conversationId) { did ->
+                    // What the person asked for waits for no first hours
+                    waits.get().asked(did)
+                    dao.putRev(SyncRevEntity(ASKED_SCOPE + did, clock()))
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Logger.w(TAG, "A chat was not asked for (${e.javaClass.simpleName})")
+                false
+            }
         }
+        run.invokeOnCompletion { asking.update { it - conversationId } }
+        return run.await()
     }
 
     override suspend fun isExplained(conversationId: String): Boolean = dao.revOf(EXPLAINED_SCOPE + conversationId) != null

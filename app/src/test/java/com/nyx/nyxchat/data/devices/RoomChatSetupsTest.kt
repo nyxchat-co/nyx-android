@@ -2,6 +2,7 @@ package com.nyx.nyxchat.data.devices
 
 import androidx.room.Room
 import com.nyx.nyxchat.data.local.database.TestAppDatabase
+import com.nyx.nyxchat.data.local.database.dao.ASKED_SCOPE
 import com.nyx.nyxchat.data.local.database.dao.DeviceDao
 import com.nyx.nyxchat.data.local.database.dao.MOVED_ROOT_SCOPE
 import com.nyx.nyxchat.data.local.database.dao.NEW_CHAT_SCOPE
@@ -22,12 +23,17 @@ import com.nyx.nyxchat.domain.model.ConversationStatus
 import com.nyx.nyxchat.domain.model.ConversationType
 import com.nyx.nyxchat.domain.model.Participant
 import com.nyx.nyxchat.domain.model.ParticipantRole
+import com.nyx.nyxchat.domain.tor.MaxAnonymityMode
 import com.nyx.nyxchat.domain.tor.model.PrivacyLevel
 import com.nyx.nyxchat.domain.tor.repository.MediatorRouteRepository
 import com.nyx.nyxchat.domain.whistle.MailboxDids
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
@@ -40,6 +46,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -81,7 +88,16 @@ class RoomChatSetupsTest {
     private val minter: DeviceMinter = mock()
     private var now = 1_000_000L
 
-    private fun setups(dispatcher: CoroutineDispatcher = Dispatchers.Unconfined, dao: DeviceDao = database.deviceDao()) = RoomChatSetups(dao, routes, { mailboxes }, { mainPair }, { minter }, { now }, dispatcher)
+    private val waits = NewMailboxWait(
+        { database.deviceDao() },
+        object : MaxAnonymityMode {
+            override fun isOn() = true
+
+            override val isLevelChosen = true
+        },
+    ) { now }
+
+    private fun setups(dispatcher: CoroutineDispatcher = Dispatchers.Unconfined, dao: DeviceDao = database.deviceDao(), session: CoroutineScope = CoroutineScope(Dispatchers.Unconfined)) = RoomChatSetups(dao, routes, { mailboxes }, { mainPair }, { minter }, { waits }, session, { now }, dispatcher)
 
     @After
     fun tearDown() = database.close()
@@ -195,7 +211,7 @@ class RoomChatSetupsTest {
         assertTrue(setups().ask("c"))
         runCurrent()
 
-        assertEquals(null, database.deviceDao().revOf("${NEW_MAILBOX_SCOPE}did:peer:mine"))
+        assertEquals("no hours left: it is owed its link", setOf("did:peer:mine"), waits.due().first())
         assertEquals(listOf(ChatSetup.BEING_SET_UP, ChatSetup.SETTING_UP), seen)
         advanceTimeBy(RoomChatSetups.ANSWER_WITHIN_MS + 1)
         runCurrent()
@@ -206,8 +222,43 @@ class RoomChatSetupsTest {
         assertEquals(ChatSetup.WAITING_FOR_MAIN, of("c"))
 
         listed("did:peer:our-c", "did:peer:mine")
+        assertFalse("the link-up that drops the wait", waits.holds("did:peer:mine", asked = true))
         runCurrent()
         assertEquals(null, seen.last())
+    }
+
+    @Test
+    fun `an ask goes on when the screen that made it is left, shows from the tap on, and is one at a time`() = runTest {
+        chat("c")
+        linked()
+        made("did:peer:our-c", "did:peer:mine")
+        database.deviceDao().putRev(SyncRevEntity("${NEW_MAILBOX_SCOPE}did:peer:mine", NewMailboxWait.NOT_LISTED))
+        val mint = CompletableDeferred<Unit>()
+        whenever(minter.ask(eq("c"), any())).doSuspendableAnswer { call ->
+            mint.await()
+            call.getArgument<suspend (String) -> Unit>(1).invoke("did:peer:mine")
+            true
+        }
+        val session = CoroutineScope(SupervisorJob() + UnconfinedTestDispatcher(testScheduler))
+        val setups = setups(UnconfinedTestDispatcher(testScheduler), session = session)
+        val seen = mutableListOf<ChatSetup?>()
+        backgroundScope.launch { setups.observe("c").collect { seen += it } }
+        runCurrent()
+
+        val screen = launch { setups.ask("c") }
+        runCurrent()
+        assertEquals("while the address is still being made", ChatSetup.SETTING_UP, seen.last())
+        assertTrue(setups.ask("c"))
+        screen.cancel()
+        runCurrent()
+        mint.complete(Unit)
+        runCurrent()
+
+        verify(minter, times(1)).ask(eq("c"), any())
+        assertEquals(NewMailboxWait.ASKED, database.deviceDao().revOf("${NEW_MAILBOX_SCOPE}did:peer:mine"))
+        assertNotNull(database.deviceDao().revOf("${ASKED_SCOPE}did:peer:mine"))
+        assertEquals(ChatSetup.SETTING_UP, seen.last())
+        session.cancel()
     }
 
     @Test

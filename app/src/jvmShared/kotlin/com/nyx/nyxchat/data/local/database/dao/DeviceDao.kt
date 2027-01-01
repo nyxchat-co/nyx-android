@@ -20,6 +20,7 @@ import com.nyx.nyxchat.data.local.database.entity.SyncOutboxEntity
 import com.nyx.nyxchat.data.local.database.entity.SyncRevEntity
 import com.nyx.nyxchat.domain.model.Conversation
 import com.nyx.nyxchat.domain.model.DidCommTypes
+import kotlinx.coroutines.flow.Flow
 
 /** A chat that has items queued for a device, and the id of the oldest of them. */
 data class WaitingChat(val conv: String, val oldest: Long)
@@ -52,6 +53,13 @@ const val ASKED_SCOPE = "setup-asked:"
 
 /** The scope prefix in `sync_revs` that marks a chat whose first opening was explained: `setup-seen:<conversation id>`. */
 const val EXPLAINED_SCOPE = "setup-seen:"
+
+/**
+ * What the main device keeps of a report of a linked device until the chat of its root is on a mailbox: `held-keys:<root>\n<own device
+ * id>\n<the item>`, and the first scope after them.
+ */
+const val HELD_KEYS_SCOPE = "held-keys:"
+const val HELD_KEYS_SCOPE_END = "held-keys;"
 
 @Dao
 abstract class DeviceDao {
@@ -370,6 +378,18 @@ abstract class DeviceDao {
     /** What is noted under a prefix, from [from] up to [before]. */
     @Query("SELECT * FROM sync_revs WHERE scope >= :from AND scope < :before")
     abstract suspend fun revsBetween(from: String, before: String): List<SyncRevEntity>
+
+    /** Drops the reports kept for [ownDeviceId] ([HELD_KEYS_SCOPE]). */
+    @Query("DELETE FROM sync_revs WHERE scope >= '$HELD_KEYS_SCOPE' AND scope < '$HELD_KEYS_SCOPE_END' AND instr(scope, char(10) || :ownDeviceId || char(10)) > 0")
+    abstract suspend fun dropHeldKeysOf(ownDeviceId: String)
+
+    /** The scopes under a prefix, from [from] up to [before], noted as [rev]. */
+    @Query("SELECT scope FROM sync_revs WHERE scope >= :from AND scope < :before AND rev = :rev")
+    abstract fun observeScopesAt(from: String, before: String, rev: Long): Flow<List<String>>
+
+    /** The mailboxes made for a chat that no device row names. */
+    @Query("SELECT did FROM mailboxes WHERE conversation IS NOT NULL AND state != 'CLOSING' AND replaces IS NULL AND moves_to IS NULL AND did NOT IN (SELECT device_did FROM devices)")
+    abstract suspend fun unnamedChatMailboxes(): List<String>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     abstract suspend fun putRev(rev: SyncRevEntity)

@@ -116,9 +116,9 @@ class DeviceMinterTest {
     fun `a chat the person asks for is reported with no first hours, and the report leaves at once`() = runTest {
         data class Case(val name: String, val did: String?, val isQueued: Boolean, val isNamed: Boolean, val steps: List<String>)
         val cases = listOf(
-            Case("no DID yet", null, false, false, listOf("mint", "release", "kept", "report", "release", "noted", "send")),
+            Case("no DID yet", null, false, false, listOf("mint", "release", "kept", "waits", "report", "release", "noted", "send")),
             Case("its report waits", "did:peer:mine", true, false, listOf("release", "noted", "send")),
-            Case("reported and not answered", "did:peer:mine", false, false, listOf("release", "kept", "report", "release", "noted", "send")),
+            Case("reported and not answered", "did:peer:mine", false, false, listOf("release", "kept", "waits", "report", "release", "noted", "send")),
             Case("named by a list", "did:peer:mine", false, true, listOf("noted")),
         )
         for (case in cases) {
@@ -149,6 +149,21 @@ class DeviceMinterTest {
             assertTrue(case.name, minter.ask("c2") { steps += "noted" })
 
             assertEquals(case.name, case.steps, steps)
+        }
+    }
+
+    @Test
+    fun `a linked device closes the mailboxes no row names, and the main device none`() = runTest {
+        for (main in listOf(true, false)) {
+            val devices: DeviceBook = mock {
+                onBlocking { isMain() } doReturn main
+                onBlocking { unnamedMailboxes() } doReturn listOf("did:peer:left")
+            }
+            val transport: LinkTransport = mock()
+
+            DeviceMinter({ emptyList() }, transport, devices, mock(), mock()).closeUnnamed()
+
+            verify(transport, times(if (main) 0 else 1)).discardDeviceDid("did:peer:left")
         }
     }
 

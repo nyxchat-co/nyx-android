@@ -5,10 +5,12 @@ import com.nyx.nyxchat.data.local.database.TestAppDatabase
 import com.nyx.nyxchat.data.local.database.dao.MOVED_ROOT_SCOPE
 import com.nyx.nyxchat.data.local.database.dao.NEW_MAILBOX_SCOPE
 import com.nyx.nyxchat.data.local.database.entity.DeviceEntity
+import com.nyx.nyxchat.data.local.database.entity.MailboxEntity
 import com.nyx.nyxchat.data.local.database.entity.OwnDeviceEntity
 import com.nyx.nyxchat.data.local.database.entity.SyncRevEntity
 import com.nyx.nyxchat.data.sync.deviceListBlob
 import com.nyx.nyxchat.domain.tor.MaxAnonymityMode
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -93,6 +95,28 @@ class NewMailboxWaitTest {
     }
 
     @Test
+    fun `a mailbox asked for waits only for the list that names it, and is then owed its link`() = runTest {
+        wait.asked("did:peer:none")
+        assertNull("nothing is noted where nothing waits", until("did:peer:none"))
+
+        wait.made("did:mb:a")
+        wait.asked("did:mb:a")
+        assertEquals(emptySet<String>(), wait.due().first())
+        assertTrue(wait.holds("did:mb:a", asked = true))
+        wait.listed("did:mb:a")
+        assertEquals(setOf("did:mb:a"), wait.due().first())
+        assertEquals(setOf("did:mb:a"), wait.over())
+        assertFalse(wait.holds("did:mb:a", asked = true))
+        assertEquals(emptySet<String>(), wait.due().first())
+
+        // Asked for in the hours after a list named it
+        wait.made("did:mb:b")
+        wait.listed("did:mb:b")
+        wait.asked("did:mb:b")
+        assertEquals(setOf("did:mb:b"), wait.due().first())
+    }
+
+    @Test
     fun `the list that names a new DID starts its wait, and the notes of moved roots go with the last other device`() = runTest {
         val book = RoomDeviceBook(dao, mock(), wait)
         dao.putOwnDevice(OwnDeviceEntity("phone", "Phone", "android", main = true, linkOurDid = "did:peer:a", linkPeerDid = "did:peer:b"))
@@ -110,6 +134,22 @@ class NewMailboxWaitTest {
         assertEquals(1L, dao.revOf("${MOVED_ROOT_SCOPE}did:a did:b"))
         book.deleteOwnDevice("phone")
         assertNull(dao.revOf("${MOVED_ROOT_SCOPE}did:a did:b"))
+    }
+
+    @Test
+    fun `only a mailbox made for a chat that no device row names is one to close`() = runTest {
+        dao.putDevice(DeviceEntity("did:mb:named", "did:peer:root", ByteArray(32), thisDevice = true))
+        val mailbox = MailboxEntity(did = "did:mb:left", conversation = "c1", wakeKey = "left", state = "ACTIVE")
+        for (row in listOf(
+            mailbox,
+            mailbox.copy(did = "did:mb:named", wakeKey = "named"),
+            mailbox.copy(did = "did:mb:pair", conversation = null, wakeKey = "pair"),
+            mailbox.copy(did = "did:mb:closing", wakeKey = "closing", state = "CLOSING"),
+        )) {
+            database.mailboxDao().insert(row)
+        }
+
+        assertEquals(listOf("did:mb:left"), RoomDeviceBook(dao, mock(), wait).unnamedMailboxes())
     }
 
     @Test

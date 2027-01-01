@@ -82,6 +82,9 @@ interface DeviceBook {
      */
     suspend fun forgetDroppedDid(root: String, version: Long, blob: ByteArray): String? = null
 
+    /** The mailboxes made here for a chat that no row of a device names. */
+    suspend fun unnamedMailboxes(): List<String> = emptyList()
+
     /** Files the signed list [blob] of our own [root] at [version], with its `dl` [tag]. */
     suspend fun putOwnList(root: String, version: Long, tag: String, blob: ByteArray)
 }

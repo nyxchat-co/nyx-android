@@ -55,6 +55,7 @@ class RoomDeviceBook @Inject constructor(
 
     override suspend fun deleteOwnDevice(id: String) {
         dao.deleteOwnDevice(id)
+        dao.dropHeldKeysOf(id)
         // With no other device left, nothing will report a DID for a root that moved
         if (dao.ownDevices().isEmpty()) dao.dropScopesBetween(MOVED_ROOT_SCOPE, MOVED_ROOT_SCOPE_END)
     }
@@ -109,6 +110,8 @@ class RoomDeviceBook @Inject constructor(
         dao.deleteDevice(did)
         did
     }
+
+    override suspend fun unnamedMailboxes(): List<String> = dao.unnamedChatMailboxes()
 
     override suspend fun putOwnList(root: String, version: Long, tag: String, blob: ByteArray) {
         // Before the list is kept, from which the chat is read as set up

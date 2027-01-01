@@ -2,15 +2,19 @@ package com.nyx.nyxchat.data.devices
 
 import androidx.room.Room
 import com.nyx.nyxchat.data.local.database.TestAppDatabase
+import com.nyx.nyxchat.data.local.database.dao.HELD_KEYS_SCOPE
+import com.nyx.nyxchat.data.local.database.dao.HELD_KEYS_SCOPE_END
 import com.nyx.nyxchat.data.local.database.entity.ControlOutboxKind
 import com.nyx.nyxchat.data.local.database.entity.DeviceEntity
 import com.nyx.nyxchat.data.local.database.entity.DeviceListEntity
 import com.nyx.nyxchat.data.local.database.entity.OwnDeviceEntity
 import com.nyx.nyxchat.data.local.database.mapper.ConversationMapper
+import com.nyx.nyxchat.data.local.database.transaction.DatabaseTransactionRunner
 import com.nyx.nyxchat.data.sync.RecordingStore
 import com.nyx.nyxchat.data.sync.RecordingWire
 import com.nyx.nyxchat.data.sync.SyncOutbox
 import com.nyx.nyxchat.data.sync.deviceListBlob
+import com.nyx.nyxchat.domain.devices.DeviceKeyBundle
 import com.nyx.nyxchat.domain.devices.DeviceKeys
 import com.nyx.nyxchat.domain.devices.LinkItems
 import com.nyx.nyxchat.domain.devices.ListSigner
@@ -32,6 +36,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.kotlin.mock
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
@@ -57,6 +62,12 @@ class OwnDeviceListsRebindTest {
     private val wire = RecordingWire()
     private val signed = mutableListOf<Signed>()
     private var mailboxes = emptySet<String>()
+    private var maximum = false
+
+    /** What each write left owed to a linked device as it ended. */
+    private val owedInTheWrite = mutableListOf<Int>()
+
+    private fun owed() = database.openHelper.readableDatabase.query("SELECT COUNT(*) FROM sync_outbox").use { row -> row.moveToFirst().let { row.getInt(0) } }
 
     private val signer = object : ListSigner {
         override suspend fun sign(root: String, version: Long, devices: List<Pair<String, ByteArray>>): SignedList {
@@ -96,6 +107,10 @@ class OwnDeviceListsRebindTest {
             { false },
             { 5L },
             isMailbox = { it in mailboxes },
+            isMaximum = { maximum },
+            transaction = object : DatabaseTransactionRunner {
+                override suspend fun <R> invoke(block: suspend () -> R): R = block().also { owedInTheWrite += owed() }
+            },
         )
     }
 
@@ -242,6 +257,65 @@ class OwnDeviceListsRebindTest {
             assertEquals(emptyList<String>(), DeviceListBlob.devicesOf(sent.blob))
             assertTrue(signed.single().version > 10)
         }
+    }
+
+    @Test
+    fun `the notice of a move is owed by the write that moves, and at Maximum waits for the link pair`() = runTest {
+        maximum = true
+        givenLinkedDevice()
+        mailboxes = setOf(NEW)
+        givenTheChatMoved()
+
+        lists.moved(OLD, NEW)
+
+        assertEquals(listOf(1), owedInTheWrite)
+        assertTrue(wire.sent.isEmpty())
+    }
+
+    private suspend fun givenReportHeldAtMaximum() {
+        maximum = true
+        database.deviceDao().putOwnDevice(OwnDeviceEntity(LAPTOP, "Laptop", "desktop", main = false, linkOurDid = "did:peer:l1", linkPeerDid = "did:peer:l2"))
+        val bundle = DeviceKeyBundle(D1, PEER, ByteArray(32) { 4 }, ByteArray(1184) { 5 }, 0)
+        lists.takeKeys(database.deviceDao().ownDevices().single(), DeviceKeys(OLD, D1, ByteArray(32) { 3 }, listOf(bundle)))
+    }
+
+    private suspend fun held() = database.deviceDao().revsBetween(HELD_KEYS_SCOPE, HELD_KEYS_SCOPE_END).size
+
+    @Test
+    fun `at Maximum a report for a root that is no mailbox is kept until the chat has moved, then filed under the new root`() = runTest {
+        mailboxes = setOf(NEW)
+        givenReportHeldAtMaximum()
+        lists.takeHeld()
+
+        assertNull(database.deviceDao().getDevice(D1))
+        assertNull(database.deviceDao().getList(OLD))
+        assertTrue(wire.sent.isEmpty())
+        assertTrue(owedToThePeer().isEmpty())
+        assertEquals(1, held())
+
+        givenTheChatMoved()
+        lists.moved(OLD, NEW)
+
+        assertEquals(NEW, database.deviceDao().getDevice(D1)!!.rootDid)
+        assertEquals(listOf(D1), namedUnder(NEW))
+        assertEquals(1, owedToThePeer().size)
+        assertTrue("its answer waits for the link pair", wire.sent.isEmpty())
+        assertEquals(0, held())
+    }
+
+    @Test
+    fun `a kept report is taken once the level is lower, and goes with its device`() = runTest {
+        givenReportHeldAtMaximum()
+        maximum = false
+        lists.takeHeld()
+        assertEquals(listOf(D1), namedUnder(OLD))
+        assertEquals(0, held())
+
+        database.close()
+        build()
+        givenReportHeldAtMaximum()
+        RoomDeviceBook(database.deviceDao(), mock(), mock()).deleteOwnDevice(LAPTOP)
+        assertEquals(0, held())
     }
 
     @Test

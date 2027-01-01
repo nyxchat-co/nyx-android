@@ -60,8 +60,6 @@ internal class ChatConversationActions(
     private val newConversationRoutes: NewConversationRoutes,
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
-    private var isAsking = false
-
     /**
      * Observes the group's member list, and every member it has listed for naming senders.
      *
@@ -174,17 +172,11 @@ internal class ChatConversationActions(
         chat.launchWithErrorHandling { observeChatSetupUseCase.explained(chat.conversationId) }
     }
 
-    /** Yes. One ask at a time; one that cannot be made now says so. */
+    /** Yes. An ask that cannot be made now says so; one that is made goes on when the screen is left. */
     fun onChatSetupAccepted() {
         onChatSetupClosed()
-        if (isAsking) return
-        isAsking = true
         chat.launchWithErrorHandling {
-            try {
-                if (!observeChatSetupUseCase.ask(chat.conversationId)) chat.showMessage(R.string.error_needs_connection)
-            } finally {
-                isAsking = false
-            }
+            if (!observeChatSetupUseCase.ask(chat.conversationId)) chat.showMessage(R.string.error_needs_connection)
         }
     }
 

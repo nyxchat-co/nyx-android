@@ -1302,7 +1302,7 @@ class ChatViewModelTest {
     }
 
     @Test
-    fun `yes asks for the chat once at a time, and an ask that cannot be made says so`() = runTest {
+    fun `yes asks for the chat, and an ask that cannot be made says so`() = runTest {
         setups.isOffered = true
         setups.answer = kotlinx.coroutines.CompletableDeferred()
         chatSetup.value = ChatSetup.NOT_SET_UP
@@ -1311,7 +1311,6 @@ class ChatViewModelTest {
         val collector = launch(UnconfinedTestDispatcher(testScheduler)) { vm.transientMessages.collect { told += it } }
         advanceUntilIdle()
 
-        vm.onChatSetupAccepted()
         vm.onChatSetupAccepted()
         advanceUntilIdle()
         setups.answer.complete(false)

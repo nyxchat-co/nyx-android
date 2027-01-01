@@ -247,10 +247,13 @@ A root that moved since the linked device took it is followed: the main device k
 where its roots moved while it has a linked device, files the reported DID under the chat's current root and owes its contacts the
 new list without writing any of their mailboxes for it.
 
-A main device that moves a root and leaves a linked device behind (one whose pair is no mailbox, at a move to a mailbox) sends it
-the old root's list signed anew and naming no device. A linked device forgets and closes a DID of its own that a newer list of
-its root named before and names no more: the chat is not set up there until it is asked for, which makes a new DID under the
-root the main device holds.
+At a move from a root that is no mailbox to one that is, every linked device stays behind: the main device sends each the old
+root's list signed anew and naming no device. A linked device forgets and closes a DID of its own that a newer list of its root
+named before and names no more: the chat is not set up there until it is asked for, which makes a new DID. The lists of a move are
+queued by the write that moves, and at Maximum they wait for their pair's own link.
+
+At Maximum the main device files a reported DID only under a root that is a mailbox. A report for any other root is kept, and
+taken once the chat has moved or the level is lower; the answer to one taken so waits for the pair's own link too.
 
 ### A chat that is not set up
 
@@ -269,8 +272,13 @@ chats asked for belong to one person, and probably those the device set up by it
 such a chat and from the chat's menu, never by itself after it was closed once.
 
 On a yes the device makes the chat's DID if it has none, reports it unless a list already names it (a report that waits, or one
-that has no answer, goes again), and neither the report nor the new mailbox waits: no first hours. It takes an open main device
-about a minute; after two the chat asks for the app to be opened on it. The main device does not know the difference.
+that has no answer, goes again), and neither the report nor the new mailbox waits: no first hours, and the mailbox is dialled as
+soon as a list names the DID. Leaving the chat takes none of that back. It takes an open main device about a minute; after two the
+chat asks for the app to be opened on it, which is also what is needed where the main device has yet to move the chat. The main
+device does not know the difference.
+
+A mailbox a linked device made for a chat that none of its rows names (an ask or a pass cut off, a DID dropped and not closed) is
+closed when the next session opens.
 
 A mailbox that comes up settles its own messages only: those of other chats keep waiting.
 

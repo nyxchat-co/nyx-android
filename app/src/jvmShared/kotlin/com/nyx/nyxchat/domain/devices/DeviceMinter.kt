@@ -77,7 +77,7 @@ class DeviceMinter @Inject constructor(
         val parts = bundles.chunked(LinkItems.MAX_BUNDLES).ifEmpty { listOf(emptyList()) }
         // A DID kept without its report would be passed over by every later pass, and never reach the main device
         // Asked of the DID itself: the level may have changed since it was made
-        val isHeld = !isAsked && mailboxes?.get()?.isMailbox(did) == true
+        val isHeld = mailboxes?.get()?.isMailbox(did) == true
         devices.putThisDevice(did, chat.root, ik) {
             if (isHeld) devices.holdNewMailbox(did)
             for (part in parts) {
@@ -88,6 +88,15 @@ class DeviceMinter @Inject constructor(
             devices.forgetNew(chat.conversationId)
         }
         return true
+    }
+
+    /**
+     * Closes the mailboxes of this linked device that none of its rows names: one whose ask or pass was cut off after it was made, or one
+     * dropped and not closed. Between two passes, so a mailbox being made is none of them.
+     */
+    suspend fun closeUnnamed() = pass.withLock {
+        if (devices.isMain()) return@withLock
+        devices.unnamedMailboxes().forEach { transport.discardDeviceDid(it) }
     }
 
     /**

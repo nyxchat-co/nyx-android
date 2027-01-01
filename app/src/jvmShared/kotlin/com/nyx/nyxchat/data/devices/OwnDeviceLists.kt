@@ -3,6 +3,8 @@ package com.nyx.nyxchat.data.devices
 import com.nyx.nyxchat.data.local.database.dao.ConversationDao
 import com.nyx.nyxchat.data.local.database.dao.DeviceDao
 import com.nyx.nyxchat.data.local.database.dao.GroupMemberDao
+import com.nyx.nyxchat.data.local.database.dao.HELD_KEYS_SCOPE
+import com.nyx.nyxchat.data.local.database.dao.HELD_KEYS_SCOPE_END
 import com.nyx.nyxchat.data.local.database.dao.MOVED_ROOT_SCOPE
 import com.nyx.nyxchat.data.local.database.dao.MessageControlOutboxDao
 import com.nyx.nyxchat.data.local.database.entity.ControlOutboxKind
@@ -28,6 +30,7 @@ import com.nyx.nyxchat.domain.devices.SpareHandOver
 import com.nyx.nyxchat.domain.rebind.RebindLists
 import com.nyx.nyxchat.domain.repository.ControlOutboxRepository
 import com.nyx.nyxchat.domain.storage.StorageClock
+import com.nyx.nyxchat.domain.sync.SyncItem
 import com.nyx.nyxchat.domain.whistle.MailboxHold
 import com.nyx.nyxchat.utils.isStoreFailure
 import com.nyx.nyxchat.utils.logging.Logger
@@ -45,6 +48,9 @@ import javax.inject.Singleton
  * A root that moves to a new DID with `did-rebind` gets a fresh list under the new root ([listFor]), and the devices follow it
  * once the chat has moved ([moved]). No device follows from a root that is no mailbox onto a mailbox: it has no DID in the chat
  * from then on.
+ *
+ * At Maximum a DID is named only under a root that is a mailbox: a report for any other is kept until the chat has moved, or the
+ * level is lower ([takeHeld]).
  *
  * Only the main device calls this: it is the one device that holds the keys of the roots.
  */
@@ -64,6 +70,7 @@ class OwnDeviceLists internal constructor(
     private val transaction: DatabaseTransactionRunner = InPlace,
     private val forgetDevice: suspend (deviceDid: String) -> Unit = {},
     private val isMailbox: suspend (did: String) -> Boolean = { false },
+    private val isMaximum: () -> Boolean = { false },
 ) : RebindLists {
 
     @Inject
@@ -105,6 +112,7 @@ class OwnDeviceLists internal constructor(
         transaction,
         { deviceDid -> ratchet.get().forgetDevice(deviceDid) },
         { did -> mailboxes.get().isMailbox(did) },
+        { routes.perConversation() },
     )
 
     /** Where the spares of the peers come from, so the book is tested without a ratchet. */
@@ -117,10 +125,32 @@ class OwnDeviceLists internal constructor(
      * list is signed anew, the peers named by the bundles are owed it, and the device gets its copy with the spares.
      * All but the bundles is one write: a DID that is filed is taken for one the device has its copy for.
      */
-    suspend fun takeKeys(device: OwnDeviceEntity, keys: DeviceKeys) {
+    suspend fun takeKeys(device: OwnDeviceEntity, keys: DeviceKeys) = takeKeys(device, keys, atOnce = true)
+
+    /** Takes the reports that were kept and may be taken now; one whose chat or device is gone is dropped. */
+    suspend fun takeHeld() {
+        for (held in dao.revsBetween(HELD_KEYS_SCOPE, HELD_KEYS_SCOPE_END)) {
+            val (root, ownDeviceId, item) = held.scope.removePrefix(HELD_KEYS_SCOPE).split('\n', limit = 3)
+            val device = dao.ownDeviceById(ownDeviceId)
+            val chat = chatOf(root)
+            if (device != null && chat != null && waitsForItsMove(chat.root)) continue
+            val keys = LinkItems.parseDeviceKeys(SyncItem.Other(LinkItems.DEVICE_KEYS, item))
+            // Not sent at once: timed with a move, the answer would be tied to it
+            if (device != null && keys != null) takeKeys(device, keys, atOnce = false)
+            dao.dropRev(held.scope)
+        }
+    }
+
+    private suspend fun waitsForItsMove(root: String) = isMaximum() && !isMailbox(root)
+
+    private suspend fun takeKeys(device: OwnDeviceEntity, keys: DeviceKeys, atOnce: Boolean) {
         val chat = chatOf(keys.root) ?: return Logger.d(TAG, "Device keys for a root that no chat has dropped")
         // Where the root is now: the device reports the one it holds, which this device may have moved since
         val root = chat.root
+        if (waitsForItsMove(root)) {
+            val item = LinkItems.deviceKeys(keys).json
+            return dao.putRev(SyncRevEntity("$HELD_KEYS_SCOPE${keys.root}\n${device.id}\n$item", 1))
+        }
         val known = dao.getDevice(keys.did)
         var list = dao.getList(root)?.takeIf { it.own }
         if (known == null) {
@@ -140,7 +170,7 @@ class OwnDeviceLists internal constructor(
                 ringTokens(device.id, root, chat.peers)
                 signed
             } ?: return
-            outbox.flushLinking()
+            if (atOnce) outbox.flushLinking()
         }
         val blob = list?.blob ?: return
         // Quiet, so linking wakes no contact: a row goes behind the next frame to its peer, when a linked device asks for the chat
@@ -214,9 +244,15 @@ class OwnDeviceLists internal constructor(
     override suspend fun moved(old: String, new: String) {
         val own = dao.ownDevices()
         val behind = staysBehind(old, new)
-        val lists = transaction { follow(old, new, behind, linked = own.any { !it.main }) }
-        if (lists.isEmpty()) return
-        for (device in own) outbox.queueFor(device.id, listOf(LinkItems.lists(OwnLists(lists, emptyList()))))
+        // The notice is owed by the write that moves them
+        val lists = transaction {
+            follow(old, new, behind, linked = own.any { !it.main }).also { lists ->
+                if (lists.isNotEmpty()) for (device in own) outbox.queueQuietFor(device.id, listOf(LinkItems.lists(OwnLists(lists, emptyList()))))
+            }
+        }
+        // At Maximum it waits for its pair's own link: sent behind the move, it would be tied to it in time
+        if (lists.isNotEmpty() && !isMaximum()) outbox.flushLinking()
+        takeHeld()
     }
 
     /** Takes the devices and the list of [old] to [new], in one write; the lists the other devices of ours are to get. */

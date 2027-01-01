@@ -175,6 +175,18 @@ class MailboxSchedulerTest {
     // catch-up
 
     @Test
+    fun `a mailbox served is dialled for a link-up of its own, up already or not`() = runTest {
+        val dialer = FakeDialer()
+        val scheduler = scheduler(dialer)
+        scheduler.send("x")
+
+        scheduler.serve("x")
+
+        assertEquals(listOf("x"), dialer.swept)
+        assertEquals(2, dialer.dials.size)
+    }
+
+    @Test
     fun `catch-up dials the pinned chat first and at once, then the others one by one within the gaps`() = runTest {
         val dialer = FakeDialer(owners = mapOf("k1" to "x", "k2" to "y", "k3" to "p"))
         val scheduler = scheduler(dialer)
