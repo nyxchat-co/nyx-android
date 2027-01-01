@@ -405,7 +405,8 @@ interface GroupRepository {
      * may still say who takes over: it goes when that frame has been taken, or after 30 days ([purgeEndedKeys]).
      *
      * [successorDid] is the member the leave names as the next admin, given only for a leave whose sender's own phone sent it.
-     * It is kept on the leaver's tombstone, and the group is handed to them when the leaver is its admin
+     * It is kept on the leaver's tombstone, their own DID where their phone named nobody, and the first word stays. The group is
+     * handed to the member named when the leaver is its admin
      * (`docs/protocols/groups.md`, "Handing the group over").
      *
      * @return success with what happened ([GroupLeaveOutcome.LEFT] is the only outcome that removed
@@ -421,6 +422,9 @@ interface GroupRepository {
 
     /** Looks again at who the admin of [groupId] is: a member's DID moved, and a leave may have named the new one. */
     suspend fun settleAdmin(groupId: String): Result<Unit>
+
+    /** [settleAdmin] for every group that may need it: one whose turn was lost to a lock or a kill. */
+    suspend fun settleAdmins()
 
     /**
      * Records a `group-refused`: [inviterGroupDid] says that it did not take us into [groupId] (`docs/protocols/groups.md`,
@@ -575,6 +579,9 @@ interface GroupRepository {
      * Groups we left whose `group-leave` is still owed to at least one member, oldest queue first.
      */
     suspend fun getGroupsWithPendingLeave(): List<String>
+
+    /** The DIDs of ours that the leave still owed for [groupId] goes from. */
+    suspend fun getPendingLeaveDids(groupId: String): List<String>
 
     /**
      * Replays the leave outbox of [groupId]: a fresh `group-leave` from the group DID we left

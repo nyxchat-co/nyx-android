@@ -737,6 +737,8 @@ class ReadvertiseReceiveDidsUseCaseTest {
             return conversationDids
         }
 
+        override suspend fun endedGroupReceiveDids(): List<String> = emptyList()
+
         override suspend fun waitingReceiveDids(ageMs: Long): List<String> = emptyList()
 
         override suspend fun scansEndAt(): List<Long> = emptyList()

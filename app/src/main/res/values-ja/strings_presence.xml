@@ -18,7 +18,7 @@
     <string name="presence_unlock_hint">PIN または生体認証でロックを解除するたびに、カウントダウンが最初からになります。時間切れの前に、Nyx は「Nyx のロックを解除してください」とだけ書かれた通知を送ります。</string>
     <string name="presence_deadline">%1$s までに Nyx のロックを解除してください</string>
     <string name="presence_limits_title">できないこと</string>
-    <string name="presence_limit_running">Nyx が自分を消去するには、Nyx が動作している必要があります。端末の電源が切れている、再起動後にまだロックが解除されていない、または Android が Nyx を停止した（強制停止や、バックグラウンドのアプリを止める省電力機能）場合、Nyx は次に起動したとき、何かが表示される前に自分を消去します。</string>
+    <string name="presence_limit_running">Nyx が自分を消去するには、Nyx が動作している必要があります。Android が Nyx を停止した（強制停止や、バックグラウンドのアプリを止める省電力機能）場合、Nyx は次に起動したとき、何かが表示される前に自分を消去します。端末の電源が切れている時間や、再起動後にまだロックが解除されていない時間は、最初のリマインダーまでしか数えられません。</string>
     <string name="presence_limit_clock">端末の電源が切れている間、Nyx は端末の時計だけを頼りにします。</string>
     <string name="presence_limit_pin">PIN を知っている人や、時間切れの前に端末のストレージをコピーする人からは守れません。</string>
     <string name="presence_limit_backups">書き出したバックアップは消去されません。送信したメッセージは相手の端末に残ります。</string>

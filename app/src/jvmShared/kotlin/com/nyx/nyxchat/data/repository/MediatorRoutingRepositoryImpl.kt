@@ -2,6 +2,7 @@ package com.nyx.nyxchat.data.repository
 
 import com.nyx.nyxchat.constants.AppConstants
 import com.nyx.nyxchat.data.local.database.dao.ConversationDao
+import com.nyx.nyxchat.data.local.database.dao.EndedGroupMembershipDao
 import com.nyx.nyxchat.data.local.database.dao.GroupMemberDao
 import com.nyx.nyxchat.data.local.database.dao.RingFact
 import com.nyx.nyxchat.data.local.database.endOnLock
@@ -32,7 +33,10 @@ class MediatorRoutingRepositoryImpl @Inject constructor(
     private val conversationDao: ConversationDao,
     private val groupMemberDao: GroupMemberDao,
     private val mediatorAuthAdvertiser: MediatorAuthAdvertiser,
+    private val endedMemberships: EndedGroupMembershipDao,
 ) : MediatorRoutingRepository {
+
+    override suspend fun endedGroupReceiveDids(): List<String> = endedMemberships.getDidsWithKeys()
 
     override suspend fun conversationReceiveDids(): List<String> {
         val now = System.currentTimeMillis()

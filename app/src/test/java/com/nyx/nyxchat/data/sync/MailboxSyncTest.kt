@@ -405,14 +405,15 @@ class MailboxSyncTest {
         val outbox = outbox(Routes(mapOf("c1" to ("did:mb:ours1" to "did:mb:theirs1"))))
         outbox.read("c1", 5L)
         wire.result = WireResult.HELD
-        outbox.leaving("c1", erase = true)
+        outbox.leaving("c1", erase = true, successor = "did:next")
 
-        assertEquals(listOf(QueuedLeave("c1", erase = true, at = 1L)), outbox.queuedLeaves())
+        assertEquals(listOf(QueuedLeave("c1", erase = true, at = 1L, successor = "did:next")), outbox.queuedLeaves())
 
         wire.result = WireResult.ACKED
         wire.sent.clear()
-        outbox.leaving("c1", erase = true)
+        outbox.leaving("c1", erase = true, successor = "did:next")
         assertEquals(listOf("read", "sent"), wire.sent.single().items.map { it.t })
+        assertTrue("the choice stays on this phone", "did:next" !in JSONObject(wire.sent.single().envelope).get("body").toString())
         assertTrue(outbox.queuedLeaves().isEmpty())
     }
 

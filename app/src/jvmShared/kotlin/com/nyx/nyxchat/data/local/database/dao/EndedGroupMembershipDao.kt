@@ -35,6 +35,10 @@ interface EndedGroupMembershipDao {
     )
     suspend fun getWithKeysEndedBefore(endedBefore: Long): List<EndedGroupMembershipEntity>
 
+    /** The group DIDs of ended memberships whose keys are still in Navia: the mediator may still have them bound to this account. */
+    @Query("SELECT our_group_did FROM ended_group_memberships WHERE keys_deleted_at IS NULL")
+    suspend fun getDidsWithKeys(): List<String>
+
     /**
      * Record that the keys of [ourGroupDid] are deleted. Touches a row whose keys are still
      * recorded as present only, so the first time stays.

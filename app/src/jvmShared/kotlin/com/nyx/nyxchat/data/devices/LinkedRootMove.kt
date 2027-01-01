@@ -13,6 +13,7 @@ import com.nyx.nyxchat.data.repository.rebindSender
 import com.nyx.nyxchat.data.repository.rebuildGroupParticipants
 import com.nyx.nyxchat.domain.devices.LinkedRootMover
 import com.nyx.nyxchat.domain.model.ConversationType
+import com.nyx.nyxchat.domain.repository.GroupRepository
 import com.nyx.nyxchat.domain.storage.StorageClock
 import kotlinx.coroutines.sync.withLock
 import javax.inject.Inject
@@ -34,23 +35,30 @@ class LinkedRootMove @Inject constructor(
     private val rosterLock: RosterLock,
     private val transaction: DatabaseTransactionRunner,
     private val clock: StorageClock,
+    private val groups: dagger.Lazy<GroupRepository>,
 ) : LinkedRootMover {
 
     /** Moves the root [old] to [new] on this device. */
-    override suspend fun move(old: String, new: String) = rosterLock.mutex.withLock {
-        transaction {
-            dao.moveDevices(old, new)
-            dao.deleteList(old)
-            for (entity in conversationDao.findAnyConversationCandidates(old)) {
-                if (entity.type != ConversationType.DIRECT.name) continue
-                val participants = ConversationMapper.toDomainModel(entity).participants
-                if (participants.none { it.isCurrentUser && it.userId == old }) continue
-                val moved = participants.map { if (it.isCurrentUser) it.copy(userId = new) else it }
-                messageDao.rebindSender(entity.id, old, new)
-                conversationDao.updateParticipants(entity.id, ConversationMapper.serializeParticipants(moved))
+    override suspend fun move(old: String, new: String) {
+        val moved = rosterLock.mutex.withLock {
+            transaction {
+                dao.moveDevices(old, new)
+                dao.deleteList(old)
+                for (entity in conversationDao.findAnyConversationCandidates(old)) {
+                    if (entity.type != ConversationType.DIRECT.name) continue
+                    val participants = ConversationMapper.toDomainModel(entity).participants
+                    if (participants.none { it.isCurrentUser && it.userId == old }) continue
+                    val moved = participants.map { if (it.isCurrentUser) it.copy(userId = new) else it }
+                    messageDao.rebindSender(entity.id, old, new)
+                    conversationDao.updateParticipants(entity.id, ConversationMapper.serializeParticipants(moved))
+                }
+                val rows = groupMemberDao.findAllRowsByGroupDid(old).filter { it.isSelf }
+                for (row in rows) moveGroup(row.groupId, old, new)
+                rows.map { it.groupId }
             }
-            for (row in groupMemberDao.findAllRowsByGroupDid(old).filter { it.isSelf }) moveGroup(row.groupId, old, new)
         }
+        // Outside the lock, which it takes itself: an admin who left may have named the new root before our row had it
+        moved.forEach { groups.get().settleAdmin(it) }
     }
 
     /** A roster that already names [new] has made a row of it: it is the same member as our own row, and is folded into it. */

@@ -45,6 +45,7 @@ class MediatorRoutingRepositoryImplTest {
         conversationDao = conversationDao,
         groupMemberDao = groupMemberDao,
         mediatorAuthAdvertiser = mediatorAuthAdvertiser,
+        endedMemberships = mock(),
     )
 
     @Before

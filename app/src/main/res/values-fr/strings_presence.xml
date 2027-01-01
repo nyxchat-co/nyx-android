@@ -18,7 +18,7 @@
     <string name="presence_unlock_hint">Chaque déverrouillage avec votre code PIN ou la biométrie relance le compte à rebours. Avant la fin du délai, Nyx envoie une notification qui dit seulement « Déverrouillez Nyx ».</string>
     <string name="presence_deadline">Déverrouillez Nyx avant %1$s</string>
     <string name="presence_limits_title">Ce que cela ne peut pas faire</string>
-    <string name="presence_limit_running">Nyx doit fonctionner pour s’effacer. Si le téléphone est éteint, a redémarré sans être déverrouillé, ou si Android a arrêté Nyx (Forcer l’arrêt, ou une économie d’énergie qui bloque les applications en arrière-plan), Nyx s’efface au prochain démarrage, avant que quoi que ce soit s’affiche.</string>
+    <string name="presence_limit_running">Nyx doit fonctionner pour s’effacer. Si Android a arrêté Nyx (Forcer l’arrêt, ou une économie d’énergie qui bloque les applications en arrière-plan), Nyx s’efface au prochain démarrage, avant que quoi que ce soit s’affiche. Le temps pendant lequel le téléphone est éteint, ou redémarré et pas encore déverrouillé, ne compte que jusqu’au premier rappel.</string>
     <string name="presence_limit_clock">Tant que le téléphone est éteint, Nyx ne peut se fier qu’à l’horloge du téléphone.</string>
     <string name="presence_limit_pin">Cela ne protège pas contre quelqu’un qui connaît votre code PIN ou qui copie le stockage du téléphone avant la fin du délai.</string>
     <string name="presence_limit_backups">Les sauvegardes que vous avez exportées ne sont pas effacées. Les messages que vous avez envoyés restent sur les téléphones des autres.</string>

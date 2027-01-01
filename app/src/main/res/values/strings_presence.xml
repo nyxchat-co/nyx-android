@@ -18,7 +18,7 @@
     <string name="presence_unlock_hint">Every unlock with your PIN or biometrics restarts the countdown. Before time runs out Nyx sends a notification that says only “Unlock Nyx”.</string>
     <string name="presence_deadline">Unlock Nyx by %1$s</string>
     <string name="presence_limits_title">What it can’t do</string>
-    <string name="presence_limit_running">Nyx has to run to erase itself. If the phone is switched off, was restarted and not unlocked yet, or Android has stopped Nyx (Force stop, or a battery saver that blocks background apps), Nyx erases itself the next time it starts, before anything is shown.</string>
+    <string name="presence_limit_running">Nyx has to run to erase itself. If Android has stopped Nyx (Force stop, or a battery saver that blocks background apps), Nyx erases itself the next time it starts, before anything is shown. Time while the phone is off, or restarted and not unlocked yet, counts only up to the first reminder.</string>
     <string name="presence_limit_clock">While the phone is switched off, Nyx can only go by the phone’s clock.</string>
     <string name="presence_limit_pin">It doesn’t protect against someone who knows your PIN, or who copies the phone’s storage before the time is up.</string>
     <string name="presence_limit_backups">Backups you exported are not erased. Messages you sent stay on other people’s phones.</string>

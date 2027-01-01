@@ -154,6 +154,7 @@
     <string name="settings_delete_account_description">Briše sve što server čuva za isporuku tvojih poruka i briše Nyx sa ovog telefona.</string>
     <string name="delete_account_body">Ovo briše sve što server čuva za isporuku tvojih poruka i sve u Nyx-u na ovom telefonu: poruke, kontakte, medije i ključeve. Ne može da se poništi.</string>
     <string name="delete_account_limit_contacts">Tvoje kontakte niko ne obaveštava. Poruke koje si poslao ostaju na njihovim telefonima.</string>
+    <string name="delete_account_limit_contacts_handover">Tvoje kontakte niko ne obaveštava, osim u grupama u kojima si admin, i u skrivenim, koje prelaze na sledećeg admina. Poruke koje si poslao ostaju na njihovim telefonima.</string>
     <string name="delete_account_limit_subscription">Pretplata se ne otkazuje. Prvo je otkaži u prodavnici.</string>
     <string name="delete_account_limit_backups">Fajlovi rezervnih kopija koje si izvezao se ne brišu.</string>
     <string name="delete_account_limit_mailboxes">Privatna sandučad i whistle-ovi se ne zatvaraju zajedno, da ništa ne pokaže da su tvoji. Ističu u roku od 90 dana.</string>
@@ -163,8 +164,12 @@
     <string name="delete_account_step_up_subtitle">Unesi PIN da izbrišeš sve.</string>
     <string name="delete_account_progress">Brišem…</string>
     <string name="delete_account_failed">Nyx nije mogao da izbriše sve sa servera. Pokušaj ponovo ili sada izbriši samo ovaj telefon: ono što server drži tada samo ističe u roku od 90 dana.</string>
+    <string name="delete_account_failed_groups_left">Nyx nije mogao da izbriše sve sa servera, ali si već izašao iz grupa u kojima si bio admin. Pokušaj ponovo ili sada izbriši samo ovaj telefon: ono što server drži tada samo ističe u roku od 90 dana.</string>
     <string name="delete_account_retry">Pokušaj ponovo</string>
     <string name="delete_account_erase_only">Izbriši samo ovaj telefon</string>
     <string name="delete_account_wipe_failed">Server više ne čuva ništa za tebe, ali Nyx nije uspeo da obriše ovaj telefon. Obriši ga sada.</string>
     <string name="delete_account_how_it_works">Kako funkcioniše brisanje</string>
+    <string name="delete_account_groups">Grupe u kojima si admin</string>
+    <string name="delete_account_group_next">Sledeći admin: %1$s</string>
+    <string name="delete_account_group_none">Ostaje bez admina</string>
 </resources>
