@@ -8,6 +8,7 @@ import com.nyx.nyxchat.data.local.database.dao.ConversationDao
 import com.nyx.nyxchat.data.local.database.dao.GroupMemberDao
 import com.nyx.nyxchat.data.local.database.dao.MessageDao
 import com.nyx.nyxchat.data.local.database.mapper.ConversationMapper
+import com.nyx.nyxchat.data.local.database.transaction.DatabaseTransactionRunner
 import com.nyx.nyxchat.data.websocket.InboundMessageJson
 import com.nyx.nyxchat.domain.attachment.handler.IncomingAttachmentMessageHandler
 import com.nyx.nyxchat.domain.chat.handler.IncomingChatMessageHandler
@@ -69,6 +70,7 @@ class RoomSyncStore @Inject constructor(
     private val avatarDao: AvatarDao,
     private val contactPictureDao: ContactPictureDao,
     private val avatarMaker: AvatarMaker,
+    private val transaction: DatabaseTransactionRunner,
 ) : SyncStore {
 
     /** When each chat was last told of its late messages. Memory only. */
@@ -158,13 +160,21 @@ class RoomSyncStore @Inject constructor(
         else -> null
     }
 
-    override suspend fun applyPicture(item: SyncItem.Picture): SyncItem.Picture? {
+    override suspend fun applyPicture(item: SyncItem.Picture, stillNewer: suspend () -> Boolean): SyncItem.Picture? {
         if (item.conv != null && !isDirect(item.conv)) return null
+        val before = pictureRevHere(item.conv)
         // Decoded and encoded again: nothing a device sent is stored or passed on as it came
         val jpeg = item.jpeg?.let { avatarMaker.make(it.inputStream(), it.size.toLong()) ?: return null }
-        if (item.conv == null) controlOutbox.get().takeAvatar(jpeg, item.rev) else contacts.setPicture(item.conv, jpeg)
-        return SyncItem.Picture(item.conv, item.rev, jpeg)
+        // Read where it is written: one saved or removed here while this one was made is the newer one
+        return transaction {
+            if (!stillNewer() || pictureRevHere(item.conv) != before) return@transaction null
+            if (item.conv == null) controlOutbox.get().takeAvatar(jpeg, item.rev) else contacts.setPicture(item.conv, jpeg)
+            SyncItem.Picture(item.conv, item.rev, jpeg)
+        }
     }
+
+    /** The revision of the picture that is here, which every save of it moves. */
+    private suspend fun pictureRevHere(conversationId: String?) = if (conversationId == null) accountDao.get()?.avatarRev else contactPictureDao.revOf(conversationId)
 
     private suspend fun isDirect(conversationId: String) = conversationDao.getConversationById(conversationId)?.type == ConversationType.DIRECT.name
 

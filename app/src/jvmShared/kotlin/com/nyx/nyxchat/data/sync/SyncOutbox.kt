@@ -1015,7 +1015,12 @@ class SyncOutbox internal constructor(
             val next = when {
                 waiting == null -> item
                 item is SyncItem.Read -> joined(waiting.item as SyncItem.Read, item) ?: continue
-                item is SyncItem.Settings -> joined(waiting.item as SyncItem.Settings, item)
+                item is SyncItem.Settings -> {
+                    val queued = waiting.item as SyncItem.Settings
+                    // A name passed on carries no level: the level of our own that it joins goes on under its own rev
+                    val own = listOfNotNull(queued.takeUnless { waiting.relayed }, item.takeUnless { relayed }).singleOrNull()
+                    joined(queued, item, own?.takeIf { it.level != null }?.rev)
+                }
                 else -> item
             }
             val json = SyncWire.encode(next).also { encoded ->
@@ -1033,13 +1038,13 @@ class SyncOutbox internal constructor(
         return queued
     }
 
-    /** One item for [waiting] and [next]: what the later of the two says, and from the other what that one does not. */
-    private fun joined(waiting: SyncItem.Settings, next: SyncItem.Settings): SyncItem.Settings {
+    /** One item for [waiting] and [next]: what the later of the two says, and from the other what that one does not, under [rev] where one is given. */
+    private fun joined(waiting: SyncItem.Settings, next: SyncItem.Settings, rev: Long?): SyncItem.Settings {
         val (earlier, later) = listOf(waiting, next).sortedBy { it.rev }
         // The name chosen last, where both say when; else that of the later item
         val both = listOf(later, earlier).filter { it.name != null }
         val named = if (both.all { it.nameRev != null }) both.maxByOrNull { checkNotNull(it.nameRev) } ?: later else both.first()
-        return SyncItem.Settings(later.rev, named.name, later.level ?: earlier.level, named.nameRev)
+        return SyncItem.Settings(rev ?: later.rev, named.name, later.level ?: earlier.level, named.nameRev)
     }
 
     /** One read for [waiting] and [next]; null when [next] says nothing [waiting] does not. */

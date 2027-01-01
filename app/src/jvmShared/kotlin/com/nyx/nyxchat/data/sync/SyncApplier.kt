@@ -169,7 +169,7 @@ class SyncApplier internal constructor(
             is SyncItem.Conv -> takeConv(item, linked)
             is SyncItem.LocalDelete -> passing(linked, item) { item.takeIf { store.deleteLocal(item.conv, item.ids) } }
             is SyncItem.Settings -> takeSettings(device, item, linked)
-            is SyncItem.Picture -> applyNewer("${SyncOutbox.PICTURE_SCOPE}${item.conv.orEmpty()}", item.rev) { passing(linked, item) { store.applyPicture(item) } }
+            is SyncItem.Picture -> takePicture(item, linked)
             is SyncItem.Other -> device?.let { others(it, item) }
         }
         return null
@@ -177,7 +177,8 @@ class SyncApplier internal constructor(
 
     /**
      * The state of a chat is ordered by its rev, but a picture switched off holds whatever came since: a sync never switches it
-     * back on, so no other change can have overtaken it. It is then applied and passed on alone, the rest staying as it is.
+     * back on, so no other change can have overtaken it. It is then applied and passed on alone, the rest staying as it is. One
+     * under a rev past the ceiling of [Revisions] is neither.
      */
     private suspend fun takeConv(item: SyncItem.Conv, linked: String?) {
         var ordered = false
@@ -185,7 +186,15 @@ class SyncApplier internal constructor(
             ordered = true
             passing(linked, item) { item.takeIf { store.applyConv(item) } }
         }
-        if (!ordered && item.shareAvatar == false) passing(linked, item) { item.takeIf { store.stopSharingAvatar(item.conv) } }
+        if (!ordered && item.shareAvatar == false && Revisions.isSound(item.rev, clock())) passing(linked, item) { item.takeIf { store.stopSharingAvatar(item.conv) } }
+    }
+
+    /** A picture takes a while to make anew, so what is held for it is read again where it is written. */
+    private suspend fun takePicture(item: SyncItem.Picture, linked: String?) {
+        val scope = "${SyncOutbox.PICTURE_SCOPE}${item.conv.orEmpty()}"
+        applyNewer(scope, item.rev) {
+            passing(linked, item) { store.applyPicture(item) { item.rev > Revisions.held(dao.revOf(scope) ?: 0L, clock()) } }
+        }
     }
 
     private suspend fun passing(linked: String?, item: SyncItem, apply: suspend () -> SyncItem?) {
@@ -199,7 +208,8 @@ class SyncApplier internal constructor(
         val name = item.name?.takeIf { it.isNotBlank() && Revisions.isSound(item.nameRev ?: 0, clock()) }
         // One that says when it was chosen is ordered by that alone, in the one step of [takeName], whatever the rest of the settings is ordered by
         if (name != null && item.nameRev != null) {
-            passing(linked, item) { SyncItem.Settings(item.rev, name, null, item.nameRev).takeIf { takeName(name, item.nameRev) } }
+            // Nothing has checked the rev of the item here: what is passed on names none ahead of our clock
+            passing(linked, item) { SyncItem.Settings(minOf(item.rev, clock()), name, null, item.nameRev).takeIf { takeName(name, item.nameRev) } }
         }
         // The main device's level is taken as it comes, lowered too, and ordered apart from the rest: a change made here must not hide it
         if (fromMain) {

@@ -1,15 +1,18 @@
 package com.nyx.nyxchat.data.sync
 
 import androidx.room.Room
+import androidx.room.withTransaction
 import com.nyx.nyxchat.data.attachments.media.AvatarMaker
 import com.nyx.nyxchat.data.devices.DeviceDirectory
 import com.nyx.nyxchat.data.devices.StoredMainDeviceLevel
 import com.nyx.nyxchat.data.local.database.TestAppDatabase
+import com.nyx.nyxchat.data.local.database.entity.ContactPictureEntity
 import com.nyx.nyxchat.data.local.database.entity.MessageEntity
 import com.nyx.nyxchat.data.local.database.entity.OwnDeviceEntity
 import com.nyx.nyxchat.data.local.database.entity.SyncRevEntity
 import com.nyx.nyxchat.data.local.database.mapper.ConversationMapper
 import com.nyx.nyxchat.data.local.database.mapper.MessageMapper
+import com.nyx.nyxchat.data.local.database.transaction.DatabaseTransactionRunner
 import com.nyx.nyxchat.data.local.preferences.UserPreferences
 import com.nyx.nyxchat.data.tor.FakeKeyValueStore
 import com.nyx.nyxchat.domain.attachment.handler.IncomingAttachmentMessageHandler
@@ -111,9 +114,19 @@ class RoomSyncStoreTest {
     private val notifier: IncomingNotifier = mock()
     private val controlOutbox: ControlOutboxRepository = mock()
 
+    private val transaction = object : DatabaseTransactionRunner {
+        override suspend fun <R> invoke(block: suspend () -> R): R = database.withTransaction { block() }
+    }
+
+    /** What happens here while a picture is made anew. */
+    private var duringPicture: suspend () -> Unit = {}
+
     /** Makes a picture anew by adding a byte, and refuses an empty one. */
     private val avatarMaker = object : AvatarMaker {
-        override fun make(source: InputStream, sizeHint: Long?) = source.readBytes().takeIf { it.isNotEmpty() }?.let { it + 7 }
+        override fun make(source: InputStream, sizeHint: Long?): ByteArray? {
+            runBlocking { duringPicture() }
+            return source.readBytes().takeIf { it.isNotEmpty() }?.let { it + 7 }
+        }
     }
     private val conversation = Conversation(
         "c1", null,
@@ -137,7 +150,7 @@ class RoomSyncStoreTest {
             messages, deletions, contacts, notifications, dagger.Lazy { level }, dagger.Lazy { chatHandler }, dagger.Lazy { attachmentHandler },
             dagger.Lazy { groupHandler }, dagger.Lazy { controlHandler },
             { NOW }, mainLevel, notifier, dagger.Lazy { controlOutbox },
-            database.avatarDao(), database.contactPictureDao(), avatarMaker,
+            database.avatarDao(), database.contactPictureDao(), avatarMaker, transaction,
         )
     }
 
@@ -446,7 +459,7 @@ class RoomSyncStoreTest {
             database.conversationDao(), database.messageDao(), database.groupMemberDao(), database.accountDao(),
             messages, deletions, contacts, notifications, { useCase }, { chatHandler }, { attachmentHandler },
             { groupHandler }, { controlHandler }, { NOW }, told, notifier, { controlOutbox },
-            database.avatarDao(), database.contactPictureDao(), avatarMaker,
+            database.avatarDao(), database.contactPictureDao(), avatarMaker, transaction,
         )
         database.deviceDao().putOwnDevice(OwnDeviceEntity("d1", "Phone", "android", main = true, linkOurDid = OUR, linkPeerDid = PEER))
         useCase(PrivacyLevel.TOR)
@@ -457,6 +470,27 @@ class RoomSyncStoreTest {
 
         assertEquals(PrivacyLevel.MAXIMUM, routes.privacyLevel.value)
         assertEquals(PrivacyLevelResult.BELOW_MAIN, useCase(PrivacyLevel.TOR))
+    }
+
+    @Test
+    fun `a picture saved or removed here while another device's is made anew stays`() = runTest {
+        database.accountDao().setDisplayName("Ana")
+        database.contactPictureDao().put(ContactPictureEntity("c1", byteArrayOf(9), 1))
+        val saves = listOf<Pair<String?, suspend () -> Unit>>(
+            null to { database.accountDao().setAvatarRev(20) },
+            "c1" to { database.contactPictureDao().put(ContactPictureEntity("c1", byteArrayOf(8), 20)) },
+            "c1" to { database.contactPictureDao().delete("c1") },
+        )
+
+        for ((conv, save) in saves) {
+            duringPicture = save
+            assertNull("$conv", store.applyPicture(SyncItem.Picture(conv, 10, byteArrayOf(1))))
+        }
+        duringPicture = {}
+        assertNull("told of one here meanwhile", store.applyPicture(SyncItem.Picture("c1", 10, byteArrayOf(1))) { false })
+
+        verifyNoInteractions(controlOutbox)
+        verify(contacts, never()).setPicture(any(), anyOrNull())
     }
 
     @Test
@@ -555,7 +589,7 @@ class RoomSyncStoreTest {
             database.conversationDao(), database.messageDao(), database.groupMemberDao(), database.accountDao(),
             messages, deletions, contacts, notifications, { level }, { chatHandler }, { attachmentHandler },
             { groupHandler }, { controlHandler }, { now }, mainLevel, notifier, { controlOutbox },
-            database.avatarDao(), database.contactPictureDao(), avatarMaker,
+            database.avatarDao(), database.contactPictureDao(), avatarMaker, transaction,
         )
         suspend fun keep(change: (Conversation) -> Conversation) = database.conversationDao().insertConversation(ConversationMapper.toEntity(change(conversation.copy(unreadCount = 1))))
 

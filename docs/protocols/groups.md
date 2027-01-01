@@ -173,7 +173,8 @@ with the id and time it came with; a linked device passes nothing on.
   so a member list it sends later holds the new name. A name with a `name_rev` is ordered by that alone, not by the
   item's `rev`: one below the `name_rev` held, or more than 366 days past the receiver's clock, is not taken and not
   passed on, and the item's level is read all the same. A name with no `name_rev` is ordered by the item's `rev`, and the
-  held `name_rev` stays.
+  held `name_rev` stays. A name the main device passes on goes under a `rev` no later than its own clock, and a level of
+  its own that waits beside it keeps the level's `rev`.
 - A level that cannot be taken over, or not stored, leaves its item unapplied: the rest of the frame is applied and the
   frame runs again, a bounded number of times. As a session opens a linked device takes over its main device's level
   when that is higher than its own. A level told under a `rev` more than 366 days past the receiver's clock is refused.
@@ -205,14 +206,15 @@ with the id and time it came with; a linked device passes nothing on.
   after 30 days. One that asks for a delete or says we left stays until it is taken.
 - A `conv` item also carries `share_avatar` and `unread`, which an app before 1.0.3 does not send; absent means no change.
   `share_avatar: false` goes when the person switched their picture off for that contact. A receiver switches it off
-  whatever the item's `rev`, and never on, whatever the value, so it is switched on on each device by itself, and it sends
-  the contact nothing for it.
+  whatever came since the item's `rev`, unless that `rev` is more than 366 days past its clock, and never on, whatever the
+  value, so it is switched on on each device by itself, and it sends the contact nothing for it.
   `unread` goes when the person marked the chat unread by hand or took the mark off.
 - A `picture` item is `{conv?, rev, jpeg?}`. Without `conv` it is the account's own profile picture, with `conv` the one
   the person chose for the contact of that direct chat; `jpeg` (base64, at most 32,768 bytes) absent removes it. The
   receiver decodes it and encodes it again before it stores or passes it on, and refuses the item when that fails or
   when it is no JPEG, over the size, or of a chat that is not direct. It is ordered by its `rev`, apart for the account's
-  picture and for each chat, refused more than 366 days past the receiver's clock, and owes the contacts nothing. The
+  picture and for each chat, refused more than 366 days past the receiver's clock, and owes the contacts nothing. One
+  saved or removed on the receiver while it decodes the item stays. The
   device that made the change sends it with the picture's profile revision or a higher one. A newly linked device gets
   both kinds of picture with the link snapshot. One with `conv` is an item of its chat, and it goes with its chat: at
   Maximum it waits for a frame of that chat, or for the chat's mailbox link to come up, and leaves on that mailbox. A

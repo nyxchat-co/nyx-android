@@ -56,7 +56,7 @@ interface SyncStore {
     suspend fun pictureOf(conversationId: String?): SyncItem.Picture?
 
     /** Takes the picture of [item] over, made anew here. The item as it was stored, or null when nothing was. */
-    suspend fun applyPicture(item: SyncItem.Picture): SyncItem.Picture?
+    suspend fun applyPicture(item: SyncItem.Picture, stillNewer: suspend () -> Boolean = { true }): SyncItem.Picture?
 
     /** The level in force here, as a `settings` item names it. */
     fun levelInForce(): String?

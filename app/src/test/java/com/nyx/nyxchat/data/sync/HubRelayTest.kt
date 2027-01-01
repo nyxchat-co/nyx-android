@@ -7,6 +7,7 @@ import com.nyx.nyxchat.data.local.database.entity.ConversationEntity
 import com.nyx.nyxchat.data.local.database.entity.DeviceEntity
 import com.nyx.nyxchat.data.local.database.entity.MessageTombstoneEntity
 import com.nyx.nyxchat.data.local.database.entity.OwnDeviceEntity
+import com.nyx.nyxchat.data.local.database.entity.SyncRevEntity
 import com.nyx.nyxchat.domain.control.ChatDeleteCodec
 import com.nyx.nyxchat.domain.control.ChatTimerCodec
 import com.nyx.nyxchat.domain.control.MessageDeleteCodec
@@ -121,7 +122,7 @@ class HubRelayTest {
         applier.fromD1(SyncItem.Settings(NOW + 2, "Ana", "tor", nameRev = hours))
 
         assertEquals("Ana" to hours, store.name to store.nameRev)
-        assertEquals(wired(listOf(SyncItem.Settings(NOW + 2, "Ana", null, nameRev = hours))), wired(owed("d2")))
+        assertEquals(wired(listOf(SyncItem.Settings(NOW, "Ana", null, nameRev = hours))), wired(owed("d2")))
     }
 
     @Test
@@ -243,6 +244,56 @@ class HubRelayTest {
 
         assertEquals(listOf(NOW - 5_000), store.sentTimes)
         assertEquals(listOf(NOW - 5_000), owed("d2").filterIsInstance<SyncItem.Sent>().map { it.sentAt })
+    }
+
+    @Test
+    fun `a name passed on names no rev ahead of our clock`() = runTest {
+        applier(outbox()).fromD1(SyncItem.Settings(Long.MAX_VALUE, "Ana", null, nameRev = 7))
+
+        assertEquals(listOf(NOW), owed("d2").filterIsInstance<SyncItem.Settings>().map { it.rev })
+    }
+
+    @Test
+    fun `a switched off picture under a rev past the ceiling is neither applied nor passed on`() = runTest {
+        chatExists()
+
+        applier(outbox()).fromD1(SyncItem.Conv("c1", Long.MAX_VALUE, 0, false, false, false, null, shareAvatar = false))
+
+        assertTrue(store.stoppedSharing.isEmpty())
+        assertTrue(owed("d2").isEmpty())
+    }
+
+    @Test
+    fun `the level of the main device keeps its rev when a name passed on joins it, in either order`() = runTest {
+        for (levelFirst in listOf(true, false)) {
+            database.openHelper.writableDatabase.execSQL("DELETE FROM sync_outbox")
+            val outbox = outbox()
+            val name = SyncItem.Settings(NOW + 60_000, "Ana", null, nameRev = NOW + if (levelFirst) 1 else 2)
+
+            if (!levelFirst) applier(outbox).fromD1(name)
+            val levelRev = checkNotNull(outbox.levelByItself("standard"))
+            if (levelFirst) applier(outbox).fromD1(name)
+
+            val queued = owed("d2").filterIsInstance<SyncItem.Settings>().single()
+            assertEquals("$levelFirst", Triple(levelRev, "Ana", "standard"), Triple(queued.rev, queued.name, queued.level))
+        }
+    }
+
+    @Test
+    fun `a picture saved here while a linked device's is made anew is not overtaken`() = runTest {
+        chatExists()
+        var decoded = 0
+        store.duringPicture = {
+            decoded++
+            database.deviceDao().putRev(SyncRevEntity("${SyncOutbox.PICTURE_SCOPE}c1", NOW))
+        }
+        val jpeg = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 1)
+
+        applier(outbox()).fromD1(SyncItem.Picture("c1", NOW - 5, jpeg))
+
+        assertEquals("the picture reached the store", 1, decoded)
+        assertTrue(store.pictures.isEmpty())
+        assertTrue(owed("d2").isEmpty())
     }
 
     @Test
