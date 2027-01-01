@@ -33,7 +33,7 @@ class RoomRemovalStateTest {
     @Before
     fun setUp() {
         database = Room.inMemoryDatabaseBuilder(RuntimeEnvironment.getApplication(), TestAppDatabase::class.java).allowMainThreadQueries().build()
-        state = RoomRemovalState(database.deviceDao(), database.messageControlOutboxDao(), DeviceDirectory(database.deviceDao()))
+        state = RoomRemovalState(database.deviceDao(), database.messageControlOutboxDao())
     }
 
     @After
@@ -59,17 +59,25 @@ class RoomRemovalStateTest {
     }
 
     @Test
-    fun `a contact not told of a removal counts once, whatever devices it has`() = runTest {
-        suspend fun chat(id: String) = database.conversationDao()
-            .insertConversation(ConversationEntity(id = id, displayName = null, participants = "[]", timestamp = 0, type = ConversationType.DIRECT.name, status = ConversationStatus.ACTIVE.name))
+    fun `a contact not told of a removal counts once, by its root, and a blocked or hidden chat does not`() = runTest {
+        suspend fun chat(id: String, blocked: Boolean = false, hidden: Boolean = false) = database.conversationDao().insertConversation(
+            ConversationEntity(id = id, displayName = null, participants = "[]", timestamp = 0, type = ConversationType.DIRECT.name, status = ConversationStatus.ACTIVE.name, blocked = blocked, isHidden = hidden),
+        )
         suspend fun owe(chat: String, recipient: String, removal: Int) = database.messageControlOutboxDao().enqueue(MessageControlOutboxEntity(ControlOutboxKind.DEVICES.name, chat, "", "", recipient, 1, "{}", removal))
-        for (id in listOf("c1", "c2", "c3")) chat(id)
-        database.deviceDao().putDevice(DeviceEntity("did:peer:their-tablet", "did:peer:their-root", ByteArray(32)))
+        for (id in listOf("c1", "c2", "c3", "c4")) chat(id)
+        chat("blocked", blocked = true)
+        chat("hidden", hidden = true)
+        for (did in listOf("did:peer:their-tablet", "did:peer:told-computer")) database.deviceDao().putDevice(DeviceEntity(did, "did:peer:their-root", ByteArray(32)))
+
         owe("c1", "did:peer:their-root", RemovalTelling.QUIET)
         owe("c1", "did:peer:their-tablet", RemovalTelling.AT_ONCE)
         owe("c2", "did:peer:another", RemovalTelling.AT_ONCE)
+        // Its root was told: what waits for a computer of theirs that has no session is not a contact to count
+        owe("c4", "did:peer:told-computer", RemovalTelling.AT_ONCE)
         // A list of a linking is not news of a removal
         owe("c3", "did:peer:third", RemovalTelling.NONE)
+        owe("blocked", "did:peer:fourth", RemovalTelling.AT_ONCE)
+        owe("hidden", "did:peer:fifth", RemovalTelling.AT_ONCE)
 
         assertEquals(2, state.observeUntold().first())
     }

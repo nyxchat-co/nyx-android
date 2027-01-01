@@ -7,7 +7,6 @@ import com.nyx.nyxchat.domain.devices.RemovalState
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -16,7 +15,6 @@ import javax.inject.Singleton
 class RoomRemovalState @Inject constructor(
     private val dao: DeviceDao,
     private val controlDao: MessageControlOutboxDao,
-    private val directory: DeviceDirectory,
 ) : RemovalState {
 
     override fun observeUncuttable(): Flow<Set<String>> = combine(dao.observeOwnDevices().endOnLock(), dao.observeClosingOwners().endOnLock()) { own, closing ->
@@ -24,8 +22,5 @@ class RoomRemovalState @Inject constructor(
         own.filter { !it.main && it.name.isNotBlank() }.mapTo(HashSet()) { it.id } - closing.toHashSet()
     }.distinctUntilChanged()
 
-    // A contact's own linked devices are that contact
-    override fun observeUntold(): Flow<Int> = controlDao.observeRemovalOwed().endOnLock()
-        .map { rows -> rows.mapTo(HashSet()) { it.conversationId to directory.rootOf(it.recipientDid) }.size }
-        .distinctUntilChanged()
+    override fun observeUntold(): Flow<Int> = controlDao.observeRemovalOwed().endOnLock().distinctUntilChanged()
 }

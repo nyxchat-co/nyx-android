@@ -1,29 +1,11 @@
 package com.nyx.nyxchat.data.local.database.dao
 
-import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Query
 import androidx.room.Upsert
 import com.nyx.nyxchat.data.local.database.entity.MessageControlOutboxEntity
 import kotlinx.coroutines.flow.Flow
 
-/** One row of [MessageControlOutboxDao.observeRemovalOwed]. */
-data class RemovalOwedRow(
-    @ColumnInfo(name = "conversation_id")
-    val conversationId: String,
-
-    @ColumnInfo(name = "recipient_did")
-    val recipientDid: String,
-) {
-    override fun toString(): String = "RemovalOwedRow()"
-}
-
-/**
- * The shared outbox of the control frames about a message (a delete, an edit, a reaction, the chat
- * timer, a contact confirmation). A row is "recipient R is owed the current state of target T":
- * queuing it again moves `queued_at` on, and the flusher removes a row only if `queued_at` is still
- * what it read ([removeIfUnchanged]), so a change queued while a frame was in flight stays owed.
- */
 @Dao
 interface MessageControlOutboxDao {
 
@@ -52,9 +34,17 @@ interface MessageControlOutboxDao {
     @Query("SELECT removal FROM message_control_outbox WHERE kind = 'DEVICES' AND conversation_id = :conversationId AND recipient_did = :recipientDid")
     suspend fun removalOf(conversationId: String, recipientDid: String): Int?
 
-    /** The queued rows that tell of a removed linked device. */
-    @Query("SELECT conversation_id, recipient_did FROM message_control_outbox WHERE removal > 0")
-    fun observeRemovalOwed(): Flow<List<RemovalOwedRow>>
+    /**
+     * How many contacts, chat by chat, are still owed the news of a removed linked device. A contact is counted by its root
+     * alone: what is queued for one of its own linked devices says nothing of whether the contact knows. A blocked contact
+     * is not counted, and a hidden chat never shows that it exists.
+     */
+    @Query(
+        "SELECT COUNT(*) FROM message_control_outbox o JOIN conversations c ON c.id = o.conversation_id AND c.blocked = 0 AND c.is_hidden = 0 " +
+            "WHERE o.kind = 'DEVICES' AND o.removal > 0 " +
+            "AND NOT EXISTS (SELECT 1 FROM devices d WHERE d.device_did = o.recipient_did AND d.root_did <> d.device_did)",
+    )
+    fun observeRemovalOwed(): Flow<Int>
 
     @Query("SELECT COUNT(*) FROM message_control_outbox WHERE conversation_id = :conversationId")
     suspend fun countFor(conversationId: String): Int

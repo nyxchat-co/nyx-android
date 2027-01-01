@@ -151,7 +151,7 @@ class MailboxSyncTest {
             override suspend fun <R> invoke(block: suspend () -> R): R = block()
         }
 
-        UnlinkDeviceUseCase(RoomDeviceBook(database.deviceDao(), transaction), { _, _ -> emptyList() }, OutboxSyncQueue(outbox(twoChats)), mock(), mock(), mock(), { mock() })("d1")
+        UnlinkDeviceUseCase(RoomDeviceBook(database.deviceDao(), transaction), { _, _ -> emptyList() }, OutboxSyncQueue(outbox(twoChats)), mock(), mock(), mock(), this, { mock() })("d1")
 
         assertEquals(listOf("did:mb:link"), wire.sent.map { it.from })
         assertEquals(1, database.deviceDao().syncItemsOf("d2").size)

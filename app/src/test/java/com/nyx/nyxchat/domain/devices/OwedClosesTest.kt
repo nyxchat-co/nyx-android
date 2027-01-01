@@ -3,6 +3,11 @@ package com.nyx.nyxchat.domain.devices
 import com.nyx.nyxchat.domain.repository.ControlOutboxRepository
 import com.nyx.nyxchat.domain.tor.MaxAnonymityMode
 import com.nyx.nyxchat.domain.whistle.MailboxHold
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -36,8 +41,12 @@ class OwedClosesTest {
     private class Wire(var answer: (Int) -> CloseAnswer = ::taken) : DidCloser {
         val frames = mutableListOf<Pair<String?, List<String>>>()
 
+        /** While set, no answer comes. */
+        var held: CompletableDeferred<Unit>? = null
+
         override suspend fun close(closings: List<ByteArray>, mailbox: String?): CloseAnswer {
             frames += mailbox to closings.map { it.decodeToString() }
+            held?.await()
             return answer(closings.size)
         }
     }
@@ -77,7 +86,7 @@ class OwedClosesTest {
             toldAtOnce += atOnce
             emptyList()
         }
-        return UnlinkDeviceUseCase(devices, withdrawal, queue, mock(), mock(), closes) { control }
+        return UnlinkDeviceUseCase(devices, withdrawal, queue, mock(), mock(), closes, CoroutineScope(Dispatchers.Unconfined)) { control }
     }
 
     @Test
@@ -93,6 +102,20 @@ class OwedClosesTest {
         assertEquals(setOf("did:box:1"), closes.dueMailboxes())
         verify(control).flush()
         assertEquals(listOf(false, true), toldAtOnce)
+    }
+
+    @Test
+    fun `a removal is finished, what is urgent with it, when the screen that asked for it is left`() = runTest {
+        holdDevice()
+        wire.held = CompletableDeferred()
+        val screen = launch { unlinking()("d1", lost = true) }
+        runCurrent()
+
+        screen.cancel()
+        wire.held?.complete(Unit)
+        runCurrent()
+
+        verify(control).flush()
     }
 
     @Test

@@ -95,6 +95,10 @@ class MailboxOwingTest {
         // A list that tells of a removed device is the person's only when they said it goes at once
         sql("INSERT INTO message_control_outbox (kind, conversation_id, target_sender_did, target_wire_id, recipient_did, queued_at, removal) VALUES ('DEVICES', 'told', '', '', 'c', 2000, 2)")
         sql("INSERT INTO message_control_outbox (kind, conversation_id, target_sender_did, target_wire_id, recipient_did, queued_at, removal) VALUES ('DEVICES', 'listed', '', '', 'c', 2000, 1)")
+        // Only a computer of the contact is still owed it: nothing is dialled for that
+        mailbox("computer")
+        sql("INSERT INTO devices (device_did, root_did, ik, this_device) VALUES ('their-computer', 'their-root', x'00', 0)")
+        sql("INSERT INTO message_control_outbox (kind, conversation_id, target_sender_did, target_wire_id, recipient_did, queued_at, removal) VALUES ('DEVICES', 'computer', '', '', 'their-computer', 2000, 2)")
 
         assertEquals(setOf("did:mb:deleted", "did:mb:failed", "did:mb:control", "did:mb:gone", "did:mb:told"), database.mailboxDao().owing(NOW).toSet())
         assertEquals(true, database.mailboxDao().owesSync("did:mb:gone"))

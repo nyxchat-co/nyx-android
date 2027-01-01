@@ -3,6 +3,8 @@ package com.nyx.nyxchat.domain.devices
 import com.nyx.nyxchat.domain.control.WireResult
 import com.nyx.nyxchat.domain.sync.SyncWire
 import com.nyx.nyxchat.domain.whistle.MailboxHold
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -45,8 +47,9 @@ class OwedUnlinksTest {
     private val queue: SyncQueue = mock { onBlocking { queueForAlone(any(), any()) } doReturn true }
     private val mainLevel: MainDeviceLevel = mock()
     private val closes: OwedCloses = mock()
+    private val scope = CoroutineScope(Dispatchers.Unconfined)
 
-    private fun unlinking() = UnlinkDeviceUseCase(book, DeviceWithdrawal { _, _ -> emptyList() }, queue, transport, mainLevel, closes) { mock() }
+    private fun unlinking() = UnlinkDeviceUseCase(book, DeviceWithdrawal { _, _ -> emptyList() }, queue, transport, mainLevel, closes, scope) { mock() }
 
     @Test
     fun `a raise still owed to a linked device goes with the last one, unlinked or gone of its own`() = runTest {
@@ -90,6 +93,7 @@ class OwedUnlinksTest {
             transport,
             mainLevel,
             closes,
+            scope,
             { mock() },
         ).left(device.id)
 

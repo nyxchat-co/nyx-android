@@ -178,7 +178,9 @@ interface MailboxDao {
             "(o.queued_at > m.last_auth_at OR o.queued_at <= :now - $OWED_AGE_MS) AND o.queued_at <= :now) " +
             "OR EXISTS (SELECT 1 FROM group_roster_outbox o WHERE o.group_id = m.conversation AND " +
             "(o.queued_at > m.last_auth_at OR o.queued_at <= :now - $OWED_AGE_MS) AND o.queued_at <= :now) " +
-            "OR EXISTS (SELECT 1 FROM message_control_outbox o WHERE o.conversation_id = m.conversation AND (o.kind IN ($KINDS_SENT_ALONE) OR o.removal = ${RemovalTelling.AT_ONCE}) AND " +
+            "OR EXISTS (SELECT 1 FROM message_control_outbox o WHERE o.conversation_id = m.conversation AND (o.kind IN ($KINDS_SENT_ALONE) OR (o.removal = ${RemovalTelling.AT_ONCE} AND " +
+            // What is queued for a contact's own computer may wait for good for a session, and the contact knows already
+            "NOT EXISTS (SELECT 1 FROM devices d WHERE d.device_did = o.recipient_did AND d.root_did <> d.device_did))) AND " +
             "(o.queued_at > m.last_auth_at OR o.queued_at <= :now - $OWED_AGE_MS) AND o.queued_at <= :now) " +
             "OR EXISTS (SELECT 1 FROM messages x WHERE x.conversation_id = m.conversation AND x.wire_id = x.id AND x.status IN ('SENDING', 'FAILED') AND x.deleted_at IS NULL AND " +
             "(x.timestamp > m.last_auth_at OR x.timestamp <= :now - $OWED_AGE_MS) AND x.timestamp <= :now) " +

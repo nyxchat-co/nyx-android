@@ -1,7 +1,10 @@
 package com.nyx.nyxchat.domain.devices
 
+import com.nyx.nyxchat.di.ApplicationScope
 import com.nyx.nyxchat.domain.repository.ControlOutboxRepository
 import com.nyx.nyxchat.utils.logging.Logger
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.async
 import javax.inject.Inject
 
 /**
@@ -21,6 +24,7 @@ class UnlinkDeviceUseCase @Inject constructor(
     private val transport: LinkTransport,
     private val mainLevel: MainDeviceLevel,
     private val closes: OwedCloses,
+    @ApplicationScope private val scope: CoroutineScope,
     private val control: dagger.Lazy<ControlOutboxRepository>,
 ) {
 
@@ -35,8 +39,13 @@ class UnlinkDeviceUseCase @Inject constructor(
         Refused,
     }
 
-    /** Removes [ownDeviceId]. With [lost] the person says it was lost or stolen, and every contact is told now. */
-    suspend operator fun invoke(ownDeviceId: String, lost: Boolean = false): Outcome {
+    /**
+     * Removes [ownDeviceId]. With [lost] the person says it was lost or stolen, and every contact is told now. It is done in
+     * the app's scope: what was confirmed is finished when the screen that asked is left.
+     */
+    suspend operator fun invoke(ownDeviceId: String, lost: Boolean = false): Outcome = scope.async { remove(ownDeviceId, lost) }.await()
+
+    private suspend fun remove(ownDeviceId: String, lost: Boolean): Outcome {
         val device = devices.ownDeviceById(ownDeviceId)
         if (device == null || device.main || !devices.isMain()) return Outcome.Refused
         // An unlink that could not be queued leaves nothing owed in the queue, and was never sent
