@@ -193,6 +193,22 @@ class PresenceCheckTest {
     }
 
     @Test
+    fun `after a restart past the deadline the reminders come one at a time with running time`() {
+        counting(usedBefore = 0)
+        val posts = mutableListOf<Int>()
+
+        listOf(0L, 0L, day - 6 * hour, day - hour, day - 1).forEach { ran ->
+            events.clear()
+            now = PresenceNow(elapsedMs = 60_000 + ran, boot = 6, wallMs = 1_000_000 + 10 * interval + ran)
+            runBlocking { check.onTick() }
+            posts += events.count { it == "remind" }
+            assertFalse(check.isErasing)
+        }
+
+        assertEquals(listOf(1, 0, 1, 1, 0), posts)
+    }
+
+    @Test
     fun `an open session is locked once the first reminder is out, and not before`() {
         counting(usedBefore = 0)
         runFor(interval - 2 * day)

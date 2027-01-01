@@ -81,21 +81,21 @@ object PresencePolicy {
      * first, so the rule never meets an interval without a reminder lead and the start-up check
      * cannot crash.
      *
-     * The wall-clock gap across a new boot cannot be trusted: the date may have jumped forward
-     * while Nyx could not see it. It therefore brings the count at most to the last reminder stage
-     * (the last lead before the deadline) and never straight to due; from there only monotonic time
-     * in the current boot makes it due, so the owner always gets the last reminder and an unlock in
-     * that hour confirms. The count never decreases. Same-boot advances are unchanged.
+     * The wall-clock gap across a new boot cannot be trusted: the date may have jumped while Nyx
+     * could not see it. Ahead or behind, it therefore brings the count at most to the first
+     * reminder (the first lead before the deadline); from there only monotonic time within a boot
+     * takes it further, so the owner always gets every reminder and the time after it to unlock.
+     * The count never decreases. Same-boot advances are unchanged.
      */
     fun advance(stored: PresenceState, now: PresenceNow): PresenceState {
         val state = stored.copy(intervalMs = PresenceInterval.fromMillisOrDefault(stored.intervalMs).millis)
-        val lastStageStart = state.intervalMs - reminderLeads(state.intervalMs).last()
+        val firstStageStart = state.intervalMs - reminderLeads(state.intervalMs).first()
         val sameBoot = now.boot == state.anchorBoot && now.elapsedMs >= state.anchorElapsedMs
         val used = when {
             sameBoot -> saturatingAdd(state.usedMs, now.elapsedMs - state.anchorElapsedMs)
-            now.wallMs >= state.anchorWallMs -> minOf(saturatingAdd(state.usedMs, now.wallMs - state.anchorWallMs), maxOf(state.usedMs, lastStageStart))
+            now.wallMs >= state.anchorWallMs -> minOf(saturatingAdd(state.usedMs, now.wallMs - state.anchorWallMs), maxOf(state.usedMs, firstStageStart))
             // The clock is behind a moment it has seen: the gap is unknown, so the owner gets the whole reminder window
-            else -> maxOf(state.usedMs, state.intervalMs - reminderLeads(state.intervalMs).first())
+            else -> maxOf(state.usedMs, firstStageStart)
         }
         return state.copy(usedMs = used, anchorElapsedMs = now.elapsedMs, anchorBoot = now.boot, anchorWallMs = now.wallMs)
     }
