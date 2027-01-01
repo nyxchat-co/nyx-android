@@ -173,8 +173,9 @@ with the id and time it came with; a linked device passes nothing on.
   so a member list it sends later holds the new name. A name with a `name_rev` is ordered by that alone, not by the
   item's `rev`: one below the `name_rev` held, or more than 366 days past the receiver's clock, is not taken and not
   passed on, and the item's level is read all the same. A name with no `name_rev` is ordered by the item's `rev`, and the
-  held `name_rev` stays. A name the main device passes on goes under a `rev` no later than its own clock, and a level of
-  its own that waits beside it keeps the level's `rev`.
+  held `name_rev` stays. A name with a `name_rev` that the main device passes on goes under a `rev` no later than its own
+  clock, and a level of its own that waits beside it keeps the level's `rev`. Beside a name without one, the later of the
+  two revs counts, the passed-on one no later than the main device's clock.
 - A level that cannot be taken over, or not stored, leaves its item unapplied: the rest of the frame is applied and the
   frame runs again, a bounded number of times. As a session opens a linked device takes over its main device's level
   when that is higher than its own. A level told under a `rev` more than 366 days past the receiver's clock is refused.
@@ -214,7 +215,7 @@ with the id and time it came with; a linked device passes nothing on.
   receiver decodes it and encodes it again before it stores or passes it on, and refuses the item when that fails or
   when it is no JPEG, over the size, or of a chat that is not direct. It is ordered by its `rev`, apart for the account's
   picture and for each chat, refused more than 366 days past the receiver's clock, and owes the contacts nothing. One
-  saved or removed on the receiver while it decodes the item stays. The
+  saved or removed on the receiver while it decodes the item stays, and goes out above the item's `rev`. The
   device that made the change sends it with the picture's profile revision or a higher one. A newly linked device gets
   both kinds of picture with the link snapshot. One with `conv` is an item of its chat, and it goes with its chat: at
   Maximum it waits for a frame of that chat, or for the chat's mailbox link to come up, and leaves on that mailbox. A

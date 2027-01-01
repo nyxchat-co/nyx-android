@@ -55,8 +55,11 @@ interface SyncStore {
      */
     suspend fun pictureOf(conversationId: String?): SyncItem.Picture?
 
-    /** Takes the picture of [item] over, made anew here. The item as it was stored, or null when nothing was. */
-    suspend fun applyPicture(item: SyncItem.Picture, stillNewer: suspend () -> Boolean = { true }): SyncItem.Picture?
+    /**
+     * Takes the picture of [item] over, made anew here. The item as it was stored, or null when nothing was. [claim] is asked
+     * where it is written, and false leaves it unwritten; [keptHere] is called when one saved or removed here meanwhile stays.
+     */
+    suspend fun applyPicture(item: SyncItem.Picture, claim: suspend () -> Boolean = { true }, keptHere: () -> Unit = {}): SyncItem.Picture?
 
     /** The level in force here, as a `settings` item names it. */
     fun levelInForce(): String?

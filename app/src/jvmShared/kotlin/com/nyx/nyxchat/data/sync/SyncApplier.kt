@@ -47,6 +47,7 @@ class SyncApplier internal constructor(
     private val callWord: suspend (OwnDeviceEntity, SyncItem.Sent) -> Unit = { _, _ -> },
     private val takeName: suspend (String, Long?) -> Boolean = { name, rev -> store.setDisplayName(name, rev) },
     private val passOn: suspend (String, SyncItem, suspend () -> SyncItem?) -> Unit = { _, _, apply -> apply() },
+    private val tellPicture: suspend (String?) -> Unit = {},
     private val others: suspend (OwnDeviceEntity, SyncItem.Other) -> Unit,
 ) : SyncFrameApplier {
 
@@ -69,6 +70,7 @@ class SyncApplier internal constructor(
         callWord = { device, item -> words.get().take(device, item) },
         takeName = { name, rev -> outbox.get().takeName(name, rev) },
         passOn = { from, item, apply -> outbox.get().passOn(from, item, apply) },
+        tellPicture = { conversationId -> outbox.get().pictureChanged(conversationId) },
         others = { device, item -> others.get().take(device, item) },
     )
 
@@ -192,10 +194,16 @@ class SyncApplier internal constructor(
     /** A picture takes a while to make anew, so what is held for it is read again where it is written. */
     private suspend fun takePicture(item: SyncItem.Picture, linked: String?) {
         val scope = "${SyncOutbox.PICTURE_SCOPE}${item.conv.orEmpty()}"
+        var kept = false
         applyNewer(scope, item.rev) {
-            passing(linked, item) { store.applyPicture(item) { item.rev > Revisions.held(dao.revOf(scope) ?: 0L, clock()) } }
+            passing(linked, item) { store.applyPicture(item, claim = { claim(scope, item.rev) }, keptHere = { kept = true }) }
         }
+        // The other device holds the rev of the one it sent, so the one that stayed goes to it above that
+        if (kept) tellPicture(item.conv)
     }
+
+    /** Holds [rev] for [scope] if it is above what is held. Done as the picture is written, so that one saved here from then on goes out above it. */
+    private suspend fun claim(scope: String, rev: Long) = (rev > Revisions.held(dao.revOf(scope) ?: 0L, clock())).also { if (it) dao.putRev(SyncRevEntity(scope, rev)) }
 
     private suspend fun passing(linked: String?, item: SyncItem, apply: suspend () -> SyncItem?) {
         if (linked == null) apply() else passOn(linked, item, apply)

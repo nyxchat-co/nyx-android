@@ -160,21 +160,25 @@ class RoomSyncStore @Inject constructor(
         else -> null
     }
 
-    override suspend fun applyPicture(item: SyncItem.Picture, stillNewer: suspend () -> Boolean): SyncItem.Picture? {
+    override suspend fun applyPicture(item: SyncItem.Picture, claim: suspend () -> Boolean, keptHere: () -> Unit): SyncItem.Picture? {
         if (item.conv != null && !isDirect(item.conv)) return null
-        val before = pictureRevHere(item.conv)
+        val before = pictureHere(item.conv)
         // Decoded and encoded again: nothing a device sent is stored or passed on as it came
         val jpeg = item.jpeg?.let { avatarMaker.make(it.inputStream(), it.size.toLong()) ?: return null }
         // Read where it is written: one saved or removed here while this one was made is the newer one
         return transaction {
-            if (!stillNewer() || pictureRevHere(item.conv) != before) return@transaction null
+            if (!claim()) return@transaction null
+            if (pictureHere(item.conv) != before) {
+                keptHere()
+                return@transaction null
+            }
             if (item.conv == null) controlOutbox.get().takeAvatar(jpeg, item.rev) else contacts.setPicture(item.conv, jpeg)
             SyncItem.Picture(item.conv, item.rev, jpeg)
         }
     }
 
-    /** The revision of the picture that is here, which every save of it moves. */
-    private suspend fun pictureRevHere(conversationId: String?) = if (conversationId == null) accountDao.get()?.avatarRev else contactPictureDao.revOf(conversationId)
+    /** The picture that is here, by its bytes: a revision of it also moves where it does not, as when ours is no longer shared with a contact. */
+    private suspend fun pictureHere(conversationId: String?) = (if (conversationId == null) avatarDao.own() else contactPictureDao.of(conversationId))?.asList()
 
     private suspend fun isDirect(conversationId: String) = conversationDao.getConversationById(conversationId)?.type == ConversationType.DIRECT.name
 

@@ -6,6 +6,7 @@ import com.nyx.nyxchat.data.attachments.media.AvatarMaker
 import com.nyx.nyxchat.data.devices.DeviceDirectory
 import com.nyx.nyxchat.data.devices.StoredMainDeviceLevel
 import com.nyx.nyxchat.data.local.database.TestAppDatabase
+import com.nyx.nyxchat.data.local.database.entity.AccountAvatarEntity
 import com.nyx.nyxchat.data.local.database.entity.ContactPictureEntity
 import com.nyx.nyxchat.data.local.database.entity.MessageEntity
 import com.nyx.nyxchat.data.local.database.entity.OwnDeviceEntity
@@ -62,6 +63,7 @@ import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -476,21 +478,35 @@ class RoomSyncStoreTest {
     fun `a picture saved or removed here while another device's is made anew stays`() = runTest {
         database.accountDao().setDisplayName("Ana")
         database.contactPictureDao().put(ContactPictureEntity("c1", byteArrayOf(9), 1))
+        var kept = 0
         val saves = listOf<Pair<String?, suspend () -> Unit>>(
-            null to { database.accountDao().setAvatarRev(20) },
+            null to { database.avatarDao().putOwn(AccountAvatarEntity(jpeg = byteArrayOf(8))) },
+            null to { database.avatarDao().deleteOwn() },
             "c1" to { database.contactPictureDao().put(ContactPictureEntity("c1", byteArrayOf(8), 20)) },
             "c1" to { database.contactPictureDao().delete("c1") },
         )
 
         for ((conv, save) in saves) {
             duringPicture = save
-            assertNull("$conv", store.applyPicture(SyncItem.Picture(conv, 10, byteArrayOf(1))))
+            assertNull("$conv", store.applyPicture(SyncItem.Picture(conv, 10, byteArrayOf(1)), keptHere = { kept++ }))
         }
         duringPicture = {}
-        assertNull("told of one here meanwhile", store.applyPicture(SyncItem.Picture("c1", 10, byteArrayOf(1))) { false })
+        assertNull("told of one here meanwhile", store.applyPicture(SyncItem.Picture("c1", 10, byteArrayOf(1)), claim = { false }, keptHere = { kept++ }))
+        assertEquals("each one saved or removed here is to be told again", saves.size, kept)
 
         verifyNoInteractions(controlOutbox)
         verify(contacts, never()).setPicture(any(), anyOrNull())
+    }
+
+    @Test
+    fun `our picture of another device is taken when only its sharing was switched while it was made anew`() = runTest {
+        database.accountDao().setDisplayName("Ana")
+        database.avatarDao().putOwn(AccountAvatarEntity(jpeg = byteArrayOf(9)))
+        duringPicture = { database.accountDao().setAvatarRev(20) }
+
+        assertNotNull(store.applyPicture(SyncItem.Picture(null, 10, byteArrayOf(1))))
+
+        verify(controlOutbox).takeAvatar(argThat { contentEquals(byteArrayOf(1, 7)) }, eq(10L))
     }
 
     @Test
