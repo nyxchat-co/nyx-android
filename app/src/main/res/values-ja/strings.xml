@@ -35,12 +35,12 @@
     <!-- Biometrics Screen -->
     <string name="biometrics_maybe_later">後で</string>
     <string name="biometrics_prompt_title">生体認証を有効にする</string>
+    <string name="biometrics_unlock_title">Nyxのロックを解除</string>
     <string name="biometrics_prompt_subtitle">指紋または顔でアプリのロックを解除</string>
     <string name="biometrics_prompt_retry">もう一度センサーに触れてください</string>
     <string name="biometrics_prompt_cancel">キャンセル</string>
     <string name="login_biometric_invalidated_notice">生体情報が変更されました。PIN入力を</string>
     <string name="login_biometric_failed_notice">指紋認証失敗。PINを入力</string>
-    <string name="biometrics_reconfirm_subtitle">指紋または顔を確認して、引き続きNyxのロック解除に使用します</string>
 
     <!-- About You Screen -->
     <string name="about_you_title">表示名を選択</string>
@@ -151,7 +151,7 @@
     <string name="greeting_good_evening">こんばんは</string>
 
     <!-- Login Screen -->
-    <string name="login_touch_fingerprint_instruction">下の指紋センサーにタッチして\n指紋を認証してください。</string>
+    <string name="login_touch_fingerprint_instruction">下の指紋センサーにタッチして指紋を認証してください。</string>
     <string name="login_use_pin_instead">代わりにPINを使用</string>
     <string name="login_enter_passcode_instruction">ログインするためにパスコードを入力してください。</string>
     <string name="login_pin_first">更新を完了するには PIN を入力してください。その後、生体認証でのロック解除に戻ります。</string>
