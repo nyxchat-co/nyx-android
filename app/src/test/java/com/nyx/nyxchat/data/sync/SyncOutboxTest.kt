@@ -19,9 +19,14 @@ import com.nyx.nyxchat.domain.model.MessageId
 import com.nyx.nyxchat.domain.sync.HeardAction
 import com.nyx.nyxchat.domain.sync.SyncItem
 import com.nyx.nyxchat.domain.sync.SyncWire
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.json.JSONObject
 import org.junit.After
@@ -32,6 +37,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.any
 import org.mockito.kotlin.doAnswer
+import org.mockito.kotlin.doSuspendableAnswer
+import org.mockito.kotlin.mock
 import org.mockito.kotlin.spy
 import org.mockito.kotlin.whenever
 import org.robolectric.RobolectricTestRunner
@@ -294,6 +301,62 @@ class SyncOutboxTest {
         assertTrue(items[1].rev > items[0].rev)
         assertEquals(Long.MAX_VALUE, items[0].muteUntil)
         assertEquals("Ana", items[0].nickname)
+    }
+
+    @Test
+    fun `of two changes of one chat made at once the newest state has the highest rev`() = runTest {
+        pairWith(otherIsMain = false)
+        val gate = CompletableDeferred<Unit>()
+        var held = false
+        val slow = object : SyncStore by store {
+            override suspend fun conversationState(conversationId: String) = store.conversationState(conversationId).also {
+                if (!held) {
+                    held = true
+                    gate.await()
+                }
+            }
+        }
+        val outbox = SyncOutbox(database.deviceDao(), DeviceDirectory(database.deviceDao()), slow, wire) { now++ }
+        store.convs[CONV] = SyncItem.Conv(CONV, 0, Long.MAX_VALUE, pinned = false, archived = false, blocked = false, nickname = null)
+        val muting = launch { outbox.conversationsChanged(listOf(CONV)) }
+        runCurrent()
+
+        store.convs[CONV] = SyncItem.Conv(CONV, 0, Long.MAX_VALUE, pinned = true, archived = false, blocked = false, nickname = null)
+        val pinning = launch { outbox.conversationsChanged(listOf(CONV)) }
+        runCurrent()
+        gate.complete(Unit)
+        joinAll(muting, pinning)
+
+        val queued = database.deviceDao().syncItemsOf("d1").map { SyncWire.parseItem(it.item) as SyncItem.Conv }
+        assertTrue(queued.maxBy { it.rev }.pinned)
+    }
+
+    @Test
+    fun `of two settings changes made at once the queued item keeps both under the higher rev`() = runTest {
+        pairWith(otherIsMain = false)
+        val gate = CompletableDeferred<Unit>()
+        var held = false
+        val directory = mock<DeviceDirectory> {
+            onBlocking { isMain() } doSuspendableAnswer {
+                if (!held) {
+                    held = true
+                    gate.await()
+                }
+                true
+            }
+        }
+        val outbox = SyncOutbox(database.deviceDao(), directory, store, wire) { now++ }
+        val naming = async { outbox.settingsChanged(name = "Ana") }
+        runCurrent()
+
+        val raising = async { outbox.settingsChanged(level = "tor") }
+        runCurrent()
+        gate.complete(Unit)
+        naming.await()
+        val later = raising.await()
+
+        val queued = database.deviceDao().syncItemsOf("d1").map { SyncWire.parseItem(it.item) as SyncItem.Settings }.single()
+        assertEquals(Triple("Ana", "tor", later), Triple(queued.name, queued.level, queued.rev))
     }
 
     @Test
