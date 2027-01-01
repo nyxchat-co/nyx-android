@@ -134,6 +134,21 @@ class MediatorAuthAdvertiserAttributesTest {
         }
     }
 
+    @Test
+    fun `the advertise of a callable chat DID is the mediator's advertise-call-auth`() = runTest {
+        val fixture = JSONObject(checkNotNull(javaClass.getResourceAsStream("/calls/advertise-call-auth.json")).use { String(it.readBytes(), Charsets.UTF_8) })
+        val expected = fixture.getJSONObject("body")
+        connected(MediatorFeature.PUSH, MediatorFeature.CALL)
+        val attrs = AdvertiseAttrs(DidClass.CHAT, setOf(WakeType.MESSAGE, WakeType.RING), call = true, callAuth = expected.getString("call_auth"))
+        whenever(reader.attributesFor(DID, AdvertiseRequest.Changed)).thenReturn(attrs)
+
+        advertiser().advertise(DID, AdvertiseRequest.Changed)
+
+        val frame = controlFrames.single()
+        assertEquals(fixture.getString("type"), frame.getString("type"))
+        assertEquals(bodyOf(JSONObject().put("body", expected.put("session", NONCE))), bodyOf(frame))
+    }
+
     // no feature: the binding alone
 
     @Test
