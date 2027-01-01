@@ -153,7 +153,7 @@
     <string name="settings_delete_account">すべてを消去</string>
     <string name="settings_delete_account_description">メッセージの配信のためにサーバーが保持しているものをすべて消去し、この電話の Nyx も消去します。</string>
     <string name="delete_account_body">メッセージの配信のためにサーバーが保持しているものすべてと、この電話の Nyx にあるすべて（メッセージ、連絡先、メディア、鍵）を消去します。元に戻せません。</string>
-    <string name="delete_account_limit_contacts">連絡先には通知されません。送信したメッセージは相手の電話に残ります。</string>
+    <string name="delete_account_limit_contacts">引き継ぐグループを除き、連絡先には通知されません。送信したメッセージは相手の電話に残ります。</string>
     <string name="delete_account_limit_subscription">サブスクリプションは解約されません。先にストアで解約してください。</string>
     <string name="delete_account_limit_backups">書き出したバックアップファイルは消去されません。</string>
     <string name="delete_account_limit_mailboxes">プライベートメールボックスとホイッスルはまとめて閉じられないため、あなたのものだと分かる手がかりは残りません。90 日以内に失効します。</string>
@@ -167,4 +167,7 @@
     <string name="delete_account_erase_only">この電話だけを消去</string>
     <string name="delete_account_wipe_failed">サーバーにはもうあなたのために保持しているものはありませんが、Nyx はこの電話を消去できませんでした。今すぐ消去してください。</string>
     <string name="delete_account_how_it_works">消去のしくみ</string>
+    <string name="delete_account_groups">あなたが管理者のグループ</string>
+    <string name="delete_account_group_next">次の管理者: %1$s</string>
+    <string name="delete_account_group_none">管理者がいなくなります</string>
 </resources>

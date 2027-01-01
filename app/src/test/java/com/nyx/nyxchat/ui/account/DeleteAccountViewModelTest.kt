@@ -1,5 +1,6 @@
 package com.nyx.nyxchat.ui.account
 
+import com.nyx.nyxchat.domain.account.AdminGroup
 import com.nyx.nyxchat.domain.account.DeleteAccountUseCase
 import com.nyx.nyxchat.domain.account.DeleteAccountUseCase.Outcome
 import com.nyx.nyxchat.ui.error.ErrorHandler
@@ -31,6 +32,18 @@ class DeleteAccountViewModelTest {
     private val useCase: DeleteAccountUseCase = mock()
 
     private fun viewModel(kit: PinStepUpTestKit = PinStepUpTestKit()): DeleteAccountViewModel = DeleteAccountViewModel(Provider { useCase }, kit.pinStepUp).also { it.globalErrorHandler = mock<ErrorHandler>() }
+
+    @Test
+    fun `the screen lists the groups that go to a next admin, without the hidden ones`() = runTest {
+        val shown = AdminGroup("g1", "Projekat", "did:b", "Bob", hidden = false)
+        whenever(useCase.adminGroups()).thenReturn(listOf(shown, shown.copy(groupId = "g2", hidden = true)))
+
+        val vm = viewModel()
+        advanceUntilIdle()
+
+        assertEquals(listOf(shown), vm.groups.value)
+        verify(useCase, never()).invoke()
+    }
 
     @Test
     fun `the button asks first and runs nothing`() = runTest {

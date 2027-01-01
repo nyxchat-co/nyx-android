@@ -153,7 +153,7 @@
     <string name="settings_delete_account">清除一切</string>
     <string name="settings_delete_account_description">清除服务器为投递你的消息而保存的一切，并清除此手机上的 Nyx。</string>
     <string name="delete_account_body">这会清除服务器为投递你的消息而保存的一切，以及此手机上 Nyx 里的所有内容：消息、联系人、媒体和密钥。此操作无法撤销。</string>
-    <string name="delete_account_limit_contacts">你的联系人不会收到通知。你发送的消息会保留在他们的手机上。</string>
+    <string name="delete_account_limit_contacts">除你移交的群组外，你的联系人不会收到通知。你发送的消息会保留在他们的手机上。</string>
     <string name="delete_account_limit_subscription">订阅不会被取消。请先在应用商店取消订阅。</string>
     <string name="delete_account_limit_backups">你导出的备份文件不会被清除。</string>
     <string name="delete_account_limit_mailboxes">私人邮箱和举报通道不会一起关闭，因此没有任何迹象表明它们属于你。它们会在 90 天内过期。</string>
@@ -167,4 +167,7 @@
     <string name="delete_account_erase_only">仅清除此手机</string>
     <string name="delete_account_wipe_failed">服务器已不再为你保存任何内容，但 Nyx 无法清除此手机。请立即清除。</string>
     <string name="delete_account_how_it_works">清除的运作方式</string>
+    <string name="delete_account_groups">你担任管理员的群组</string>
+    <string name="delete_account_group_next">下一任管理员：%1$s</string>
+    <string name="delete_account_group_none">将没有管理员</string>
 </resources>

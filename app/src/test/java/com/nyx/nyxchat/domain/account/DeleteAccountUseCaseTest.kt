@@ -9,15 +9,20 @@ import com.nyx.nyxchat.domain.transfer.RetireDeviceUseCase
 import com.nyx.nyxchat.domain.whistle.MailboxDids
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
+import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -27,6 +32,7 @@ class DeleteAccountUseCaseTest {
     private val invites: InviteRepository = mock()
     private val routing: MediatorRoutingRepository = mock()
     private val retire: RetireDeviceUseCase = mock()
+    private val handOver: HandOverGroupsUseCase = mock()
     private val mailboxes = object : MailboxDids {
         var held: Set<String> = emptySet()
         override suspend fun isMailbox(did: String): Boolean = did in held
@@ -69,6 +75,7 @@ class DeleteAccountUseCaseTest {
         whenever(routing.conversationReceiveDids()).thenReturn(conversation)
         whenever(routing.agedOutPendingDids()).thenReturn(agedOut)
         whenever(retire.invoke(null)).doSuspendableAnswer { steps += "retire" }
+        whenever(handOver.invoke()).doSuspendableAnswer { steps += "hand-over" }
     }
 
     private fun TestScope.useCase(
@@ -80,6 +87,7 @@ class DeleteAccountUseCaseTest {
         mailboxes,
         channel,
         retire,
+        handOver,
         CoroutineScope(SupervisorJob() + StandardTestDispatcher(testScheduler)),
         devices,
         otherDevices,
@@ -96,7 +104,7 @@ class DeleteAccountUseCaseTest {
         assertEquals(Outcome.Deleted, outcome)
         assertEquals(listOf(64, 64, 2), pages.map { it.first.size })
         assertEquals(listOf(false, false, true), pages.map { it.second })
-        assertEquals(listOf("stop:true", "connect", "page", "page", "expect:true", "last", "retire"), steps)
+        assertEquals(listOf("stop:true", "connect", "hand-over", "page", "page", "expect:true", "last", "retire"), steps)
     }
 
     @Test
@@ -119,7 +127,7 @@ class DeleteAccountUseCaseTest {
 
         useCase(otherDevices = AccountDeleteNotice { steps += "account-delete" })()
 
-        assertEquals(listOf("stop:true", "connect", "account-delete", "page", "expect:true", "last", "retire"), steps)
+        assertEquals(listOf("stop:true", "connect", "account-delete", "hand-over", "page", "expect:true", "last", "retire"), steps)
     }
 
     @Test
@@ -148,7 +156,7 @@ class DeleteAccountUseCaseTest {
 
         assertEquals(Outcome.Failed, useCase()())
 
-        assertEquals(listOf("stop:true", "connect", "page", "connect", "page", "connect", "page", "stop:false"), steps)
+        assertEquals(listOf("stop:true", "connect", "hand-over", "page", "connect", "page", "connect", "page", "stop:false"), steps)
     }
 
     @Test
@@ -158,7 +166,7 @@ class DeleteAccountUseCaseTest {
 
         assertEquals(Outcome.Deleted, useCase()())
 
-        assertEquals(listOf("stop:true", "connect", "expect:true", "last", "expect:false", "connect", "expect:true", "last", "retire"), steps)
+        assertEquals(listOf("stop:true", "connect", "hand-over", "expect:true", "last", "expect:false", "connect", "expect:true", "last", "retire"), steps)
     }
 
     @Test
@@ -169,7 +177,7 @@ class DeleteAccountUseCaseTest {
         assertEquals(Outcome.Failed, useCase()())
 
         val tryOnce = listOf("expect:true", "last", "expect:false")
-        assertEquals(listOf("stop:true", "connect") + tryOnce + "connect" + tryOnce + "connect" + tryOnce + "stop:false", steps)
+        assertEquals(listOf("stop:true", "connect", "hand-over") + tryOnce + "connect" + tryOnce + "connect" + tryOnce + "stop:false", steps)
     }
 
     @Test
@@ -219,7 +227,27 @@ class DeleteAccountUseCaseTest {
 
         assertEquals(Outcome.WipeFailed, useCase()())
 
-        assertEquals(listOf("stop:true", "connect", "expect:true", "last"), steps)
+        assertEquals(listOf("stop:true", "connect", "hand-over", "expect:true", "last"), steps)
+    }
+
+    @Test
+    fun `a handover that hangs or fails never keeps the delete from going on`() = runTest {
+        val cases = listOf<Pair<String, suspend () -> Unit>>(
+            // A leave that has begun is not stopped by a cancel
+            "hangs" to { withContext(NonCancellable) { delay(10 * DeleteAccountUseCase.HAND_OVER_WAIT_MS) } },
+            "fails" to { throw IllegalStateException("store") },
+        )
+        for ((what, handing) in cases) {
+            steps.clear()
+            stub(conversation = dids(3))
+            whenever(handOver.invoke()).doSuspendableAnswer { handing() }
+            val began = testScheduler.currentTime
+
+            assertEquals(what, Outcome.Deleted, useCase()())
+
+            assertTrue(what, testScheduler.currentTime - began <= DeleteAccountUseCase.HAND_OVER_WAIT_MS)
+            assertEquals(what, "retire", steps.last())
+        }
     }
 
     @Test
@@ -229,5 +257,6 @@ class DeleteAccountUseCaseTest {
         useCase().eraseOnly()
 
         assertEquals(listOf("retire"), steps)
+        verify(handOver, never()).invoke()
     }
 }

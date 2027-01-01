@@ -153,7 +153,7 @@
     <string name="settings_delete_account">Стереть всё</string>
     <string name="settings_delete_account_description">Стирает всё, что сервер хранит для доставки ваших сообщений, и стирает Nyx на этом телефоне.</string>
     <string name="delete_account_body">Это сотрёт всё, что сервер хранит для доставки ваших сообщений, и всё, что есть в Nyx на этом телефоне: сообщения, контакты, медиа и ключи. Отменить это нельзя.</string>
-    <string name="delete_account_limit_contacts">Ваши контакты не получат уведомления. Отправленные вами сообщения останутся на их телефонах.</string>
+    <string name="delete_account_limit_contacts">Ваши контакты не получат уведомления, кроме групп, которые вы передаёте. Отправленные вами сообщения останутся на их телефонах.</string>
     <string name="delete_account_limit_subscription">Подписка не отменяется. Сначала отмените её в магазине приложений.</string>
     <string name="delete_account_limit_backups">Экспортированные вами файлы резервных копий не стираются.</string>
     <string name="delete_account_limit_mailboxes">Приватные ящики и обращения не закрываются вместе, поэтому ничто не показывает, что они ваши. Они истекают в течение 90 дней.</string>
@@ -167,4 +167,7 @@
     <string name="delete_account_erase_only">Стереть только этот телефон</string>
     <string name="delete_account_wipe_failed">Сервер больше ничего не хранит для вас, но Nyx не смог стереть этот телефон. Сотрите его сейчас.</string>
     <string name="delete_account_how_it_works">Как работает стирание</string>
+    <string name="delete_account_groups">Группы, где вы админ</string>
+    <string name="delete_account_group_next">Следующий админ: %1$s</string>
+    <string name="delete_account_group_none">Останется без админа</string>
 </resources>

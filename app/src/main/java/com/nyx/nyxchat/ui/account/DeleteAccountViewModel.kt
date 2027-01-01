@@ -1,6 +1,7 @@
 package com.nyx.nyxchat.ui.account
 
 import androidx.lifecycle.viewModelScope
+import com.nyx.nyxchat.domain.account.AdminGroup
 import com.nyx.nyxchat.domain.account.DeleteAccountUseCase
 import com.nyx.nyxchat.ui.base.BaseViewModel
 import com.nyx.nyxchat.ui.security.PinStepUp
@@ -26,7 +27,8 @@ data class DeleteAccountUiState(
 )
 
 /**
- * Drives Settings -> Delete account. Nothing runs before the confirmation and the PIN step-up
+ * Drives Settings -> Delete account. The screen reads which groups would go to a next admin ([groups]); nothing is deleted or
+ * sent before the confirmation and the PIN step-up
  * ([stepUp]): the button asks, the confirmation moves to the PIN, and only a right PIN starts the
  * delete. The use case comes through a [Provider]: it reaches the database and Navia, which nothing
  * may build before the PIN opens the key gate.
@@ -42,6 +44,24 @@ constructor(
 
     private val _uiState = MutableStateFlow(DeleteAccountUiState())
     val uiState: StateFlow<DeleteAccountUiState> = _uiState.asStateFlow()
+
+    private val _groups = MutableStateFlow(emptyList<AdminGroup>())
+
+    /** The groups the account administers with others in them, without the hidden ones, whose names stay off this screen. */
+    val groups: StateFlow<List<AdminGroup>> = _groups.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            try {
+                _groups.value = deleteAccount.get().adminGroups().filterNot { it.hidden }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // The list only tells: the delete goes on without it
+                Logger.w(TAG, "Groups not read: ${e.javaClass.simpleName}")
+            }
+        }
+    }
 
     fun onDeleteClicked() {
         if (_uiState.value.working) return

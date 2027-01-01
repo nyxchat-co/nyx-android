@@ -13,7 +13,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
 
 /**
@@ -22,6 +24,9 @@ import javax.inject.Inject
  * On the main device of an account with linked devices, `sync account-delete` goes to each of them first ([AccountDeleteNotice]); a
  * device that is offline runs it when it next connects. The device DIDs and the link DIDs of this install are named to the mediator
  * with the rest.
+ *
+ * Once the mediator is reached and before the first page, each group this account administers goes to its next admin
+ * ([HandOverGroupsUseCase]). That has [HAND_OVER_WAIT_MS] and never keeps the delete from going on.
  *
  * The mediator is told the receive DIDs in pages of [PAGE_SIZE] (`account-close`; the mediator keeps
  * no list of an account's DIDs, so the phone names them): the DIDs of the unexpired invites, of the
@@ -33,8 +38,8 @@ import javax.inject.Inject
  *
  * The phone is wiped ([RetireDeviceUseCase], with a note for Welcome only where the caller has one) only after the `last` page
  * was ACKed, or on [eraseOnly]. Maximum-level mailboxes and whistle accounts are not closed, as that
- * would tie them to the account: they expire on the mediator by themselves. Peers are not told, and
- * no marker of the delete is kept anywhere.
+ * would tie them to the account: they expire on the mediator by themselves. Peers are not told, but
+ * for the members of a group that is handed over, and no marker of the delete is kept anywhere.
  */
 class DeleteAccountUseCase @Inject constructor(
     private val invites: InviteRepository,
@@ -42,6 +47,7 @@ class DeleteAccountUseCase @Inject constructor(
     private val mailboxDids: MailboxDids,
     private val channel: AccountCloseChannel,
     private val retire: RetireDeviceUseCase,
+    private val handOver: HandOverGroupsUseCase,
     @ApplicationScope private val scope: CoroutineScope,
     private val devices: DeviceReceiveDids = DeviceReceiveDids.None,
     private val otherDevices: AccountDeleteNotice = AccountDeleteNotice.None,
@@ -53,6 +59,9 @@ class DeleteAccountUseCase @Inject constructor(
         /** The mediator deleted the account but this phone could not be wiped: only [eraseOnly] is left. */
         WipeFailed,
     }
+
+    /** The groups a delete would find this account administering, for the screen that asks before it. */
+    suspend fun adminGroups(): List<AdminGroup> = handOver.plan()
 
     /** The delete. On [Outcome.Failed] nothing was wiped and the caller may run it again or [eraseOnly]. */
     suspend operator fun invoke(notice: WipeNotice? = null): Outcome = scope.async { run(notice) }.await()
@@ -89,6 +98,7 @@ class DeleteAccountUseCase @Inject constructor(
             Logger.w(TAG, "Receive DIDs not read: ${e.javaClass.simpleName}")
             return Outcome.Failed
         }
+        handOverGroups()
         for (page in pages.dropLast(1)) {
             if (!sendWithRetries(page, last = false)) return Outcome.Failed
         }
@@ -104,6 +114,24 @@ class DeleteAccountUseCase @Inject constructor(
                 Outcome.WipeFailed
             }
         }
+    }
+
+    /**
+     * In a job of its own, since a leave that has begun is not stopped by a cancel: after [HAND_OVER_WAIT_MS] the delete goes on
+     * whether or not it is done, and what it could not do is left undone.
+     */
+    private suspend fun handOverGroups() {
+        val leaving = scope.launch {
+            try {
+                handOver()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Logger.w(TAG, "Groups not handed over: ${e.javaClass.simpleName}")
+            }
+        }
+        withTimeoutOrNull(HAND_OVER_WAIT_MS) { leaving.join() }
+        leaving.cancel()
     }
 
     /**
@@ -139,6 +167,7 @@ class DeleteAccountUseCase @Inject constructor(
     companion object {
         const val PAGE_SIZE = 64
         const val TRIES = 3
+        const val HAND_OVER_WAIT_MS = 10_000L
         private const val TAG = "DeleteAccount"
     }
 }

@@ -161,7 +161,7 @@
     <string name="settings_delete_account">Erase everything</string>
     <string name="settings_delete_account_description">Erases everything the server keeps to deliver your messages, and erases Nyx on this phone.</string>
     <string name="delete_account_body">This erases everything the server keeps to deliver your messages, and everything in Nyx on this phone: messages, contacts, media and keys. It cannot be undone.</string>
-    <string name="delete_account_limit_contacts">Your contacts are not told. Messages you sent stay on their phones.</string>
+    <string name="delete_account_limit_contacts">Your contacts are not told, except in groups you hand over. Messages you sent stay on their phones.</string>
     <string name="delete_account_limit_subscription">A subscription is not cancelled. Cancel it in the store first.</string>
     <string name="delete_account_limit_backups">Backup files you exported are not erased.</string>
     <string name="delete_account_limit_mailboxes">Private mailboxes and whistles are not closed together, so nothing shows they are yours. They expire within 90 days.</string>
@@ -175,4 +175,7 @@
     <string name="delete_account_erase_only">Erase this phone only</string>
     <string name="delete_account_wipe_failed">The server no longer keeps anything for you, but Nyx could not erase this phone. Erase it now.</string>
     <string name="delete_account_how_it_works">How erasing works</string>
+    <string name="delete_account_groups">Groups you are admin of</string>
+    <string name="delete_account_group_next">Next admin: %1$s</string>
+    <string name="delete_account_group_none">Will have no admin</string>
 </resources>
