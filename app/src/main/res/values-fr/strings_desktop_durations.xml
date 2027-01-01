@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="desktop_duration_second_wide">
+        <item quantity="one">%d\u00A0seconde</item>
+        <item quantity="many">%d\u00A0secondes</item>
+        <item quantity="other">%d\u00A0secondes</item>
+    </plurals>
+    <plurals name="desktop_duration_second_short">
+        <item quantity="one">%d\u202Fs</item>
+        <item quantity="many">%d\u202Fs</item>
+        <item quantity="other">%d\u202Fs</item>
+    </plurals>
+    <plurals name="desktop_duration_second_narrow">
+        <item quantity="one">%ds</item>
+        <item quantity="many">%ds</item>
+        <item quantity="other">%ds</item>
+    </plurals>
+    <plurals name="desktop_duration_minute_wide">
+        <item quantity="one">%d minute</item>
+        <item quantity="many">%d minutes</item>
+        <item quantity="other">%d minutes</item>
+    </plurals>
+    <plurals name="desktop_duration_minute_short">
+        <item quantity="one">%d\u00A0min</item>
+        <item quantity="many">%d\u00A0min</item>
+        <item quantity="other">%d\u00A0min</item>
+    </plurals>
+    <plurals name="desktop_duration_minute_narrow">
+        <item quantity="one">%dmin</item>
+        <item quantity="many">%dmin</item>
+        <item quantity="other">%dmin</item>
+    </plurals>
+    <plurals name="desktop_duration_hour_wide">
+        <item quantity="one">%d\u00A0heure</item>
+        <item quantity="many">%d\u00A0heures</item>
+        <item quantity="other">%d\u00A0heures</item>
+    </plurals>
+    <plurals name="desktop_duration_hour_short">
+        <item quantity="one">%d\u202Fh</item>
+        <item quantity="many">%d\u202Fh</item>
+        <item quantity="other">%d\u202Fh</item>
+    </plurals>
+    <plurals name="desktop_duration_hour_narrow">
+        <item quantity="one">%dh</item>
+        <item quantity="many">%dh</item>
+        <item quantity="other">%dh</item>
+    </plurals>
+    <plurals name="desktop_duration_day_wide">
+        <item quantity="one">%d\u00A0jour</item>
+        <item quantity="many">%d\u00A0jours</item>
+        <item quantity="other">%d\u00A0jours</item>
+    </plurals>
+    <plurals name="desktop_duration_day_short">
+        <item quantity="one">%d\u202Fj</item>
+        <item quantity="many">%d\u202Fj</item>
+        <item quantity="other">%d\u202Fj</item>
+    </plurals>
+    <plurals name="desktop_duration_day_narrow">
+        <item quantity="one">%dj</item>
+        <item quantity="many">%dj</item>
+        <item quantity="other">%dj</item>
+    </plurals>
+    <plurals name="desktop_duration_week_wide">
+        <item quantity="one">%d\u00A0semaine</item>
+        <item quantity="many">%d\u00A0semaines</item>
+        <item quantity="other">%d\u00A0semaines</item>
+    </plurals>
+    <plurals name="desktop_duration_week_short">
+        <item quantity="one">%d\u202Fsem.</item>
+        <item quantity="many">%d\u202Fsem.</item>
+        <item quantity="other">%d\u202Fsem.</item>
+    </plurals>
+    <plurals name="desktop_duration_week_narrow">
+        <item quantity="one">%dsem</item>
+        <item quantity="many">%dsem</item>
+        <item quantity="other">%dsem</item>
+    </plurals>
+</resources>

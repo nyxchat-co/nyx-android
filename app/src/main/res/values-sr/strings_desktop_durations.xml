@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="desktop_duration_second_wide">
+        <item quantity="one">%d sekunda</item>
+        <item quantity="few">%d sekunde</item>
+        <item quantity="other">%d sekundi</item>
+    </plurals>
+    <plurals name="desktop_duration_second_short">
+        <item quantity="one">%d sek</item>
+        <item quantity="few">%d sek</item>
+        <item quantity="other">%d sek</item>
+    </plurals>
+    <plurals name="desktop_duration_second_narrow">
+        <item quantity="one">%d s</item>
+        <item quantity="few">%d s</item>
+        <item quantity="other">%d s</item>
+    </plurals>
+    <plurals name="desktop_duration_minute_wide">
+        <item quantity="one">%d minut</item>
+        <item quantity="few">%d minuta</item>
+        <item quantity="other">%d minuta</item>
+    </plurals>
+    <plurals name="desktop_duration_minute_short">
+        <item quantity="one">%d min</item>
+        <item quantity="few">%d min</item>
+        <item quantity="other">%d min</item>
+    </plurals>
+    <plurals name="desktop_duration_minute_narrow">
+        <item quantity="one">%d m</item>
+        <item quantity="few">%d m</item>
+        <item quantity="other">%d m</item>
+    </plurals>
+    <plurals name="desktop_duration_hour_wide">
+        <item quantity="one">%d sat</item>
+        <item quantity="few">%d sata</item>
+        <item quantity="other">%d sati</item>
+    </plurals>
+    <plurals name="desktop_duration_hour_short">
+        <item quantity="one">%d sat</item>
+        <item quantity="few">%d sata</item>
+        <item quantity="other">%d sati</item>
+    </plurals>
+    <plurals name="desktop_duration_hour_narrow">
+        <item quantity="one">%d č</item>
+        <item quantity="few">%d č</item>
+        <item quantity="other">%d č</item>
+    </plurals>
+    <plurals name="desktop_duration_day_wide">
+        <item quantity="one">%d dan</item>
+        <item quantity="few">%d dana</item>
+        <item quantity="other">%d dana</item>
+    </plurals>
+    <plurals name="desktop_duration_day_short">
+        <item quantity="one">%d dan</item>
+        <item quantity="few">%d dana</item>
+        <item quantity="other">%d dana</item>
+    </plurals>
+    <plurals name="desktop_duration_day_narrow">
+        <item quantity="one">%d d</item>
+        <item quantity="few">%d d</item>
+        <item quantity="other">%d d</item>
+    </plurals>
+    <plurals name="desktop_duration_week_wide">
+        <item quantity="one">%d nedelja</item>
+        <item quantity="few">%d nedelje</item>
+        <item quantity="other">%d nedelja</item>
+    </plurals>
+    <plurals name="desktop_duration_week_short">
+        <item quantity="one">%d ned.</item>
+        <item quantity="few">%d ned.</item>
+        <item quantity="other">%d ned.</item>
+    </plurals>
+    <plurals name="desktop_duration_week_narrow">
+        <item quantity="one">%d n</item>
+        <item quantity="few">%d n</item>
+        <item quantity="other">%d n</item>
+    </plurals>
+</resources>

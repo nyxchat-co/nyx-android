@@ -1,6 +1,8 @@
 package com.nyx.nyxchat.ui.platform
 
 import androidx.compose.runtime.Composable
+import com.nyx.nyxchat.R
+import com.nyx.nyxchat.resources.AndroidResources
 import com.nyx.nyxchat.resources.LocalResourceLocale
 import com.nyx.nyxchat.utils.PlatformContext
 import java.text.NumberFormat
@@ -40,22 +42,21 @@ fun formatFileSize(context: PlatformContext, bytes: Long): String {
 
 fun isolateBidi(text: String): String = "⁨$text⁩"
 
+/** The words of the phone's `MeasureFormat`, which this JDK has no counterpart of, from the desktop's own plurals. */
 fun formatMeasure(locale: Locale, amount: Int, unit: DurationUnit, width: DurationWidth): String {
-    val number = NumberFormat.getIntegerInstance(locale).format(amount)
-    val name = unit.name.lowercase()
-    return when (width) {
-        DurationWidth.WIDE -> if (amount == 1) "$number $name" else "$number ${name}s"
-        DurationWidth.SHORT -> "$number ${shortName(unit)}"
-        DurationWidth.NARROW -> "$number${shortName(unit).take(1)}"
+    fun ofWidth(wide: Int, short: Int, narrow: Int) = when (width) {
+        DurationWidth.WIDE -> wide
+        DurationWidth.SHORT -> short
+        DurationWidth.NARROW -> narrow
     }
-}
-
-private fun shortName(unit: DurationUnit): String = when (unit) {
-    DurationUnit.SECOND -> "sec"
-    DurationUnit.MINUTE -> "min"
-    DurationUnit.HOUR -> "hr"
-    DurationUnit.DAY -> "day"
-    DurationUnit.WEEK -> "wk"
+    val words = when (unit) {
+        DurationUnit.SECOND -> ofWidth(R.plurals.desktop_duration_second_wide, R.plurals.desktop_duration_second_short, R.plurals.desktop_duration_second_narrow)
+        DurationUnit.MINUTE -> ofWidth(R.plurals.desktop_duration_minute_wide, R.plurals.desktop_duration_minute_short, R.plurals.desktop_duration_minute_narrow)
+        DurationUnit.HOUR -> ofWidth(R.plurals.desktop_duration_hour_wide, R.plurals.desktop_duration_hour_short, R.plurals.desktop_duration_hour_narrow)
+        DurationUnit.DAY -> ofWidth(R.plurals.desktop_duration_day_wide, R.plurals.desktop_duration_day_short, R.plurals.desktop_duration_day_narrow)
+        DurationUnit.WEEK -> ofWidth(R.plurals.desktop_duration_week_wide, R.plurals.desktop_duration_week_short, R.plurals.desktop_duration_week_narrow)
+    }
+    return String.format(locale, AndroidResources.plural(words, amount, locale), amount)
 }
 
 fun formatRelativeMinutes(millis: Long, nowMillis: Long): String = formatDateAndTime(millis)

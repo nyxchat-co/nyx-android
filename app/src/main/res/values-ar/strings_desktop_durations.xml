@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="desktop_duration_second_wide">
+        <item quantity="zero">%d ثانية</item>
+        <item quantity="one">ثانية</item>
+        <item quantity="two">ثانيتان</item>
+        <item quantity="few">%d ثوان</item>
+        <item quantity="many">%d ثانية</item>
+        <item quantity="other">%d ثانية</item>
+    </plurals>
+    <plurals name="desktop_duration_second_short">
+        <item quantity="zero">%d ث</item>
+        <item quantity="one">%d ث</item>
+        <item quantity="two">%d ث</item>
+        <item quantity="few">%d ث</item>
+        <item quantity="many">%d ث</item>
+        <item quantity="other">%d ث</item>
+    </plurals>
+    <plurals name="desktop_duration_second_narrow">
+        <item quantity="zero">%dث</item>
+        <item quantity="one">%dث</item>
+        <item quantity="two">%dث</item>
+        <item quantity="few">%dث</item>
+        <item quantity="many">%dث</item>
+        <item quantity="other">%dث</item>
+    </plurals>
+    <plurals name="desktop_duration_minute_wide">
+        <item quantity="zero">%d دقيقة</item>
+        <item quantity="one">دقيقة</item>
+        <item quantity="two">دقيقتان</item>
+        <item quantity="few">%d دقائق</item>
+        <item quantity="many">%d دقيقة</item>
+        <item quantity="other">%d دقيقة</item>
+    </plurals>
+    <plurals name="desktop_duration_minute_short">
+        <item quantity="zero">%d د</item>
+        <item quantity="one">%d د</item>
+        <item quantity="two">%d د</item>
+        <item quantity="few">%d د</item>
+        <item quantity="many">%d د</item>
+        <item quantity="other">%d د</item>
+    </plurals>
+    <plurals name="desktop_duration_minute_narrow">
+        <item quantity="zero">%dد</item>
+        <item quantity="one">%dد</item>
+        <item quantity="two">%dد</item>
+        <item quantity="few">%dد</item>
+        <item quantity="many">%dد</item>
+        <item quantity="other">%dد</item>
+    </plurals>
+    <plurals name="desktop_duration_hour_wide">
+        <item quantity="zero">%d ساعة</item>
+        <item quantity="one">ساعة</item>
+        <item quantity="two">ساعتان</item>
+        <item quantity="few">%d ساعات</item>
+        <item quantity="many">%d ساعة</item>
+        <item quantity="other">%d ساعة</item>
+    </plurals>
+    <plurals name="desktop_duration_hour_short">
+        <item quantity="zero">%d س</item>
+        <item quantity="one">%d س</item>
+        <item quantity="two">%d س</item>
+        <item quantity="few">%d س</item>
+        <item quantity="many">%d س</item>
+        <item quantity="other">%d س</item>
+    </plurals>
+    <plurals name="desktop_duration_hour_narrow">
+        <item quantity="zero">%dس</item>
+        <item quantity="one">%dس</item>
+        <item quantity="two">%dس</item>
+        <item quantity="few">%dس</item>
+        <item quantity="many">%dس</item>
+        <item quantity="other">%dس</item>
+    </plurals>
+    <plurals name="desktop_duration_day_wide">
+        <item quantity="zero">%d يوم</item>
+        <item quantity="one">يوم</item>
+        <item quantity="two">يومان</item>
+        <item quantity="few">%d أيام</item>
+        <item quantity="many">%d يومًا</item>
+        <item quantity="other">%d يوم</item>
+    </plurals>
+    <plurals name="desktop_duration_day_short">
+        <item quantity="zero">%d يوم</item>
+        <item quantity="one">يوم</item>
+        <item quantity="two">يومان</item>
+        <item quantity="few">%d أيام</item>
+        <item quantity="many">%d يومًا</item>
+        <item quantity="other">%d يوم</item>
+    </plurals>
+    <plurals name="desktop_duration_day_narrow">
+        <item quantity="zero">%d ي</item>
+        <item quantity="one">%d ي</item>
+        <item quantity="two">%d ي</item>
+        <item quantity="few">%d ي</item>
+        <item quantity="many">%d ي</item>
+        <item quantity="other">%d ي</item>
+    </plurals>
+    <plurals name="desktop_duration_week_wide">
+        <item quantity="zero">%d أسبوع</item>
+        <item quantity="one">أسبوع</item>
+        <item quantity="two">أسبوعان</item>
+        <item quantity="few">%d أسابيع</item>
+        <item quantity="many">%d أسبوعًا</item>
+        <item quantity="other">%d أسبوع</item>
+    </plurals>
+    <plurals name="desktop_duration_week_short">
+        <item quantity="zero">%d أسبوع</item>
+        <item quantity="one">أسبوع</item>
+        <item quantity="two">أسبوعان</item>
+        <item quantity="few">%d أسابيع</item>
+        <item quantity="many">%d أسبوعًا</item>
+        <item quantity="other">%d أسبوع</item>
+    </plurals>
+    <plurals name="desktop_duration_week_narrow">
+        <item quantity="zero">%dأسبوع</item>
+        <item quantity="one">%dأسبوع</item>
+        <item quantity="two">%dأسبوع</item>
+        <item quantity="few">%dأسبوع</item>
+        <item quantity="many">%dأسبوع</item>
+        <item quantity="other">%dأسبوع</item>
+    </plurals>
+</resources>
