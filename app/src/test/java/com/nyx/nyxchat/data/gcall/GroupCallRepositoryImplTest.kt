@@ -66,18 +66,29 @@ class GroupCallRepositoryImplTest {
     }
 
     @Test
-    fun `a ring key kept under a number far ahead gives way to the next one, and any other stays over a lower number`() = runTest {
+    fun `a number far ahead is cut to the highest taken now, the later of two such keys stays, and any other stays over a lower one`() = runTest {
         for (did in listOf(BOB, CAROL)) database.groupMemberDao().insertMember(GroupMemberEntity(groupId = GROUP, groupDid = did, displayName = "", isSelf = false, addedAt = 1_000, addedByDid = null))
         val latest = NOW + GroupCallRules.RING_KEY_MAX_AHEAD_MS
+        val yearAhead = NOW + 365L * 24 * 60 * 60 * 1000
         suspend fun store(did: String, byte: Int, n: Long, upTo: Long = latest) = calls.storeRingKey(GROUP, did, GroupRingKey(GROUP, ByteArray(32) { byte.toByte() }, n), upTo)
-        // Kept before such a number was refused
-        store(BOB, 1, latest + 1, upTo = Long.MAX_VALUE)
-        store(CAROL, 2, NOW)
+        suspend fun kept(did: String) = calls.ringKeyOf(GROUP, did)?.first()?.toInt() to database.groupRingKeyDao().rows(GROUP).single { it.did == did }.n
 
-        store(BOB, 3, NOW)
-        store(CAROL, 4, NOW - 1)
+        store(BOB, 1, yearAhead)
+        assertEquals(1 to latest, kept(BOB))
+        // The same millisecond, then a clock that stepped back between the two
+        store(BOB, 2, yearAhead + 1)
+        assertEquals(2 to latest, kept(BOB))
+        store(BOB, 3, yearAhead + 2, upTo = latest - 5)
+        assertEquals(3 to latest - 5, kept(BOB))
+        // Its next key, numbered by a clock that is right again
+        store(BOB, 4, yearAhead + 3, upTo = latest + 5)
+        assertEquals(4 to latest + 5, kept(BOB))
 
-        assertEquals(listOf(3, 2), listOf(BOB, CAROL).map { calls.ringKeyOf(GROUP, it)?.first()?.toInt() })
+        // Kept with such a number before it was cut
+        store(CAROL, 5, yearAhead, upTo = Long.MAX_VALUE)
+        store(CAROL, 6, NOW)
+        store(CAROL, 7, NOW - 1)
+        assertEquals(6 to NOW, kept(CAROL))
     }
 
     @Test

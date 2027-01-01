@@ -36,7 +36,8 @@ interface GroupCallRepository {
 
     /**
      * Keeps the ring key [did] handed us in [groupId] unless one with an `n` as high is there, and forgets those of DIDs that left.
-     * A kept one whose `n` is above [latest], the highest taken now, gives way to it.
+     * An `n` above [latest], the highest taken now, is kept as [latest], and of two such keys the later one to arrive stays. A key
+     * kept with a higher `n` than that gives way.
      */
     suspend fun storeRingKey(groupId: String, did: String, key: GroupRingKey, latest: Long)
 

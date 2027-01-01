@@ -49,8 +49,9 @@ class GroupCallRepositoryImpl @Inject constructor(
 
     override suspend fun storeRingKey(groupId: String, did: String, key: GroupRingKey, latest: Long) {
         ringKeys.get().prune(groupId)
-        ringKeys.get().forgetAhead(groupId, did, latest)
-        ringKeys.get().store(groupId, did, key.key, key.n)
+        // One cut down to `latest` stands over another cut to the same millisecond too
+        ringKeys.get().forgetAhead(groupId, did, if (key.n >= latest) latest - 1 else latest)
+        ringKeys.get().store(groupId, did, key.key, minOf(key.n, latest))
     }
 
     override suspend fun ringKeyOf(groupId: String, did: String): ByteArray? = ringKeys.get().keyOf(groupId, did)

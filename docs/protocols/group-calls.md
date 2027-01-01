@@ -64,8 +64,9 @@ of that member to it, so a call such a device starts may ring only some members.
 one), never a mailbox DID. It goes in a quiet `gcall-ring-key`, from a linked device a `gcall-ring-key-device`, to every DID a start
 would fan out to, only in a group of at most 8 members, and is made again when a DID it went to leaves the roster, so a member who left cannot ring. Android makes none for a larger group, and keeps it when a member only moved to
 another DID. A receiver keeps it per group and DID, only from a member that has not
-left, only a 32-byte key and only over a lower `n`, and drops one whose `n` is more than 24 hours above its clock; a key it
-kept with such an `n` gives way to the next one. The first key it takes from a member it had sent its own makes it send its own once more,
+left, only a 32-byte key and only over a lower `n`, and takes an `n` more than 24 hours above its clock as
+exactly 24 hours above it, the later of two such keys staying, so a phone whose clock was once far ahead, which numbers on from
+there, can still be rung. A key it kept with a higher `n` than that gives way to the next one. The first key it takes from a member it had sent its own makes it send its own once more,
 since an app older than 1.0.2 dropped it. A later key sends nothing, or a member could send one after another to see when the phone is in use. A
 member that set Nyx up anew under the same DID is sent the key again over its new session, and one whose session was made in a call's
 room once the pair is released (see "Sessions made in the room"), the key marked unsent in the write that made the session. It forgets the key of a DID that leaves the roster; keys are never part of a

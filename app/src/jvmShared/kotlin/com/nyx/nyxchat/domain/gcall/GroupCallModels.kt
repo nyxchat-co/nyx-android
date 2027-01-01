@@ -143,8 +143,8 @@ object GroupCallRules {
     const val RING_MAX_MEMBERS = 8
 
     /**
-     * How far above our clock the `n` of a ring key may be, the sender's clock when it made the key. One beyond it would stand over
-     * every later key, as the higher `n` is kept.
+     * How far above our clock the `n` of a ring key is taken, the sender's clock when it made the key. A higher one is cut down to
+     * this: as the higher `n` is kept, it would otherwise stand over every later key.
      */
     const val RING_KEY_MAX_AHEAD_MS = 24L * 60 * 60 * 1000
 

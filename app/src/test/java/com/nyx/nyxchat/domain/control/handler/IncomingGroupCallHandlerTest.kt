@@ -62,6 +62,7 @@ class IncomingGroupCallHandlerTest {
     private val announced = mutableListOf<String>()
     private val unrung = mutableListOf<String>()
     private val ringKeys = mutableMapOf<String, Pair<Long, String>>()
+    private val upTo = mutableListOf<Long>()
     private val sender: ControlFrameSender = mock()
 
     private val calls = object : GroupCallRepository {
@@ -85,6 +86,7 @@ class IncomingGroupCallHandlerTest {
         override suspend fun expire(beforeMs: Long, nowMs: Long) = Unit
 
         override suspend fun storeRingKey(groupId: String, did: String, key: GroupRingKey, latest: Long) {
+            upTo += latest
             if ((ringKeys["$groupId $did"]?.first ?: -1) < key.n) ringKeys["$groupId $did"] = key.n to Base64Url.encode(key.key)
         }
 
@@ -265,18 +267,16 @@ class IncomingGroupCallHandlerTest {
     }
 
     @Test
-    fun `the plain ring key a linked device sent and one numbered far ahead of the clock are dropped`() = runTest {
+    fun `the plain ring key a linked device sent is dropped, and a key is taken up to a day ahead of the clock`() = runTest {
         val key = Base64Url.encode(ByteArray(32) { 1 })
         resolvesTo(ConversationType.GROUP)
-        val latest = NOW + GroupCallRules.RING_KEY_MAX_AHEAD_MS
 
         handler.handleMessage(JSONObject(ringKey(key, 5)).put("via", "did:peer:2.EzMemberTablet").toString())
-        handler.handleMessage(ringKey(key, latest + 1))
-        handler.handleMessage(JSONObject(ringKey(key, latest + 1)).put("type", DidCommTypes.GCALL_RING_KEY_DEVICE).put("via", "did:peer:2.EzMemberTablet").toString())
         assertEquals(emptyMap<String, Pair<Long, String>>(), ringKeys)
 
-        handler.handleMessage(ringKey(key, latest))
-        assertEquals(mapOf("$GROUP $MEMBER" to (latest to key)), ringKeys)
+        handler.handleMessage(ringKey(key, 5))
+        assertEquals(mapOf("$GROUP $MEMBER" to (5L to key)), ringKeys)
+        assertEquals(listOf(NOW + GroupCallRules.RING_KEY_MAX_AHEAD_MS), upTo)
     }
 
     @Test

@@ -28,8 +28,9 @@ import javax.inject.Singleton
  * so a frame the journal runs again announces nothing twice. An end closes the row and blanks its secret, unless this device is in
  * that call with others, who prove it is on: the last one of us to leave says the end. Out of the call, the starter's end counts at
  * once and any other member's once [GroupCallEndCheck] found nobody in the room. A ring key is kept for the DID that sent it, a linked
- * device's for its own, and only over an older one. The plain type is a main device's alone: one a linked device sent is dropped, as
- * is a key numbered more than [GroupCallRules.RING_KEY_MAX_AHEAD_MS] ahead of the clock.
+ * device's for its own, and only over an older one. The plain type is a main device's alone: one a linked device sent is dropped. A
+ * number more than [GroupCallRules.RING_KEY_MAX_AHEAD_MS] ahead of the clock is cut down to that, so a phone whose clock was once
+ * far ahead, which numbers on from there, can still be rung.
  */
 @Singleton
 class IncomingGroupCallHandler @Inject constructor(
@@ -129,13 +130,7 @@ class IncomingGroupCallHandler @Inject constructor(
             Logger.d(TAG, "Gcall-ring-key from a sender that is not a member of the group it names dropped")
             return
         }
-        // Far above our clock it would stand over every key made after it
-        val latest = clock.nowMillis() + GroupCallRules.RING_KEY_MAX_AHEAD_MS
-        if (key.n > latest) {
-            Logger.d(TAG, "Gcall-ring-key numbered ahead of the clock dropped")
-            return
-        }
-        calls.storeRingKey(key.groupId, did, key, latest)
+        calls.storeRingKey(key.groupId, did, key, latest = clock.nowMillis() + GroupCallRules.RING_KEY_MAX_AHEAD_MS)
     }
 
     private companion object {
