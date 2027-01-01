@@ -794,6 +794,23 @@ class BackupArchiveTest {
     }
 
     @Test
+    fun `a linked device keeps the language and the look its setup stored, and takes those it has no answer for`() = runTest {
+        Seed.populate(source, whistle = false)
+        suspend fun linked(held: Map<String, String>): Map<String, String> {
+            val kit = BackupKit(tmp.newFolder(), prefs = FakePrefsStore(BackupPrefs(strings = held)))
+            kit.importer().restoreFromLink(linkSnapshot(), BackupKit.passphrase()) {}
+            return kit.prefs.written!!.strings.also { kit.close() }
+        }
+
+        val answered = linked(mapOf("language_code" to "de", "theme_mode" to "DARK", "voice_playback_speed" to "2.0"))
+        val fresh = linked(emptyMap())
+
+        assertEquals("neither is written over", setOf<String>(), answered.keys intersect setOf("language_code", "theme_mode"))
+        assertEquals("1.5", answered["voice_playback_speed"])
+        assertEquals(listOf("sr", "LIGHT"), listOf(fresh["language_code"], fresh["theme_mode"]))
+    }
+
+    @Test
     fun `a linked device gets no pair secret of a chat, and a restored phone gets them all`() = runTest {
         Seed.populate(source, whistle = false)
         source.raw().execSQL("UPDATE conversations SET pair_secret = 'secret-of-' || id")
