@@ -160,7 +160,7 @@ class RoomSyncStore @Inject constructor(
         else -> null
     }
 
-    override suspend fun applyPicture(item: SyncItem.Picture, claim: suspend () -> Boolean, keptHere: () -> Unit): SyncItem.Picture? {
+    override suspend fun applyPicture(item: SyncItem.Picture, claim: suspend () -> Boolean, keptHere: () -> Unit, written: suspend (SyncItem.Picture) -> Unit): SyncItem.Picture? {
         if (item.conv != null && !isDirect(item.conv)) return null
         val before = pictureHere(item.conv)
         // Decoded and encoded again: nothing a device sent is stored or passed on as it came
@@ -173,7 +173,7 @@ class RoomSyncStore @Inject constructor(
                 return@transaction null
             }
             if (item.conv == null) controlOutbox.get().takeAvatar(jpeg, item.rev) else contacts.setPicture(item.conv, jpeg)
-            SyncItem.Picture(item.conv, item.rev, jpeg)
+            SyncItem.Picture(item.conv, item.rev, jpeg).also { written(it) }
         }
     }
 

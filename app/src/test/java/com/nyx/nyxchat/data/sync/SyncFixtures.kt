@@ -138,7 +138,7 @@ class RecordingStore : SyncStore {
 
     override suspend fun pictureOf(conversationId: String?) = if (conversationId in unknownChats) null else SyncItem.Picture(conversationId, if (conversationId == null) avatarRev else 0, pictures[conversationId])
 
-    override suspend fun applyPicture(item: SyncItem.Picture, claim: suspend () -> Boolean, keptHere: () -> Unit): SyncItem.Picture? {
+    override suspend fun applyPicture(item: SyncItem.Picture, claim: suspend () -> Boolean, keptHere: () -> Unit, written: suspend (SyncItem.Picture) -> Unit): SyncItem.Picture? {
         if (item.conv in unknownChats || item.jpeg != null && unreadablePictures) return null
         val before = pictures[item.conv]
         duringPicture()
@@ -150,7 +150,7 @@ class RecordingStore : SyncStore {
         val jpeg = item.jpeg?.let { it + ANEW }
         pictures[item.conv] = jpeg
         afterPicture()
-        return SyncItem.Picture(item.conv, item.rev, jpeg)
+        return SyncItem.Picture(item.conv, item.rev, jpeg).also { written(it) }
     }
 
     override fun levelInForce() = level

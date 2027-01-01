@@ -58,8 +58,9 @@ interface SyncStore {
     /**
      * Takes the picture of [item] over, made anew here. The item as it was stored, or null when nothing was. [claim] is asked
      * where it is written, and false leaves it unwritten; [keptHere] is called when one saved or removed here meanwhile stays.
+     * [written] gets the stored item in the transaction that writes it, so what it queues is there exactly when the picture is.
      */
-    suspend fun applyPicture(item: SyncItem.Picture, claim: suspend () -> Boolean = { true }, keptHere: () -> Unit = {}): SyncItem.Picture?
+    suspend fun applyPicture(item: SyncItem.Picture, claim: suspend () -> Boolean = { true }, keptHere: () -> Unit = {}, written: suspend (SyncItem.Picture) -> Unit = {}): SyncItem.Picture?
 
     /** The level in force here, as a `settings` item names it. */
     fun levelInForce(): String?

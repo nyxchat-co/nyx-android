@@ -196,7 +196,8 @@ class SyncApplier internal constructor(
         val scope = "${SyncOutbox.PICTURE_SCOPE}${item.conv.orEmpty()}"
         var kept = false
         applyNewer(scope, item.rev) {
-            passing(linked, item) { store.applyPicture(item, claim = { claim(scope, item.rev) }, keptHere = { kept = true }) }
+            // Queued for the others as it is written: a lock or a kill leaves both or neither, and the frame that runs again does both
+            store.applyPicture(item, claim = { claim(scope, item.rev) }, keptHere = { kept = true }) { stored -> passing(linked, item) { stored } }
         }
         // The other device holds the rev of the one it sent, so the one that stayed goes to it above that
         if (kept) tellPicture(item.conv)

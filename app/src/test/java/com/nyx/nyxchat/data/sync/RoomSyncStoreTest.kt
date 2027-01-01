@@ -56,6 +56,7 @@ import com.nyx.nyxchat.domain.tor.usecase.PrivacyLevelResult
 import com.nyx.nyxchat.domain.tor.usecase.SetPrivacyLevelUseCase
 import com.nyx.nyxchat.domain.wake.FakeStayConnectedRepository
 import com.nyx.nyxchat.domain.wake.usecase.SetStayConnectedUseCase
+import com.nyx.nyxchat.domain.whistle.MailboxHold
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import org.json.JSONArray
@@ -65,6 +66,7 @@ import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -87,6 +89,7 @@ import org.mockito.kotlin.whenever
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import java.io.IOException
 import java.io.InputStream
 import java.util.concurrent.Executor
 
@@ -507,6 +510,31 @@ class RoomSyncStoreTest {
         assertNotNull(store.applyPicture(SyncItem.Picture(null, 10, byteArrayOf(1))))
 
         verify(controlOutbox).takeAvatar(argThat { contentEquals(byteArrayOf(1, 7)) }, eq(10L))
+    }
+
+    @Test
+    fun `a linked device's picture cut off as it is queued for the others is queued when the frame runs again`() = runTest {
+        val dao = database.deviceDao()
+        for (id in listOf("d1", "d2")) dao.putOwnDevice(OwnDeviceEntity(id, id, "android", main = false, linkOurDid = "did:peer:ours-$id", linkPeerDid = "did:peer:link-$id"))
+        var cut = true
+        // The queueing of a contact's picture asks this first
+        val cutOnce = object : SyncStore by store {
+            override suspend fun isWhistle(conversationId: String): Boolean {
+                if (cut) {
+                    cut = false
+                    throw IOException()
+                }
+                return false
+            }
+        }
+        val outbox = SyncOutbox(dao, DeviceDirectory(dao), cutOnce, RecordingWire(), SyncRoutes.LinkPair, mailboxes = MailboxHold(mailbox = { false }) { false }) { NOW }
+        val applier = SyncApplier(dao, DeviceDirectory(dao), store, clock = { NOW }, passOn = outbox::passOn) { _, _ -> }
+        val frame = SyncWire.body(listOf(SyncItem.Picture("c1", NOW, byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 1))))
+
+        assertThrows(IOException::class.java) { runBlocking { applier.apply("did:peer:link-d1", "did:peer:ours-d1", frame) } }
+        applier.apply("did:peer:link-d1", "did:peer:ours-d1", frame)
+
+        assertEquals(listOf(NOW), dao.syncItemsOf("d2").mapNotNull { SyncWire.parseItem(it.item) as? SyncItem.Picture }.map { it.rev })
     }
 
     @Test
