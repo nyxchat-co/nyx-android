@@ -19,7 +19,7 @@ const val WALLPAPER_ALPHA_DARK = 0.07f
 const val WALLPAPER_ALPHA_LIGHT = 0.08f
 
 /**
- * The night-doodle wallpaper: one tile repeated over the whole area, fixed to the screen so it
+ * The space wallpaper: one tile repeated over the whole area, fixed to the screen so it
  * does not move with the messages. It is drawn in the theme's content colour at
  * [WALLPAPER_ALPHA_DARK] or [WALLPAPER_ALPHA_LIGHT], under everything the chat draws.
  */
