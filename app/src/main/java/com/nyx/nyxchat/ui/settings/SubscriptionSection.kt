@@ -119,6 +119,9 @@ internal fun SubscriptionSection(navigationHandler: NavigationHandler?, modifier
         status.monthUsedUpUntil?.let {
             Text(text = stringResource(R.string.subscription_month_used_up, formatDay(it, locale)), color = MaterialTheme.colorScheme.onBackground, style = MaterialTheme.typography.bodyMedium)
         }
+        if (status.lifetimeBeside) {
+            Text(text = stringResource(R.string.subscription_lifetime_still_renews), color = MaterialTheme.colorScheme.onBackground, style = MaterialTheme.typography.bodyMedium)
+        }
         SettingsSection(title = stringResource(R.string.subscription_section)) {
             FactRow(
                 label = stringResource(R.string.subscription_plan),

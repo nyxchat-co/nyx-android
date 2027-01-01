@@ -175,6 +175,8 @@ class ControlOutboxRepositoryImpl internal constructor(
     private val mailboxes: MailboxHold = MailboxHold.None,
     /** Whether a frame from our DID to a recipient waits for a session, which packing it would ask for. */
     private val awaits: suspend (from: String, to: String) -> Boolean = { _, _ -> false },
+    /** Draws the times of our ring keys. */
+    private val draw: (LongRange) -> Long = { it.random() },
     private val clock: () -> Long,
 ) : ControlOutboxRepository {
 
@@ -473,31 +475,87 @@ class ControlOutboxRepositoryImpl internal constructor(
         }
     }
 
-    override suspend fun reconcileGroupRingKey(groupId: String): Boolean = transaction {
+    override suspend fun reconcileGroupRingKey(groupId: String, among: List<String>): Boolean = transaction {
         val entity = conversationDao.getConversationById(groupId)?.takeIf { it.type == ConversationType.GROUP.name } ?: return@transaction false
         val party = ControlParty.of(ConversationMapper.toDomainModel(entity), groupMemberDao, devices) ?: return@transaction false
         // Our key is the one of the DID this install is rung under: on a linked device its own, not the root the chat names
         val seat = devices.ourDeviceDid(party.ourDid)
+        val linked = seat != party.ourDid
         val (own, others) = ringKeys.rows(groupId).partition { it.did == seat }
         val now = clock()
+        val ownN = own.firstOrNull()?.n ?: 0
+        // A member may have filed a linked device's key under our root, and keeps the higher `n`
+        val raise = !linked && takeRaise(groupId, among, now)
         val plan = GroupRingKeyPlan.of(
             held = own.any { it.key != null },
-            ownN = own.firstOrNull()?.n ?: 0,
-            sent = others.associate { it.did to it.sentN },
+            ownN = ownN,
+            // A linked device keeps, negated, when it owes a member the same key again; any other mark of its own is owed now
+            sent = others.associate { row -> row.did to if (linked) row.sentN?.let { if (it < 0 && now < -it) ownN else 0L } else row.sentN },
             recipients = party.recipients,
             moved = others.map { it.did }.filterTo(HashSet()) { did -> groupMemberDao.currentDidOf(groupId, did).let { it != did && it in party.recipients } },
             members = groupMemberDao.getMemberCount(groupId),
             now = now,
+            raise = raise,
             newKey = GroupCallSecrets::newSecret,
         )
-        plan.renewed?.let { ringKeys.renew(groupId, seat, it, plan.n) }
+        val renewed = plan.renewed
+        if (renewed != null) {
+            ringKeys.renew(groupId, seat, renewed, plan.n)
+        } else if (plan.n != ownN) {
+            ringKeys.renumber(groupId, seat, plan.n)
+        }
         ringKeys.delete(groupId, plan.delete)
         for (recipient in plan.queue) {
             queue(ControlOutboxKind.GCALL_RING_KEY, groupId, "", "", recipient, now)
-            ringKeys.markSent(groupId, recipient, plan.n)
+            ringKeys.markSent(groupId, recipient, if (linked) -(maxOf(now, plan.n) + draw(GroupCallRules.RING_KEY_AGAIN_MS)) else plan.n)
         }
-        plan.renewed != null
+        renewed != null
     }
+
+    /**
+     * Whether the `n` of our key in [groupId] is to be raised now, on a main device. Each group has a time of its own, and the
+     * account raises one group a day at most: of those of [among] that are due, the one that has waited longest. The others draw a
+     * new time and keep their place.
+     */
+    private suspend fun takeRaise(groupId: String, among: List<String>, now: Long): Boolean {
+        if (!isRaised(groupId)) return false
+        val due = raiseDue(groupId, now)
+        if (due != null && now < due) return false
+        if (due == null) {
+            ringKeys.setRaiseDue(groupId, now + draw(GroupCallRules.RING_KEY_FIRST_RAISE_MS))
+            return false
+        }
+        // It stays due until the day is over
+        val last = ringKeys.lastRaise()
+        if (last != null && now - last in 0 until GroupCallRules.RING_KEY_RAISE_GAP_MS) return false
+        val since = waitingSince(groupId, due, now)
+        val others = among.filter { it != groupId && isRaised(it) }.mapNotNull { other ->
+            raiseDue(other, now)?.takeIf { it <= now }?.let { other to waitingSince(other, it, now) }
+        }
+        // That one takes it in this pass, and draws for the rest
+        if (others.any { it.second < since }) return false
+        ringKeys.setRaiseDue(groupId, now + draw(GroupCallRules.RING_KEY_RAISE_MS))
+        ringKeys.dropRaiseWaiting(groupId)
+        ringKeys.setLastRaise(now)
+        for ((other, waited) in others) {
+            ringKeys.setRaiseDue(other, now + draw(GroupCallRules.RING_KEY_RAISE_MS))
+            ringKeys.setRaiseWaiting(other, waited)
+        }
+        return true
+    }
+
+    /** Whether the `n` of our key in [groupId] is raised from time to time: a group that rings, under a root a linked device was listed under. */
+    private suspend fun isRaised(groupId: String): Boolean {
+        val entity = conversationDao.getConversationById(groupId)?.takeIf { it.type == ConversationType.GROUP.name } ?: return false
+        val root = ControlParty.of(ConversationMapper.toDomainModel(entity), groupMemberDao, devices)?.ourDid ?: return false
+        return groupMemberDao.getMemberCount(groupId) <= GroupCallRules.RING_MAX_MEMBERS && ringKeys.hadDevices(root)
+    }
+
+    /** The time drawn for [groupId], or null where none is: one further ahead than any draw was made by a clock since set back. */
+    private suspend fun raiseDue(groupId: String, now: Long): Long? = ringKeys.raiseDue(groupId)?.takeIf { it - now <= GroupCallRules.RING_KEY_RAISE_MS.last }
+
+    /** When [groupId], due since [due], first missed a raise it was due for. */
+    private suspend fun waitingSince(groupId: String, due: Long, now: Long): Long = ringKeys.raiseWaiting(groupId)?.takeIf { it <= now } ?: due
 
     override suspend fun setAvatar(jpeg: ByteArray?): Boolean = withContext(NonCancellable) {
         transaction {

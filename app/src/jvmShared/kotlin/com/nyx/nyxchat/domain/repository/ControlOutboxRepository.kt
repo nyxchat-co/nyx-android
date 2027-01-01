@@ -170,9 +170,10 @@ interface ControlOutboxRepository : PeerFrameFollower {
      * one when there is none or a DID that holds it is gone, and owes the `gcall-ring-key` to every recipient not sent it yet. The
      * frame is held behind the next one to its recipient.
      *
+     * @param among the groups this pass reconciles: the raise of the key's number, where one is due, goes to one of them at most.
      * @return whether the key changed, so our DID has to be advertised again.
      */
-    suspend fun reconcileGroupRingKey(groupId: String): Boolean
+    suspend fun reconcileGroupRingKey(groupId: String, among: List<String> = listOf(groupId)): Boolean
 
     /**
      * Taps [emoji] on the message [messageId] (a local id): our reaction to it becomes [emoji], or
