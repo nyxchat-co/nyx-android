@@ -11,9 +11,14 @@ class SetupWindowTest {
     @Test
     fun `the window never opens larger than the free screen`() {
         val laptop = DpSize(1280.dp, 672.dp)
-        assertEquals(DpSize(1180.dp, 672.dp), windowSize(setup = false, screen = laptop))
-        assertEquals(DpSize(640.dp, 480.dp), windowSize(setup = true, screen = laptop))
-        assertEquals(DpSize(1180.dp, 800.dp), windowSize(setup = false, screen = DpSize(1728.dp, 1080.dp)))
+        assertEquals(DpSize(1180.dp, 672.dp), windowSize(small = false, screen = laptop))
+        assertEquals(DpSize(640.dp, 480.dp), windowSize(small = true, screen = laptop))
+        assertEquals(DpSize(1180.dp, 800.dp), windowSize(small = false, screen = DpSize(1728.dp, 1080.dp)))
+    }
+
+    @Test
+    fun `the lock screen has the small window of the setup, the app behind it the full one`() {
+        assertEquals(listOf(true, true, false), listOf(Destinations.WELCOME, Destinations.LOGIN, Destinations.HOME).map(::hasSmallWindow))
     }
 
     @Test

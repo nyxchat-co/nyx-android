@@ -2,6 +2,7 @@
 
 package com.nyx.nyxchat.desktop.designexport
 
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -9,6 +10,7 @@ import androidx.compose.ui.test.SkikoComposeUiTest
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import com.nyx.nyxchat.desktop.MacTitleBarHeight
 import com.nyx.nyxchat.desktop.di.DesktopComponent
 import com.nyx.nyxchat.ui.Destinations
 import com.nyx.nyxchat.ui.chat.DroppedMedia
@@ -19,6 +21,9 @@ import com.nyx.nyxchat.ui.login.LockWindow
 import com.nyx.nyxchat.ui.login.LockWindowContent
 import com.nyx.nyxchat.ui.login.LogInUiState
 import com.nyx.nyxchat.ui.navigation.NavigationHandlerImpl
+import com.nyx.nyxchat.ui.setup.LocalSetupTopInset
+import com.nyx.nyxchat.ui.setup.SetupWindowHeight
+import com.nyx.nyxchat.ui.setup.SetupWindowWidth
 import java.awt.Color
 import java.awt.GradientPaint
 import java.awt.image.BufferedImage
@@ -29,10 +34,14 @@ import kotlinx.coroutines.flow.MutableStateFlow
 
 private const val LOCK = "com.nyx.nyxchat.ui.login.LockWindow"
 
-internal fun lockShots(component: DesktopComponent) {
-    capture(Shot("lock", "lock-screen", "default", LOCK, "Shown whenever the app starts or locks: six boxes for the PIN, typed on the keyboard.")) { mode ->
-        Stage(component, mode) { LockWindow(NavigationHandlerImpl()) }
+/** A screen of the small window, under the room the window buttons of macOS take. */
+internal fun smallWindowShot(component: DesktopComponent, shot: Shot, content: @Composable () -> Unit) =
+    capture(shot, heightDp = SetupWindowHeight.value.toInt(), widthDp = SetupWindowWidth.value.toInt()) { mode ->
+        Stage(component, mode) { CompositionLocalProvider(LocalSetupTopInset provides MacTitleBarHeight, content = content) }
     }
+
+internal fun lockShots(component: DesktopComponent) {
+    smallWindowShot(component, Shot("lock", "lock-screen", "default", LOCK, "Shown whenever the app starts or locks: six boxes for the PIN, typed on the keyboard.")) { LockWindow(NavigationHandlerImpl()) }
     val pad = LogInUiState(showPinInput = true)
     listOf(
         Triple("typed", "123", pad),
@@ -40,9 +49,7 @@ internal fun lockShots(component: DesktopComponent) {
         Triple("wait", "", pad.copy(isLockedOut = true, lockoutSeconds = 276)),
         Triple("warning", "", pad.copy(showWrongPinModal = true)),
     ).forEach { (state, pin, ui) ->
-        capture(Shot("lock", "lock-screen", state, LOCK, "The lock screen: $state.")) { mode ->
-            Stage(component, mode) { LockWindowContent(ui, "Good afternoon", pin, {}, {}, {}) }
-        }
+        smallWindowShot(component, Shot("lock", "lock-screen", state, LOCK, "The lock screen: $state.")) { LockWindowContent(ui, "Good afternoon", pin, {}, {}, {}) }
     }
 }
 
