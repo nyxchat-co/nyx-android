@@ -98,12 +98,15 @@ internal fun chatSurface(): Color = NyxTheme.colors.let { LocalChatLook.current.
 
 /** The composer and the bars around it: glass, or the look's solid surface with a hairline. */
 @Composable
-internal fun Modifier.composerFill(shape: Shape): Modifier = if (LocalChatLook.current.surface == null) {
-    glassFill(shape)
-} else {
-    background(chatSurface(), shape)
-        .border(Dimensions.borderWidthThin, NyxTheme.colors.content.copy(alpha = MessageItemDefaults.OTHER_BUBBLE_BORDER_ALPHA), shape)
-}
+internal fun Modifier.composerFill(shape: Shape): Modifier = if (LocalChatLook.current.surface == null) glassFill(shape) else surfaceFill(shape)
+
+/** The solid fill of a date between the messages, with a hairline where the look's surface may be close to the background. */
+@Composable
+internal fun Modifier.dateFill(shape: Shape): Modifier = if (LocalChatLook.current.surface == null) background(chatSurface(), shape) else surfaceFill(shape)
+
+@Composable
+private fun Modifier.surfaceFill(shape: Shape): Modifier = background(chatSurface(), shape)
+    .border(Dimensions.borderWidthThin, NyxTheme.colors.content.copy(alpha = MessageItemDefaults.OTHER_BUBBLE_BORDER_ALPHA), shape)
 
 /** What a header of a chat shows and does. [onCall] is null where the header offers no call. */
 internal class ChatHeaderUi(

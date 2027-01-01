@@ -172,12 +172,20 @@ class MediatorAuthAdvertiser @Inject constructor(
     /** [advertiseLater] from work that a mailbox bounds: the launched advertise stays within [reach]. */
     fun advertiseLater(did: String, reach: MailboxReach) = advertiseIn(reach, did)
 
+    /** [advertiseLater] for many DIDs, one after another: all at once they would hold up the messages sent on the same socket. */
+    fun advertiseAllLater(dids: List<String>) {
+        if (dids.isEmpty()) return
+        scope.launch { dids.forEach { advertiseChanged(it) } }
+    }
+
     private fun advertiseIn(context: CoroutineContext, did: String) {
         if (did.isBlank()) return
-        scope.launch(context) {
-            if (advertise(did, AdvertiseRequest.Changed) is Result.Error) {
-                Logger.d(TAG, "The advertise of a changed DID did not go through")
-            }
+        scope.launch(context) { advertiseChanged(did) }
+    }
+
+    private suspend fun advertiseChanged(did: String) {
+        if (advertise(did, AdvertiseRequest.Changed) is Result.Error) {
+            Logger.d(TAG, "The advertise of a changed DID did not go through")
         }
     }
 

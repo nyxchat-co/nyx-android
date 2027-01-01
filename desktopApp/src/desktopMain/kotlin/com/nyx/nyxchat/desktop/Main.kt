@@ -1,11 +1,13 @@
 package com.nyx.nyxchat.desktop
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
@@ -22,6 +24,7 @@ import com.nyx.nyxchat.R
 import com.nyx.nyxchat.data.attachments.decode.DecodeSelfCheck
 import com.nyx.nyxchat.data.attachments.media.FfmpegTool
 import com.nyx.nyxchat.data.attachments.media.Mp4VoiceReader
+import com.nyx.nyxchat.desktop.shell.systemMotion
 import com.nyx.nyxchat.domain.attachment.model.VideoSupport
 import com.nyx.nyxchat.data.local.driver.EncryptedSQLiteDriver
 import com.nyx.nyxchat.data.call.rust.NYX_WINDOW_TITLE
@@ -41,6 +44,7 @@ import com.nyx.nyxchat.desktop.shell.SystemSession
 import com.nyx.nyxchat.desktop.window.CaptureExclusion
 import com.nyx.nyxchat.desktop.window.ScreenShareStopWindow
 import com.nyx.nyxchat.desktop.window.zoomByHeader
+import com.nyx.nyxchat.ui.platform.LocalSystemMotionReduced
 import com.nyx.nyxchat.utils.logging.Logger
 import com.nyx.nyxchat.desktop.shell.WindowClose
 import com.nyx.nyxchat.resources.AndroidResources
@@ -248,6 +252,11 @@ fun main(args: Array<String>) {
         }
         val locale by component.languages.locale.collectAsState()
         val windowHidden by component.screenShare.hidden.collectAsState()
+        // Read again each time the window comes back, as from the system's settings
+        val motionReduced by produceState(false) {
+            val motion = systemMotion(System.getProperty("os.name"))
+            component.windowFocus.changes.collect { value = withContext(Dispatchers.IO) { motion.reduced() } }
+        }
         Window(
             onCloseRequest = windowClose::request,
             title = NYX_WINDOW_TITLE,
@@ -296,17 +305,19 @@ fun main(args: Array<String>) {
                 onDispose { window.removeWindowFocusListener(focus) }
             }
             Box(if (mac && !small) Modifier.zoomByHeader(windowState) else Modifier) {
-                DesktopRoot(
-                    component = component,
-                    startRoute = startRoute,
-                    topInset = if (mac) MacTitleBarHeight else 0.dp,
-                    onSmallWindow = { wanted ->
-                        if (wanted != small) {
-                            small = wanted
-                            windowState.resizeFor(wanted)
-                        }
-                    },
-                )
+                CompositionLocalProvider(LocalSystemMotionReduced provides motionReduced) {
+                    DesktopRoot(
+                        component = component,
+                        startRoute = startRoute,
+                        topInset = if (mac) MacTitleBarHeight else 0.dp,
+                        onSmallWindow = { wanted ->
+                            if (wanted != small) {
+                                small = wanted
+                                windowState.resizeFor(wanted)
+                            }
+                        },
+                    )
+                }
             }
         }
         ScreenShareStopWindow(component)

@@ -78,6 +78,8 @@ class NaviaLinkTransport @Inject constructor(
         return did
     }
 
+    override fun deviceDidsKept(dids: List<String>) = advertiser.advertiseAllLater(dids)
+
     /** A mailbox, which is connected, registered with the wake log and funded by the factory, and is never advertised. */
     private suspend fun mintMailbox(conversation: String?): String? {
         val endpoint = origin.origin ?: return null

@@ -58,28 +58,37 @@ class DeviceMinter @Inject constructor(
         val beganAtMaximum = atMaximum()
         val done = devices.thisDeviceRoots()
         var count = 0
-        for (chat in inOrder(waiting(done), smallestFirst = done.isEmpty() && !beganAtMaximum)) {
-            if (count >= limit || atMaximum() && (!beganAtMaximum || count > 0)) break
-            val did = transport.mintDeviceDid(chat.conversationId) ?: continue
-            val bundles = chat.peers.mapNotNull { peer -> transport.mintBundle(did)?.let { peer to it } }
-            val ik = (bundles.firstOrNull()?.second ?: transport.mintBundle(did))?.ik ?: continue
-            // A main device that cuts this one off lists no DID without its closing: one that was not signed is made again later
-            val close = closer.sign(did) ?: continue
-            val parts = bundles.chunked(LinkItems.MAX_BUNDLES).ifEmpty { listOf(emptyList()) }
-            // A DID kept without its report would be passed over by every later pass, and never reach the main device
-            // Asked of the DID itself: the level may have changed since it was made
-            val isMailbox = mailboxes?.get()?.isMailbox(did) == true
-            devices.putThisDevice(did, chat.root, ik) {
-                if (isMailbox) devices.holdNewMailbox(did)
-                for (part in parts) {
-                    val items = part.map { (peer, bundle) -> DeviceKeyBundle(did, peer, bundle.otk, bundle.kem, bundle.caps) }
-                    outbox.queueQuiet(LinkItems.deviceKeys(DeviceKeys(chat.root, did, ik, items, close)))
+        val later = mutableListOf<String>()
+        try {
+            for (chat in inOrder(waiting(done), smallestFirst = done.isEmpty() && !beganAtMaximum)) {
+                if (count >= limit || atMaximum() && (!beganAtMaximum || count > 0)) break
+                val did = transport.mintDeviceDid(chat.conversationId) ?: continue
+                val bundles = chat.peers.mapNotNull { peer -> transport.mintBundle(did)?.let { peer to it } }
+                val ik = (bundles.firstOrNull()?.second ?: transport.mintBundle(did))?.ik ?: continue
+                // A main device that cuts this one off lists no DID without its closing: one that was not signed is made again later
+                val close = closer.sign(did) ?: continue
+                val parts = bundles.chunked(LinkItems.MAX_BUNDLES).ifEmpty { listOf(emptyList()) }
+                // A DID kept without its report would be passed over by every later pass, and never reach the main device
+                // Asked of the DID itself: the level may have changed since it was made
+                val isMailbox = mailboxes?.get()?.isMailbox(did) == true
+                devices.putThisDevice(did, chat.root, ik) {
+                    if (isMailbox) devices.holdNewMailbox(did)
+                    for (part in parts) {
+                        val items = part.map { (peer, bundle) -> DeviceKeyBundle(did, peer, bundle.otk, bundle.kem, bundle.caps) }
+                        outbox.queueQuiet(LinkItems.deviceKeys(DeviceKeys(chat.root, did, ik, items, close)))
+                    }
+                    devices.forgetNew(chat.conversationId)
                 }
-                devices.forgetNew(chat.conversationId)
+                if (!isMailbox) {
+                    if (done.size + count < CALLABLE_AT_ONCE) transport.deviceDidsKept(listOf(did)) else later += did
+                }
+                // At Maximum the report waits for the link pair's own link: sent behind the mint, it would tie the new mailbox to the account
+                if (!atMaximum()) outbox.flush()
+                count++
             }
-            // At Maximum the report waits for the link pair's own link: sent behind the mint, it would tie the new mailbox to the account
-            if (!atMaximum()) outbox.flush()
-            count++
+        } finally {
+            // A pass that stopped at its limit has chats left to mint for, and the mints come first: the next connect advertises these
+            if (later.isNotEmpty() && count < limit) transport.deviceDidsKept(later)
         }
         count
     }
@@ -96,5 +105,11 @@ class DeviceMinter @Inject constructor(
 
     companion object {
         const val MAX_PER_PASS = 400
+
+        /**
+         * How many DIDs are advertised as soon as they are kept, so their chats can be called while the rest are made. The mediator counts a
+         * new DID and its call verifier alike against the 500 changes of an account's day, and a chat without a DID gets no messages.
+         */
+        const val CALLABLE_AT_ONCE = 40
     }
 }
