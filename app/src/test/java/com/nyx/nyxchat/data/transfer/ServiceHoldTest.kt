@@ -13,6 +13,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -30,6 +31,10 @@ class ServiceHoldTest {
 
     private fun started(): Intent? = shadowOf(app).nextStartedService
 
+    // What earlier tests asked for and no service answered, which would hold back a stop
+    @Before
+    fun setUp() = repeat(8) { TransferService.starts.answered() }
+
     @Test
     fun `a link session shows nothing until the two devices have met, and nothing at all when they do not`() = runTest {
         TransferSessionsImpl(app).newSender(skipSas = true).cancel()
@@ -44,6 +49,8 @@ class ServiceHoldTest {
         state.value = TransferState.Streaming(0)
         runCurrent()
         assertNotNull(started())
+        // The service went foreground
+        TransferService.starts.answered()
         hold.release()
         assertNotNull(shadowOf(app).nextStoppedService)
 

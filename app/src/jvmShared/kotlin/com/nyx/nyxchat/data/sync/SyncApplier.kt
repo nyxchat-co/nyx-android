@@ -42,6 +42,7 @@ class SyncApplier internal constructor(
     private val mainReplaced: MainReplacedGuard = MainReplacedGuard.None,
     private val clock: () -> Long = System::currentTimeMillis,
     private val callWord: suspend (OwnDeviceEntity, SyncItem.Sent) -> Unit = { _, _ -> },
+    private val takeName: suspend (String) -> Unit = { store.setDisplayName(it) },
     private val others: suspend (OwnDeviceEntity, SyncItem.Other) -> Unit,
 ) : SyncFrameApplier {
 
@@ -54,7 +55,17 @@ class SyncApplier internal constructor(
         others: dagger.Lazy<OtherSyncItems>,
         mainReplaced: MainReplacedGuard,
         words: dagger.Lazy<OwnDeviceCallWords>,
-    ) : this(dao, directory, store, routes, mainReplaced, callWord = { device, item -> words.get().take(device, item) }, others = { device, item -> others.get().take(device, item) })
+        outbox: dagger.Lazy<SyncOutbox>,
+    ) : this(
+        dao,
+        directory,
+        store,
+        routes,
+        mainReplaced,
+        callWord = { device, item -> words.get().take(device, item) },
+        takeName = { outbox.get().takeName(it) },
+        others = { device, item -> others.get().take(device, item) },
+    )
 
     /** Applies the items of [body] that [fromDid], the far end of a link pair, sent to [toDid], our end of it. */
     override suspend fun apply(fromDid: String, toDid: String, body: Any?) {
@@ -160,22 +171,13 @@ class SyncApplier internal constructor(
             }
         }
         applyNewer(SyncOutbox.SETTINGS_SCOPE, item.rev) {
-            if (!fromMain) item.name?.takeIf { it.isNotBlank() }?.let { renameQueued(it) }
-            store.applySettings(if (fromMain) SyncItem.Settings(item.rev, item.name, null) else item)
+            // The name goes under the outbox's lock and the level outside it: taking a level over waits for a change that may queue
+            item.name?.takeIf { it.isNotBlank() }?.let { takeName(it) }
+            store.applySettings(SyncItem.Settings(item.rev, null, item.level.takeUnless { fromMain }))
         }
         untaken?.let { throw it }
         // A linked device does not know what became of its raise, and the other linked ones did not hear of it. Only a main device answers
         if (device?.main == false && item.level != null && directory.isMain()) store.tellLevel()
-    }
-
-    /** A `settings` item still queued with another name would take a linked device's rename back, under the rev of an answer. */
-    private suspend fun renameQueued(name: String) {
-        for (device in dao.ownDevices()) {
-            for (row in dao.syncItemsOf(device.id)) {
-                val queued = SyncWire.parseItem(row.item) as? SyncItem.Settings ?: continue
-                if (queued.name != null && queued.name != name) dao.rewriteSyncItem(row.id, SyncWire.encode(SyncItem.Settings(queued.rev, name, queued.level)).toString())
-            }
-        }
     }
 
     /** A member list names who may write in a group, so only the main device's is taken. */

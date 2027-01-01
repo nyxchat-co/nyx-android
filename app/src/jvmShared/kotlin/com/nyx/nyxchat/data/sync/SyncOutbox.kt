@@ -133,6 +133,11 @@ class SyncOutbox internal constructor(
     ) : this(dao, directory, store, wire, routes, mainReplaced, contacts, scope, { progress.step.value.underway }, mailboxes, spacing, dials, torInUse = level::isTor, clock = clock::nowMillis)
 
     private val passLock = Mutex()
+
+    /**
+     * Held from the read of what an item under a rev says to the replacement of the queued one: of two changes made at once, the
+     * later one then has the higher rev and stays. A name taken from another device is written under it too ([takeName]).
+     */
     private val revLock = Mutex()
 
     @Volatile private var soonJob: Job? = null
@@ -288,9 +293,12 @@ class SyncOutbox internal constructor(
     override suspend fun conversationsChanged(conversationIds: List<String>) = guarded {
         for (id in conversationIds) {
             if (dao.ownDevices().isEmpty()) return@guarded
-            val state = store.conversationState(id) ?: continue
             val conv = syncIdOf(id)
-            if (enqueue(SyncItem.Conv(conv, nextRev("$CONV_SCOPE$conv"), state.muteUntil, state.pinned, state.archived, state.blocked, state.nickname))) flushSoon()
+            val queued = revLock.withLock {
+                val state = store.conversationState(id) ?: return@withLock false
+                enqueue(SyncItem.Conv(conv, nextRev("$CONV_SCOPE$conv"), state.muteUntil, state.pinned, state.archived, state.blocked, state.nickname))
+            }
+            if (queued) flushSoon()
         }
     }
 
@@ -400,7 +408,24 @@ class SyncOutbox internal constructor(
         return rows.filterNot { isKeysReport(it) && (perChat || JSONObject(it.item).has(NOT_BEFORE)) }
     }
 
-    /** The account's name or level changed on this device; what a queued item of the account's settings still holds stays in the one that leaves. */
+    /**
+     * Another device named the account [name]. It is stored, and a `settings` item still queued with another name takes it, which
+     * would otherwise take it back under the rev of an answer. Under [revLock], so a change of ours that is late queues this name.
+     */
+    suspend fun takeName(name: String) = revLock.withLock {
+        store.setDisplayName(name)
+        for (device in dao.ownDevices()) {
+            for (row in dao.syncItemsOf(device.id)) {
+                val queued = SyncWire.parseItem(row.item) as? SyncItem.Settings ?: continue
+                if (queued.name != null && queued.name != name) dao.rewriteSyncItem(row.id, SyncWire.encode(SyncItem.Settings(queued.rev, name, queued.level)).toString())
+            }
+        }
+    }
+
+    /**
+     * The account's name or level changed on this device; what a queued item of the account's settings still holds stays in the one
+     * that leaves. [name] and [level] say what changed: what goes out is what is in force, so a caller that is late queues nothing older.
+     */
     override suspend fun settingsChanged(name: String?, level: String?): Long? = queueSettings(name, level, ::nextRev)
 
     override suspend fun levelByItself(level: String): Long? = queueSettings(null, level, ::followingRev)
@@ -411,11 +436,15 @@ class SyncOutbox internal constructor(
         var queued: Long? = null
         guarded {
             if (name == null && level == null || dao.ownDevices().isEmpty()) return@guarded
-            val rev = revFor(SETTINGS_SCOPE)
-            if (!enqueue(SyncItem.Settings(rev, name, level))) return@guarded
-            queued = rev
-            // The ordinal of the level, in the column of a rev: what [toldLevel] answers from
-            PrivacyLevel.entries.firstOrNull { it.name.equals(level, ignoreCase = true) }?.let { dao.putRev(SyncRevEntity(TOLD_LEVEL_SCOPE, it.ordinal.toLong())) }
+            revLock.withLock {
+                val rev = revFor(SETTINGS_SCOPE)
+                val nameNow = name?.let { store.displayName() ?: it }
+                val levelNow = level?.let { store.levelInForce() ?: it }
+                if (!enqueue(SyncItem.Settings(rev, nameNow, levelNow))) return@guarded
+                queued = rev
+                // The ordinal of the level, in the column of a rev: what [toldLevel] answers from
+                PrivacyLevel.entries.firstOrNull { it.name.equals(levelNow, ignoreCase = true) }?.let { dao.putRev(SyncRevEntity(TOLD_LEVEL_SCOPE, it.ordinal.toLong())) }
+            }
             flushSoon()
         }
         return queued
@@ -933,23 +962,23 @@ class SyncOutbox internal constructor(
     }
 
     /** A rev above the one this device last took or sent for [scope], and above the clock, so a change made later wins on every device. */
-    private suspend fun nextRev(scope: String): Long = revLock.withLock {
+    private suspend fun nextRev(scope: String): Long {
         val now = clock()
         val rev = maxOf(now, Revisions.held(dao.revOf(scope) ?: 0L, now) + 1)
         dao.putRev(SyncRevEntity(scope, rev))
-        rev
+        return rev
     }
 
     /**
      * One above the rev held for [scope], without the clock: for what no change of the person's made, so it outranks none made
      * elsewhere. A rev held past the ceiling of [Revisions] counts for nothing, and the clock is taken then, as for a change.
      */
-    private suspend fun followingRev(scope: String): Long = revLock.withLock {
+    private suspend fun followingRev(scope: String): Long {
         val now = clock()
         val held = dao.revOf(scope) ?: 0L
         val rev = if (Revisions.isSound(held, now)) held + 1 else now
         dao.putRev(SyncRevEntity(scope, rev))
-        rev
+        return rev
     }
 
     private fun innerOf(envelope: String, createdAt: Long): String? = try {

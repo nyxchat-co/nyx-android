@@ -211,7 +211,7 @@ class SyncApplierTest {
 
         // Then
         assertEquals(listOf("tor", "maximum"), store.settings.map { it.level })
-        assertEquals("Ana", store.settings.last().name)
+        assertEquals("Ana", store.name)
         assertEquals(listOf(second + 1), queued().map { it.rev })
     }
 
@@ -220,6 +220,7 @@ class SyncApplierTest {
         pairWith(otherIsMain = false)
         val outbox = mainOutbox()
         outbox.settingsChanged(name = "Ana", level = "tor")
+        val applier = SyncApplier(database.deviceDao(), DeviceDirectory(database.deviceDao()), store, mainReplaced = guard, clock = { CLOCK }, takeName = outbox::takeName) { _, _ -> }
 
         applier.apply(PEER_LINK, OUR_LINK, body(settingsItem(CLOCK + 10, name = "Bea")))
         outbox.levelByItself("tor")
@@ -247,6 +248,7 @@ class SyncApplierTest {
             database.deviceDao().deleteOwnDevice("d1")
             pairWith(otherIsMain)
             store.settings.clear()
+            store.name = null
             store.appliedConvs.clear()
             store.mainLevels.clear()
             store.levelsTold = 0
@@ -255,7 +257,8 @@ class SyncApplierTest {
             assertTrue(runCatching { applier.apply(PEER_LINK, OUR_LINK, frame) }.exceptionOrNull() is LevelNotTaken)
 
             assertEquals("main sender $otherIsMain", 1, store.appliedConvs.size)
-            assertEquals("Ana", store.settings.single().name)
+            assertEquals("Ana", store.name)
+            assertEquals(1, store.settings.size)
             // From the main device the name is in; a linked device's item stays unrecorded, and nothing is answered
             assertEquals("main sender $otherIsMain", if (otherIsMain) 5L else null, database.deviceDao().revOf(SyncOutbox.SETTINGS_SCOPE))
             assertEquals(0, store.levelsTold)

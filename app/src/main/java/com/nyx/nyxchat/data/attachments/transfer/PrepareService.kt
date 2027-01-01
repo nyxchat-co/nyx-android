@@ -8,7 +8,7 @@ import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
 import androidx.core.app.ServiceCompat
-import androidx.core.content.ContextCompat
+import com.nyx.nyxchat.utils.ForegroundStarts
 import com.nyx.nyxchat.utils.logging.Logger
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
@@ -58,9 +58,13 @@ class PrepareService : Service() {
     /** The passes started and not ended, touched on the main thread only. */
     private var passes = 0
 
+    /** The newest start this service has seen. Each stop of its own names it, which leaves a start that is already on its way. */
+    private var lastStartId = 0
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        lastStartId = startId
         try {
             startForegroundAsAnyDeclaredType()
         } catch (e: IllegalStateException) {
@@ -70,12 +74,12 @@ class PrepareService : Service() {
             transferRunner.get().preparationNotStarted()
             // Nothing else asks again: the next connection or foregrounding must
             transferManager.get().rescheduleLater()
-            startAnswered()
-            if (passes == 0) stopSelf()
+            starts.answered()
+            if (passes == 0) stopSelf(startId)
             return START_NOT_STICKY
         }
-        if (startAnswered()) {
-            stopSelf()
+        if (starts.answered()) {
+            stopSelf(startId)
             return START_NOT_STICKY
         }
         passes++
@@ -91,7 +95,7 @@ class PrepareService : Service() {
             } finally {
                 withContext(NonCancellable + Dispatchers.Main) {
                     passes--
-                    if (passes == 0) stopSelf()
+                    if (passes == 0) stopSelf(lastStartId)
                 }
             }
         }
@@ -156,36 +160,14 @@ class PrepareService : Service() {
         /** The intent that starts it: no extras, no data. */
         fun intent(context: Context): Intent = Intent(context, PrepareService::class.java)
 
+        internal val starts = ForegroundStarts(PrepareService::class.java)
+
         /**
          * Starts the preparation; false when the platform refused, because the app is not in the
          * foreground.
          */
-        fun start(context: Context): Boolean = synchronized(this) {
-            try {
-                ContextCompat.startForegroundService(context, intent(context))
-                unanswered++
-                stopOwed = false
-                true
-            } catch (e: IllegalStateException) {
-                // ForegroundServiceStartNotAllowedException, or a background start refused below API 31
-                false
-            }
-        }
+        fun start(context: Context): Boolean = starts.start(context, intent(context))
 
-        fun stop(context: Context): Unit = synchronized(this) {
-            if (unanswered > 0) stopOwed = true else context.stopService(intent(context))
-        }
-
-        /** Starts asked for that [onStartCommand] has not answered, and whether a stop waits for that. */
-        private var unanswered = 0
-        private var stopOwed = false
-
-        /** A start went foreground or was refused: true when it was the last one and a stop waited for it. */
-        internal fun startAnswered(): Boolean = synchronized(this) {
-            unanswered = (unanswered - 1).coerceAtLeast(0)
-            val stops = unanswered == 0 && stopOwed
-            if (stops) stopOwed = false
-            stops
-        }
+        fun stop(context: Context) = starts.stop(context)
     }
 }
