@@ -39,6 +39,7 @@ import com.nyx.nyxchat.domain.rebind.LeaveRoute
 import com.nyx.nyxchat.domain.rebind.RebindLists
 import com.nyx.nyxchat.domain.rebind.RebindProgress
 import com.nyx.nyxchat.domain.rebind.RebindProgressSource
+import com.nyx.nyxchat.domain.repository.GroupRepository
 import com.nyx.nyxchat.domain.repository.MediatorRoutingRepository
 import com.nyx.nyxchat.domain.repository.NaviaRepository
 import com.nyx.nyxchat.domain.websocket.MainSocketSettler
@@ -102,6 +103,7 @@ class DidRebindSender @Inject constructor(
     private val groupMemberDao: GroupMemberDao,
     private val transaction: DatabaseTransactionRunner,
     private val rosterLock: RosterLock,
+    private val groups: dagger.Lazy<GroupRepository>,
     private val devices: PeerDevices = PeerDevices.None,
     private val lists: RebindLists = RebindLists.None,
     private val account: LinkedDevices = LinkedDevices.Single,
@@ -533,6 +535,8 @@ class DidRebindSender @Inject constructor(
                 registry.markRebindConfirmed(move.link, now, now + random.nextLong(GROUP_CLOSE_MIN_MS, GROUP_CLOSE_MAX_MS + 1))
             }
         }
+        // Outside the lock, which it takes itself: an admin who left may have named the new DID before our row had it
+        groups.get().settleAdmin(group.id)
         settleMainSocket.get()()
         Logger.i(TAG, if (move.back) "A group moved back to the main account" else "A group moved to its mailbox")
     }

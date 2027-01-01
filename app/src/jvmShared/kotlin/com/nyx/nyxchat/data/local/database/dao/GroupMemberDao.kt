@@ -116,6 +116,13 @@ interface GroupMemberDao {
     @Query("SELECT * FROM group_members WHERE group_did = :groupDid AND left_at IS NULL")
     suspend fun findAllRowsByGroupDid(groupDid: String): List<GroupMemberEntity>
 
+    /** The groups we are in where somebody who left named an admin: the only ones whose admin may still have to be looked for. */
+    @Query(
+        "SELECT DISTINCT us.group_id FROM group_members us JOIN group_members gone ON gone.group_id = us.group_id " +
+            "WHERE us.is_self = 1 AND us.left_at IS NULL AND us.admin_did IS NOT NULL AND gone.left_reason = 'LEFT' AND gone.admin_did != gone.group_did",
+    )
+    suspend fun getGroupsNamingAnAdmin(): List<String>
+
     /**
      * Whether any group other than [groupId] already has a row for [groupDid], our own self rows
      * and members who left included.
@@ -253,14 +260,15 @@ interface GroupMemberDao {
     suspend fun getLeftBefore(before: Long): List<GroupMemberEntity>
 
     /**
-     * Records on the tombstone of a member who left who they named as the next admin; the first name stays. Only a leaver's own
-     * leave names anybody, and whether it counts is decided from our own row.
+     * Records on the tombstone of a member who left who they named as the next admin, their own DID where they named nobody; the
+     * first word stays, and none is taken for one who left before [leftSince]. Only a leaver's own phone has a say, and whether a
+     * name counts is decided from our own row.
      */
     @Query(
         "UPDATE group_members SET admin_did = :named " +
-            "WHERE group_id = :groupId AND group_did = :groupDid AND is_self = 0 AND left_reason = 'LEFT' AND admin_did IS NULL",
+            "WHERE group_id = :groupId AND group_did = :groupDid AND is_self = 0 AND left_reason = 'LEFT' AND admin_did IS NULL AND left_at >= :leftSince",
     )
-    suspend fun nameSuccessor(groupId: String, groupDid: String, named: String): Int
+    suspend fun nameSuccessor(groupId: String, groupDid: String, named: String, leftSince: Long): Int
 
     /**
      * Delete all members for a group, tombstones included.

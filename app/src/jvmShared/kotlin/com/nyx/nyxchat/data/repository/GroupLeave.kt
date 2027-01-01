@@ -238,7 +238,7 @@ internal suspend fun GroupRepositoryImpl.leaveAndTell(groupId: String, eraseMine
     groupMoves.get().beforeLeave(groupId)
     // Asked before our other devices are told, so that they are not told of a leave that is then refused, and again in the transaction
     if (successor != null && !canHandTo(groupId, successor, heard)) return Result.failure(GroupFailure.SuccessorUnavailable())
-    if (canLeave(groupId, heard)) sync.get().leaving(groupId, eraseMine, heard)
+    if (canLeave(groupId, heard)) sync.get().leaving(groupId, eraseMine, heard, successor)
     val left = withRosterLock {
         transaction {
             // One who left while we were telling our other devices takes over nothing: the leave goes on without a name
@@ -252,6 +252,8 @@ internal suspend fun GroupRepositoryImpl.leaveAndTell(groupId: String, eraseMine
     }
 
     Logger.i(GROUP_FLOW_TAG, "Left a group; telling ${left.recipients} member(s)")
+    // A frame held for later is sent by nothing unless the sweep is told when
+    left.heldUntil.forEach(catchUps::wakeAt)
     // Nothing receives on the DID any more: the writer sends its one closing advertise, as a
     // delete does, right after the commit. It returns at once, and the frames below do not
     // need it.
@@ -337,7 +339,7 @@ internal suspend fun GroupMemberDao.takeOurRemovals(groupId: String, ourGroupDid
 }
 
 /** Whether our own leave of [groupId] may name [successor]: the person's own, on the main device, by the admin, naming a member who can take over. */
-private suspend fun GroupRepositoryImpl.canHandTo(groupId: String, successor: String, heard: HeardAction?): Boolean {
+internal suspend fun GroupRepositoryImpl.canHandTo(groupId: String, successor: String, heard: HeardAction?): Boolean {
     if (heard != null || !linkedDevices.isMain()) return false
     val us = groupMemberDao.getSelfMember(groupId) ?: return false
     if (us.adminDid != us.groupDid) return false
@@ -345,8 +347,8 @@ private suspend fun GroupRepositoryImpl.canHandTo(groupId: String, successor: St
     return groupMemberDao.canTakeOver(groupId, us.groupDid, member)
 }
 
-/** What [applyOwnLeave] committed: the group DID we left from and how many members are owed the leave. */
-internal class OwnLeave(val ourGroupDid: String, val recipients: Int, val otherDids: List<String> = emptyList())
+/** What [applyOwnLeave] committed: the group DID we left from, how many members are owed the leave, and until when frames of it are held. */
+internal class OwnLeave(val ourGroupDid: String, val recipients: Int, val otherDids: List<String> = emptyList(), val heldUntil: List<Long> = emptyList())
 
 /**
  * The body of [leaveGroup]'s transaction. The caller holds [withRosterLock].
@@ -408,5 +410,6 @@ internal suspend fun GroupRepositoryImpl.applyOwnLeave(groupId: String, leftAt: 
     groupInviteDao.cancelPendingInvitesForGroup(groupId)
     groupMemberDao.deleteCurrentMembersForGroup(groupId)
     conversationDao.updateStatus(groupId, ConversationStatus.CLOSED.name)
-    return OwnLeave(ourGroupDid = ourGroupDid, recipients = recipients.size, otherDids = otherDids)
+    val heldUntil = rows.map { it.notBefore }.filter { it > leftAt }.distinct()
+    return OwnLeave(ourGroupDid = ourGroupDid, recipients = recipients.size, otherDids = otherDids, heldUntil = heldUntil)
 }

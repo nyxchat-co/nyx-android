@@ -14,6 +14,7 @@ import com.nyx.nyxchat.domain.model.ConversationStatus
 import com.nyx.nyxchat.domain.model.ConversationType
 import com.nyx.nyxchat.domain.model.Participant
 import com.nyx.nyxchat.domain.model.ParticipantRole
+import com.nyx.nyxchat.domain.repository.GroupRepository
 import com.nyx.nyxchat.domain.storage.StorageClock
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -23,6 +24,8 @@ import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.kotlin.mock
+import org.mockito.kotlin.verify
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
@@ -44,6 +47,7 @@ class LinkedRootMoveTest {
 
     private lateinit var database: TestAppDatabase
     private lateinit var move: LinkedRootMove
+    private val groups: GroupRepository = mock()
 
     @Before
     fun setUp() = runTest {
@@ -53,7 +57,7 @@ class LinkedRootMoveTest {
             .setQueryExecutor(direct)
             .setTransactionExecutor(direct)
             .build()
-        move = LinkedRootMove(database.deviceDao(), database.conversationDao(), database.messageDao(), database.groupMemberDao(), database.groupRemoveOutboxDao(), RosterLock(), InlineTransactionRunner, StorageClock { NOW })
+        move = LinkedRootMove(database.deviceDao(), database.conversationDao(), database.messageDao(), database.groupMemberDao(), database.groupRemoveOutboxDao(), RosterLock(), InlineTransactionRunner, StorageClock { NOW }, dagger.Lazy { groups })
         database.conversationDao().insertConversation(
             ConversationMapper.toEntity(
                 Conversation(
@@ -127,6 +131,8 @@ class LinkedRootMoveTest {
         val participants = ConversationMapper.toDomainModel(database.conversationDao().getConversationById(GROUP)!!).participants
         assertEquals(NEW, participants.single { it.isCurrentUser }.userId)
         assertEquals(PEER, participants.single { !it.isCurrentUser }.userId)
+        // An admin who left may have named the new DID before our row had it
+        verify(groups).settleAdmin(GROUP)
         // Nothing was sent and the direct chat was moved as before
         assertEquals(NEW, ConversationMapper.toDomainModel(database.conversationDao().getConversationById(CHAT)!!).participants.single { it.isCurrentUser }.userId)
     }
