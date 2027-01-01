@@ -17,7 +17,7 @@ import javax.crypto.Cipher
 internal fun showBiometricPrompt(
     context: PlatformContext,
     cipher: Cipher,
-    subtitle: String,
+    title: String,
     onSucceeded: (Cipher?) -> Unit,
     onEnded: () -> Unit,
 ): (() -> Unit)? {
@@ -51,8 +51,7 @@ internal fun showBiometricPrompt(
 
             val promptInfo =
                 BiometricPrompt.PromptInfo.Builder()
-                    .setTitle(activity.getString(R.string.biometrics_prompt_title))
-                    .setSubtitle(subtitle)
+                    .setTitle(title)
                     .setNegativeButtonText(activity.getString(R.string.biometrics_prompt_cancel))
                     .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
                     .build()

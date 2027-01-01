@@ -14,7 +14,6 @@
     <string name="gcall_error_gone">此群组通话已结束</string>
     <string name="gcall_error_rate_limited">群组通话尝试次数过多，请稍后再试</string>
     <string name="gcall_error_busy">您已在通话中</string>
-    <string name="gcall_main_device_only">群组通话可在主设备上使用</string>
     <string name="gcall_muted">已静音</string>
     <string name="gcall_microphone_off">您的麦克风已关闭</string>
     <string name="gcall_view_grid">网格视图</string>
@@ -23,5 +22,5 @@
     <string name="gcall_screen_of">%1$s的屏幕</string>
     <string name="gcall_needs_update">%1$s需要更新 Nyx，你们才能在此设备上听到彼此。</string>
     <string name="gcall_other_device">%1$s（另一台设备）</string>
-    <string name="gcall_not_ready_here">此群组在本设备上尚未准备就绪。请从主设备加入。</string>
+    <string name="gcall_not_ready_here">本设备尚未准备好进行此通话。请使用主设备。</string>
 </resources>

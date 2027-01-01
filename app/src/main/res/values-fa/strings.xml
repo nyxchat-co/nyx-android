@@ -15,12 +15,12 @@
     <!-- Biometrics Screen -->
     <string name="biometrics_maybe_later">شاید بعداً</string>
     <string name="biometrics_prompt_title">فعال‌سازی احراز هویت زیستی</string>
+    <string name="biometrics_unlock_title">باز کردن قفل Nyx</string>
     <string name="biometrics_prompt_subtitle">برای باز کردن قفل برنامه از اثر انگشت یا چهره‌تان استفاده کنید</string>
     <string name="biometrics_prompt_retry">دوباره حسگر را لمس کنید</string>
     <string name="biometrics_prompt_cancel">لغو</string>
     <string name="login_biometric_invalidated_notice">اطلاعات زیستی تغییر کرده است. PIN را وارد کنید.</string>
     <string name="login_biometric_failed_notice">اثر انگشت تأیید نشد. PIN را وارد کنید.</string>
-    <string name="biometrics_reconfirm_subtitle">برای ادامهٔ باز کردن قفل Nyx با اثر انگشت یا چهره، آن را دوباره تأیید کنید</string>
 
     <!-- Invite Connection Modal -->
     <string name="invite_contact_name_placeholder">Mark Anderson</string>
@@ -185,7 +185,7 @@
     <string name="greeting_good_evening">عصر بخیر</string>
 
     <!-- Login Screen -->
-    <string name="login_touch_fingerprint_instruction">برای تأیید اثر انگشت،\nحسگر زیر را لمس کنید.</string>
+    <string name="login_touch_fingerprint_instruction">برای تأیید اثر انگشت، حسگر زیر را لمس کنید.</string>
     <string name="login_use_pin_instead">استفاده از PIN</string>
     <string name="login_enter_passcode_instruction">برای ورود، رمز عبور را وارد کنید.</string>
     <string name="login_pin_first">برای تکمیل به‌روزرسانی، PIN را وارد کنید. پس از آن قفل‌گشایی زیستی برمی‌گردد.</string>

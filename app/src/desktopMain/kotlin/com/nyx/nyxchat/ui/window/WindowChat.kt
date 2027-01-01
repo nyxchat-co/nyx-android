@@ -70,7 +70,9 @@ import com.nyx.nyxchat.ui.theme.Inter
 import com.nyx.nyxchat.ui.theme.NyxTheme
 import com.nyx.nyxchat.ui.theme.tracked
 
-private val HeaderHeight = 64.dp
+/** The height of the header of a chat, which the other headers of the window keep to. */
+val HeaderHeight = 64.dp
+
 private val BubbleMax = 460.dp
 private const val BUBBLE_SHARE = 0.78f
 private const val META_ALPHA = 0.65f

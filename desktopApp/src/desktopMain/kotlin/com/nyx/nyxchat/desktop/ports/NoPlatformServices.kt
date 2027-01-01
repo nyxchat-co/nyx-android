@@ -52,6 +52,8 @@ class NoBiometricVault @Inject constructor() : BiometricVault {
 class NoPush @Inject constructor() : PushRegistrationRepository, DistributorConsentRepository {
     override val request: StateFlow<DistributorConsentRequest?> = MutableStateFlow<DistributorConsentRequest?>(null).asStateFlow()
 
+    override val isAvailable: Boolean get() = false
+
     override suspend fun syncOnConnection() = Unit
 
     override suspend fun selectTransport() = Unit

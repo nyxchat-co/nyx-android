@@ -312,7 +312,6 @@ with the id and time it came with; a linked device passes nothing on.
 - A chat that ends on the main device while it waits, or is folded into another chat of the contact, takes its queued `contact`
   item with it, and a computer that was told of it gets a `chat-delete`. A folded chat with messages stays on the computer.
 - The main device relays a `profile` and a `group-info` frame as it relays a message: to a device the sender does not know.
-- A linked device starts and joins no group call: the members send the call's keys to the root alone.
 
 - A removal counts from a linked device only while that device is in the signed list of our DID in the group, as the
   members check it.
@@ -391,5 +390,5 @@ leave.
   stays on its device until somebody does.
 - An invite a linked device on the first release sent itself cannot be repaired by inviting again: an invitee who took it
   answers a second invite from the session they have. They have to leave and be invited anew, or be listed by another member.
-- Nothing repairs an item that was lost on the way to another device. Linked devices cannot take part in group calls.
+- Nothing repairs an item that was lost on the way to another device.
 - A member the leaver never met gets no `group-leave` and keeps sending; the leaver's device drops those frames.

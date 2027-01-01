@@ -53,6 +53,9 @@ interface RootOps {
 
     /** Sends the device lists still queued for the chat [conversationId]; the recipients whose list is still queued after. */
     suspend fun announce(conversationId: String): List<String>
+
+    /** Whether the chat [conversationId] speaks from a mailbox, so a frame of it may not follow an ask that names it. */
+    suspend fun staysOffMain(conversationId: String): Boolean
 }
 
 /** An `announce` the main device has done, answered when no ask waited for it any more, as after a lock. */
@@ -397,6 +400,8 @@ class RootRequests @Inject constructor(
                 // One asked long ago: the device that asked may be closed, and the list would leave for nothing and wake its contacts
                 isStale(ask, nowMs) -> stale(ask.id, nowMs)
                 conversation == null -> failed(ask.id, ERROR_FAILED)
+                // Below Maximum too a chat can still be on a mailbox, and a list sent from there follows the ask in time
+                ops.staysOffMain(conversation) -> failed(ask.id, ERROR_MAIN_ONLY)
                 else -> done(ask.id, owedOf(ops.announce(conversation)).put(FIELD_ANNOUNCED, conversation))
             }
         }

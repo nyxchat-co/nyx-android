@@ -14,7 +14,6 @@
     <string name="gcall_error_gone">Cet appel de groupe est terminé</string>
     <string name="gcall_error_rate_limited">Trop de tentatives d’appel de groupe, réessayez plus tard</string>
     <string name="gcall_error_busy">Vous êtes déjà en appel</string>
-    <string name="gcall_main_device_only">Les appels de groupe fonctionnent sur ton appareil principal</string>
     <string name="gcall_muted">Muet</string>
     <string name="gcall_microphone_off">Votre micro est coupé</string>
     <string name="gcall_view_grid">Vue en grille</string>
@@ -23,5 +22,5 @@
     <string name="gcall_screen_of">Écran de %1$s</string>
     <string name="gcall_needs_update">%1$s doit mettre à jour Nyx pour que vous puissiez vous entendre sur cet appareil.</string>
     <string name="gcall_other_device">%1$s (sur un autre appareil)</string>
-    <string name="gcall_not_ready_here">Ce groupe n’est pas encore prêt sur cet appareil. Rejoignez l’appel depuis votre appareil principal.</string>
+    <string name="gcall_not_ready_here">Cet appareil n’est pas encore prêt pour cet appel. Utilisez votre appareil principal.</string>
 </resources>

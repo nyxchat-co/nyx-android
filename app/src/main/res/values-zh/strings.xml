@@ -35,12 +35,12 @@
     <!-- Biometrics Screen -->
     <string name="biometrics_maybe_later">稍后再说</string>
     <string name="biometrics_prompt_title">启用生物识别身份验证</string>
+    <string name="biometrics_unlock_title">解锁 Nyx</string>
     <string name="biometrics_prompt_subtitle">使用您的指纹或面部解锁应用</string>
     <string name="biometrics_prompt_retry">请再次触摸传感器</string>
     <string name="biometrics_prompt_cancel">取消</string>
     <string name="login_biometric_invalidated_notice">生物识别已变更，请输入PIN</string>
     <string name="login_biometric_failed_notice">指纹验证失败，请输入PIN</string>
-    <string name="biometrics_reconfirm_subtitle">请确认您的指纹或面部，以便继续用它解锁 Nyx</string>
 
     <!-- About You Screen -->
     <string name="about_you_title">选择您的显示名称</string>
@@ -151,7 +151,7 @@
     <string name="greeting_good_evening">晚上好</string>
 
     <!-- Login Screen -->
-    <string name="login_touch_fingerprint_instruction">请触摸下方的指纹传感器\n来验证您的指纹。</string>
+    <string name="login_touch_fingerprint_instruction">请触摸下方的指纹传感器来验证您的指纹。</string>
     <string name="login_use_pin_instead">改用PIN码</string>
     <string name="login_enter_passcode_instruction">输入您的密码以登录。</string>
     <string name="login_pin_first">请输入 PIN 码以完成更新。之后会恢复生物识别解锁。</string>

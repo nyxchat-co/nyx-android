@@ -62,7 +62,8 @@ Each DID the app receives on is advertised to the mediator with a `class` (`chat
 invite DID or a pending direct DID), a `wake` list (a subset of `message` and `ring`) and, for calls, `call` and
 `call_auth`. `wake` is `[]` while background delivery is off or the conversation is muted, and a deleted, closed or
 blocked conversation is advertised once with no class and `wake: []`. An absent member means unchanged. At most 500
-attribute changes per account per day. The `whistle` class no longer exists; the mediator refuses it.
+attribute changes per account per day. A linked device advertises its own DID where a chat names the account's root, after a
+mute, a leave, a removal or a delete as at each connect. The `whistle` class no longer exists; the mediator refuses it.
 
 A mute for a time is not advertised, as that would let the mediator tell chats apart. The wake path never opens
 the database (Android's `PushWakeHandler`, iOS's notification service extension), so a message wake for a chat

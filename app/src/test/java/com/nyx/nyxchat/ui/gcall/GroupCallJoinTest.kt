@@ -210,9 +210,9 @@ class GroupCallJoinTest {
         ).forEach { (state, join, takes) -> assertEquals("$state, $join", takes, ringTakesWindow(state, join)) }
     }
 
-    private fun stored(id: String, joinedAtMs: Long? = null, endedAtMs: Long? = null) = GroupCall(
+    private fun stored(id: String, joinedAtMs: Long? = null, endedAtMs: Long? = null, ownStart: Boolean = false) = GroupCall(
         id, "g", "did:peer:2.s", GroupCallMedia.AUDIO, if (endedAtMs == null) GroupCallStatus.LIVE else GroupCallStatus.ENDED, null, 1_000, 1_000, endedAtMs,
-        ownStart = false, joinedAtMs = joinedAtMs,
+        ownStart = ownStart, joinedAtMs = joinedAtMs,
     )
 
     private suspend fun rowsOf(vararg calls: GroupCall): List<CallLogRow> = viewModel(mock { on { callsOf("g") } doReturn flowOf(calls.toList()) }).rows("g").first()
@@ -220,9 +220,10 @@ class GroupCallJoinTest {
     @Test
     fun `a running call this device is not in says no outcome until the strip does`() = runTest {
         fun said(rows: List<CallLogRow>) = withDatePattern { buildChatRows(emptyList(), null, calls = rows) }.filterIsInstance<ChatRow.CallRow>().map { it.id to it.outcome }.toMap()
-        val rows = rowsOf(stored("running"), stored("over", endedAtMs = 2_000), stored("mine", joinedAtMs = 1_500))
+        // "elsewhere" was started and perhaps talked in on another device of ours: nothing here says that nobody answered
+        val rows = rowsOf(stored("running"), stored("over", endedAtMs = 2_000), stored("mine", joinedAtMs = 1_500), stored("elsewhere", endedAtMs = 2_000, ownStart = true))
 
-        assertEquals(mapOf("running" to null, "over" to CallOutcome.MISSED, "mine" to CallOutcome.ANSWERED), said(rows))
+        assertEquals(mapOf("running" to null, "over" to CallOutcome.MISSED, "mine" to CallOutcome.ANSWERED, "elsewhere" to null), said(rows))
         assertEquals(CallOutcome.IN_PROGRESS, said(withLiveCall(rows, call("running")))["running"])
     }
 

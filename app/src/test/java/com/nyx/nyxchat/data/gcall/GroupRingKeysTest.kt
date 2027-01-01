@@ -1,12 +1,13 @@
 package com.nyx.nyxchat.data.gcall
 
+import com.nyx.nyxchat.data.call.CallDevices
 import com.nyx.nyxchat.data.local.database.dao.GroupMemberDao
 import com.nyx.nyxchat.data.local.database.dao.GroupRingKeyDao
 import com.nyx.nyxchat.data.navia.MediatorAuthAdvertiser
 import com.nyx.nyxchat.data.ratchet.RatchetService
 import com.nyx.nyxchat.data.ratchet.SessionReady
 import com.nyx.nyxchat.data.tor.MediatorRouteStore
-import com.nyx.nyxchat.domain.devices.RootAccess
+import com.nyx.nyxchat.domain.push.repository.PushRegistrationRepository
 import com.nyx.nyxchat.domain.repository.ControlOutboxRepository
 import com.nyx.nyxchat.domain.tor.model.PrivacyLevel
 import com.nyx.nyxchat.domain.whistle.MailboxDids
@@ -41,7 +42,8 @@ class GroupRingKeysTest {
     private val done = mutableListOf<String>()
     private var renews = true
 
-    private fun TestScope.started(main: Boolean = true) = GroupRingKeys(
+    /** [seat] is the DID this install speaks as where a group names a root of ours; [boxed] is the one of them on a mailbox. */
+    private fun TestScope.started(push: Boolean = true, boxed: String = "did of boxed", seat: (String) -> String? = { it }) = GroupRingKeys(
         keys = {
             mock<GroupRingKeyDao> {
                 on { observeRosters() } doReturn rosters
@@ -55,9 +57,9 @@ class GroupRingKeysTest {
         },
         members = {
             mock<GroupMemberDao> {
-                onBlocking { getOurGroups() } doReturn listOf("g1", "boxed")
+                onBlocking { getOurGroups() } doReturn listOf("g1", "boxed", "unfiled")
                 onBlocking { getOurGroupDid(any()) } doAnswer { "did of ${it.getArgument<String>(0)}" }
-                onBlocking { getAllOurGroupDids() } doReturn listOf("did of g1", "did of boxed")
+                onBlocking { getAllOurGroupDids() } doReturn listOf("did of g1", "did of boxed", "did of unfiled")
             }
         },
         outbox = {
@@ -70,8 +72,13 @@ class GroupRingKeysTest {
         },
         advertiser = { mock<MediatorAuthAdvertiser> { on { advertiseLater(any()) } doAnswer { done += "advertise ${it.getArgument<String>(0)}" } } },
         ratchet = { mock<RatchetService> { on { sessionReady } doReturn sessions } },
-        mailboxes = mock<MailboxDids> { onBlocking { isMailboxOrUnknown(any()) } doAnswer { it.getArgument<String>(0) == "did of boxed" } },
-        roots = { mock<RootAccess> { onBlocking { isMain() } doReturn main } },
+        mailboxes = mock<MailboxDids> { onBlocking { isMailboxOrUnknown(any()) } doAnswer { it.getArgument<String>(0) == boxed } },
+        devices = {
+            object : CallDevices by CallDevices.None {
+                override suspend fun ownDevice(ourRoot: String): String? = seat(ourRoot).takeUnless { ourRoot == "did of unfiled" }
+            }
+        },
+        push = { mock<PushRegistrationRepository> { on { isAvailable } doReturn push } },
         route = mock<MediatorRouteStore> { on { level } doReturn this@GroupRingKeysTest.level },
         scope = backgroundScope,
     ).also {
@@ -137,8 +144,19 @@ class GroupRingKeysTest {
     }
 
     @Test
-    fun `a linked device has no key`() = runTest {
-        started(main = false)
+    fun `a linked device keeps keys under its own DIDs, and asks of them what the main one asks of the roots`() = runTest {
+        started(boxed = "own did of boxed", seat = { "own $it" })
+        advanceTimeBy(SETTLED)
+        assertEquals("none for a mailbox of its own, nor where it has no DID yet", listOf("reconcile g1", "advertise own did of g1"), taken())
+
+        level.value = PrivacyLevel.MAXIMUM
+        runCurrent()
+        assertEquals(listOf("withdraw", "advertise own did of g1"), taken())
+    }
+
+    @Test
+    fun `a platform no push can wake makes no key`() = runTest {
+        started(push = false)
         advanceTimeBy(SETTLED)
         assertEquals(emptyList<String>(), taken())
     }

@@ -167,6 +167,7 @@ class GroupCallManager(private val atPhone: () -> Boolean = { true }, private va
         is GroupCallEvent.Start -> start(event)
         is GroupCallEvent.Join -> join(event)
         is GroupCallEvent.NotReplaced -> false
+        is GroupCallEvent.NotAnnounced -> notAnnounced(event.callId)
         is GroupCallEvent.Opened -> opened(event.token)
         is GroupCallEvent.OpenFailed -> if (current(event.token)) end(event.failure, tell = false) else false
         is GroupCallEvent.Granted -> granted(event.token)
@@ -285,6 +286,13 @@ class GroupCallManager(private val atPhone: () -> Boolean = { true }, private va
         s.seated = true
         emit(GroupCallEffect.ConnectMedia(token, s.callId))
         return true
+    }
+
+    private fun notAnnounced(callId: String): Boolean {
+        val s = session?.takeIf { it.callId == callId && phase.isLive() } ?: return false
+        // Nobody was told, so nobody would ever come: the start that still waits is taken back
+        emit(GroupCallEffect.AnnounceEnd(s.groupId, s.callId))
+        return end(GroupCallFailure.NOT_READY, tell = false)
     }
 
     private fun joinFailed(event: GroupCallEvent.JoinFailed): Boolean {
