@@ -332,7 +332,7 @@ class ClosedAppGroupRingTest {
         private val takeover = GroupRingTakeover({ runtime }, environment, calls, { conversations }, { members }, { CallDevices.None }, gate, endCheck, ringer, engagement, { repository }, test.backgroundScope, { test.testScheduler.currentTime }, clock)
         private val announcer: GroupCallAnnouncerImpl = GroupCallAnnouncerImpl({ groups }, { conversations }, ringer, { true }, engagement, gate, takeover, mock<IncomingNotifier>(), test.backgroundScope) { now }
 
-        private val callFrames = CallFrameHandler(navia, CallSignalCodec(), mock(), { runtime }, { announcer })
+        private val callFrames = CallFrameHandler(navia, CallSignalCodec(), mock(), { runtime }, { announcer }, { mock() })
         private val sender: ControlFrameSender = mock {
             onBlocking { resolve(THEM) } doReturn ControlFrameSender.Resolved(Conversation(GROUP, "G", emptyList(), null, 0, false, 0, 0, ConversationType.GROUP, ConversationStatus.ACTIVE, null), US)
         }

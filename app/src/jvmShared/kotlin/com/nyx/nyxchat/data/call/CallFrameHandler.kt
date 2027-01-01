@@ -1,5 +1,6 @@
 package com.nyx.nyxchat.data.call
 
+import com.nyx.nyxchat.data.devices.CallerListRelease
 import com.nyx.nyxchat.data.navia.NaviaClosedException
 import com.nyx.nyxchat.data.navia.NaviaManager
 import com.nyx.nyxchat.data.websocket.CallFrameSink
@@ -32,6 +33,7 @@ class CallFrameHandler @Inject constructor(
     private val peers: CallPeerResolver,
     private val runtime: Provider<CallRuntime>,
     private val announcer: Provider<GroupCallAnnouncer>,
+    private val callerLists: Provider<CallerListRelease>,
     private val routes: CallRoutes = CallRoutes(),
 ) : CallFrameSink {
 
@@ -97,6 +99,7 @@ class CallFrameHandler @Inject constructor(
             val signal = parsed.signal
             // The first device of the peer heard from settles the call; another device of the peer is not taken any more (protocol 10.4)
             if (!routes.settle(signal.callId, unpacked.from)) return unrung("call is settled with another device")
+            callerLists.get().heard(peer.conversationId, unpacked.from, signal, ageOf(frame))
             val taken = runtime.get().onSignal(peer, signal, ageOf(frame), ringId)
             if (taken && routes.isPlaced(signal.callId) && settlesOurCall(signal)) runtime.get().releaseOtherDevices(peer, signal.callId)
         } catch (e: CancellationException) {
