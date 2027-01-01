@@ -477,6 +477,23 @@ class RoomSyncStoreTest {
     }
 
     @Test
+    fun `a conv item switches our picture off and never on, owing the contact nothing, and marks the chat unread or read`() = runTest {
+        suspend fun row() = database.conversationDao().getConversationById("c1")!!
+        fun item(shareAvatar: Boolean?, unread: Boolean?) = SyncItem.Conv("c1", 1, 0, false, false, false, null, shareAvatar, unread)
+
+        store.applyConv(item(shareAvatar = false, unread = true))
+        assertEquals(false, row().shareAvatar)
+        verify(messages).setConversationsMarkedUnread(listOf("c1"), true)
+
+        store.applyConv(item(shareAvatar = true, unread = null))
+        store.applyConv(item(shareAvatar = null, unread = false))
+
+        assertEquals(false, row().shareAvatar)
+        verify(messages, times(1)).setConversationsMarkedUnread(any(), any())
+        verifyNoInteractions(controlOutbox)
+    }
+
+    @Test
     fun `a delete for me removes the messages the wire ids name`() = runTest {
         received("m1", NOW - 20)
         whenever(deletions.deleteForMe(any(), any())).thenReturn(DeleteForMeResult(1, 0))

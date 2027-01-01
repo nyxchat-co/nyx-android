@@ -90,6 +90,10 @@ class RoomSyncStore @Inject constructor(
         if (item.archived != row.isArchived) messages.setConversationsArchived(ids, item.archived)
         if (item.pinned != conversationDao.getConversationById(chat)?.isPinned) messages.setConversationsPinned(ids, item.pinned)
         if (item.nickname.orEmpty() != conversationDao.nicknameOf(chat).orEmpty()) contacts.setNickname(chat, item.nickname.orEmpty())
+        if (item.unread != null && item.unread != row.markedUnread) messages.setConversationsMarkedUnread(ids, item.unread)
+        // Off only: a device that has not heard of the switch, or one taken from us, must not switch it back on. The flag
+        // alone is written, so the contact is sent nothing from here
+        if (item.shareAvatar == false && row.shareAvatar && isDirect(chat)) conversationDao.setShareAvatar(chat, false)
         return true
     }
 

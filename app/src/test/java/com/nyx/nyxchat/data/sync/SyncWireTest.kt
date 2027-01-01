@@ -54,7 +54,11 @@ class SyncWireTest {
         val typed = SyncWire.parse(state)
 
         assertEquals(originals.map(::plain), typed.map { plain(SyncWire.encode(it)) })
-        assertEquals(1799999999000L, (typed[0] as SyncItem.Settings).nameRev)
+        val conv = typed.filterIsInstance<SyncItem.Conv>().single()
+        assertEquals(false to true, conv.shareAvatar to conv.unread)
+        assertEquals(1799999999000L, typed.filterIsInstance<SyncItem.Settings>().single().nameRev)
+        // Absent from an app that does not send them, which is no change
+        assertEquals(null to null, SyncWire.parse(body).filterIsInstance<SyncItem.Conv>().single().let { it.shareAvatar to it.unread })
         assertEquals(listOf(null, "6f1c2a34-9b1e-4c6f-8a52-0d3b7e5a1f20"), typed.filterIsInstance<SyncItem.Picture>().take(2).map { it.conv })
         assertEquals(listOf(true, true, false), typed.filterIsInstance<SyncItem.Picture>().map { it.jpeg != null })
     }

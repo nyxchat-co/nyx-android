@@ -42,6 +42,10 @@ sealed interface SyncItem {
         val archived: Boolean,
         val blocked: Boolean,
         val nickname: String?,
+        /** False when our picture was switched off for this contact. A sync item never switches it on. */
+        val shareAvatar: Boolean? = null,
+        /** Set when the chat was just marked unread by hand, or the mark taken off. */
+        val unread: Boolean? = null,
     ) : SyncItem {
         override val t get() = CONV
         override fun toString() = "Conv(rev=$rev)"
@@ -152,6 +156,8 @@ object SyncWire {
         is SyncItem.Conv -> JSONObject().put("t", item.t).put("conv", item.conv).put("rev", item.rev)
             .put("mute_until", item.muteUntil).put("pinned", item.pinned).put("archived", item.archived).put("blocked", item.blocked)
             .apply { if (item.nickname != null) put("nickname", item.nickname) }
+            .putOpt("share_avatar", item.shareAvatar)
+            .putOpt("unread", item.unread)
         is SyncItem.LocalDelete -> JSONObject().put("t", item.t).put("conv", item.conv).put("ids", JSONArray(item.ids))
         is SyncItem.Settings -> JSONObject().put("t", item.t).put("rev", item.rev)
             .apply { item.name?.let { put("name", it) } }
@@ -188,6 +194,8 @@ object SyncWire {
                 archived = bool(json, "archived"),
                 blocked = bool(json, "blocked"),
                 nickname = cut(json.opt("nickname")),
+                shareAvatar = json.opt("share_avatar") as? Boolean,
+                unread = json.opt("unread") as? Boolean,
             )
             SyncItem.LOCAL_DELETE -> SyncItem.LocalDelete(text(json, "conv"), ids(json.opt("ids")))
             SyncItem.SETTINGS -> SyncItem.Settings(

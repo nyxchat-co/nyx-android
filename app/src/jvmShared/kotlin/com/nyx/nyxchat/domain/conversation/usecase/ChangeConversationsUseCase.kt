@@ -34,7 +34,10 @@ class ChangeConversationsUseCase @Inject constructor(
         conversationIds.forEach { sync.read(it, until) }
     }
 
-    suspend fun markUnread(conversationIds: List<String>, unread: Boolean) = messageRepository.setConversationsMarkedUnread(conversationIds, unread)
+    suspend fun markUnread(conversationIds: List<String>, unread: Boolean) {
+        messageRepository.setConversationsMarkedUnread(conversationIds, unread)
+        sync.conversationsChanged(conversationIds, unread = unread)
+    }
 
     suspend fun hide(conversationIds: List<String>, hidden: Boolean) = messageRepository.setConversationsHidden(conversationIds, hidden)
 }

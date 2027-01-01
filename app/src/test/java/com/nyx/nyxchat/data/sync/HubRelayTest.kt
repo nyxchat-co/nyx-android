@@ -189,6 +189,19 @@ class HubRelayTest {
     }
 
     @Test
+    fun `the picture switched off and the unread mark go with the act alone, and only as a switch off`() = runTest {
+        val outbox = outbox()
+        wire.held += listOf("did:peer:link-d1", "did:peer:link-d2")
+        store.convs["c1"] = conv(0)
+
+        outbox.conversationsChanged(listOf("c1"), shareAvatar = false)
+        outbox.conversationsChanged(listOf("c1"), unread = true)
+        outbox.conversationsChanged(listOf("c1"), shareAvatar = true)
+
+        assertEquals(listOf(false to null, null to true, null to null), owed("d2").filterIsInstance<SyncItem.Conv>().map { it.shareAvatar to it.unread })
+    }
+
+    @Test
     fun `it leaves at a connection, on the other device's pair alone`() = runTest {
         val outbox = outbox()
         applier(outbox).fromD1(sent("m1"))

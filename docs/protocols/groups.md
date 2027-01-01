@@ -201,6 +201,10 @@ with the id and time it came with; a linked device passes nothing on.
   beyond that counts as none, so the next change replaces it.
 - A `sent` or `recv` item waiting for another device goes when its message or its chat is deleted here or has expired, and
   after 30 days. One that asks for a delete or says we left stays until it is taken.
+- A `conv` item also carries `share_avatar` and `unread`, which an app before 1.0.3 does not send; absent means no change.
+  `share_avatar: false` goes when the person switched their picture off for that contact. A receiver switches it off and
+  never on, whatever the value, so it is switched on on each device by itself, and it sends the contact nothing for it.
+  `unread` goes when the person marked the chat unread by hand or took the mark off.
 - A `picture` item is `{conv?, rev, jpeg?}`. Without `conv` it is the account's own profile picture, with `conv` the one
   the person chose for the contact of that direct chat; `jpeg` (base64, at most 32,768 bytes) absent removes it. The
   receiver decodes it and encodes it again before it stores or passes it on, and refuses the item when that fails or

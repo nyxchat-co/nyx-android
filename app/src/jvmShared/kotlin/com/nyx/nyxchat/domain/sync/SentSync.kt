@@ -31,8 +31,11 @@ interface SentSync {
     /** [conversationId] was read up to [until]; [wireIds] are the messages just marked, as far as they are known, the newest last. The item waits for a frame to leave behind. */
     suspend fun read(conversationId: String, until: Long, wireIds: List<String> = emptyList())
 
-    /** The mute, pin, archive, block or nickname of each of [conversationIds] changed. */
-    suspend fun conversationsChanged(conversationIds: List<String>)
+    /**
+     * The mute, pin, archive, block or nickname of each of [conversationIds] changed. [unread] is given when the person just
+     * marked them unread or took the mark off, [shareAvatar] false when they just switched our picture off for them.
+     */
+    suspend fun conversationsChanged(conversationIds: List<String>, unread: Boolean? = null, shareAvatar: Boolean? = null)
 
     /** Our profile picture ([conversationId] null), or the one we chose for the contact of [conversationId], changed or went. */
     suspend fun pictureChanged(conversationId: String?)
@@ -121,7 +124,7 @@ interface SentSync {
         override suspend fun userFrame() = Unit
         override suspend fun fromMailbox(did: String, queuedBy: Long, reports: Boolean) = Unit
         override suspend fun read(conversationId: String, until: Long, wireIds: List<String>) = Unit
-        override suspend fun conversationsChanged(conversationIds: List<String>) = Unit
+        override suspend fun conversationsChanged(conversationIds: List<String>, unread: Boolean?, shareAvatar: Boolean?) = Unit
         override suspend fun pictureChanged(conversationId: String?) = Unit
         override suspend fun wireIdsOf(conversationId: String, messageIds: List<String>): List<String> = emptyList()
         override suspend fun localDelete(conversationId: String, wireIds: List<String>) = Unit

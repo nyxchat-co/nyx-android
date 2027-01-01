@@ -321,13 +321,14 @@ class SyncOutbox internal constructor(
     }
 
     /** The mute, pin, archive, block or nickname of each of [conversationIds] changed: its state goes out under a higher rev. */
-    override suspend fun conversationsChanged(conversationIds: List<String>) = guarded {
+    override suspend fun conversationsChanged(conversationIds: List<String>, unread: Boolean?, shareAvatar: Boolean?) = guarded {
         for (id in conversationIds) {
             if (dao.ownDevices().isEmpty()) return@guarded
             val conv = syncIdOf(id)
             val queued = revLock.withLock {
                 val state = store.conversationState(id) ?: return@withLock false
-                enqueue(SyncItem.Conv(conv, nextRev("$CONV_SCOPE$conv"), state.muteUntil, state.pinned, state.archived, state.blocked, state.nickname))
+                // Each of the two goes with the act alone: one a later change repeated would undo what was chosen on the other device
+                enqueue(SyncItem.Conv(conv, nextRev("$CONV_SCOPE$conv"), state.muteUntil, state.pinned, state.archived, state.blocked, state.nickname, shareAvatar.takeIf { it == false }, unread))
             }
             if (queued) flushSoon()
         }

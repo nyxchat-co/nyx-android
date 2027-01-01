@@ -27,6 +27,7 @@ import com.nyx.nyxchat.domain.tor.model.PrivacyLevel
 import com.nyx.nyxchat.domain.tor.usecase.SetPrivacyLevelUseCase
 import com.nyx.nyxchat.domain.user.ProfilePictureRepository
 import com.nyx.nyxchat.domain.user.usecase.SetProfilePictureUseCase
+import com.nyx.nyxchat.domain.user.usecase.SetShareAvatarUseCase
 import com.nyx.nyxchat.domain.user.usecase.UpdateDisplayNameUseCase
 import com.nyx.nyxchat.domain.wake.FakeStayConnectedRepository
 import com.nyx.nyxchat.domain.wake.usecase.SetStayConnectedUseCase
@@ -163,6 +164,20 @@ class SyncHooksTest {
 
         verify(sync).pictureChanged(null)
         verify(sync).pictureChanged("c1")
+    }
+
+    @Test
+    fun `a chat marked unread and a picture switched off for a contact are reported as such, and switching on is not`() = runTest {
+        val repository: ControlOutboxRepository = mock { onBlocking { setShareAvatar(any(), any()) } doReturn true }
+        val share = SetShareAvatarUseCase(repository, mock(), CoroutineScope(Dispatchers.Unconfined), sync)
+
+        ChangeConversationsUseCase(mock(), sync).markUnread(listOf("c1"), true)
+        share("c1", false)
+        share("c2", true)
+
+        verify(sync).conversationsChanged(listOf("c1"), unread = true)
+        verify(sync).conversationsChanged(listOf("c1"), shareAvatar = false)
+        verify(sync, never()).conversationsChanged(eq(listOf("c2")), anyOrNull(), anyOrNull())
     }
 
     @Test
