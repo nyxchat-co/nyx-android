@@ -365,7 +365,11 @@ class SyncOutbox internal constructor(
     suspend fun queue(item: SyncItem) = guarded { if (queueAll(item)) flushLinking() }
 
     /** [queue] for what the person just asked for: at Maximum it may dial a link pair that is a mailbox. */
-    suspend fun queueByPerson(item: SyncItem) = guarded { if (queueAll(item)) linking(Trigger.Person(null)) }
+    suspend fun queueByPerson(item: SyncItem): Boolean = keeping { kept ->
+        val queued = queueAll(item)
+        kept()
+        if (queued) linking(Trigger.Person(null))
+    }
 
     private suspend fun queueAll(item: SyncItem): Boolean {
         var queued = false
@@ -374,14 +378,16 @@ class SyncOutbox internal constructor(
     }
 
     /** [items], in order, owed to the one device [ownDeviceId] only, and sent now: the snapshot of a new device is for it alone. */
-    suspend fun queueFor(ownDeviceId: String, items: List<SyncItem>) = guarded {
+    suspend fun queueFor(ownDeviceId: String, items: List<SyncItem>): Boolean = keeping { kept ->
         queueQuietFor(ownDeviceId, items)
+        kept()
         flushLinking()
     }
 
     /** [queueFor] for what the person just asked for: at Maximum it may dial that device's link pair when it is a mailbox. [onQueued] runs before the send. */
-    suspend fun queueForByPerson(ownDeviceId: String, items: List<SyncItem>, onQueued: () -> Unit = {}) = guarded {
+    suspend fun queueForByPerson(ownDeviceId: String, items: List<SyncItem>, onQueued: () -> Unit = {}): Boolean = keeping { kept ->
         queueQuietFor(ownDeviceId, items)
+        kept()
         snapshot?.takeIf { it.ownDeviceId == ownDeviceId }?.let {
             queueQuietFor(ownDeviceId, it.close().mapNotNull { conv -> contacts.rows(conv) }.map { row -> LinkItems.contact(listOf(row)) })
             dao.moveChatItemsBehind(ownDeviceId)
@@ -700,6 +706,13 @@ class SyncOutbox internal constructor(
     private fun isUnanswered(device: OwnDeviceEntity): Boolean = !device.main && device.name.isBlank()
 
     /** A failure here costs the sync, never the send or the pass that called: it is logged and the items stay queued. */
+    /** [guarded] for a [block] that queues first: false when it failed before it said the items are kept. */
+    private suspend fun keeping(block: suspend (kept: () -> Unit) -> Unit): Boolean {
+        var stored = false
+        guarded { block { stored = true } }
+        return stored
+    }
+
     private suspend fun guarded(block: suspend () -> Unit) {
         try {
             block()

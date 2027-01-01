@@ -92,8 +92,7 @@ class UnfinishedJoin @Inject constructor(
         withTimeoutOrNull(LinkCodec.LEFT_SECONDS * 1000) {
             while (true) {
                 // An item that is queued already is only sent again
-                queue.queueForPerson(main.id, listOf(LinkItems.bare(LinkItems.LEFT)))
-                if (queue.nothingOwedTo(main.id)) break
+                if (queue.queueForPerson(main.id, listOf(LinkItems.bare(LinkItems.LEFT))) && queue.nothingOwedTo(main.id)) break
                 delay(RETRY_MS)
             }
         }
