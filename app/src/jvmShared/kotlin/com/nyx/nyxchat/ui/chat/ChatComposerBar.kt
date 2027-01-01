@@ -100,6 +100,14 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
+/**
+ * Send and the mic take each other's place from a hundredth of their size, never from nothing: Compose keeps a layer
+ * that was hit-tested at scale zero as one no pointer reaches, also once it has grown, and the mouse rests right there.
+ */
+private const val SLOT_SCALE = 0.01f
+private val SlotEnter = fadeIn() + scaleIn(initialScale = SLOT_SCALE)
+private val SlotExit = fadeOut() + scaleOut(targetScale = SLOT_SCALE)
+
 private val NoVoiceMeter: StateFlow<VoiceMeter> = MutableStateFlow(VoiceMeter())
 
 /** The strip in a scope of its own: each sample of [meter] recomposes it and not the composer. */
@@ -611,8 +619,8 @@ internal fun MessageInputSection(
             Box(contentAlignment = Alignment.Center) {
                 androidx.compose.animation.AnimatedVisibility(
                     visible = enabled && canSendDraft,
-                    enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.scaleIn(),
-                    exit = androidx.compose.animation.fadeOut() + androidx.compose.animation.scaleOut(),
+                    enter = SlotEnter,
+                    exit = SlotExit,
                 ) {
                     GlassButton(
                         text = "",
@@ -629,8 +637,8 @@ internal fun MessageInputSection(
 
                 androidx.compose.animation.AnimatedVisibility(
                     visible = enabled && voiceLocked,
-                    enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.scaleIn(),
-                    exit = androidx.compose.animation.fadeOut() + androidx.compose.animation.scaleOut(),
+                    enter = SlotEnter,
+                    exit = SlotExit,
                 ) {
                     GlassButton(
                         text = "",
@@ -644,8 +652,8 @@ internal fun MessageInputSection(
 
                 androidx.compose.animation.AnimatedVisibility(
                     visible = enabled && showsVoiceRecorder && !canSendDraft && !voiceLocked,
-                    enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.scaleIn(),
-                    exit = androidx.compose.animation.fadeOut() + androidx.compose.animation.scaleOut(),
+                    enter = SlotEnter,
+                    exit = SlotExit,
                 ) {
                     VoiceRecordButton(
                         recording = isRecording,
