@@ -45,6 +45,7 @@ object RatchetWire {
 
     private const val FIELD_DEVICES = "devices"
     private const val FIELD_DL = "dl"
+    private const val FIELD_ADM = "adm"
 
     /** The length of the tag of a device list, in bytes. */
     private const val DL_BYTES = 8
@@ -75,8 +76,11 @@ object RatchetWire {
     private val B64 = Base64.getEncoder()
     private val B64_DECODER = Base64.getDecoder()
 
-    /** The inner message of a peer frame. [dl] is the tag of the recipient's device list the sender used, null when it names none. */
-    class Inner(val id: String, val type: String, val body: String, val createdTime: Long?, val sentAt: Long? = null, val dl: String? = null) {
+    /**
+     * The inner message of a peer frame. [dl] is the tag of the recipient's device list the sender used, null when it names none.
+     * [adm] says that the sender, writing from a group DID, records the recipient as that group's admin.
+     */
+    class Inner(val id: String, val type: String, val body: String, val createdTime: Long?, val sentAt: Long? = null, val dl: String? = null, val adm: Boolean = false) {
         override fun toString(): String = "Inner(type=$type)"
     }
 
@@ -110,14 +114,15 @@ object RatchetWire {
         null
     }
 
-    /** The Olm plaintext for the inner message [id], [type], [body], with the time it was written, [sentAt], when it is a resend or a replay, and the [dl] tag of the recipient's device list. */
-    fun innerBytes(id: String, type: String, body: String, createdTime: Long, sentAt: Long? = null, dl: String? = null): ByteArray = JSONObject()
+    /** The Olm plaintext for the inner message [id], [type], [body], with the time it was written, [sentAt], when it is a resend or a replay, the [dl] tag of the recipient's device list, and [adm]. */
+    fun innerBytes(id: String, type: String, body: String, createdTime: Long, sentAt: Long? = null, dl: String? = null, adm: Boolean = false): ByteArray = JSONObject()
         .put("id", id)
         .put("type", type)
         .put("body", body)
         .put("created_time", createdTime)
         .apply { if (sentAt != null) put(FIELD_SENT_AT, sentAt) }
         .apply { if (dl != null) put(FIELD_DL, dl) }
+        .apply { if (adm) put(FIELD_ADM, true) }
         .toString()
         .toByteArray(Charsets.UTF_8)
 
@@ -139,6 +144,7 @@ object RatchetWire {
             if (json.has("created_time")) json.optLong("created_time") else null,
             json.opt(FIELD_SENT_AT).let { if (it is Int || it is Long) (it as Number).toLong() else null },
             (json.opt(FIELD_DL) as? String)?.takeIf { Base64Url.decode(it, DL_BYTES) != null },
+            json.opt(FIELD_ADM) == true,
         )
     }
 }

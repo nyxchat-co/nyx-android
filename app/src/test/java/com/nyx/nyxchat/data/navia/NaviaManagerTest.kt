@@ -422,13 +422,17 @@ class NaviaManagerTest {
     }
 
     /** A manager whose peer packs go through a [RatchetSealer] over [service]. */
-    private fun sealedManager(service: RatchetService, devices: DeviceDao = mock()) = NaviaManager(
-        AndroidAppDirs(RuntimeEnvironment.getApplication()),
-        io,
-        keyGate,
-        MediatorOriginConfig(MEDIATOR_ORIGIN),
-        dagger.Lazy { RatchetSealer(dagger.Lazy { service }, DeviceDirectory(devices)) },
-    )
+    private suspend fun sealedManager(service: RatchetService, devices: DeviceDao = mock()): NaviaManager {
+        // No pair here is a group DID of ours and its group's admin
+        whenever(service.recordsAsAdmin(any(), any())).thenReturn(false)
+        return NaviaManager(
+            AndroidAppDirs(RuntimeEnvironment.getApplication()),
+            io,
+            keyGate,
+            MediatorOriginConfig(MEDIATOR_ORIGIN),
+            dagger.Lazy { RatchetSealer(dagger.Lazy { service }, DeviceDirectory(devices)) },
+        )
+    }
 
     @Test
     fun `a pack from our root goes out under the DID a linked device speaks as, on that DID's session`() = runTest(callerDispatcher) {

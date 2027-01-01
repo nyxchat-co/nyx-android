@@ -64,6 +64,8 @@ data class CreateGroupModalState(
     val isLoading: Boolean = false,
     /** String resource for the current error, or null — resolved in the composable, see above. */
     @StringRes val error: Int? = null,
+    /** The group whose members the new one starts with, our contacts among them, or null for any new group. */
+    val sameMembersAs: String? = null,
 )
 
 /**

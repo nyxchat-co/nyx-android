@@ -114,4 +114,20 @@ class MigrationTest {
         db.execSQL("DELETE FROM conversations WHERE id = 'c1'")
         assertEquals("the picture goes with the chat", 0, db.count("contact_pictures"))
     }
+
+    @Test
+    fun `a leave queued before the upgrade stays queued and hands the group to nobody`() {
+        val old = released()
+        old.row("group_leave_outbox", "group_id" to "g1", "our_group_did" to "did:peer:us", "recipient_did" to "did:peer:bob", "queued_at" to 5, "erase" to 1)
+        val before = old.rawQuery("SELECT * FROM group_leave_outbox", null).rows().single()
+        old.close()
+
+        val database = Room.databaseBuilder(context, AppDatabase::class.java, file.name)
+            .addMigrations(*MIGRATIONS)
+            .allowMainThreadQueries()
+            .build()
+            .also { opened = it }
+
+        assertEquals(before + listOf(null), database.openHelper.writableDatabase.all("group_leave_outbox").single())
+    }
 }

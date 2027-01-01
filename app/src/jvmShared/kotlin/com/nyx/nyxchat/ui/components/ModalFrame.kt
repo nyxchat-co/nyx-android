@@ -215,19 +215,19 @@ internal fun WindowNotice(
 
 /**
  * The two answers of a confirmation, the main one and the quiet one: under each other across the
- * phone's sheet, or in a row at the end of a window's panel.
+ * phone's sheet, or in a row at the end of a window's panel. Without [cancel] there is one answer.
  */
 @Composable
 internal fun ConfirmationActions(
     confirm: String,
     onConfirm: () -> Unit,
-    cancel: String,
+    cancel: String?,
     onCancel: () -> Unit,
     confirmEnabled: Boolean = true,
 ) {
     if (LocalModalLook.current.isWindow) {
         WindowActions(Modifier.padding(top = BlockGap - Dimensions.textGap)) {
-            FlatButton(text = cancel, onClick = onCancel, size = ButtonSize.Window)
+            cancel?.let { FlatButton(text = it, onClick = onCancel, size = ButtonSize.Window) }
             GlassButton(text = confirm, onClick = onConfirm, size = ButtonSize.Window, enabled = confirmEnabled, icon = null)
         }
     } else {
@@ -244,13 +244,15 @@ internal fun ConfirmationActions(
                 size = ButtonSize.Medium,
                 fitOneLine = true,
             )
-            FlatButton(
-                text = cancel,
-                onClick = onCancel,
-                fillMaxWidth = true,
-                size = ButtonSize.Medium,
-                fitOneLine = true,
-            )
+            cancel?.let {
+                FlatButton(
+                    text = it,
+                    onClick = onCancel,
+                    fillMaxWidth = true,
+                    size = ButtonSize.Medium,
+                    fitOneLine = true,
+                )
+            }
         }
     }
 }

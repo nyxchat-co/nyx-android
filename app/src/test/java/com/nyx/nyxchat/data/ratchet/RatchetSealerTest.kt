@@ -19,6 +19,7 @@ import kotlinx.coroutines.test.runTest
 import org.json.JSONObject
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
@@ -45,11 +46,27 @@ import uniffi.navia_core.DidCommMessage
 @Config(application = com.nyx.nyxchat.TestNyxChatApplication::class)
 class RatchetSealerTest {
 
-    private val service: RatchetService = mock()
+    private val service: RatchetService = mock { onBlocking { recordsAsAdmin(any(), any()) } doReturn false }
     private val dao: DeviceDao = mock()
     private val sealer = RatchetSealer(dagger.Lazy { service }, DeviceDirectory(dao))
 
     private fun message(type: String) = DidCommMessage(id = "11111111-1111-4111-8111-111111111111", msgType = type, body = "\"hi\"", from = "did:a", to = listOf("did:b"), createdTime = null)
+
+    @Test
+    fun `only the copy to whom we record as a group's admin says so, as the shared vector spells it`() = runTest {
+        val vector = JSONObject(checkNotNull(javaClass.getResourceAsStream("/group_handover_fixture.json")).use { String(it.readBytes(), Charsets.UTF_8) }).getJSONObject("inner_adm")
+        whenever(service.recordsAsAdmin("did:a", "did:admin")).thenReturn(true)
+        val sealed = mutableMapOf<String, ByteArray>()
+        whenever(service.encrypt(any(), any(), any())).doSuspendableAnswer { call -> ByteArray(4).also { sealed[call.getArgument(1)] = call.getArgument(2) } }
+
+        for (to in listOf("did:admin", "did:b")) sealer.seal(message(vector.getString("type")), "did:a", to)
+
+        assertTrue(RatchetWire.parseInner(sealed.getValue("did:admin"))!!.adm)
+        assertTrue("nothing is added for anybody else", !JSONObject(String(sealed.getValue("did:b"))).has("adm"))
+        assertFalse(RatchetWire.parseInner(sealed.getValue("did:b"))!!.adm)
+        val ours = JSONObject(String(RatchetWire.innerBytes(vector.getString("id"), vector.getString("type"), vector.getString("body"), vector.getLong("created_time"), adm = true)))
+        assertEquals(vector.keys().asSequence().associateWith { vector.get(it).toString() }, ours.keys().asSequence().associateWith { ours.get(it).toString() })
+    }
 
     @Test
     fun `the init and the whistle open go out bare`() = runTest {

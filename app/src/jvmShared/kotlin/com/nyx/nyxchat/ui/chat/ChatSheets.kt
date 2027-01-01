@@ -123,6 +123,8 @@ internal fun ChatSheets(
             onRenameGroup = if (uiState.canRenameGroup) viewModel::onRenameGroup else null,
             groupPicture = uiState.conversation?.avatarRef,
             onGroupPictureChosen = if (uiState.canRenameGroup) viewModel::onGroupPictureChosen else null,
+            hasNoAdmin = uiState.groupAdmin.isGone,
+            onNewGroupWithSameMembersClick = if (uiState.groupAdmin.isGone && uiState.takesActions) viewModel::onNewGroupWithSameMembers else null,
             hazeState = hazeState,
         )
     }
@@ -130,6 +132,7 @@ internal fun ChatSheets(
     uiState.memberPendingRemoval?.let { member ->
         RemoveGroupMemberConfirmationModal(
             memberName = member.name,
+            missesSomeone = uiState.removalMissesSomeone,
             onConfirm = viewModel::onRemoveMemberConfirmed,
             onDismiss = viewModel::onRemoveMemberDismissed,
             hazeState = hazeState,
@@ -275,7 +278,8 @@ internal fun ChatSheets(
 
     if (uiState.showLeaveGroupConfirmation) {
         LeaveGroupConfirmationModal(
-            isCreator = uiState.isGroupCreator,
+            asAdmin = uiState.leaveAsAdmin,
+            onSuccessorChosen = viewModel::onSuccessorChosen,
             onConfirm = viewModel::onLeaveGroupConfirmed,
             onDismiss = viewModel::onLeaveGroupDismissed,
             hazeState = hazeState,
@@ -307,6 +311,8 @@ internal fun ChatSheets(
             itemType = getDeleteConfirmationType(conversation?.type, conversation?.status.takeIf { uiState.chatSetup == null }),
             onDeleteConfirmed = viewModel::onDeleteConfirmed,
             onDismiss = viewModel::onDeleteConfirmationDismissed,
+            asAdmin = (uiState.leaveAsAdmin as? LeaveAsAdmin.Choose)?.takeIf { uiState.chatSetup == null },
+            onSuccessorChosen = viewModel::onSuccessorChosen,
             hazeState = hazeState,
             // Deleted here only, where the other side cannot be told yet
             alsoDelete = uiState.actingConversation?.takeIf(DeleteReach::offeredFor)?.let { alsoDeleteChoice(count = 1, type = it.type, name = it.displayName) },

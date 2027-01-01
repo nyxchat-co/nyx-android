@@ -8,6 +8,9 @@ interface GroupCatchUpSchedule {
     /** The times at which group frames that were queued for later are due: those that wait already, then each new one. */
     fun due(): Flow<Long>
 
+    /** A frame that waits until [at] was queued by somebody else: [due] brings that time too. */
+    fun wakeAt(at: Long) {}
+
     /** Whether this device itself is back from an absence in which it may have missed frames. */
     fun isJustBack(): Boolean
 

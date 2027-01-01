@@ -8,6 +8,8 @@ import com.nyx.nyxchat.domain.conversation.DeleteReach
 import com.nyx.nyxchat.domain.conversation.usecase.ChangeConversationsUseCase
 import com.nyx.nyxchat.domain.conversation.usecase.DeleteConversationUseCase
 import com.nyx.nyxchat.domain.devices.ObserveChatSetupUseCase
+import com.nyx.nyxchat.domain.group.usecase.GetGroupMembersUseCase
+import com.nyx.nyxchat.domain.group.usecase.ObserveGroupAdminUseCase
 import com.nyx.nyxchat.domain.hidden.HiddenCodePolicy
 import com.nyx.nyxchat.domain.hidden.usecase.IsHiddenCodeSetUseCase
 import com.nyx.nyxchat.domain.hidden.usecase.MatchHiddenCodeUseCase
@@ -22,6 +24,9 @@ import com.nyx.nyxchat.domain.model.MuteDuration
 import com.nyx.nyxchat.domain.model.Result
 import com.nyx.nyxchat.domain.whistle.ChatSpacing
 import com.nyx.nyxchat.domain.whistle.usecase.CloseWhistleUseCase
+import com.nyx.nyxchat.ui.chat.GroupMemberUi
+import com.nyx.nyxchat.ui.chat.LeaveAsAdmin
+import com.nyx.nyxchat.ui.chat.leaveAsAdminOf
 import com.nyx.nyxchat.ui.error.ErrorHandler
 import com.nyx.nyxchat.ui.hidden.SecretCodeError
 import com.nyx.nyxchat.ui.modal.GlobalModalManager
@@ -36,6 +41,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -70,6 +76,10 @@ data class ConversationSelectionState(
     val deleteReachesOtherSide: Boolean = false,
     /** The name of the whistle whose organisation could not be asked, while the dialog that says so is up. */
     val unreachableName: String? = null,
+    /** The delete that waits is of one group we are the admin of: who takes over, as leaving asks. */
+    val asAdmin: LeaveAsAdmin.Choose? = null,
+    /** The delete that waits is of several chats, with a group we are the admin of among them. */
+    val passesAdminOn: Boolean = false,
 ) {
     val hasUnreachable: Boolean get() = unreachableName != null
 
@@ -97,6 +107,8 @@ class ConversationSelectionFactory @Inject constructor(
     @ApplicationScope private val appScope: CoroutineScope,
     private val spacing: ChatSpacing,
     private val chatSetup: ObserveChatSetupUseCase,
+    private val groupMembers: GetGroupMembersUseCase,
+    private val groupAdmin: ObserveGroupAdminUseCase,
 ) {
     /** A selection for the list of a view model running on [scope]; [inHiddenList] swaps hide for reveal. */
     fun create(scope: CoroutineScope, inHiddenList: Boolean = false): ConversationSelection = ConversationSelection(
@@ -115,7 +127,15 @@ class ConversationSelectionFactory @Inject constructor(
         stepUp = pinStepUp.prompt(scope),
         spacing = spacing,
         notReady = chatSetup.notReady(),
+        askAdmin = ::asksAsAdmin,
     )
+
+    private suspend fun asksAsAdmin(groupId: String): LeaveAsAdmin.Choose? {
+        val admin = groupAdmin(groupId).first()
+        if (!admin.leavesOthers) return null
+        val members = groupMembers(groupId).first().map { GroupMemberUi(groupDid = it.groupDid, name = it.name, isSelf = false) }
+        return leaveAsAdminOf(admin, members, chosen = null) as? LeaveAsAdmin.Choose
+    }
 }
 
 /**
@@ -157,6 +177,8 @@ class ConversationSelection internal constructor(
     private val clock: () -> Long = System::currentTimeMillis,
     private val spacing: ChatSpacing,
     notReady: Flow<Set<String>> = emptyFlow(),
+    /** What the delete of a group's chat asks of us when we are its admin ([LeaveAsAdmin.Choose]). */
+    private val askAdmin: suspend (groupId: String) -> LeaveAsAdmin.Choose? = { null },
 ) {
     private val _state = MutableStateFlow(ConversationSelectionState())
     val state: StateFlow<ConversationSelectionState> = _state.asStateFlow()
@@ -244,11 +266,45 @@ class ConversationSelection internal constructor(
         val targets = selected.values.toList()
         if (targets.isEmpty() || action !in _state.value.actions) return
         when (action) {
-            ConversationAction.DELETE, ConversationAction.CLOSE_WHISTLE -> _state.update { it.copy(pendingConfirmation = action) }
+            ConversationAction.DELETE -> confirmDelete(targets)
+            ConversationAction.CLOSE_WHISTLE -> _state.update { it.copy(pendingConfirmation = action) }
             ConversationAction.HIDE -> startHide(targets.map { it.id })
             ConversationAction.MUTE -> _state.update { it.copy(askingMute = true) }
             else -> runOnSelection { runBulk(action, it) }
         }
+    }
+
+    /**
+     * Asks the delete's confirmation, and then looks at the groups we are in among [targets]: one such group alone that we are the
+     * admin of asks who takes over, and among several the dialog says what becomes of it. Confirmed before that is read, the
+     * group goes to the member who has been in it the longest, who is the one the choice would have shown picked.
+     */
+    private fun confirmDelete(targets: List<Conversation>) {
+        _state.update { it.copy(pendingConfirmation = ConversationAction.DELETE) }
+        val groups = targets.filter { it.type == ConversationType.GROUP && it.status == ConversationStatus.ACTIVE && it.id !in unready }
+        if (groups.isEmpty()) return
+        val asked = _state.value.selectedIds
+        scope.launch {
+            val asAdmin = try {
+                groups.firstNotNullOfOrNull { askAdmin(it.id) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Logger.w(TAG, "The admin of a group could not be read: ${e.javaClass.simpleName}")
+                null
+            } ?: return@launch
+            val alone = targets.size == 1
+            _state.update {
+                // Nothing is added to a question that was answered, dropped or asked of other chats meanwhile
+                if (it.pendingConfirmation != ConversationAction.DELETE || it.selectedIds != asked) return@update it
+                it.copy(asAdmin = asAdmin.takeIf { alone }, passesAdminOn = !alone)
+            }
+        }
+    }
+
+    /** The member picked to take over the group whose chat is being deleted. */
+    fun onSuccessorChosen(memberGroupDid: String) {
+        _state.update { it.copy(asAdmin = it.asAdmin?.copy(chosen = memberGroupDid)) }
     }
 
     /** The mute sheet's choice: mutes the whole selection for [duration]. */
@@ -293,6 +349,7 @@ class ConversationSelection internal constructor(
     fun onConfirm(alsoOnOtherSide: Boolean = false) {
         val action = _state.value.pendingConfirmation ?: return
         val targets = selected.values.toList()
+        val successor = _state.value.asAdmin?.chosen
         exit()
         appScope.launch {
             val failed = withContext(ioDispatcher) {
@@ -301,13 +358,14 @@ class ConversationSelection internal constructor(
                         deleteInTurns(targets, alsoOnOtherSide)
                     } else {
                         targets.count { target ->
-                            val outcome = deleteOne(target, alsoOnOtherSide && target.id !in unready)
+                            val also = alsoOnOtherSide && target.id !in unready
+                            val outcome = deleteOne(target, also) { deleteConversation(target.id, also, successor) }
                             // Alone, an unreachable whistle asks the person what to do; among others it counts as a failure
                             if (outcome == DeleteOutcome.UNREACHABLE && targets.size == 1) {
                                 askUnreachable(target)
                                 false
                             } else {
-                                outcome != DeleteOutcome.DONE
+                                outcome.isFailure
                             }
                         }
                     }
@@ -346,7 +404,7 @@ class ConversationSelection internal constructor(
         }
         val (telling, quiet) = stored.partition { (target, _) -> target.type == ConversationType.GROUP || alsoOnOtherSide && reaches(target) }
         val send: suspend (Pair<Conversation, DeleteConversationUseCase.Stored>) -> Unit = { (target, delete) ->
-            if (deleteOne(target, alsoOnOtherSide && target.id !in unready) { delete.send() } != DeleteOutcome.DONE) failed++
+            if (deleteOne(target, alsoOnOtherSide && target.id !in unready) { delete.send() }.isFailure) failed++
         }
         quiet.forEach { send(it) }
         spacing.inTurn(telling, { (target, _) -> target.participants.firstOrNull { it.isCurrentUser }?.userId }, turn = send)
@@ -372,14 +430,14 @@ class ConversationSelection internal constructor(
             when (withContext(ioDispatcher) { deleteOne(target, alsoOnOtherSide) }) {
                 DeleteOutcome.UNREACHABLE -> askUnreachable(target)
                 DeleteOutcome.FAILED -> tellFailed(R.string.error_conversation_delete_failed)
-                DeleteOutcome.DONE -> Unit
+                DeleteOutcome.DONE, DeleteOutcome.TOLD -> Unit
             }
         }
     }
 
     /** The confirmation was dismissed: nothing runs, and the selection stays. */
     fun onDismissConfirm() {
-        if (fromSheet) exit() else _state.update { it.copy(pendingConfirmation = null) }
+        if (fromSheet) exit() else _state.update { it.copy(pendingConfirmation = null, asAdmin = null, passesAdminOn = false) }
     }
 
     /**
@@ -552,7 +610,16 @@ class ConversationSelection internal constructor(
         }
     }
 
-    private enum class DeleteOutcome { DONE, FAILED, UNREACHABLE }
+    /** [TOLD]: not deleted, and the person has been told why, so the batch's own line does not count it. */
+    private enum class DeleteOutcome {
+        DONE,
+        FAILED,
+        UNREACHABLE,
+        TOLD,
+        ;
+
+        val isFailure: Boolean get() = this == FAILED || this == UNREACHABLE
+    }
 
     /**
      * Deletes one conversation, for everyone when [alsoOnOtherSide] and the row has another side.
@@ -573,6 +640,10 @@ class ConversationSelection internal constructor(
                 Logger.d(TAG, "Conversation deleted, the other side asked")
                 globalModalManager.showDeleteAsked(result.name)
                 DeleteOutcome.DONE
+            }
+            is DeleteConversationUseCase.Result.AdminOnMainDevice -> {
+                tellFailed(R.string.group_leave_on_main)
+                DeleteOutcome.TOLD
             }
             is DeleteConversationUseCase.Result.Unreachable -> {
                 Logger.w(TAG, "A whistle's organisation could not be asked to erase its thread")

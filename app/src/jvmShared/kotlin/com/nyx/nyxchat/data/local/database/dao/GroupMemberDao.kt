@@ -165,13 +165,6 @@ interface GroupMemberDao {
     suspend fun fillAdminDid(groupId: String, adminDid: String): Int
 
     /**
-     * Whether we created [groupId]: our own row records its own group DID as the creator's. Null
-     * while we hold no row for the group.
-     */
-    @Query("SELECT admin_did IS NOT NULL AND admin_did = group_did FROM group_members WHERE group_id = :groupId AND is_self = 1")
-    fun observeIsCreator(groupId: String): Flow<Boolean?>
-
-    /**
      * Get all other current members (not self, not left) for sending messages.
      */
     @Query("SELECT * FROM group_members WHERE group_id = :groupId AND is_self = 0 AND left_at IS NULL")
@@ -236,10 +229,38 @@ interface GroupMemberDao {
      * @return the number of rows changed (0 or 1)
      */
     @Query(
-        "UPDATE group_members SET left_at = :leftAt, left_reason = :reason " +
+        "UPDATE group_members SET left_at = :leftAt, left_reason = :reason, admin_did = NULL " +
             "WHERE group_id = :groupId AND group_did = :groupDid AND is_self = 0 AND left_at IS NULL",
     )
     suspend fun markLeft(groupId: String, groupDid: String, leftAt: Long, reason: String): Int
+
+    /** Whether our row of the group DID [ourDid] records [did] as the group's admin. */
+    @Query("SELECT EXISTS(SELECT 1 FROM group_members WHERE group_did = :ourDid AND is_self = 1 AND admin_did = :did)")
+    suspend fun recordsAsAdmin(ourDid: String, did: String): Boolean
+
+    /**
+     * Records on the row of the current member [did] that they know us as the admin of the group we speak in as [ourDid]:
+     * they run a build that can take it over. Nothing is written where we are not the admin, or where the row says so already.
+     */
+    @Query(
+        "UPDATE group_members SET admin_did = :ourDid WHERE group_did = :did AND is_self = 0 AND left_at IS NULL AND admin_did IS NOT :ourDid " +
+            "AND group_id = (SELECT group_id FROM group_members WHERE group_did = :ourDid AND is_self = 1 AND admin_did = group_did)",
+    )
+    suspend fun markKnowsUsAdmin(ourDid: String, did: String): Int
+
+    /** The members of every group who left before [before]. */
+    @Query("SELECT * FROM group_members WHERE is_self = 0 AND left_reason = 'LEFT' AND left_at < :before")
+    suspend fun getLeftBefore(before: Long): List<GroupMemberEntity>
+
+    /**
+     * Records on the tombstone of a member who left who they named as the next admin; the first name stays. Only a leaver's own
+     * leave names anybody, and whether it counts is decided from our own row.
+     */
+    @Query(
+        "UPDATE group_members SET admin_did = :named " +
+            "WHERE group_id = :groupId AND group_did = :groupDid AND is_self = 0 AND left_reason = 'LEFT' AND admin_did IS NULL",
+    )
+    suspend fun nameSuccessor(groupId: String, groupDid: String, named: String): Int
 
     /**
      * Delete all members for a group, tombstones included.

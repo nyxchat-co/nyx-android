@@ -44,7 +44,7 @@ data class GroupMemberEntity(
     @ColumnInfo(name = "added_at")
     val addedAt: Long,
 
-    // The group DID of who added this member (null for self)
+    // The group DID of who added this member (null on our own row when we created the group)
     @ColumnInfo(name = "added_by_did")
     val addedByDid: String? = null,
 
@@ -56,8 +56,9 @@ data class GroupMemberEntity(
     @ColumnInfo(name = "left_reason")
     val leftReason: String? = null,
 
-    // Our own row only: the group DID of the group's creator as this device knows it; null on
-    // every other row, and on ours while we do not know it
+    // On our own row, the group DID of the group's admin as this device knows it, null while we do not know it: the only one
+    // that decides anything. On another member's row, the admin as that member last said: on the tombstone of a member who left,
+    // who their leave named; null where they said nothing
     @ColumnInfo(name = "admin_did")
     val adminDid: String? = null,
 

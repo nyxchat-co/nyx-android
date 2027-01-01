@@ -1,6 +1,7 @@
 package com.nyx.nyxchat.data.repository
 
 import com.nyx.nyxchat.BuildConfig
+import com.nyx.nyxchat.constants.AppConstants
 import com.nyx.nyxchat.data.directory.MediatorOriginConfig
 import com.nyx.nyxchat.data.local.database.dao.ConversationDao
 import com.nyx.nyxchat.data.local.database.dao.EndedGroupMembershipDao
@@ -22,12 +23,14 @@ import com.nyx.nyxchat.data.local.database.transaction.DatabaseTransactionRunner
 import com.nyx.nyxchat.data.navia.MediatorAuthAdvertiser
 import com.nyx.nyxchat.data.navia.NaviaManager
 import com.nyx.nyxchat.domain.control.SystemLine
+import com.nyx.nyxchat.domain.devices.LinkedDevices
 import com.nyx.nyxchat.domain.devices.PeerDevices
 import com.nyx.nyxchat.domain.group.GroupCatchUpSchedule
 import com.nyx.nyxchat.domain.group.GroupFailure
 import com.nyx.nyxchat.domain.model.Conversation
 import com.nyx.nyxchat.domain.model.ConversationStatus
 import com.nyx.nyxchat.domain.model.ConversationType
+import com.nyx.nyxchat.domain.model.GroupAdmin
 import com.nyx.nyxchat.domain.model.GroupFanOutResult
 import com.nyx.nyxchat.domain.model.GroupInvite
 import com.nyx.nyxchat.domain.model.GroupInviteAcceptOutcome
@@ -57,6 +60,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.withLock
@@ -64,6 +68,8 @@ import kotlinx.coroutines.withContext
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.math.abs
+import kotlin.random.Random
 
 /**
  * Implementation of GroupRepository for group chat operations.
@@ -115,10 +121,14 @@ class GroupRepositoryImpl @Inject constructor(
     internal val groupMoves: dagger.Lazy<com.nyx.nyxchat.domain.rebind.GroupMoveLeave> = dagger.Lazy { com.nyx.nyxchat.domain.rebind.GroupMoveLeave.None },
     rosterGate: RosterLock = RosterLock(),
     internal val devices: PeerDevices = PeerDevices.None,
+    internal val linkedDevices: LinkedDevices = LinkedDevices.Single,
     private val catchUps: GroupCatchUpSchedule = GroupCatchUpSchedule.None,
     internal val sync: dagger.Lazy<SentSync> = dagger.Lazy { SentSync.None },
     internal val mailboxes: MailboxHold = MailboxHold.None,
 ) : GroupRepository {
+
+    /** What the wait before an answer to a removal is drawn from. */
+    internal var random: Random = Random.Default
 
     companion object {
         private const val TAG = "GroupRepository"
@@ -184,7 +194,10 @@ class GroupRepositoryImpl @Inject constructor(
 
     override suspend fun getMemberNicknames(): Map<String, String> = conversationDao.observeMemberContacts().first().nicknames()
 
-    override fun observeIsGroupCreator(groupId: String): Flow<Boolean> = groupMemberDao.observeIsCreator(groupId).endOnLock().map { it == true }
+    override fun observeGroupAdmin(groupId: String): Flow<GroupAdmin> = groupMemberDao.getMembersIncludingLeft(groupId).endOnLock()
+        .map { rows -> groupAdminOf(groupId, rows) }
+        .endOnLock()
+        .distinctUntilChanged()
 
     override fun getGroupsWeWereRemovedFrom(): Flow<Set<String>> = endedGroupMembershipDao.getGroupsWeWereRemovedFrom().endOnLock().map { it.toSet() }
 
@@ -346,14 +359,25 @@ class GroupRepositoryImpl @Inject constructor(
 
     // Leaving
 
-    override suspend fun recordMemberLeft(groupId: String, memberGroupDid: String, receivedAt: Long): Result<GroupLeaveOutcome> = try {
+    override suspend fun recordMemberLeft(groupId: String, memberGroupDid: String, receivedAt: Long, successorDid: String?, fromLinkedDevice: Boolean): Result<GroupLeaveOutcome> = try {
         val leftAt = System.currentTimeMillis()
         // The checks share the transaction with the writes they guard, as an accept's do.
         // rosterLock keeps a delivery that is mid-flight from sending a roster built before the
         // tombstone, or to the member whose queued rows this removes.
+        var closed: RemovalApplied? = null
         val outcome = rosterLock.withLock {
-            transaction { applyMemberLeave(groupId, memberGroupDid, leftAt, receivedAt) }
+            transaction {
+                applyMemberLeave(groupId, memberGroupDid, leftAt, receivedAt, keepAdminSession = fromLinkedDevice).also {
+                    if (it == GroupLeaveOutcome.LEFT || it == GroupLeaveOutcome.ALREADY_LEFT) {
+                        successorDid?.let { named -> groupMemberDao.nameSuccessor(groupId, memberGroupDid, named) }
+                        closed = resolveAdmin(groupId, leftAt, receivedAt)
+                    }
+                    // Their own phone has been heard: nothing of theirs is left to open
+                    if (it == GroupLeaveOutcome.ALREADY_LEFT && !fromLinkedDevice) dropSessionOfOneWhoLeft(groupId, memberGroupDid)
+                }
+            }
         }
+        tellAfter(groupId, closed)
         Result.success(outcome)
     } catch (e: CancellationException) {
         throw e
@@ -361,6 +385,23 @@ class GroupRepositoryImpl @Inject constructor(
         // The type only: a throwable handed to Logger reaches logcat unsanitised in debug builds.
         Logger.e(GROUP_FLOW_TAG, "Recording a group-leave failed: ${e.javaClass.simpleName}")
         Result.failure(e)
+    }
+
+    override suspend fun settleAdmin(groupId: String): Result<Unit> = try {
+        val at = System.currentTimeMillis()
+        tellAfter(groupId, rosterLock.withLock { transaction { resolveAdmin(groupId, at) } })
+        Result.success(Unit)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Logger.e(GROUP_FLOW_TAG, "Looking for the admin of a group failed: ${e.javaClass.simpleName}")
+        Result.failure(e)
+    }
+
+    /** A removal the new admin had sent ahead of the leave closed the group, as one applied on arrival does. */
+    private suspend fun tellAfter(groupId: String, closed: RemovalApplied?) {
+        closed?.closedGroupDid?.let(mediatorAuthAdvertiser::advertiseLater)
+        if (closed?.leaveOwed == true) deliverLeave(groupId) { mailboxes.goesNow(it) }
     }
 
     override suspend fun recordInviteRefused(groupId: String, inviterGroupDid: String): Result<Boolean> = try {
@@ -389,18 +430,24 @@ class GroupRepositoryImpl @Inject constructor(
         removedGroupDid: String,
         receivedAt: Long,
         left: Boolean,
+        deliveredAt: Long?,
     ): Result<GroupRemoveOutcome> = try {
         val removedAt = System.currentTimeMillis()
+        // Taken as it arrived, not out of the mediator's queue: either clock may be a little ahead of the other
+        val live = deliveredAt != null && abs(removedAt - deliveredAt) <= AppConstants.Group.LIVE_REMOVAL_WINDOW_MS
         // Only a device that was away can have missed a leave: anywhere else the creator would be passing off a removal as one
         val missedLeave = left && catchUps.isJustBack()
         // The checks share the transaction with the writes they guard, as a leave's do
         val applied = rosterLock.withLock {
-            transaction { applyMemberRemoval(groupId, senderGroupDid, removedGroupDid, removedAt, receivedAt, missedLeave) }
+            transaction { applyMemberRemoval(groupId, senderGroupDid, removedGroupDid, removedAt, receivedAt, missedLeave, live) }
         }
         // Nothing receives on the DID we were removed from any more: its one closing advertise,
         // as after our own leave, then the leave owed to the members who joined through us
         applied.closedGroupDid?.let(mediatorAuthAdvertiser::advertiseLater)
-        if (applied.leaveOwed) deliverLeave(groupId) { mailboxes.goesNow(it) }
+        if (applied.leaveOwed) {
+            if (applied.dueAt > 0) catchUps.wakeAt(applied.dueAt)
+            deliverLeave(groupId) { mailboxes.goesNow(it) }
+        }
         Result.success(applied.outcome)
     } catch (e: CancellationException) {
         throw e
@@ -501,7 +548,8 @@ class GroupRepositoryImpl @Inject constructor(
      * somebody else afterwards got that member's roster, which still lists whoever its sender has
      * not seen removed yet, and nobody else would ever tell them. Every tombstone with reason
      * `REMOVED` in a group we created is a removal of ours: a removal is taken only from the
-     * creator, and never from one of our own DIDs.
+     * creator, and never from one of our own DIDs. An admin who was handed the group queues them only for members who take
+     * them ([takeOurRemovals]).
      *
      * @return how many rows were queued
      */
@@ -510,8 +558,9 @@ class GroupRepositoryImpl @Inject constructor(
         val removedDids = groupMemberDao.getRemovedMemberDids(groupId)
         if (removedDids.isEmpty()) return 0
 
+        val recipients = groupMemberDao.takeOurRemovals(groupId, ourRow.groupDid, newMemberDids)
         val rows = removedDids.flatMap { removedDid ->
-            newMemberDids.map { recipientDid ->
+            recipients.map { recipientDid ->
                 GroupRemoveOutboxEntity(
                     groupId = groupId,
                     removedDid = removedDid,
@@ -522,7 +571,7 @@ class GroupRepositoryImpl @Inject constructor(
             }
         }
         groupRemoveOutboxDao.enqueue(rows)
-        Logger.i(GROUP_FLOW_TAG, "Queued ${removedDids.size} earlier removal(s) for ${newMemberDids.size} member(s) a roster added")
+        Logger.i(GROUP_FLOW_TAG, "Queued ${removedDids.size} earlier removal(s) for ${recipients.size} member(s) a roster added")
         return rows.size
     }
 
@@ -534,7 +583,7 @@ class GroupRepositoryImpl @Inject constructor(
 
     override suspend fun deleteKeysOfEndedMemberships(endedBefore: Long): Result<Int> = purgeEndedKeys(endedBefore)
 
-    override suspend fun leaveGroup(groupId: String, eraseMine: Boolean, heard: HeardAction?): Result<GroupFanOutResult> = try {
+    override suspend fun leaveGroup(groupId: String, eraseMine: Boolean, heard: HeardAction?, successor: String?): Result<GroupFanOutResult> = try {
         // NonCancellable: the user confirmed the leave, and once it commits, its closing advertise
         // and first delivery have to follow. The caller is the chat screen's scope, and the
         // delivery can wait on rosterLock behind a reconnect sweep; a screen closed in that wait
@@ -545,7 +594,7 @@ class GroupRepositoryImpl @Inject constructor(
         withContext(NonCancellable) {
             leavesUnderWay += groupId
             try {
-                leaveAndTell(groupId, eraseMine, heard)
+                leaveAndTell(groupId, eraseMine, heard, successor)
             } finally {
                 leavesUnderWay -= groupId
             }

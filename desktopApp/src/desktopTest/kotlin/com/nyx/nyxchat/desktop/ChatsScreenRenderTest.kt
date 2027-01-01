@@ -213,7 +213,7 @@ class ChatsScreenRenderTest {
         }
         val hiddenReveal = HiddenReveal()
         val selectionFactory = ConversationSelectionFactory(
-            mock(), mock(), change, mock(), mock(), hiddenCode, PinStepUp(mock()), mock(), mock(), Dispatchers.Unconfined, CoroutineScope(Dispatchers.Unconfined), ChatSpacing.None, ObserveChatSetupUseCase { flowOf(null) },
+            mock(), mock(), change, mock(), mock(), hiddenCode, PinStepUp(mock()), mock(), mock(), Dispatchers.Unconfined, CoroutineScope(Dispatchers.Unconfined), ChatSpacing.None, ObserveChatSetupUseCase { flowOf(null) }, mock(), mock(),
         )
         val filter = FilterConversationsUseCase()
         return ChatsViewModel(

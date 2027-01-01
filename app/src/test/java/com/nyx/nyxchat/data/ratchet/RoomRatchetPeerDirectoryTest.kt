@@ -109,6 +109,41 @@ class RoomRatchetPeerDirectoryTest {
     }
 
     @Test
+    fun `a member is marked only where we are their group's admin and they are in it, and only the admin is told by us`() = runTest {
+        val members = database.groupMemberDao()
+        members.insertMember(GroupMemberEntity("g1", OUR_GROUP_DID, "Me", isSelf = true, addedAt = 1L, adminDid = OUR_GROUP_DID))
+        members.insertMember(GroupMemberEntity("g1", MEMBER, "Member", isSelf = false, addedAt = 2L))
+        members.insertMember(GroupMemberEntity("g1", "did:key:zGone", "Gone", isSelf = false, addedAt = 3L, leftAt = 4L, leftReason = "LEFT"))
+        members.insertMember(GroupMemberEntity("g2", "did:key:zOurSecond", "Me", isSelf = true, addedAt = 1L, adminDid = "did:key:zAdmin"))
+        members.insertMember(GroupMemberEntity("g2", "did:key:zAdmin", "Admin", isSelf = false, addedAt = 2L))
+
+        directory.namesUsAdmin(OUR_GROUP_DID, MEMBER)
+        directory.namesUsAdmin(OUR_GROUP_DID, "did:key:zGone")
+        directory.namesUsAdmin(OUR_GROUP_DID, "did:key:zAdmin")
+        directory.namesUsAdmin("did:key:zOurSecond", "did:key:zAdmin")
+
+        assertEquals(OUR_GROUP_DID, members.getMember("g1", MEMBER)?.adminDid)
+        assertEquals(null, members.getMember("g1", "did:key:zGone")?.adminDid)
+        assertEquals("another group's member, and a group whose admin we are not", null, members.getMember("g2", "did:key:zAdmin")?.adminDid)
+        assertEquals(true, directory.recordsAsAdmin("did:key:zOurSecond", "did:key:zAdmin"))
+        assertEquals(false, directory.recordsAsAdmin(OUR_GROUP_DID, MEMBER))
+        assertEquals(false, directory.recordsAsAdmin(OUR, "did:key:zAdmin"))
+    }
+
+    @Test
+    fun `the main device is told of a member's first mark, and only of that one`() = runTest {
+        val members = database.groupMemberDao()
+        members.insertMember(GroupMemberEntity("g1", OUR_GROUP_DID, "Me", isSelf = true, addedAt = 1L, adminDid = OUR_GROUP_DID))
+        members.insertMember(GroupMemberEntity("g1", MEMBER, "Member", isSelf = false, addedAt = 2L))
+
+        directory.namesUsAdmin(OUR_GROUP_DID, MEMBER)
+        directory.namesUsAdmin(OUR_GROUP_DID, MEMBER)
+
+        verifyBlocking(groupCatchUp) { marked(OUR_GROUP_DID, MEMBER) }
+        verifyNoMoreInteractions(groupCatchUp)
+    }
+
+    @Test
     fun `a listed device of a known contact is a known peer, a retired or unlisted one is not`() = runTest {
         direct("c1", "did:key:zPeer1", lastActivity = 9_000L, oldestMessage = 1_000L)
         database.deviceDao().putDevice(DeviceEntity("did:key:zLinked", "did:key:zPeer1", ByteArray(32), retiredAt = null))

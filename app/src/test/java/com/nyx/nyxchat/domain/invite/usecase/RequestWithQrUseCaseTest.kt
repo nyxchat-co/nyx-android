@@ -94,7 +94,7 @@ class RequestWithQrUseCaseTest {
 
         assertTrue(useCase(qr, "Me") is RequestWithQrUseCase.Outcome.Failed)
 
-        verify(delete).invoke(any(), any())
+        verify(delete).invoke(any(), any(), anyOrNull())
         verify(receiveDids).discard("did:peer:2.EzMine")
     }
 }

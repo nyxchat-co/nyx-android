@@ -46,4 +46,8 @@ data class GroupLeaveOutboxEntity(
     // The earliest the frame may leave: the half of a leave from a moving group's second DID waits minutes after the first
     @ColumnInfo(name = "not_before", defaultValue = "0")
     val notBefore: Long = 0,
+
+    // The member the leaving admin names to take over, in every row of the leave; null for a leave that hands nothing over
+    @ColumnInfo(name = "successor_did")
+    val successorDid: String? = null,
 )

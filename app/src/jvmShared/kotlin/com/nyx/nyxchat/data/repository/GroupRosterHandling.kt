@@ -8,6 +8,7 @@ import com.nyx.nyxchat.data.local.database.mapper.GroupMapper
 import com.nyx.nyxchat.data.repository.GroupRepositoryImpl.Companion.GROUP_FLOW_TAG
 import com.nyx.nyxchat.domain.control.SystemLine
 import com.nyx.nyxchat.domain.model.GroupMember
+import com.nyx.nyxchat.domain.model.GroupMemberLeftReason
 import com.nyx.nyxchat.utils.logging.Logger
 import kotlinx.coroutines.flow.map
 
@@ -147,7 +148,8 @@ internal suspend fun GroupRepositoryImpl.applyMemberRoster(
     // Mirror the roster onto the conversation so the chat screen can name senders
     updateConversationParticipants(groupId)
 
-    val closedBy = if (creatorRecorded) settlePendingRemovals(groupId, now) else null
+    // The admin this roster names, or a member it adds, may already be named by a leave applied before it
+    val closedBy = resolveAdmin(groupId, now, lineAt) ?: if (creatorRecorded) settlePendingRemovals(groupId, now) else null
     for (did in joined) {
         val row = groupMemberDao.getMember(groupId, did)
         if (row != null && row.leftAt == null) {
@@ -201,8 +203,9 @@ internal class RosterApplied(
  * have: when the roster comes from the member whose invite we accepted ([ourRow]'s
  * `added_by_did`), the one whose invite would have carried `admin_did`. That covers an invite
  * from an older client, or from an inviter who did not know the creator yet, and a group joined
- * before the creator was recorded at all. A creator already recorded is never replaced, and
- * the entry has to name exactly one current member of the group other than us.
+ * before the creator was recorded at all. A creator already recorded is replaced only by their own
+ * leave ([resolveAdmin]), and the entry has to name exactly one member of the group other than us,
+ * here or gone by leaving.
  *
  * @return whether the creator was recorded now
  */
@@ -215,7 +218,8 @@ internal suspend fun GroupRepositoryImpl.fillCreatorFromRoster(
     if (ourRow.adminDid != null || ourRow.addedByDid != senderGroupDid) return false
     val creatorDid = entries.filter { it.isAdmin }.map { it.groupDid }.distinct().singleOrNull() ?: return false
     val creator = groupMemberDao.getMember(groupId, creatorDid) ?: return false
-    if (creator.isSelf || creator.leftAt != null) return false
+    // One who has left since is recorded too: their leave may name who took over ([resolveAdmin])
+    if (creator.isSelf || (creator.leftAt != null && creator.leftReason != GroupMemberLeftReason.LEFT.name)) return false
     if (groupMemberDao.fillAdminDid(groupId, creatorDid) == 0) return false
     Logger.i(GROUP_FLOW_TAG, "Recorded the group's creator from the roster of the member we joined through")
     return true

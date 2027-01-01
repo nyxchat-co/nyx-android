@@ -12,7 +12,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.asFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.advanceTimeBy
@@ -111,6 +111,28 @@ class RetryPendingGroupFramesUseCaseTest {
     }
 
     @Test
+    fun `should sweep a frame due in a moment without waiting for one that is held for longer`() = runTest {
+        val swept = sweepingAt(System.currentTimeMillis() + 600_000L, System.currentTimeMillis() + 1_000L)
+        groupRepository.pendingGroups = { listOf(OLDEST_GROUP) }
+
+        val waiting = launch { swept.sweepWhenDue() }
+        advanceTimeBy(10_000L)
+
+        assertEquals(listOf(OLDEST_GROUP), groupRepository.replayed)
+        waiting.cancel()
+    }
+
+    @Test
+    fun `should charge nothing for a leave that only waits for its time`() = runTest {
+        groupRepository.pendingLeaveGroups = { listOf(OLDEST_GROUP) }
+        groupRepository.replayLeave = { Result.success(GroupFanOutResult(sent = 0, queued = 2, held = 2)) }
+
+        repeat(MAX_ATTEMPTS_PER_GROUP + 1) { useCase() }
+
+        assertEquals(MAX_ATTEMPTS_PER_GROUP + 1, groupRepository.calls.count { it.startsWith("leave:") })
+    }
+
+    @Test
     fun `a session on a held mailbox sends what the group owes from it while its link is up`() = runTest {
         var up = false
         val useCase = RetryPendingGroupFramesUseCase(groupRepository, webSocketRepository, mailboxes = MailboxHold(linkUp = { up }) { it == "did:mb:group" })
@@ -126,11 +148,11 @@ class RetryPendingGroupFramesUseCaseTest {
         assertEquals(listOf("roster:group-1"), groupRepository.calls)
     }
 
-    private fun sweepingAt(dueAt: Long) = RetryPendingGroupFramesUseCase(
+    private fun sweepingAt(vararg dueAt: Long) = RetryPendingGroupFramesUseCase(
         groupRepository,
         webSocketRepository,
         object : GroupCatchUpSchedule {
-            override fun due() = flowOf(dueAt)
+            override fun due() = dueAt.asList().asFlow()
 
             override fun isJustBack() = false
         },

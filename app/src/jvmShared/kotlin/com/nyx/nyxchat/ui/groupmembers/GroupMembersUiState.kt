@@ -93,6 +93,8 @@ data class GroupMembersUiState(
     val allInvitesFailed: Boolean = false,
     /** Why the last attempt stopped before its end, for the window: the banner that says it lies under the panel's blur. */
     @StringRes val stoppedBecause: Int? = null,
+    /** A new group with another's members: only our contacts among them can be invited, and the picker says so. */
+    val contactsOnly: Boolean = false,
 ) {
     /** Candidates matching the current search query. */
     val visibleCandidates: List<MemberCandidate>

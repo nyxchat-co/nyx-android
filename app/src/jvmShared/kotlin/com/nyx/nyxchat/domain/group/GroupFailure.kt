@@ -43,6 +43,12 @@ sealed class GroupFailure(message: String) : IllegalStateException(message) {
     /** This is a linked device and the main device did it: the group reaches this device by sync, so there is no result to hand back. */
     class DoneOnMainDevice : GroupFailure("Done on the main device")
 
+    /** This is a linked device of the account that administers the group: only the main device hands it on, so only it leaves. */
+    class AdminOnMainDevice : GroupFailure("Only the main device leaves a group it administers")
+
+    /** The member named to take over cannot: they left, never said that they know us as the admin, or we are not it. */
+    class SuccessorUnavailable : GroupFailure("The member cannot take the group over")
+
     /** The group has [com.nyx.nyxchat.constants.AppConstants.Group.MAX_MEMBERS] members already. */
     class GroupFull : GroupFailure("The group is full")
 

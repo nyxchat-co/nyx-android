@@ -82,6 +82,12 @@ interface RatchetPeerDirectory {
      */
     suspend fun peerIsBack(ourDid: String, peerDid: String, previousAt: Long) = Unit
 
+    /** Whether our group DID [ourDid] records [peerDid] as its group's admin: what a frame to them then says (`adm`). */
+    suspend fun recordsAsAdmin(ourDid: String, peerDid: String): Boolean = false
+
+    /** [peerDid] said in a frame to [ourDid] that it records [ourDid] as its group's admin. Runs in the transaction that took the frame. */
+    suspend fun namesUsAdmin(ourDid: String, peerDid: String) = Unit
+
     /** Whether [did] is a device DID that was removed: no record of it is written again. */
     suspend fun isRetired(did: String): Boolean = false
 

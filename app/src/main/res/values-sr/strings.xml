@@ -387,6 +387,7 @@
     <string name="content_desc_new_conversation">Započnite novi razgovor</string>
     <string name="group_members_picker_title">Dodajte članove</string>
     <string name="group_members_picker_subtitle">Možete pozvati samo osobe sa kojima već ćaskate.</string>
+    <string name="group_members_picker_contacts_only">Možete pozvati samo svoje kontakte.</string>
     <string name="group_members_picker_search_placeholder">Pretražite svoja ćaskanja</string>
     <string name="group_members_picker_invite">Pozovi</string>
     <string name="group_members_picker_skip">Preskoči</string>
@@ -421,9 +422,13 @@
     <string name="group_leave_action">Napusti grupu</string>
     <string name="group_leave_confirm_title">Napustiti ovu grupu?</string>
     <string name="group_leave_confirm_body">Više nećete primati poruke ove grupe. Istorija ostaje na ovom uređaju, a vratiti se možete samo ako vas neko ponovo pozove.</string>
-    <string name="group_leave_confirm_body_creator">Više nećete primati poruke ove grupe. Istorija ostaje na ovom uređaju, a vratiti se možete samo ako vas neko ponovo pozove. Vi ste napravili ovu grupu: kada je napustite, niko neće moći da uklanja članove ni da joj promeni ime.</string>
     <string name="group_leave_confirm_confirm">Napusti</string>
     <string name="group_leave_confirm_cancel">Otkaži</string>
+    <string name="group_admin_choose">Izaberite sledećeg admina. Samo admin može da uklanja članove i menja ime grupe.</string>
+    <string name="group_admin_unlisted">Članovi koji nisu ažurirali Nyx nisu na spisku.</string>
+    <string name="group_admin_automatic">U grupama u kojima ste vi admin, novi admin postaje član koji je najduže u grupi, a može da je preuzme.</string>
+    <string name="group_admin_nobody">Ovde još niko ne može da preuzme grupu. Kada je napustite, grupa neće imati admina.</string>
+    <string name="group_leave_on_main">Vi ste admin ove grupe. Napustite je na glavnom uređaju da biste izabrali sledećeg admina.</string>
     <string name="group_left_banner">Napustili ste ovu grupu. Možete je čitati, ali više ne možete ništa da pošaljete.</string>
     <string name="group_left_toast">Napustili ste grupu.</string>
     <string name="group_leave_failed">Nije moguće napustiti grupu. Pokušajte ponovo.</string>
@@ -433,6 +438,9 @@
     <string name="group_remove_confirm_body">Ova osoba više neće primati poruke ove grupe, a svi u grupi će biti obavešteni. Samo nova pozivnica može da je vrati.</string>
     <string name="group_remove_confirm_confirm">Ukloni</string>
     <string name="group_remove_confirm_cancel">Otkaži</string>
+    <string name="group_remove_confirm_old_members">Članovi sa starom verzijom Nyx-a možda i dalje vide ovu osobu i pišu joj.</string>
+    <string name="group_no_admin">Ova grupa nema admina.</string>
+    <string name="group_same_members">Nova grupa sa istim članovima</string>
     <string name="group_removed_toast">Uklonjen iz grupe.</string>
     <string name="group_remove_failed">Nije moguće ukloniti ovog člana. Pokušajte ponovo.</string>
     <string name="group_removed_banner">Uklonjeni ste iz ove grupe. Možete je čitati, ali više ne možete ništa da pošaljete.</string>
@@ -441,6 +449,8 @@
     <string name="group_member_left">%1$s je napustio/la grupu.</string>
     <string name="group_member_removed_you">Uklonili ste %1$s iz grupe.</string>
     <string name="group_member_removed_other">%1$s je uklonio/la %2$s iz grupe.</string>
+    <string name="group_member_admin">%1$s je sada admin.</string>
+    <string name="group_member_admin_you">Sada ste vi admin.</string>
     <!-- Connection pairing confirmations, shown as a toast (see GlobalModalManager) -->
     <string name="invite_accepted_confirmation">Povezani ste. Otvaramo razgovor.</string>
     <string name="invite_connection_active">Vaš poziv je prihvaćen. Sada možete da ćaskate.</string>

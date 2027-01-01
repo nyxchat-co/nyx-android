@@ -4,6 +4,7 @@ import com.nyx.nyxchat.di.ApplicationScope
 import com.nyx.nyxchat.domain.control.usecase.FlushControlOutboxUseCase
 import com.nyx.nyxchat.domain.conversation.DeleteReach
 import com.nyx.nyxchat.domain.devices.ChatSetups
+import com.nyx.nyxchat.domain.group.GroupFailure
 import com.nyx.nyxchat.domain.model.Conversation
 import com.nyx.nyxchat.domain.model.ConversationStatus
 import com.nyx.nyxchat.domain.model.ConversationType
@@ -35,6 +36,9 @@ import com.nyx.nyxchat.domain.model.Result as DomainResult
  * as it is, history included. A CLOSED group is deleted as any other conversation. The repository
  * tells the mediator, on a connection that lists `push/1`, that our DID in the conversation wakes
  * nothing any more.
+ *
+ * The leave of a group we are the admin of passes the group on ("Handing the group over"): to the `successor` the person chose,
+ * or, where nobody was asked, as with several chats at once, to the member who has been in it the longest of those who can.
  *
  * A chat not set up on this linked device ([ChatSetups]) is deleted here alone, a group included: nothing sent from it would arrive.
  *
@@ -74,6 +78,9 @@ class DeleteConversationUseCase @Inject constructor(
 
         /** A delete for everyone of a whistle that its organisation could not be asked about: nothing was deleted. */
         data object Unreachable : Result()
+
+        /** A linked device, a group the account administers: only the main device leaves it, so nothing was sent or deleted. */
+        data object AdminOnMainDevice : Result()
     }
 
     /** A delete of an act on several chats, stored: [send] has what it still has to tell leave, at the chat's turn, and says what came of it. */
@@ -97,17 +104,17 @@ class DeleteConversationUseCase @Inject constructor(
         if (whole) return Stored { invoke(conversationId, forEveryone) }
 
         val later = ArrayList<suspend () -> Unit>()
-        val result = withContext(MailboxReach(null)) { delete(conversationId, forEveryone, later) }
+        val result = withContext(MailboxReach(null)) { delete(conversationId, forEveryone, successor = null, later) }
         return Stored {
             for (send in later) send()
             result
         }
     }
 
-    suspend operator fun invoke(conversationId: String, forEveryone: Boolean = false): Result = delete(conversationId, forEveryone, later = null)
+    suspend operator fun invoke(conversationId: String, forEveryone: Boolean = false, successor: String? = null): Result = delete(conversationId, forEveryone, successor, later = null)
 
     /** The delete. What leaves for it goes now, or is added to [later] when it is given. */
-    private suspend fun delete(conversationId: String, forEveryone: Boolean, later: MutableList<suspend () -> Unit>?): Result {
+    private suspend fun delete(conversationId: String, forEveryone: Boolean, successor: String?, later: MutableList<suspend () -> Unit>?): Result {
         if (conversationId.isBlank()) {
             return Result.Error(BLANK_CONVERSATION_ID)
         }
@@ -120,15 +127,15 @@ class DeleteConversationUseCase @Inject constructor(
             }
             val conversation = messageRepository.getConversationById(conversationId)
             if (forEveryone && conversation != null && DeleteReach.offeredFor(conversation)) {
-                return deleteForEveryone(conversation, later)
+                return deleteForEveryone(conversation, successor, later)
             }
             if (isActiveGroupOfOurs(conversationId)) {
                 flushBeforeLeaving(conversationId)
-                val left = groupRepository.leaveGroup(conversationId)
+                val left = groupRepository.leaveGroup(conversationId, successor = successor ?: longestStandingSuccessor(conversationId))
                 // A leave that failed may still have committed before its delivery failed; only a
                 // group we are still in keeps its history
                 if (left.isFailure && isActiveGroupOfOurs(conversationId)) {
-                    return Result.Error(left.exceptionOrNull()?.javaClass?.simpleName ?: LEAVE_GROUP_FAILED)
+                    return notLeft(left.exceptionOrNull())
                 }
                 later?.add { sendLeave(conversationId) }
             }
@@ -141,13 +148,19 @@ class DeleteConversationUseCase @Inject constructor(
         }
     }
 
+    /** What a delete comes to when the leave it starts with failed, and we are still in the group. */
+    private fun notLeft(cause: Throwable?): Result = when (cause) {
+        is GroupFailure.AdminOnMainDevice -> Result.AdminOnMainDevice
+        else -> Result.Error(cause?.javaClass?.simpleName ?: LEAVE_GROUP_FAILED)
+    }
+
     /** The leave a delete stored, and what our other devices are told of it. */
     private suspend fun sendLeave(groupId: String) {
         groupRepository.sendOwedLeave(groupId)
         sync.get().actSent(groupId)
     }
 
-    private suspend fun deleteForEveryone(conversation: Conversation, later: MutableList<suspend () -> Unit>?): Result {
+    private suspend fun deleteForEveryone(conversation: Conversation, successor: String?, later: MutableList<suspend () -> Unit>?): Result {
         val id = conversation.id
         val name = conversation.displayName
         // Read before the rows go: the blobs of our own messages
@@ -165,10 +178,8 @@ class DeleteConversationUseCase @Inject constructor(
             ConversationType.GROUP -> {
                 if (isActiveGroupOfOurs(id)) {
                     flushBeforeLeaving(id)
-                    val left = groupRepository.leaveGroup(id, eraseMine = true)
-                    if (left.isFailure && isActiveGroupOfOurs(id)) {
-                        return Result.Error(left.exceptionOrNull()?.javaClass?.simpleName ?: LEAVE_GROUP_FAILED)
-                    }
+                    val left = groupRepository.leaveGroup(id, eraseMine = true, successor = successor ?: longestStandingSuccessor(id))
+                    if (left.isFailure && isActiveGroupOfOurs(id)) return notLeft(left.exceptionOrNull())
                 }
                 messageRepository.deleteConversation(id)
                 // The person does not wait on the mediator for the blobs
@@ -202,6 +213,12 @@ class DeleteConversationUseCase @Inject constructor(
         }
         return Result.Asked(name)
     }
+
+    /** The one who takes [groupId] over where nobody was asked, or null where we hand nothing on or nobody can. */
+    private suspend fun longestStandingSuccessor(groupId: String): String? = groupRepository.observeGroupAdmin(groupId).first()
+        .takeIf { it.isUs && it.onMainDevice }
+        ?.successors
+        ?.firstOrNull()
 
     /** What the person did in the group and is still queued goes first, on its own link: the leave drops it. */
     private suspend fun flushBeforeLeaving(conversationId: String) {

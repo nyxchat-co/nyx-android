@@ -1,6 +1,7 @@
 package com.nyx.nyxchat.domain.repository
 
 import com.nyx.nyxchat.domain.model.Conversation
+import com.nyx.nyxchat.domain.model.GroupAdmin
 import com.nyx.nyxchat.domain.model.GroupFanOutResult
 import com.nyx.nyxchat.domain.model.GroupInvite
 import com.nyx.nyxchat.domain.model.GroupInviteAcceptOutcome
@@ -69,12 +70,8 @@ interface GroupRepository {
      */
     suspend fun getMemberNicknames(): Map<String, String>
 
-    /**
-     * Whether we created [groupId] (`docs/protocols/groups.md`, "Leaving and removal"): our own member row records our group
-     * DID there as the creator's. False while we are not in the group, and in a group we joined.
-     * Only the creator may remove a member ([removeMember]).
-     */
-    fun observeIsGroupCreator(groupId: String): Flow<Boolean>
+    /** Who administers [groupId], as our rows record it, followed as they change ([GroupAdmin]). */
+    fun observeGroupAdmin(groupId: String): Flow<GroupAdmin>
 
     /**
      * The groups whose creator removed us, and that we have not joined and left again since
@@ -404,14 +401,26 @@ interface GroupRepository {
      * the member's rows from the roster outbox. A second leave for the same member changes
      * nothing.
      *
-     * @return success with what happened ([GroupLeaveOutcome.LEFT] is the only outcome that wrote
-     *   anything); failure only when a read or write throws.
+     * A leave that a linked device of the admin sent ([fromLinkedDevice]) keeps the session with the admin, whose own phone
+     * may still say who takes over: it goes when that frame has been taken, or after 30 days ([purgeEndedKeys]).
+     *
+     * [successorDid] is the member the leave names as the next admin, given only for a leave whose sender's own phone sent it.
+     * It is kept on the leaver's tombstone, and the group is handed to them when the leaver is its admin
+     * (`docs/protocols/groups.md`, "Handing the group over").
+     *
+     * @return success with what happened ([GroupLeaveOutcome.LEFT] is the only outcome that removed
+     *   anybody); failure only when a read or write throws.
      */
     suspend fun recordMemberLeft(
         groupId: String,
         memberGroupDid: String,
         receivedAt: Long = System.currentTimeMillis(),
+        successorDid: String? = null,
+        fromLinkedDevice: Boolean = false,
     ): Result<GroupLeaveOutcome>
+
+    /** Looks again at who the admin of [groupId] is: a member's DID moved, and a leave may have named the new one. */
+    suspend fun settleAdmin(groupId: String): Result<Unit>
 
     /**
      * Records a `group-refused`: [inviterGroupDid] says that it did not take us into [groupId] (`docs/protocols/groups.md`,
@@ -448,9 +457,11 @@ interface GroupRepository {
      *   `REMOVED`, so a roster that still lists it does not add it, unless this device holds the
      *   DID elsewhere.
      * - [removedGroupDid] is our own group DID there: the group closes on this device as our own
-     *   leave closes it ([leaveGroup]), with its history kept and sending off, but the leave is
-     *   owed only to the members who joined through our invites; the membership is recorded as
-     *   ended by a removal, and the closing advertise of the DID and that leave follow the commit.
+     *   leave closes it ([leaveGroup]), with its history kept and sending off. The leave is owed to
+     *   every current member when [deliveredAt], the mediator's time of the removal, is our clock's
+     *   time or close to it, and otherwise only to the members who joined through our invites. The
+     *   membership is recorded as ended by a removal, and the closing advertise of the DID and that
+     *   leave follow the commit.
      *
      * With [left] the creator tells us of a member who left while we were away: the same checks and
      * writes, with reason `LEFT`. On a device that was not away it is a removal like any other.
@@ -463,6 +474,7 @@ interface GroupRepository {
         removedGroupDid: String,
         receivedAt: Long = System.currentTimeMillis(),
         left: Boolean = false,
+        deliveredAt: Long? = null,
     ): Result<GroupRemoveOutcome>
 
     /**
@@ -547,7 +559,7 @@ interface GroupRepository {
      * The transaction also owes the leave to our other devices ([SentSync]). [heard] is the leave of one
      * of them; one from before we joined is refused, since it meant a membership that is over.
      */
-    suspend fun leaveGroup(groupId: String, eraseMine: Boolean = false, heard: HeardAction? = null): Result<GroupFanOutResult>
+    suspend fun leaveGroup(groupId: String, eraseMine: Boolean = false, heard: HeardAction? = null, successor: String? = null): Result<GroupFanOutResult>
 
     /**
      * Carries out each leave the user confirmed and the app died in: where the other devices of the account are told before the group

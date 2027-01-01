@@ -387,6 +387,7 @@
     <string name="content_desc_new_conversation">Empezar una conversación nueva</string>
     <string name="group_members_picker_title">Añadir miembros</string>
     <string name="group_members_picker_subtitle">Solo puede invitar a personas con las que ya chatea.</string>
+    <string name="group_members_picker_contacts_only">Solo puede invitar a sus contactos.</string>
     <string name="group_members_picker_search_placeholder">Buscar en sus chats</string>
     <string name="group_members_picker_invite">Invitar</string>
     <string name="group_members_picker_skip">Omitir</string>
@@ -421,9 +422,13 @@
     <string name="group_leave_action">Salir del grupo</string>
     <string name="group_leave_confirm_title">¿Salir de este grupo?</string>
     <string name="group_leave_confirm_body">Dejarás de recibir los mensajes de este grupo. Su historial seguirá en este dispositivo, y solo podrás volver si alguien te invita de nuevo.</string>
-    <string name="group_leave_confirm_body_creator">Dejarás de recibir los mensajes de este grupo. Su historial seguirá en este dispositivo, y solo podrás volver si alguien te invita de nuevo. Tú creaste este grupo: cuando salgas, nadie podrá quitar miembros ni cambiarle el nombre.</string>
     <string name="group_leave_confirm_confirm">Salir</string>
     <string name="group_leave_confirm_cancel">Cancelar</string>
+    <string name="group_admin_choose">Elige el próximo admin. Solo el admin puede quitar miembros y cambiar el nombre del grupo.</string>
+    <string name="group_admin_unlisted">Los miembros que no han actualizado Nyx no aparecen.</string>
+    <string name="group_admin_automatic">En los grupos donde eres admin, pasa a ser admin el miembro más antiguo que pueda tomar el relevo.</string>
+    <string name="group_admin_nobody">Nadie puede tomar el relevo todavía. Cuando salgas, este grupo no tendrá admin.</string>
+    <string name="group_leave_on_main">Eres admin de este grupo. Sal desde tu dispositivo principal para elegir el próximo admin.</string>
     <string name="group_left_banner">Saliste de este grupo. Puedes seguir leyéndolo, pero ya no puedes enviar nada.</string>
     <string name="group_left_toast">Saliste del grupo.</string>
     <string name="group_leave_failed">No se pudo salir del grupo. Inténtalo de nuevo.</string>
@@ -433,6 +438,9 @@
     <string name="group_remove_confirm_body">Dejará de recibir los mensajes de este grupo y se avisará a todos sus miembros. Solo una nueva invitación puede traerle de vuelta.</string>
     <string name="group_remove_confirm_confirm">Quitar</string>
     <string name="group_remove_confirm_cancel">Cancelar</string>
+    <string name="group_remove_confirm_old_members">Es posible que los miembros con una versión antigua de Nyx sigan viendo a esta persona y le escriban.</string>
+    <string name="group_no_admin">Este grupo no tiene admin.</string>
+    <string name="group_same_members">Nuevo grupo con los mismos miembros</string>
     <string name="group_removed_toast">Se quitó del grupo.</string>
     <string name="group_remove_failed">No se pudo quitar a este miembro. Inténtalo de nuevo.</string>
     <string name="group_removed_banner">Te quitaron de este grupo. Puedes seguir leyéndolo, pero ya no puedes enviar nada.</string>
@@ -441,6 +449,8 @@
     <string name="group_member_left">%1$s salió del grupo.</string>
     <string name="group_member_removed_you">Quitaste a %1$s del grupo.</string>
     <string name="group_member_removed_other">%1$s quitó a %2$s del grupo.</string>
+    <string name="group_member_admin">%1$s ahora es admin.</string>
+    <string name="group_member_admin_you">Ahora eres admin.</string>
     <!-- Connection pairing confirmations, shown as a toast (see GlobalModalManager) -->
     <string name="invite_accepted_confirmation">Conectado. Abriendo su chat.</string>
     <string name="invite_connection_active">Su invitación fue aceptada. Ya puede chatear.</string>

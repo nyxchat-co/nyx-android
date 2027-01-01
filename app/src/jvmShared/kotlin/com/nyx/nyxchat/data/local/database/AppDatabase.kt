@@ -209,7 +209,7 @@ import com.nyx.nyxchat.data.local.database.entity.WhistleFeaturesEntity
         SyncRevEntity::class,
         DiagEventEntity::class,
     ],
-    version = 36,
+    version = 37,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {

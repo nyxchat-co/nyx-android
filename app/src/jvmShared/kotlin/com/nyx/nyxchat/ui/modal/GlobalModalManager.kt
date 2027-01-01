@@ -596,15 +596,17 @@ class GlobalModalManager @Inject constructor(
     private var createGroupModalsClosed = 0
 
     /**
-     * Show create group modal
+     * Show create group modal, named [name] to start with. With [sameMembersAs] the new group starts with our contacts among
+     * that group's members.
      */
-    fun showCreateGroupModal() {
+    fun showCreateGroupModal(name: String = "", sameMembersAs: String? = null) {
         _createGroupModalState.update { currentState ->
             currentState.copy(
                 isVisible = true,
-                groupName = "",
-                profileInitials = "",
+                groupName = name,
+                profileInitials = if (name.isBlank()) "" else generateInitials(name),
                 error = null,
+                sameMembersAs = sameMembersAs,
             )
         }
     }
@@ -665,7 +667,7 @@ class GlobalModalManager @Inject constructor(
                     onSuccess = { conversation ->
                         hideCreateGroupModal()
                         // Conversation id and protocol group id are the same value.
-                        navigateUnlessLocked(Destinations.groupMembersRoute(conversation.id)) {
+                        navigateUnlessLocked(Destinations.groupMembersRoute(conversation.id, currentState.sameMembersAs)) {
                             launchSingleTop = true
                         }
                     },

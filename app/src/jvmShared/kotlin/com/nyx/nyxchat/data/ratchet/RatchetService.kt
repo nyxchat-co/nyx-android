@@ -468,9 +468,10 @@ class RatchetService internal constructor(
         } catch (e: RatchetCryptoException) {
             return failureOf(e.failure, frame, sessions)
         }
-        noteReturn(frame.ourDid, frame.peerDid, sessions)
-
         val inner = RatchetWire.parseInner(opened)
+        // The mark first: what the sender's return owes them depends on it
+        if (inner?.adm == true) directory.namesUsAdmin(frame.ourDid, frame.peerDid)
+        noteReturn(frame.ourDid, frame.peerDid, sessions)
         if (inner == null) {
             Logger.w(TAG, "Inner message refused: not a valid message")
             return Step.Failed(DropReason.MALFORMED, askReset = false)
@@ -891,6 +892,9 @@ class RatchetService internal constructor(
             else -> InitOutcome.ACCEPTED
         }
     }
+
+    /** Whether our [ourDid] records [peerDid] as its group's admin; false for a DID that is no group DID of ours. */
+    suspend fun recordsAsAdmin(ourDid: String, peerDid: String): Boolean = directory.recordsAsAdmin(ourDid, peerDid)
 
     private suspend fun isKnownPeer(ourDid: String, peerDid: String): Boolean = dao.getPeer(ourDid, peerDid) != null || directory.isKnownPeer(ourDid, peerDid)
 

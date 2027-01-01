@@ -110,7 +110,7 @@ fun GroupMembersContent(
             PickerHeader(onBackClick = onBackClick)
 
             Text(
-                text = stringResource(R.string.group_members_picker_subtitle),
+                text = stringResource(if (state.contactsOnly) R.string.group_members_picker_contacts_only else R.string.group_members_picker_subtitle),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f),
                 modifier = Modifier.padding(
@@ -162,7 +162,7 @@ private fun GroupMembersWindow(
         windowWidth = WINDOW_WIDTH,
     ) {
         Column(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Explanation(stringResource(R.string.group_members_picker_subtitle))
+            Explanation(stringResource(if (state.contactsOnly) R.string.group_members_picker_contacts_only else R.string.group_members_picker_subtitle))
             when {
                 state.isLoading -> Box(Modifier.fillMaxWidth().height(LIST_HEIGHT / 2)) {
                     CenteredProgress(NyxTheme.colors.content)

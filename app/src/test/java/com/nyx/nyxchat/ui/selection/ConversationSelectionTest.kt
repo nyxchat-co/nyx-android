@@ -9,6 +9,8 @@ import com.nyx.nyxchat.domain.model.Conversation
 import com.nyx.nyxchat.domain.model.ConversationAction
 import com.nyx.nyxchat.domain.model.ConversationStatus
 import com.nyx.nyxchat.domain.model.ConversationType
+import com.nyx.nyxchat.domain.model.GroupAdmin
+import com.nyx.nyxchat.domain.model.GroupMember
 import com.nyx.nyxchat.domain.model.MuteDuration
 import com.nyx.nyxchat.domain.model.Result
 import com.nyx.nyxchat.ui.hidden.SecretCodeError
@@ -20,6 +22,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -312,6 +315,49 @@ class ConversationSelectionTest {
         verifyNoInteractions(rig.deleteConversation)
     }
 
+    private fun givenAdminOf(rig: SelectionTestRig, groupId: String) {
+        whenever(rig.groupAdmin.invoke(groupId)).thenReturn(flowOf(GroupAdmin(isUs = true, successors = listOf("did:key:zOld", "did:key:zNew"))))
+        whenever(rig.groupMembers.invoke(groupId)).thenReturn(flowOf(listOf(GroupMember("Caty", "did:key:zOld"), GroupMember("Dave", "did:key:zNew"))))
+    }
+
+    @Test
+    fun `deleting the chat of a group we administer asks who takes over, and passes it to the one picked`() = runTest {
+        val rig = rig()
+        givenAdminOf(rig, "g")
+        val sel = selection(rig)
+        sel.selectAll(listOf(selectionConversation("g", ConversationType.GROUP)))
+
+        sel.onAction(ConversationAction.DELETE)
+        advanceUntilIdle()
+
+        assertEquals(ConversationAction.DELETE, sel.state.value.pendingConfirmation)
+        assertEquals("did:key:zOld", sel.state.value.asAdmin?.chosen)
+        assertFalse(sel.state.value.passesAdminOn)
+
+        sel.onSuccessorChosen("did:key:zNew")
+        sel.onConfirm()
+        advanceUntilIdle()
+
+        verify(rig.deleteConversation).invoke("g", false, "did:key:zNew")
+    }
+
+    @Test
+    fun `deleting several chats asks nobody and says that a group we administer passes on`() = runTest {
+        val rig = rig()
+        givenAdminOf(rig, "g")
+        val sel = selection(rig)
+        sel.selectAll(listOf(a, selectionConversation("g", ConversationType.GROUP)))
+
+        sel.onAction(ConversationAction.DELETE)
+        advanceUntilIdle()
+
+        assertNull(sel.state.value.asAdmin)
+        assertTrue(sel.state.value.passesAdminOn)
+
+        sel.onDismissConfirm()
+        assertFalse(sel.state.value.passesAdminOn)
+    }
+
     @Test
     fun `a confirmed delete deletes every selected conversation and ends the mode`() = runTest {
         val rig = rig()
@@ -457,7 +503,7 @@ class ConversationSelectionTest {
     @Test
     fun `failed deletes are told once for the whole selection`() = runTest {
         val rig = rig()
-        whenever(rig.deleteConversation.invoke(any(), any())).thenReturn(DeleteConversationUseCase.Result.Error("SQLiteException"))
+        whenever(rig.deleteConversation.invoke(any(), any(), anyOrNull())).thenReturn(DeleteConversationUseCase.Result.Error("SQLiteException"))
         val sel = selection(rig)
         sel.selectAll(listOf(a, b))
         sel.onAction(ConversationAction.DELETE)
@@ -473,7 +519,7 @@ class ConversationSelectionTest {
     @Test
     fun `a delete that throws is told too`() = runTest {
         val rig = rig()
-        whenever(rig.deleteConversation.invoke(any(), any())).thenThrow(IllegalStateException("db"))
+        whenever(rig.deleteConversation.invoke(any(), any(), anyOrNull())).thenThrow(IllegalStateException("db"))
         val sel = selection(rig)
         sel.onLongPress(a)
         sel.onAction(ConversationAction.DELETE)
