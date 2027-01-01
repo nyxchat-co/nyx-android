@@ -164,6 +164,25 @@ class SyncApplierTest {
         assertEquals(2, store.levelsTold)
     }
 
+    @Test
+    fun `a word of a ring goes to its own taker from a link pair alone, and is filed nowhere`() = runTest {
+        val word = JSONObject().put("t", "sent").put("conv", "c1").put("inner", JSONObject(INNER).put("type", DidCommTypes.GCALL_HANDLED))
+        val taken = mutableListOf<Pair<String, String>>()
+        val routes = object : SyncRoutes by SyncRoutes.LinkPair {
+            override suspend fun conversationOf(peerDid: String, ourDid: String): String? = "c1".takeIf { peerDid == "did:peer:in-the-chat" }
+        }
+        val applier = SyncApplier(database.deviceDao(), DeviceDirectory(database.deviceDao()), store, routes, guard, { CLOCK }, callWord = { from, item -> taken += from.id to item.conv }) { _, _ -> }
+        pairWith(otherIsMain = false)
+
+        applier.apply("did:peer:somebody-else", OUR_LINK, body(word))
+        applier.apply("did:peer:in-the-chat", OUR_LINK, body(word))
+        assertTrue(taken.isEmpty())
+        applier.apply(PEER_LINK, OUR_LINK, body(word))
+
+        assertEquals(listOf("d1" to "c1"), taken)
+        assertTrue(store.sentStored.isEmpty())
+    }
+
     /** This device as the main one: a real outbox on a wire that holds everything, so what is queued can be read. */
     private fun mainOutbox(clock: Long = CLOCK) = SyncOutbox(database.deviceDao(), DeviceDirectory(database.deviceDao()), store, RecordingWire(WireResult.HELD)) { clock }
 

@@ -128,8 +128,14 @@ sealed interface CallEffect {
     /** The Answer of a ring that had to wait for the PIN or its offer was taken: a group call that still rings beside it ends as missed. */
     data object MissGroupRings : CallEffect
 
-    /** Post the generic "Missed call" notification on `calls_missed`; no name, no Room. */
-    data object NotifyMissedCall : CallEffect
+    /** Post the generic "Missed call" notification on `calls_missed`; no name, no Room. [callId] is null while the call it is for was never read. */
+    data class NotifyMissedCall(val callId: CallId? = null) : CallEffect
+
+    /** Another device of ours handled [callId]: the missed-call notification goes, where it stands for no other call. */
+    data class WithdrawMissedCall(val callId: CallId) : CallEffect
+
+    /** Tell the person's other devices that they declined [callId] of [peer], which began [ageMs] ago. */
+    data class TellDeclined(val peer: CallPeer, val callId: CallId, val ageMs: Long) : CallEffect
 
     /** Take that notification back: the ring it stands for was a group call's, which says so itself or was joined after all. */
     data object ClearMissedCall : CallEffect

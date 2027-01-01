@@ -21,8 +21,11 @@ interface CallSurface {
      */
     fun followRing(callId: CallId?, aloud: Boolean) = raiseRing(aloud)
 
-    /** The generic "Missed call" notification. */
-    fun postMissedCall()
+    /** The generic "Missed call" notification, for the call [callId], null while it was never read. */
+    fun postMissedCall(callId: CallId? = null)
+
+    /** Another device of ours handled [callId]: the notification goes where it is for no other call ([MissedCallCover]). */
+    fun withdrawMissedCall(callId: CallId) = Unit
 
     /** Takes back what [postMissedCall] posted. */
     fun clearMissedCall() = Unit

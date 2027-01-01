@@ -81,6 +81,7 @@ object GroupRingMerge {
      * @property askedMs how long the person has been asked about the phone's address
      * @property ageMs how long ago the call reached the mediator, by its ring
      * @property waitOver the start was waited for long enough
+     * @property elsewhere another device of ours joined or declined it
      */
     class Facts(
         val generic: GenericRing,
@@ -96,11 +97,12 @@ object GroupRingMerge {
         val askedMs: Long,
         val ageMs: Long,
         val waitOver: Boolean,
+        val elsewhere: Boolean = false,
     )
 
     fun outcome(facts: Facts): Outcome = with(facts) {
         when {
-            call?.ownStart == true || settled || generic == GenericRing.OVER || (rang && !generic.isAnswered) -> Outcome.SILENT
+            call?.ownStart == true || settled || elsewhere || generic == GenericRing.OVER || (rang && !generic.isAnswered) -> Outcome.SILENT
             generic == GenericRing.TAKEN -> Outcome.NOTICE
             generic == GenericRing.MISSED -> Outcome.MISSED
             // The PIN pad is in front; the join after it needs the open app

@@ -36,6 +36,9 @@ object DidCommTypes {
     /** A member's ring key for its DID in a group: `{group_id, key, n}`. Only an iPhone sends one; quiet, it never leaves alone. */
     const val GCALL_RING_KEY = "https://didcomm.org/navia/1.0/gcall-ring-key"
 
+    /** One device of ours to the others, inside a `sync` item: this person answered or declined that call. No peer gets it. */
+    const val GCALL_HANDLED = "https://didcomm.org/navia/1.0/gcall-handled"
+
     const val WHISTLE_OPEN = "https://didcomm.org/navia-whistle/2.0/open"
     const val WHISTLE_ACCEPT = "https://didcomm.org/navia-whistle/2.0/accept"
     const val WHISTLE_BUSY = "https://didcomm.org/navia-whistle/2.0/busy"

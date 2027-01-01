@@ -4,6 +4,7 @@ import com.nyx.nyxchat.data.call.follow
 import com.nyx.nyxchat.desktop.shell.FocusState
 import com.nyx.nyxchat.desktop.shell.LockWatcher
 import com.nyx.nyxchat.desktop.shell.NotificationSink
+import com.nyx.nyxchat.desktop.shell.WindowFocus
 import com.nyx.nyxchat.domain.call.CallEffect
 import com.nyx.nyxchat.domain.call.CallEnvironment
 import com.nyx.nyxchat.domain.call.CallEvent
@@ -16,6 +17,11 @@ import com.nyx.nyxchat.domain.call.model.CallMedia
 import com.nyx.nyxchat.domain.call.model.CallPeer
 import com.nyx.nyxchat.domain.call.model.CallPhase
 import com.nyx.nyxchat.domain.call.model.CallSignal
+import com.nyx.nyxchat.domain.gcall.GroupCall
+import com.nyx.nyxchat.domain.gcall.GroupCallMedia
+import com.nyx.nyxchat.domain.gcall.GroupCallStatus
+import com.nyx.nyxchat.ui.inapp.InAppNotifier
+import com.nyx.nyxchat.ui.inapp.NyxNotice
 import java.util.Locale
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -87,15 +93,16 @@ class DesktopCallsTest {
     private var focus = FocusState.OFF
     private var foreground = false
     private var raised = 0
+    private val window = WindowFocus()
 
     /** One device: the real call state machine, with the desktop surface following it as the runtime makes it. */
     private inner class Device(scope: TestScope) {
         val manager = CallManager({ scope.testScheduler.currentTime }, Open(), Seen(), scope.backgroundScope)
-        val surface = DesktopCallSurface(sink, { focus }, { foreground }, { Locale.ENGLISH }, tone, { raised++ }, {})
+        val surface = DesktopCallSurface(sink, { focus }, { foreground }, window::arrivals, { Locale.ENGLISH }, tone, { raised++ }, {})
 
         init {
             scope.backgroundScope.launch(UnconfinedTestDispatcher(scope.testScheduler)) {
-                manager.effects.collect { effect -> if (effect == CallEffect.NotifyMissedCall) surface.postMissedCall() }
+                manager.effects.collect { effect -> if (effect is CallEffect.NotifyMissedCall) surface.postMissedCall(effect.callId) }
             }
             scope.backgroundScope.launch(UnconfinedTestDispatcher(scope.testScheduler)) {
                 manager.state.collect { surface.follow(it) }
@@ -108,6 +115,47 @@ class DesktopCallsTest {
     }
 
     private fun offer() = CallSignal.Offer(callId, 1, CallMedia.AUDIO, sdp)
+
+    @Test
+    fun `a missed call another device of ours handled takes its notification back, and a group ring its banner and its own`() = runTest {
+        val device = Device(this)
+        device.surface.postMissedCall(callId)
+
+        device.surface.withdrawMissedCall(callId)
+
+        assertEquals(listOf(MISSED), sink.cancelled)
+
+        val notifier = InAppNotifier()
+        val withdrawn = mutableListOf<NyxNotice>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { notifier.withdrawals.collect { withdrawn += it } }
+        val ringer = DesktopGroupCallRinger(notifier, sink, { focus }, { foreground }, { Locale.ENGLISH }, {})
+        val call = GroupCall("c1", "g1", "did:peer:2.starter", GroupCallMedia.AUDIO, GroupCallStatus.LIVE, null, 0, 0, null, ownStart = false, joinedAtMs = null)
+        sink.cancelled.clear()
+        ringer.ring(call)
+
+        ringer.missed("c1")
+        assertTrue(withdrawn.isEmpty())
+        ringer.stop("another")
+        assertTrue(sink.cancelled.isEmpty())
+        ringer.stop("c1")
+
+        assertEquals(1, withdrawn.size)
+        assertEquals(1, sink.cancelled.size)
+    }
+
+    @Test
+    fun `a missed call seen when the window came to the front no longer keeps a later one up`() = runTest {
+        val device = Device(this)
+        val later = requireNotNull(CallId.parse("60000000-0000-4000-8000-000000000003"))
+        device.surface.postMissedCall(callId)
+
+        window.active = true
+        window.active = false
+        device.surface.postMissedCall(later)
+        device.surface.withdrawMissedCall(later)
+
+        assertEquals(listOf(MISSED), sink.cancelled)
+    }
 
     @Test
     fun `an incoming call rings aloud with the generic text, and accepting then hanging up quiets it`() = runTest {

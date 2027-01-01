@@ -1,5 +1,6 @@
 package com.nyx.nyxchat.ui.gcall
 
+import android.app.Activity
 import android.app.KeyguardManager
 import android.content.Context
 import android.content.Intent
@@ -144,7 +145,7 @@ class GroupCallActivity : ComponentActivity() {
 
     /** The call is joined once the phone is unlocked, since its window does not show over the lock screen. */
     private fun answer(callId: String) {
-        afterUnlock {
+        answerRing(announcer, callId) {
             if (rungFor == callId && !takeJoin(join(this, GroupCallJoin(callId, GroupCallOrigin.RING)))) finishAndRemoveTask()
         }
     }
@@ -251,3 +252,9 @@ internal fun Flow<CallState>.newRingsWithSound(): Flow<Boolean> = map { it.rings
 
 /** A ring takes the window unless a call is on in it or the join it was [asked] for still waits for the person: its sheets are in front then, and the ring stays a notification. */
 internal fun ringTakesWindow(state: GroupCallState, asked: GroupCallJoin?): Boolean = !state.isEngaged && (asked == null || state.callId == asked.callId)
+
+/** The Answer of a group ring: it holds while the phone's unlock is asked for, and is taken back where that is given up. */
+internal fun Activity.answerRing(announcer: GroupCallAnnouncer, callId: String, unlocked: () -> Unit) {
+    announcer.answering(callId)
+    afterUnlock(refused = { announcer.answerGivenUp(callId) }, unlocked = unlocked)
+}
