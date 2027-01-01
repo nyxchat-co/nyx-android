@@ -5,6 +5,7 @@ import com.nyx.nyxchat.data.local.database.dao.ChatSetupRow
 import com.nyx.nyxchat.data.local.database.dao.DeviceDao
 import com.nyx.nyxchat.data.local.database.dao.EXPLAINED_SCOPE
 import com.nyx.nyxchat.data.local.database.dao.MAIN_HOLDS_SCOPE
+import com.nyx.nyxchat.data.local.database.dao.OFFERED_SCOPE
 import com.nyx.nyxchat.data.local.database.endOnLock
 import com.nyx.nyxchat.data.local.database.entity.SyncRevEntity
 import com.nyx.nyxchat.di.WebSocketScope
@@ -119,9 +120,11 @@ class RoomChatSetups internal constructor(
         return run.await()
     }
 
-    override suspend fun isExplained(conversationId: String): Boolean = dao.revOf(EXPLAINED_SCOPE + conversationId) != null
+    override suspend fun isShown(conversationId: String, offer: Boolean): Boolean = dao.revOf(shownScope(offer) + conversationId) != null
 
-    override suspend fun explained(conversationId: String) = dao.putRev(SyncRevEntity(EXPLAINED_SCOPE + conversationId, 1))
+    override suspend fun shown(conversationId: String, offer: Boolean) = dao.putRev(SyncRevEntity(shownScope(offer) + conversationId, 1))
+
+    private fun shownScope(offer: Boolean) = if (offer) OFFERED_SCOPE else EXPLAINED_SCOPE
 
     /** What the chat of [row] says, and for one asked for a moment ago what it says once the wait for an answer is over. */
     private suspend fun FlowCollector<ChatSetup?>.tell(row: ChatSetupRow?, maximum: Boolean) {

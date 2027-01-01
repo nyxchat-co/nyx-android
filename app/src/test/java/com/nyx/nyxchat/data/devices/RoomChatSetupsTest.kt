@@ -282,18 +282,22 @@ class RoomChatSetupsTest {
     }
 
     @Test
-    fun `that a chat was explained is kept until the chat is gone`() = runTest {
+    fun `that a chat was explained and that it was offered are kept apart, each until the chat is gone`() = runTest {
         chat("kept")
         for (id in listOf("kept", "gone")) {
-            assertFalse(id, setups().isExplained(id))
-            setups().explained(id)
-            assertTrue(id, setups().isExplained(id))
+            for (offer in listOf(false, true)) {
+                assertFalse("$id $offer", setups().isShown(id, offer))
+                setups().shown(id, offer)
+                assertTrue("$id $offer", setups().isShown(id, offer))
+            }
         }
 
         database.deviceDao().removeMarksOfGoneChats()
 
-        assertTrue(setups().isExplained("kept"))
-        assertFalse(setups().isExplained("gone"))
+        for (offer in listOf(false, true)) {
+            assertTrue("$offer", setups().isShown("kept", offer))
+            assertFalse("$offer", setups().isShown("gone", offer))
+        }
     }
 
     @Test

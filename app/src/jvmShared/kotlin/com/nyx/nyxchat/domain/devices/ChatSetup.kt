@@ -39,10 +39,13 @@ fun interface ChatSetups {
     /** The person wants [conversationId] to work on this device now. False when nothing could be done for it: then nothing says it was asked. */
     suspend fun ask(conversationId: String): Boolean = false
 
-    /** Whether the person has closed an offer of [conversationId], after which its word does not come up by itself. */
-    suspend fun isExplained(conversationId: String): Boolean = true
+    /**
+     * Whether the person has closed the word on [conversationId] that offers it ([offer]) or the one that only explains it, after which
+     * that one does not come up by itself. The two are kept apart.
+     */
+    suspend fun isShown(conversationId: String, offer: Boolean): Boolean = true
 
-    suspend fun explained(conversationId: String) = Unit
+    suspend fun shown(conversationId: String, offer: Boolean) = Unit
 }
 
 class ObserveChatSetupUseCase @Inject constructor(private val setups: ChatSetups) {
@@ -56,7 +59,7 @@ class ObserveChatSetupUseCase @Inject constructor(private val setups: ChatSetups
 
     suspend fun ask(conversationId: String): Boolean = setups.ask(conversationId)
 
-    suspend fun isExplained(conversationId: String): Boolean = setups.isExplained(conversationId)
+    suspend fun isShown(conversationId: String, offer: Boolean): Boolean = setups.isShown(conversationId, offer)
 
-    suspend fun explained(conversationId: String) = setups.explained(conversationId)
+    suspend fun shown(conversationId: String, offer: Boolean) = setups.shown(conversationId, offer)
 }

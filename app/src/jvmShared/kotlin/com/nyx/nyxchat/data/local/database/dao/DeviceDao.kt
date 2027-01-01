@@ -54,6 +54,9 @@ const val ASKED_SCOPE = "setup-asked:"
 /** The scope prefix in `sync_revs` that marks a chat whose first opening was explained: `setup-seen:<conversation id>`. */
 const val EXPLAINED_SCOPE = "setup-seen:"
 
+/** The scope prefix in `sync_revs` that marks a chat whose offer was closed: `setup-offered:<conversation id>`. */
+const val OFFERED_SCOPE = "setup-offered:"
+
 /**
  * What the main device keeps of a report of a linked device until the chat of its root is on a mailbox: `held-keys:<root>\n<own device
  * id>\n<the item>`, and the first scope after them.
@@ -269,10 +272,11 @@ abstract class DeviceDao {
     )
     abstract suspend fun removeMovedRootsOfGoneChats()
 
-    /** The marks of a chat that is gone, as new and as explained, go with it. */
+    /** The marks of a chat that is gone, as new, explained and offered, go with it. */
     @Query(
         "DELETE FROM sync_revs WHERE (scope >= '$NEW_CHAT_SCOPE' AND scope < 'new-chat;' AND substr(scope, length('$NEW_CHAT_SCOPE') + 1) NOT IN (SELECT id FROM conversations)) " +
-            "OR (scope >= '$EXPLAINED_SCOPE' AND scope < 'setup-seen;' AND substr(scope, length('$EXPLAINED_SCOPE') + 1) NOT IN (SELECT id FROM conversations))",
+            "OR (scope >= '$EXPLAINED_SCOPE' AND scope < 'setup-seen;' AND substr(scope, length('$EXPLAINED_SCOPE') + 1) NOT IN (SELECT id FROM conversations)) " +
+            "OR (scope >= '$OFFERED_SCOPE' AND scope < 'setup-offered;' AND substr(scope, length('$OFFERED_SCOPE') + 1) NOT IN (SELECT id FROM conversations))",
     )
     abstract suspend fun removeMarksOfGoneChats()
 

@@ -252,7 +252,9 @@ class ChatViewModelTest {
     private class Setups(private val setup: kotlinx.coroutines.flow.Flow<ChatSetup?>) : ChatSetups {
         var isOffered = false
         var isAnswered = true
-        val explained = mutableSetOf<String>()
+
+        /** The words that were closed, as the chat and whether it was the offer. */
+        val shownWords = mutableSetOf<Pair<String, Boolean>>()
         val asked = mutableListOf<String>()
         var answer = kotlinx.coroutines.CompletableDeferred(true)
 
@@ -265,10 +267,10 @@ class ChatViewModelTest {
             return answer.await()
         }
 
-        override suspend fun isExplained(conversationId: String) = conversationId in explained
+        override suspend fun isShown(conversationId: String, offer: Boolean) = conversationId to offer in shownWords
 
-        override suspend fun explained(conversationId: String) {
-            explained += conversationId
+        override suspend fun shown(conversationId: String, offer: Boolean) {
+            shownWords += conversationId to offer
         }
     }
 
@@ -1253,7 +1255,7 @@ class ChatViewModelTest {
     }
 
     @Test
-    fun `a chat that is not set up here is explained as it is first opened, and no more once an offer of it was closed`() = runTest {
+    fun `a chat that is not set up here is explained as it is first opened, once, and offered once when it can be`() = runTest {
         // what the chat says, whether it can be asked for, whether the word comes up by itself
         for ((setup, offered, shows) in listOf(
             Triple(ChatSetup.NOT_SET_UP, true, true),
@@ -1265,7 +1267,7 @@ class ChatViewModelTest {
         )) {
             chatSetup.value = setup
             setups.isOffered = offered
-            setups.explained.clear()
+            setups.shownWords.clear()
 
             val first = createViewModel()
             advanceUntilIdle()
@@ -1275,17 +1277,28 @@ class ChatViewModelTest {
             advanceUntilIdle()
             assertFalse(first.uiState.value.showChatSetup)
 
-            // One that could only explain comes up again, so that the offer is seen once it can be made
             val second = createViewModel()
             advanceUntilIdle()
-            assertEquals("$setup offered=$offered, opened again", !offered, second.uiState.value.showChatSetup)
+            assertFalse("$setup offered=$offered, opened again", second.uiState.value.showChatSetup)
+            if (offered) continue
+
+            // The offer comes up at the first opening it can be made at, and once
+            setups.isOffered = true
+            val third = createViewModel()
+            advanceUntilIdle()
+            assertTrue("$setup, offered later", third.uiState.value.showChatSetup)
+            third.onChatSetupClosed()
+            advanceUntilIdle()
+            val fourth = createViewModel()
+            advanceUntilIdle()
+            assertFalse("$setup, opened after the offer", fourth.uiState.value.showChatSetup)
         }
     }
 
     @Test
     fun `the menu opens the word every time where the chat can be asked for, and not while an ask is on its way`() = runTest {
         setups.isOffered = true
-        setups.explained += conversationId
+        setups.shownWords += conversationId to true
         chatSetup.value = ChatSetup.NOT_SET_UP
         val vm = createViewModel()
         advanceUntilIdle()

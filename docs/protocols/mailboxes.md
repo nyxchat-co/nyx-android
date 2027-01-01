@@ -286,8 +286,8 @@ At Maximum, on a linked device whose link pair is a mailbox and whose main devic
 `groups.md`), the person may ask for one chat that does not work there yet. Elsewhere the chat only says that it is not set up. The
 app says first what it costs: the DID is made, reported and answered one right after another, so the mediator can tell that the
 chats asked for belong to one person, and probably those the device set up by itself. That word comes up at the first opening of
-such a chat and from the chat's menu. Once a word that offered the chat was closed it does not come up by itself again; one that
-could only say that the chat is not set up comes up at each opening until the offer can be made.
+such a chat and from the chat's menu. By itself it comes up once for each chat, and where it could only say that the chat is not set
+up, once more at the first opening the offer can be made at.
 
 On a yes the device makes the chat's DID if it has none, reports it unless a list already names it (a report that waits, or one
 that has no answer, goes again), and neither the report nor the new mailbox waits: no first hours, and the mailbox is dialled as

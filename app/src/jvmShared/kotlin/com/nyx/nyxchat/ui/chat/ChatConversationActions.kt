@@ -125,8 +125,8 @@ internal class ChatConversationActions(
     }
 
     /**
-     * Follows why this linked device cannot write in the chat yet. The first reading is the opening of the chat, which explains a chat
-     * that is not set up here until the person has closed an offer of it once; nothing comes up by itself after that.
+     * Follows why this linked device cannot write in the chat yet. The first reading is the opening of the chat, which brings up the word
+     * on a chat that is not set up here: the one that only explains once, and the one that offers it once.
      */
     private fun observeChatSetup() {
         chat.scope.launch {
@@ -145,7 +145,7 @@ internal class ChatConversationActions(
                     isOpening = false
                     // A chat that waits for a mailbox is only explained where it can be asked for: elsewhere there is nothing to say yes to
                     val explains = setup == ChatSetup.NOT_SET_UP || (setup == ChatSetup.BEING_SET_UP && offered)
-                    if (explains && !readSetup(otherwise = true) { observeChatSetupUseCase.isExplained(chat.conversationId) }) {
+                    if (explains && !readSetup(otherwise = true) { observeChatSetupUseCase.isShown(chat.conversationId, offered) }) {
                         chat.state.update { if (it.hasSheetUp) it else it.copy(showChatSetup = true) }
                     }
                 }
@@ -166,14 +166,11 @@ internal class ChatConversationActions(
         chat.state.update { it.copy(showChatMenu = false, showChatSetup = it.canAskForChat) }
     }
 
-    /**
-     * The word is closed, by either answer or without one. One that offered the chat does not come up by itself again; one that could
-     * only explain does, so that the offer is seen once it can be made.
-     */
+    /** The word is closed, by either answer or without one: that one, offering or only explaining, does not come up by itself again. */
     fun onChatSetupClosed() {
         val offered = chat.state.value.chatSetupOffered
         chat.state.update { it.copy(showChatSetup = false) }
-        if (offered) chat.launchWithErrorHandling { observeChatSetupUseCase.explained(chat.conversationId) }
+        chat.launchWithErrorHandling { observeChatSetupUseCase.shown(chat.conversationId, offered) }
     }
 
     /** Yes. An ask that cannot be made now says so; one that is made goes on when the screen is left. */
