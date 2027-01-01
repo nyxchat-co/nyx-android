@@ -82,6 +82,7 @@ class ControlOutboxQuietTest {
 
         override suspend fun flushNow() = Unit
     }
+    private val noSession = mutableSetOf<String>()
     private var duringSend: suspend (String) -> Unit = {}
     private val rung = mutableListOf<Triple<String, String, String>>()
     private val wire = object : ControlWire {
@@ -139,6 +140,7 @@ class ControlOutboxQuietTest {
         receipts,
         removePacked = {},
         rings = { GroupStartRings { _, callId, ourRoot, recipient, _ -> rung += Triple(callId, ourRoot, recipient) } },
+        awaits = { _, to -> to in noSession },
     ) { now }
 
     private suspend fun owed() = database.messageControlOutboxDao().getAll().map { ControlOutboxKind.valueOf(it.kind) to it.recipientDid }
@@ -209,14 +211,17 @@ class ControlOutboxQuietTest {
         for (member in listOf(MEMBER_A, PEER)) {
             database.messageControlOutboxDao().enqueue(MessageControlOutboxEntity(ControlOutboxKind.DEVICES.name, OWN_GROUP, "", "", member, now, JSONObject().put("list", "l").toString()))
         }
-        duringSend = { to -> result = if (to == MEMBER_A) WireResult.NO_SESSION else WireResult.ACKED }
+        noSession += MEMBER_A
 
+        // Nothing is packed for the one with no session, however often it is asked for: packing it would ask for a session
+        repeat(3) { assertEquals(listOf(MEMBER_A), repo.releaseDevicesOf(OWN_GROUP)) }
+        assertEquals(listOf(PEER), sent.map { it.second })
+
+        // A row that could not leave is not left marked: nobody waits for it any more, and a later pass does not send it alone
+        noSession.clear()
+        result = WireResult.HELD
         assertEquals(listOf(MEMBER_A), repo.releaseDevicesOf(OWN_GROUP))
-        assertEquals(setOf(MEMBER_A, PEER), sent.map { it.second }.toSet())
-
-        // Nobody waits for it any more: a later pass does not send it alone
         sent.clear()
-        duringSend = {}
         result = WireResult.ACKED
         repo.flush()
         assertTrue(sent.isEmpty())

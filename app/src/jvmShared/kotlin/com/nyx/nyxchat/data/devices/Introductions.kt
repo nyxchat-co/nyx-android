@@ -80,9 +80,6 @@ class Introductions internal constructor(
     /** The chats an [introduce] is asking for. */
     private val asking = HashSet<String>()
 
-    /** The chats whose last answer was `stale`. */
-    private val stale = HashSet<String>()
-
     /** The pause before a chat is asked for again by itself, and the wait for it. */
     private val pauses = HashMap<String, Long>()
     private val retries = HashMap<String, Job>()
@@ -151,10 +148,13 @@ class Introductions internal constructor(
 
     /**
      * For a pair that holds an unsent message and has no session, at a connect: [then] now where its contact can know this device,
-     * else after the chat is announced. The main device resumes nothing.
+     * else after the chat is announced. A pair of no chat, as of a member who left, is not resumed, and the main device resumes
+     * nothing.
      */
     suspend fun resume(ourDeviceDid: String, peerDid: String, then: suspend () -> Unit) {
         if (isMain()) return
+        val peerRoot = rootOf(peerDid)
+        if (peerRoot != rootOf(ourDeviceDid) && chatOf(ourDeviceDid, peerRoot) == null) return
         if (known(ourDeviceDid, peerDid)) then() else introduce(ourDeviceDid, peerDid, then)
     }
 
@@ -163,7 +163,6 @@ class Introductions internal constructor(
         announced.clear()
         waiting.clear()
         asking.clear()
-        stale.clear()
         pauses.clear()
         retries.values.forEach { it.cancel() }
         retries.clear()
@@ -177,30 +176,32 @@ class Introductions internal constructor(
             RootRequests.ERROR_UNSUPPORTED -> told(conversationId, emptySet(), asked)
             // The next connect asks again, by which time the level of the main device may be here
             RootRequests.ERROR_MAIN_ONLY -> false
-            // The main device is there now: what waits is asked for once more at once, and after a second such answer with a pause
+            // An ask that lay long is answered: the main device is there now, and what waits is asked for at once. A young one refused
+            // so says that the clocks differ, and the next goes by the time the answer told
             RootRequests.ERROR_STALE -> false.also {
-                val first = synchronized(guard) { generation == asked && stale.add(conversationId) }
-                if (!first) {
+                if (!reply.old) {
                     again(conversationId, asked)
-                } else if (synchronized(guard) { conversationId in waiting }) {
+                } else if (synchronized(guard) { generation == asked && conversationId in waiting }) {
                     later { ensure(conversationId) }
                 }
             }
             else -> false.also { again(conversationId, asked) }
         }
-        else -> false
+        // The main device can have taken the ask and gone before its answer: asked again, which sends anew once the ask is old
+        RootRequests.Reply.TimedOut -> false.also { again(conversationId, asked) }
+        RootRequests.Reply.NoMainDevice -> false
     }
 
+    /** A contact is owed only where its own DID is named: a device of theirs learns the list from it. */
     private suspend fun owedRoots(result: JSONObject): Set<String> {
         val owed = result.optJSONArray(RootRequests.FIELD_OWED) ?: return emptySet()
-        return (0 until owed.length()).map { rootOf(owed.getString(it)) }.toSet()
+        return (0 until owed.length()).map { owed.getString(it) }.filter { rootOf(it) == it }.toSet()
     }
 
     private suspend fun told(conversationId: String, owed: Set<String>, asked: Int): Boolean {
         synchronized(guard) {
             if (generation != asked) return false
             announced[conversationId] = owed
-            stale.remove(conversationId)
             if (owed.isEmpty()) pauses.remove(conversationId)
         }
         release(conversationId, owed)

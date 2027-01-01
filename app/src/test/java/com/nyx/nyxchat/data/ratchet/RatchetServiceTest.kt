@@ -1054,6 +1054,34 @@ class RatchetServiceTest {
     }
 
     @Test
+    fun `a contact that never answers gets one init in the first day of hourly connects, and no more than one a week after`() = runTest {
+        // Announced already, or announced at each new start of the app: the pace of the connects is the same
+        val introductions: Introductions = mock()
+        whenever(introductions.wireOf(ROOT)).thenReturn(B)
+        whenever(introductions.resume(any(), any(), any())).doSuspendableAnswer { it.getArgument<suspend () -> Unit>(2).invoke() }
+        // The chat as old as the link, or older
+        for ((case, paired, most) in listOf(Triple("young", NOW, 2), Triple("old", NOW - 30 * DAY, 2))) {
+            val linked = Device("b", setOf(ROOT to C), introductions = introductions)
+            linked.pairedAt = paired
+            whenever(linked.messages.pairsAwaitingSession()).thenReturn(listOf(ROOT to C))
+            val inits = mutableListOf<Long>()
+            whenever(linked.sender.send(any(), any(), any(), anyOrNull())).doSuspendableAnswer {
+                if (linked.service.buildInit(B, C, InitReason.NEW) != null) inits += linked.clock - NOW
+            }
+
+            repeat(8 * 24) {
+                val job = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { linked.sessions.flushUntilCancelled { } }
+                runCurrent()
+                job.cancelAndJoin()
+                linked.clock += DAY / 24
+            }
+
+            assertEquals(case, listOf(0L), inits.filter { it < DAY })
+            assertEquals("$case $inits", most, inits.size)
+        }
+    }
+
+    @Test
     fun `a flush that failed leaves the resend owed, and the next connect sends it`() = runTest {
         val b = Device("b", setOf(B to A))
         val bundle = Device("a", setOf(A to B)).service.mintBundle(A)

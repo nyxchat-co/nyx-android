@@ -214,18 +214,20 @@ class RatchetSessionsImpl internal constructor(
             val pairs = LinkedHashSet<Pair<String, String>>()
             for (work in ratchet.owedWork()) pairs += work.ourDid to work.peerDid
             val linked = introductions?.get()
-            val unmet = LinkedHashSet<Pair<String, String>>()
+            // By the pair it is asked for on, the pair the outbox names
+            val unmet = LinkedHashMap<Pair<String, String>, Pair<String, String>>()
             for (pair in messages.get().pairsAwaitingSession()) {
                 val wire = linked?.wireOf(pair.first)
                 val ourDid = wire ?: pair.first
                 if (ratchet.hasSession(ourDid, pair.second)) {
                     pairs += ourDid to pair.second
                 } else if (wire != null) {
-                    unmet += wire to pair.second
+                    unmet[wire to pair.second] = pair
                 }
             }
             // A session made while nothing collected [RatchetService.sessionReady] still parks its spare
-            for (peer in directory.allPeers()) {
+            val peers = directory.allPeers()
+            for (peer in peers) {
                 if (ratchet.hasSession(peer.ourDid, peer.peerDid) && !ratchet.isHeld(peer.ourDid, peer.peerDid)) directory.parkSpare(peer.ourDid, peer.peerDid) { ratchet.mintBundle(peer.ourDid) }
             }
             val served = pairs.filterNot { mailboxes.holds(it.first) }
@@ -239,7 +241,12 @@ class RatchetSessionsImpl internal constructor(
                 }
             }
             if (served.isNotEmpty()) onSessionReady(null)
-            if (linked != null) askAgain(ratchet, linked, unmet.filterNot { mailboxes.holds(it.first) })
+            if (linked != null && unmet.isNotEmpty()) {
+                val since = peers.associate { (it.ourDid to it.peerDid) to it.since }
+                for ((pair, stored) in unmet) {
+                    if (!mailboxes.holds(pair.first)) askAgain(ratchet, linked, pair, since[stored] ?: 0L)
+                }
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -247,15 +254,19 @@ class RatchetSessionsImpl internal constructor(
         }
     }
 
-    private suspend fun askAgain(ratchet: RatchetService, linked: Introductions, pairs: List<Pair<String, String>>) {
-        for ((ourDid, peerDid) in pairs) {
-            try {
-                linked.resume(ourDid, peerDid) { if (ratchet.needsSession(ourDid, peerDid)) ratchet.requestReset(ourDid, peerDid, InitReason.NEW) }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Logger.e(TAG, "A waiting pair was not asked for: ${e.javaClass.simpleName}")
-            }
+    /**
+     * Asks a session for a pair that holds an unsent message. Each `init` wakes the contact, so one that does not answer is asked
+     * no sooner than a day later while the pair is young and a week later after that, whatever the number of connects.
+     */
+    private suspend fun askAgain(ratchet: RatchetService, linked: Introductions, pair: Pair<String, String>, since: Long) {
+        val (ourDid, peerDid) = pair
+        val interval = if (now() - since < AppConstants.Ratchet.RESTORE_YOUNG_PAIR_MS) AppConstants.Ratchet.RESTORE_YOUNG_PAIR_MS else AppConstants.Ratchet.RESTORE_OLD_PAIR_INTERVAL_MS
+        try {
+            linked.resume(ourDid, peerDid) { if (ratchet.needsSession(ourDid, peerDid, interval)) ratchet.requestReset(ourDid, peerDid, InitReason.NEW) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Logger.e(TAG, "A waiting pair was not asked for: ${e.javaClass.simpleName}")
         }
     }
 

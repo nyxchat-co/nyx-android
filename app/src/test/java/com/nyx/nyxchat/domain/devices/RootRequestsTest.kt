@@ -253,6 +253,25 @@ class RootRequestsTest {
     }
 
     @Test
+    fun `a stale answer says whether the ask had lain long, and the next ask is written by the time it told`() = runTest {
+        asLinked()
+        val told = mutableListOf<Boolean>()
+        suspend fun announce(chat: String) = requests.askOnce(LinkItems.OP_ANNOUNCE, JSONObject().put("conv", chat), timeoutMs = 100, nowMs = 5_000) { told += (it as RootRequests.Reply.Failed).old }
+        fun asks() = wire.sent.map { LinkItems.parseAsk(it.items.single() as SyncItem.Other)!! }
+        val ahead = 3 * 60 * 60_000L
+
+        for ((chat, lay) in listOf("c1" to 10 * 60_000L + 1, "c2" to 10 * 60_000L)) {
+            announce(chat)
+            elapsedMs += lay
+            requests.onAnswer(Answer(asks().last().id, false, JSONObject().put("error", RootRequests.ERROR_STALE).put("now", System.currentTimeMillis() + ahead)))
+        }
+        announce("c3")
+
+        assertEquals(listOf(true, false), told)
+        assertEquals(5_000 + ahead.toDouble(), asks().last().args.getLong("at").toDouble(), 60_000.0)
+    }
+
+    @Test
     fun `an answer that comes after the wait of an ask that is made once is still told`() = runTest {
         asLinked()
         val late = mutableListOf<RootRequests.Reply>()

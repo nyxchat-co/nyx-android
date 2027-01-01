@@ -31,6 +31,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.kotlin.any
+import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.mock
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
@@ -61,6 +64,7 @@ class IntroductionsTest {
     private var chat: String? = CHAT
     private val reread = mutableListOf<String>()
     private val ran = mutableListOf<String>()
+    private var elapsed = 0L
 
     @Before
     fun setUp() = runTest {
@@ -80,9 +84,9 @@ class IntroductionsTest {
 
     private lateinit var requests: RootRequests
 
-    private fun TestScope.introductions(): Introductions {
+    private fun TestScope.introductions(asking: RootRequests? = null): Introductions {
         val queue = OutboxSyncQueue(SyncOutbox(database.deviceDao(), DeviceDirectory(database.deviceDao()), RecordingStore(), wire) { 1L })
-        requests = RootRequests(RoomDeviceBook(database.deviceDao(), InlineTransactionRunner), queue, mock(), maximumMode { false }, mock(), FakeHistoryArrival(), backgroundScope) { 0L }
+        requests = RootRequests(RoomDeviceBook(database.deviceDao(), InlineTransactionRunner), queue, mock(), maximumMode { false }, mock(), FakeHistoryArrival(), backgroundScope) { elapsed }
         return Introductions(
             { main },
             { did ->
@@ -97,7 +101,7 @@ class IntroductionsTest {
             { root -> if (root == OUR_ROOT) OURS else root },
             { _, peer -> peer in heard },
             { _, _ -> chat },
-            { requests },
+            { asking ?: requests },
             { maximum },
             { reread += it },
             backgroundScope,
@@ -154,11 +158,14 @@ class IntroductionsTest {
     }
 
     @Test
-    fun `an answer makes known every contact it does not name as owed, and done and unsupported alone make any`() = runTest {
+    fun `an answer makes known every contact whose own DID it does not name as owed, and done and unsupported alone make any`() = runTest {
         // The error, whom the answer names as owed, whether PEER and OTHER_PEER are known after
         for ((error, owed, known) in listOf(
             Triple(null, emptyList<String>(), true to true),
-            Triple(null, listOf(PEERS_DEVICE), false to true),
+            Triple(null, listOf(PEER), false to true),
+            // The phone of that contact has the list, and its computer learns it from the phone
+            Triple(null, listOf(PEERS_DEVICE), true to true),
+            Triple(null, listOf(PEERS_DEVICE, OTHER_PEER), true to false),
             Triple(RootRequests.ERROR_UNSUPPORTED, emptyList(), true to true),
             Triple(RootRequests.ERROR_MAIN_ONLY, emptyList(), false to false),
             Triple(RootRequests.ERROR_STALE, emptyList(), false to false),
@@ -227,24 +234,62 @@ class IntroductionsTest {
     }
 
     @Test
-    fun `a stale ask is made again at once, and a second in a row waits for the pause`() = runTest {
+    fun `a stale answer to an ask that lay long is asked again at once, and to a young one after the pause`() = runTest {
         val introductions = introductions()
         introductions.waitFor(PEER)
         runCurrent()
 
+        // Phones open for a moment: each ask is old by the time it is answered, however many there were
+        repeat(3) { round ->
+            advanceTimeBy(RootRequests.TIMEOUT_MS + 1)
+            elapsed += 11 * 60_000L
+            answer(asks().last(), RootRequests.ERROR_STALE)
+            runCurrent()
+            assertEquals("round $round", round + 2, asks().size)
+        }
+        // A young ask refused so: the clocks differ, and no ask follows at once
         answer(asks().last(), RootRequests.ERROR_STALE)
         runCurrent()
-        assertEquals("at once", 2, asks().size)
-        answer(asks().last(), RootRequests.ERROR_STALE)
+        assertEquals(4, asks().size)
+        advanceTimeBy(Introductions.LAST_PAUSE_MS)
         runCurrent()
-        assertEquals("not again at once", 2, asks().size)
-        advanceTimeBy(PAUSE + 1)
-        runCurrent()
-        assertEquals(3, asks().size)
+        assertEquals(5, asks().size)
         answer(asks().last())
         runCurrent()
 
         assertEquals(listOf(PEER), ran)
+    }
+
+    @Test
+    fun `an ask that gets no answer is made again after a pause that grows`() = runTest {
+        var made = 0
+        val silent: RootRequests = mock { onBlocking { askOnce(any(), any(), any(), any(), anyOrNull()) } doSuspendableAnswer { RootRequests.Reply.TimedOut.also { made++ } } }
+        introductions(silent).waitFor(PEER)
+        runCurrent()
+        assertEquals(1, made)
+
+        for ((asked, pause) in listOf(2 to PAUSE, 3 to 2 * PAUSE, 4 to 4 * PAUSE)) {
+            advanceTimeBy(pause - 1)
+            runCurrent()
+            assertEquals("before $pause ms", asked - 1, made)
+            advanceTimeBy(1)
+            runCurrent()
+            assertEquals("after $pause ms", asked, made)
+        }
+        assertTrue(ran.isEmpty())
+    }
+
+    @Test
+    fun `a connect resumes no pair of no chat, as of a member who left, but our own account's`() = runTest {
+        val introductions = introductions()
+        chat = null
+
+        introductions.resume(OURS, PEER) { ran += PEER }
+        introductions.resume(OURS, OUR_ROOT) { ran += OUR_ROOT }
+        runCurrent()
+
+        assertEquals(listOf(OUR_ROOT), ran)
+        assertTrue(asks().isEmpty())
     }
 
     @Test

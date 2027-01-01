@@ -78,8 +78,8 @@ class RootRequests @Inject constructor(
             override fun toString() = "Done"
         }
 
-        /** The main device answered that it could not. */
-        class Failed(val error: String) : Reply {
+        /** The main device answered that it could not. [old]: a [ERROR_STALE] of an [askOnce] that had lain too long to be served. */
+        class Failed(val error: String, val old: Boolean = false) : Reply {
             override fun toString() = "Failed($error)"
         }
 
@@ -90,8 +90,8 @@ class RootRequests @Inject constructor(
         data object TimedOut : Reply
     }
 
-    /** An ask on its way: its id, when it was made and its answer to come. */
-    private class Sent(val id: String, val atMs: Long, val answer: CompletableDeferred<Answer>)
+    /** An ask on its way: its id, when it was made, by the wall clock and by [LinkClock], and its answer to come. */
+    private class Sent(val id: String, val atMs: Long, val madeMs: Long, val answer: CompletableDeferred<Answer>)
 
     private class Kept(val answer: Answer, val atMs: Long)
 
@@ -109,6 +109,9 @@ class RootRequests @Inject constructor(
 
     /** The asks of [askOnce] that have no answer yet, by what they ask for. */
     private val unanswered = ConcurrentHashMap<String, Sent>()
+
+    /** How far the clock of the main device is ahead of ours, as its last [ERROR_STALE] told: what an ask says its time is goes by it. */
+    @Volatile private var mainAheadMs = 0L
 
     /** The ask of [askForHistory] while it is being sent: its answer can be here before the send has returned. */
     @Volatile private var leaving: String? = null
@@ -134,7 +137,7 @@ class RootRequests @Inject constructor(
     /**
      * Like [ask], for what must not be done twice. The ask carries its time, `at`, and the main device can still serve it after
      * the wait here ran out: until it is too old for that, the same [op] and [args] wait for that ask and send no other.
-     * [later] runs with an answer that comes after the wait. An `announce` of another chat stays waited for however old it is:
+     * [later] runs with an answer that comes after the wait. `at` is by the clock of the main device where that one has told it. An `announce` of another chat stays waited for however old it is:
      * what waits on its answer has nothing else to bring it back before the next connect.
      */
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -143,8 +146,8 @@ class RootRequests @Inject constructor(
         val main = mainDevice() ?: return Reply.NoMainDevice
         val what = "$op $args"
         unanswered.filter { nowMs - it.value.atMs > ASK_MAX_AGE_MS && (it.key == what || !it.key.startsWith(ANNOUNCE_KEY)) }.keys.forEach(::forget)
-        val sent = unanswered[what] ?: send(main, op, args.put("at", nowMs), nowMs).also { unanswered[what] = it }
-        val reply = sent.reply(timeoutMs)
+        val sent = unanswered[what] ?: send(main, op, args.put("at", nowMs + mainAheadMs), nowMs).also { unanswered[what] = it }
+        val reply = sent.aged(sent.reply(timeoutMs))
         if (reply != Reply.TimedOut) {
             forget(what)
         } else if (later != null) {
@@ -152,7 +155,7 @@ class RootRequests @Inject constructor(
                 if (failure != null) return@invokeOnCompletion
                 // Told: the next ask of the same is a new one
                 if (unanswered[what] === sent) forget(what)
-                later(replyOf(sent.answer.getCompleted()))
+                later(sent.aged(replyOf(sent.answer.getCompleted())))
             }
         }
         return reply
@@ -223,7 +226,7 @@ class RootRequests @Inject constructor(
     private suspend fun mainDevice(): OwnDevice? = devices.ownDevices().firstOrNull { it.main }
 
     private suspend fun send(main: OwnDevice, op: String, args: JSONObject, nowMs: Long = 0): Sent {
-        val sent = Sent(UUID.randomUUID().toString(), nowMs, CompletableDeferred())
+        val sent = Sent(UUID.randomUUID().toString(), nowMs, clock.elapsedMs(), CompletableDeferred())
         waiting[sent.id] = sent.answer
         try {
             outbox.queueForPerson(main.id, listOf(LinkItems.ask(Ask(sent.id, op, args))))
@@ -241,12 +244,18 @@ class RootRequests @Inject constructor(
 
     private fun replyOf(answer: Answer, atMs: Long = 0) = if (answer.ok) Reply.Done(answer.result, atMs) else Reply.Failed(answer.result.optString("error", ERROR_FAILED))
 
+    /** [reply] to this ask, with whether it had lain too long where it was refused for that. */
+    private fun Sent.aged(reply: Reply) = if (reply is Reply.Failed && reply.error == ERROR_STALE) Reply.Failed(ERROR_STALE, old = clock.elapsedMs() - madeMs > ASK_MAX_AGE_MS) else reply
+
     private fun forget(what: String) {
         unanswered.remove(what)?.let { waiting.remove(it.id) }
     }
 
     /** The main device answered. */
     fun onAnswer(answer: Answer) {
+        if (!answer.ok && answer.result.optString("error") == ERROR_STALE && answer.result.has(FIELD_NOW)) {
+            mainAheadMs = answer.result.optLong(FIELD_NOW) - System.currentTimeMillis()
+        }
         val asked = waiting[answer.id]
         if (asked != null) {
             asked.complete(answer)
@@ -304,6 +313,7 @@ class RootRequests @Inject constructor(
     override suspend fun onLocked() {
         synchronized(announcing) { announcing.values.toList() }.forEach { it.cancel() }
         unanswered.keys.filter { it.startsWith(ANNOUNCE_KEY) }.forEach(::forget)
+        mainAheadMs = 0
     }
 
     private suspend fun serve(key: String, ask: Ask, nowMs: Long): Answer {
@@ -344,7 +354,7 @@ class RootRequests @Inject constructor(
             val members = ask.args.optJSONArray("members")?.let(::strings).orEmpty()
             when {
                 // 1.0 sends no time with this ask
-                ask.args.has("at") && isStale(ask, nowMs) -> failed(ask.id, ERROR_STALE)
+                ask.args.has("at") && isStale(ask, nowMs) -> stale(ask.id, nowMs)
                 name == null -> failed(ask.id, ERROR_FAILED)
                 else -> ops.createGroup(name, members)?.let { done(ask.id, JSONObject().put("group_id", it)) } ?: failed(ask.id, ERROR_FAILED)
             }
@@ -353,7 +363,7 @@ class RootRequests @Inject constructor(
             val id = ask.args.optString("group_id").takeIf { it.isNotBlank() }
             val members = ask.args.optJSONArray("members")?.let(::strings).orEmpty()
             when {
-                isStale(ask, nowMs) -> failed(ask.id, ERROR_STALE)
+                isStale(ask, nowMs) -> stale(ask.id, nowMs)
                 id != null && members.isNotEmpty() && ops.inviteToGroup(id, members) -> done(ask.id, JSONObject())
                 else -> failed(ask.id, ERROR_FAILED)
             }
@@ -369,7 +379,7 @@ class RootRequests @Inject constructor(
                 // A frame to one chat alone would tell the mediator which pair it is: there a list waits for a frame of its chat
                 atMaximum() -> failed(ask.id, ERROR_MAIN_ONLY)
                 // One asked long ago: the device that asked may be closed, and the list would leave for nothing and wake its contacts
-                isStale(ask, nowMs) -> failed(ask.id, ERROR_STALE)
+                isStale(ask, nowMs) -> stale(ask.id, nowMs)
                 conversation == null -> failed(ask.id, ERROR_FAILED)
                 else -> done(ask.id, owedOf(ops.announce(conversation)))
             }
@@ -386,6 +396,9 @@ class RootRequests @Inject constructor(
 
     private fun failed(id: String, error: String) = Answer(id, false, JSONObject().put("error", error))
 
+    /** Tells the time here with the refusal, by which the next ask can name its own: two clocks far apart would refuse for ever. */
+    private fun stale(id: String, nowMs: Long) = Answer(id, false, JSONObject().put("error", ERROR_STALE).put(FIELD_NOW, nowMs))
+
     private fun strings(array: JSONArray): List<String> = (0 until minOf(array.length(), MAX_MEMBERS)).mapNotNull { (array.opt(it) as? String)?.takeIf(String::isNotBlank) }
 
     companion object {
@@ -400,6 +413,9 @@ class RootRequests @Inject constructor(
 
         /** The request was made too long ago by the clock of the main device, or ahead of it. */
         const val ERROR_STALE = "stale"
+
+        /** In a [ERROR_STALE] answer: the time of the main device, in unix milliseconds. */
+        const val FIELD_NOW = "now"
 
         /** In the answer to `announce`: the recipients whose list is still queued here. */
         const val FIELD_OWED = "owed"

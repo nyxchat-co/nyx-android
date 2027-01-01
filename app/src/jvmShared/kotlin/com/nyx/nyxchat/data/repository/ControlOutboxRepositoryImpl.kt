@@ -172,6 +172,8 @@ class ControlOutboxRepositoryImpl internal constructor(
     private val removePacked: suspend (String) -> Unit,
     private val rings: dagger.Lazy<GroupStartRings> = dagger.Lazy { GroupStartRings.None },
     private val mailboxes: MailboxHold = MailboxHold.None,
+    /** Whether a frame from our DID to a recipient waits for a session, which packing it would ask for. */
+    private val awaits: suspend (from: String, to: String) -> Boolean = { _, _ -> false },
     private val clock: () -> Long,
 ) : ControlOutboxRepository {
 
@@ -214,6 +216,7 @@ class ControlOutboxRepositoryImpl internal constructor(
         devices = devices,
         rings = { rings.get() },
         mailboxes = mailboxes,
+        awaits = { from, to -> naviaManager.get().awaitsRatchetSession(from, to) },
     )
 
     private val passLock = Mutex()
@@ -679,7 +682,8 @@ class ControlOutboxRepositoryImpl internal constructor(
         suspend fun queued() = outboxDao.getAll().filter { it.kind == ControlOutboxKind.DEVICES.name && it.conversationId == conversationId }
         // Waits for a pass that runs, which would leave the answer below to guess what it does
         passLock.withLock {
-            val rows = queued()
+            // A row with no session is not packed: the sealer would ask for one, which wakes a contact each time this is called
+            val rows = queued().filterNot { row -> frameFor(row)?.let { awaits(it.from, row.recipientDid) } == true }
             rows.forEach { immediate += keyOf(it) }
             runPass(clock(), rows, emptySet(), emptyList(), Turn())
         }

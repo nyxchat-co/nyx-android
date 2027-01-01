@@ -343,11 +343,15 @@ the pid and the pair session are the seat's. A member can be in the call on two 
   contact it has not heard from, by a frame or an `init`, no `init` and no call until the chat is announced: it asks when a message
   waits for a session, when it places a call and before it joins a group call, and a call waits 3 s for the answer. What waits is
   found in the stored messages, at each connect, so a closed or locked device loses none, and a message that waits looks unsent.
-  The answer is `{}`, or `{"owed": [did, …]}` naming the recipients whose list cannot leave yet: the others go on, and those are
-  asked for again after a pause that grows from 30 s to 15 min, and at the next connect. The main device sends nothing for an ask
-  whose `at` is more than ten minutes from its clock and answers `stale`: the device asks again at once, and after a second `stale`
-  with the pause. It answers `main-only` at Maximum; a main device up to 1.0.2 answers `unsupported`, which counts as announced, as
-  it sends the list at linking. A main device that removes a device sends the new list at once below Maximum.
+  The answer is `{}`, or `{"owed": [did, …]}` naming the recipients whose list cannot leave yet. A contact is owed only where its
+  own DID is named, as its other devices learn the list from it; the others go on. What is owed, or gets no answer, is asked for
+  again after a pause that grows from 30 s to 15 min, and at the next connect. The main device does not pack a list for a
+  recipient it has no session with, which would ask for one. It sends nothing for an ask whose `at` is more than ten minutes from
+  its clock and answers `stale` with its time in `now`, by which the next ask writes `at`: at once when the ask so answered had
+  lain over ten minutes, else after the pause. It answers `main-only` at Maximum; a main device up to 1.0.2 answers `unsupported`,
+  which counts as announced, as it sends the list at linking. A linked device asks a waiting contact for a session again no sooner
+  than a day later while the chat is a day old or less, and a week later after that, and asks nothing for a pair of no chat. A main
+  device that removes a device sends the new list at once below Maximum.
 - **A start from a member with an old list.** A main device that receives a `gcall-start` whose `dl` is stale relays
   the start to its linked devices, as it relays a message, so their ring is counted from when the main device received
   it; an app up to 1.0.2 drops that relay. It owes the sender the list and, below Maximum, sends it at once, only for a
