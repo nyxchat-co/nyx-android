@@ -18,8 +18,6 @@ internal const val canPlayVideoWhileDownloading = true
 /** A tap on the viewer's progress bar moves a video there: the phone has its own player controls. */
 internal const val canSeekVideo = false
 
-internal const val canChangeVoiceSpeed = true
-
 /** The screens that cover the chat while a photo is taken or edited. */
 @Composable
 internal fun ChatCoverScreens(uiState: ChatUiState, viewModel: ChatViewModel) {

@@ -16,9 +16,6 @@ internal const val canPlayVideoWhileDownloading = false
 /** A click on the viewer's progress bar moves a video there, and Space, the arrow keys and M drive it. */
 internal const val canSeekVideo = true
 
-/** A voice note plays at its own rate: the desktop player does not stretch time. */
-internal const val canChangeVoiceSpeed = false
-
 /** The desktop has no camera and no photo editor: nothing covers the chat. */
 @Composable
 @Suppress("UNUSED_PARAMETER")
