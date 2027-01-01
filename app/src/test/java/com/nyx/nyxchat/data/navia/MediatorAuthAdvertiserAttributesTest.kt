@@ -10,6 +10,7 @@ import com.nyx.nyxchat.data.websocket.control.MediatorControlClient
 import com.nyx.nyxchat.data.websocket.control.MediatorSession
 import com.nyx.nyxchat.data.whistle.MailboxLinks
 import com.nyx.nyxchat.data.whistle.NoMailboxDids
+import com.nyx.nyxchat.domain.devices.DeviceReceiveDids
 import com.nyx.nyxchat.domain.model.Result
 import com.nyx.nyxchat.domain.push.repository.BackgroundDeliverySettingRepository
 import com.nyx.nyxchat.domain.repository.MediatorDidRepository
@@ -64,6 +65,9 @@ class MediatorAuthAdvertiserAttributesTest {
     private companion object {
         const val DID = "did:peer:2.Ez6LSadvertisedDid"
         const val OTHER_DID = "did:peer:2.Ez6LSotherDid"
+        const val OWN_DID = "did:peer:2.Ez6LSourDeviceDid"
+        const val MAILBOX_ROOT = "did:peer:2.Ez6LSmailboxRoot"
+        const val MAILBOX_DID = "did:peer:2.Ez6LSourMailboxDid"
         const val NONCE = "nxOV5L-Q5IU1RQVVwZqaVg"
         const val CONNECTION_ID = 7
         const val AUTH_TYPE = "https://didcomm.org/navia/1.0/auth"
@@ -310,6 +314,31 @@ class MediatorAuthAdvertiserAttributesTest {
 
         verify(links, times(1)).syncCallAuth(DID)
         assertEquals(emptyList<JSONObject>(), controlFrames)
+    }
+
+    @Test
+    fun `a chat a linked device names by its root is advertised from the DID it speaks as, by every way of advertising`() = runTest {
+        connected(MediatorFeature.PUSH, MediatorFeature.CALL)
+        val links: MailboxLinks = mock()
+        val own = object : DeviceReceiveDids by DeviceReceiveDids.None {
+            override suspend fun speakingAs(dids: List<String>): List<String> = dids.mapNotNull { mapOf(DID to OWN_DID, MAILBOX_ROOT to MAILBOX_DID)[it] }
+        }
+        val mailboxDids = object : MailboxDids by NoMailboxDids {
+            override suspend fun isMailbox(did: String): Boolean = did == MAILBOX_DID
+        }
+        val advertiser = MediatorAuthAdvertiser(controlClient, navia, dagger.Lazy { reader }, setting, mailboxDids, dagger.Lazy { links }, backgroundScope, dagger.Lazy { own })
+
+        advertiser.advertise(DID, AdvertiseRequest.Changed)
+        advertiser.advertiseClosing(DID)
+        advertiser.advertiseLater(DID)
+        runCurrent()
+        // A DID that names no root here stays itself, and a root whose own DID is a mailbox goes to that mailbox's link
+        advertiser.advertise(OTHER_DID, AdvertiseRequest.Changed)
+        advertiser.advertise(MAILBOX_ROOT, AdvertiseRequest.Changed)
+
+        assertEquals(listOf(OWN_DID, OWN_DID, OWN_DID, OTHER_DID), controlFrames.map { it.getString("from") })
+        verify(reader, times(3)).attributesFor(OWN_DID, AdvertiseRequest.Changed)
+        verify(links).syncCallAuth(MAILBOX_DID)
     }
 
     private fun callable() = AdvertiseAttrs.of(DidClass.CHAT).copy(

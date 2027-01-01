@@ -24,6 +24,10 @@ interface GroupRingKeyDao {
     )
     suspend fun store(groupId: String, did: String, key: ByteArray, n: Long)
 
+    /** Drops the number of a key of [did] that is above [latest], the highest one taken now, so that the next key stands over it. */
+    @Query("UPDATE group_ring_keys SET n = 0 WHERE group_id = :groupId AND did = :did AND n > :latest")
+    suspend fun forgetAhead(groupId: String, did: String, latest: Long)
+
     /** The key of [did] while it is a current member of [groupId] or a live device of one; null otherwise. */
     @Query(
         "SELECT `key` FROM group_ring_keys WHERE group_id = :groupId AND did = :did AND did IN (" +

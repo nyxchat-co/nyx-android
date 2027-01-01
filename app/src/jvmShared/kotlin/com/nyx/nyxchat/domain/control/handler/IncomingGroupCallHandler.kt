@@ -8,6 +8,7 @@ import com.nyx.nyxchat.domain.gcall.GroupCallCodec
 import com.nyx.nyxchat.domain.gcall.GroupCallController
 import com.nyx.nyxchat.domain.gcall.GroupCallEndCheck
 import com.nyx.nyxchat.domain.gcall.GroupCallRepository
+import com.nyx.nyxchat.domain.gcall.GroupCallRules
 import com.nyx.nyxchat.domain.model.ConversationType
 import com.nyx.nyxchat.domain.model.DidCommTypes
 import com.nyx.nyxchat.domain.model.InboundReceivedAt
@@ -27,7 +28,8 @@ import javax.inject.Singleton
  * so a frame the journal runs again announces nothing twice. An end closes the row and blanks its secret, unless this device is in
  * that call with others, who prove it is on: the last one of us to leave says the end. Out of the call, the starter's end counts at
  * once and any other member's once [GroupCallEndCheck] found nobody in the room. A ring key is kept for the DID that sent it, a linked
- * device's for its own, and only over an older one.
+ * device's for its own, and only over an older one. The plain type is a main device's alone: one a linked device sent is dropped, as
+ * is a key numbered more than [GroupCallRules.RING_KEY_MAX_AHEAD_MS] ahead of the clock.
  */
 @Singleton
 class IncomingGroupCallHandler @Inject constructor(
@@ -47,7 +49,8 @@ class IncomingGroupCallHandler @Inject constructor(
             when (json.optString("type", "")) {
                 DidCommTypes.GCALL_START -> return start(json)
                 DidCommTypes.GCALL_END -> end(json)
-                DidCommTypes.GCALL_RING_KEY -> ringKey(json, did = json.optString("from", ""))
+                // Only a main device sends the plain type: from a linked one it would replace the key of the member's own phone
+                DidCommTypes.GCALL_RING_KEY -> if (json.optString(FIELD_VIA, "").isBlank()) ringKey(json, did = json.optString("from", ""))
                 // Filed under the device that sent it: one that names none is nobody's device, and its key nobody's
                 DidCommTypes.GCALL_RING_KEY_DEVICE -> ringKey(json, did = json.optString(FIELD_VIA, ""))
             }
@@ -126,7 +129,13 @@ class IncomingGroupCallHandler @Inject constructor(
             Logger.d(TAG, "Gcall-ring-key from a sender that is not a member of the group it names dropped")
             return
         }
-        calls.storeRingKey(key.groupId, did, key)
+        // Far above our clock it would stand over every key made after it
+        val latest = clock.nowMillis() + GroupCallRules.RING_KEY_MAX_AHEAD_MS
+        if (key.n > latest) {
+            Logger.d(TAG, "Gcall-ring-key numbered ahead of the clock dropped")
+            return
+        }
+        calls.storeRingKey(key.groupId, did, key, latest)
     }
 
     private companion object {

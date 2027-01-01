@@ -64,7 +64,8 @@ of that member to it, so a call such a device starts may ring only some members.
 one), never a mailbox DID. It goes in a quiet `gcall-ring-key`, from a linked device a `gcall-ring-key-device`, to every DID a start
 would fan out to, only in a group of at most 8 members, and is made again when a DID it went to leaves the roster, so a member who left cannot ring. Android makes none for a larger group, and keeps it when a member only moved to
 another DID. A receiver keeps it per group and DID, only from a member that has not
-left, only a 32-byte key and only over a lower `n`. The first key it takes from a member it had sent its own makes it send its own once more,
+left, only a 32-byte key and only over a lower `n`, and drops one whose `n` is more than 24 hours above its clock; a key it
+kept with such an `n` gives way to the next one. The first key it takes from a member it had sent its own makes it send its own once more,
 since an app older than 1.0.2 dropped it. A later key sends nothing, or a member could send one after another to see when the phone is in use. A
 member that set Nyx up anew under the same DID is sent the key again over its new session, and one whose session was made in a call's
 room once the pair is released (see "Sessions made in the room"), the key marked unsent in the write that made the session. It forgets the key of a DID that leaves the roster; keys are never part of a
@@ -77,7 +78,8 @@ key is taken back and the DID says `call: false`; below it a new key goes out.
 A linked phone or tablet is rung as a phone is, with a key of its own under its own DID. A desktop has no push, so it makes none and
 is rung by no one. The frame has a type of its own because an app up to 1.0.2 files a linked device's frame under its person, and a
 `gcall-ring-key` from one would replace the phone's key there; such an app drops the new type and rings no linked device. A receiver
-files the key under the device the frame came from and drops one that came from no linked device. As every quiet frame it goes only
+files the key under the device the frame came from and drops one that came from no linked device. The plain type is the main
+device's alone: one that a linked device sent is dropped. As every quiet frame it goes only
 behind a frame the linked device sends that member, so a member who has heard nothing from a linked device cannot ring it yet. The key
 goes to no device of the account that made it, and a starter rings no DID of its own root, so nobody is rung for their own call. Each
 listed device of a member that handed over a key is rung, after a wait of its own, and an answer or a decline on one of them stops the
@@ -163,7 +165,7 @@ to the group the frame names as a member that has not left.
 |---|---|---|
 | `gcall-start` | `group_id`, `call_id` (UUID v4), `secret` (32 bytes, base64url), `media` (`["audio"]` or `["audio","video"]`) | Control outbox, waking, once the starter's own media has connected to the room |
 | `gcall-end` | `group_id`, `call_id` | By the last participant to leave. Quiet: it goes only behind another frame to the same member, but at once to a member whose start was ACKed less than 60 s ago |
-| `gcall-ring-key` | `group_id`, `key` (32 bytes, base64url), `n` | By the main device, for the DID it sends from, to each DID a start fans out to. Quiet |
+| `gcall-ring-key` | `group_id`, `key` (32 bytes, base64url), `n` | By the main device, for the DID it sends from, to each DID a start fans out to. Quiet. Dropped from a linked device |
 | `gcall-ring-key-device` | as `gcall-ring-key` | By a linked device whose platform has push, for its own DID. Quiet. Filed under the device, dropped without one |
 
 The start is held back until the starter is in the room, so a peek that follows it finds someone. A starter who hangs up before
@@ -364,7 +366,8 @@ the pid and the pair session are the seat's. A member can be in the call on two 
   recipient it has no session with, which would ask for one. It sends nothing for an ask whose `at` is more than ten minutes from
   its clock and answers `stale` with its time in `now`. An ask answered so within ten minutes of being made gives the time by
   which the next writes `at`, and that one goes after the pause; one that had lain longer tells nothing of the clocks and is
-  asked again at once. It answers `main-only` at Maximum; a main device up to 1.0.2 answers `unsupported`,
+  asked again at once. It answers `main-only` at Maximum, and at every level for a chat that still speaks from a mailbox, which the linked device
+  never asks for from a mailbox of its own either; a main device up to 1.0.2 answers `unsupported`,
   which counts as announced, as it sends the list at linking. A linked device asks a waiting contact for a session again no sooner
   than a day later while the chat is a day old or less, and a week later after that, and asks nothing for a pair of no chat. A main
   device that removes a device sends the new list at once below Maximum.
@@ -372,8 +375,9 @@ the pid and the pair session are the seat's. A member can be in the call on two 
   `gcall-start`, the `gcall-end` and the `gcall-ring` go from that DID. A receiver takes each as the member's, so the call, its
   line and its ring name the person. The chat is announced only once the device is in its room, right before the start leaves, so
   a start that fails sends no list that would wake a member for nothing. Nothing is asked where every member knows the device, or for
-  a chat that still speaks from its mailbox, which the ask would tie to the account. Where a member does not know it, the main
-  device cannot be reached and the start reaches no member, the call ends with the sentence of a device that is not ready. The
+  a chat that still speaks from its mailbox, which the ask would tie to the account. A member still owed a list does not end a
+  call that another member can get. Where no member knows the device after the ask, or none was made, and no start has left,
+  the call ends with the sentence of a device that is not ready. The
   account's other devices get the start as a `sent`
   item: a call of their own, with its line and no ring or notification.
 - **A start from a member with an old list.** A main device that receives a `gcall-start` whose `dl` is stale relays

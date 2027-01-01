@@ -424,15 +424,17 @@ class GroupCallRuntime @Inject constructor(
     }
 
     /**
-     * Has the main device announce this linked device to the members of [groupId] where one cannot know it yet; false when one still
-     * cannot. A chat that still speaks from its mailbox asks nothing: the ask would tie the mailbox to the account.
+     * Has the main device announce this linked device to the members of [groupId] where one cannot know it yet; false when none of
+     * them can after that. A member still owed does not hold the call back from the others, whose starts wait for their sessions.
+     * A chat that still speaks from its mailbox asks nothing.
      */
     private suspend fun introduced(groupId: String): Boolean {
         val devices = introductions?.get() ?: return true
         val root = groups.get().getOurGroupDid(groupId) ?: return true
-        if (groups.get().getOtherMemberDids(groupId).all { devices.knownFrom(root, it) }) return true
+        val members = groups.get().getOtherMemberDids(groupId)
+        if (members.all { devices.knownFrom(root, it) }) return true
         val seat = seats.get().ours(root) ?: return false
-        return mailboxes.get().mustStayOffMain(seat) || devices.ensure(groupId, ANNOUNCE_WAIT_MS)
+        return devices.ensureFrom(seat, groupId, ANNOUNCE_WAIT_MS) || members.any { devices.knownFrom(root, it) }
     }
 
     /** One effect that fails, as one that writes does once the lock has closed the database, is not the end of the others: the next call needs them all. */

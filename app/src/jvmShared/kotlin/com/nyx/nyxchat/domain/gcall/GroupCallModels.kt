@@ -142,6 +142,12 @@ object GroupCallRules {
     /** A group of at most this many members rings in the app. */
     const val RING_MAX_MEMBERS = 8
 
+    /**
+     * How far above our clock the `n` of a ring key may be, the sender's clock when it made the key. One beyond it would stand over
+     * every later key, as the higher `n` is kept.
+     */
+    const val RING_KEY_MAX_AHEAD_MS = 24L * 60 * 60 * 1000
+
     /** A start older than this, by the time it was received, does not ring. */
     const val RING_MAX_AGE_MS = 45_000L
 

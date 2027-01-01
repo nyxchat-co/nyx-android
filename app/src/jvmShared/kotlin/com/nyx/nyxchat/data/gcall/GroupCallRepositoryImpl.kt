@@ -47,8 +47,9 @@ class GroupCallRepositoryImpl @Inject constructor(
 
     override suspend fun markJoined(callId: String, atMs: Long) = dao.get().markJoined(callId, atMs)
 
-    override suspend fun storeRingKey(groupId: String, did: String, key: GroupRingKey) {
+    override suspend fun storeRingKey(groupId: String, did: String, key: GroupRingKey, latest: Long) {
         ringKeys.get().prune(groupId)
+        ringKeys.get().forgetAhead(groupId, did, latest)
         ringKeys.get().store(groupId, did, key.key, key.n)
     }
 

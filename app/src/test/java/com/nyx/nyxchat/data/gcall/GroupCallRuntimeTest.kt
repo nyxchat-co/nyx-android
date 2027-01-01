@@ -584,11 +584,11 @@ class GroupCallRuntimeTest {
         val room = Room()
         val introductions: Introductions = mock {
             onBlocking { knownFrom(any(), any()) } doReturn false
-            onBlocking { ensure(any(), any()) } doReturn true
+            onBlocking { ensureFrom(any(), any(), any()) } doReturn true
         }
         val ready = runtime(RecordingOutbox(), Gate(grant), room, seats = Seats(own = OUR_DEVICE), introductions = introductions)
         assertNull(ready.join(GroupCallJoin("live", GroupCallOrigin.STRIP)))
-        verify(introductions).ensure(GROUP_ID, 3_000L)
+        verify(introductions).ensureFrom(OUR_DEVICE, GROUP_ID, 3_000L)
         runCurrent()
 
         assertEquals(GroupCallPhase.ACTIVE, ready.state.value.phase)
@@ -604,7 +604,7 @@ class GroupCallRuntimeTest {
         }
         val introductions: Introductions = mock {
             onBlocking { knownFrom(any(), any()) } doReturn false
-            onBlocking { ensure(any(), any()) } doAnswer {
+            onBlocking { ensureFrom(any(), any(), any()) } doAnswer {
                 outbox.asked += "announce"
                 true
             }
@@ -617,50 +617,54 @@ class GroupCallRuntimeTest {
 
         assertEquals(listOf(OUR_DEVICE), opened)
         assertEquals(listOf("start", "announce", "flush"), outbox.asked)
-        verify(introductions).ensure(GROUP_ID, 3_000L)
+        verify(introductions).ensureFrom(OUR_DEVICE, GROUP_ID, 3_000L)
         assertEquals(OUR_DEVICE, GroupCallSecrets.memberOf(outbox.start!!.secret, room.ownPid!!, setOf(OUR_DEVICE, OUR_GROUP_DID)))
         runtime.hangUp()
         runCurrent()
     }
 
     @Test
-    fun `a linked device asks for no list where every member knows it, or for a chat that still speaks from its mailbox`() = runTest {
+    fun `a linked device asks for no list where every member knows it`() = runTest {
         whenever(calls.get("live")).thenReturn(liveCall("live", ageMs = 0, secret = ByteArray(32) { 1 }))
-        for ((knows, mailbox) in listOf(true to null, false to OUR_DEVICE)) {
-            val outbox = RecordingOutbox()
-            val introductions: Introductions = mock { onBlocking { knownFrom(any(), any()) } doReturn knows }
-            val runtime = runtime(outbox, Gate(grant), Room(), seats = Seats(own = OUR_DEVICE), mailbox = mailbox, introductions = introductions)
+        val outbox = RecordingOutbox()
+        val introductions: Introductions = mock { onBlocking { knownFrom(any(), any()) } doReturn true }
+        val runtime = runtime(outbox, Gate(grant), Room(), seats = Seats(own = OUR_DEVICE), introductions = introductions)
 
-            assertNull(runtime.start(GROUP_ID, video = false, warned = true))
-            runCurrent()
-            assertEquals(listOf("start", "flush"), outbox.asked)
-            assertNull(runtime.state.value.failure)
-            runtime.hangUp()
-            runCurrent()
-            assertNull(runtime.join(GroupCallJoin("live", GroupCallOrigin.STRIP), warned = true))
-            runCurrent()
-            runtime.hangUp()
-            runCurrent()
+        assertNull(runtime.start(GROUP_ID, video = false, warned = true))
+        runCurrent()
+        assertEquals(listOf("start", "flush"), outbox.asked)
+        runtime.hangUp()
+        runCurrent()
+        assertNull(runtime.join(GroupCallJoin("live", GroupCallOrigin.STRIP), warned = true))
+        runCurrent()
+        runtime.hangUp()
+        runCurrent()
 
-            verify(introductions, never()).ensure(any(), any())
-        }
+        verify(introductions, never()).ensureFrom(any(), any(), any())
     }
 
     @Test
     fun `a start that no member can get, with the main device out of reach, ends the call as not ready and is taken back`() = runTest {
-        for ((left, failure) in listOf(false to GroupCallFailure.NOT_READY, true to null)) {
+        // Whether the start has left already, the members that know this device, how the call is then
+        for ((left, knowing, failure) in listOf(
+            Triple(false, emptyList(), GroupCallFailure.NOT_READY),
+            Triple(true, emptyList(), null),
+            // One still owed does not end a call the others can get, whether their sessions are there yet or not
+            Triple(false, listOf(MEMBER_DID), null),
+        )) {
+            whenever(groups.getOtherMemberDids(GROUP_ID)).thenReturn(listOf(MEMBER_DID, MOVED_MEMBER_DID))
             val outbox = RecordingOutbox().apply { startLeft = left }
             val introductions: Introductions = mock {
-                onBlocking { knownFrom(any(), any()) } doReturn false
-                onBlocking { ensure(any(), any()) } doReturn false
+                onBlocking { knownFrom(any(), any()) } doAnswer { it.getArgument<String>(1) in knowing }
+                onBlocking { ensureFrom(any(), any(), any()) } doReturn false
             }
             val runtime = runtime(outbox, Gate(grant), Room(), seats = Seats(own = OUR_DEVICE), introductions = introductions)
 
             assertNull(runtime.start(GROUP_ID, video = false, warned = true))
             runCurrent()
 
-            assertEquals(failure, runtime.state.value.failure)
-            assertEquals(!left, "end" in outbox.asked)
+            assertEquals("$left $knowing", failure, runtime.state.value.failure)
+            assertEquals("$left $knowing", failure != null, "end" in outbox.asked)
             runtime.hangUp()
             runCurrent()
         }

@@ -13,6 +13,7 @@ import com.nyx.nyxchat.domain.gcall.GroupCallParticipant
 import com.nyx.nyxchat.domain.gcall.GroupCallPeek
 import com.nyx.nyxchat.domain.gcall.GroupCallPhase
 import com.nyx.nyxchat.domain.gcall.GroupCallRepository
+import com.nyx.nyxchat.domain.gcall.GroupCallRules
 import com.nyx.nyxchat.domain.gcall.GroupCallStart
 import com.nyx.nyxchat.domain.gcall.GroupCallState
 import com.nyx.nyxchat.domain.gcall.GroupCallStatus
@@ -83,7 +84,7 @@ class IncomingGroupCallHandlerTest {
 
         override suspend fun expire(beforeMs: Long, nowMs: Long) = Unit
 
-        override suspend fun storeRingKey(groupId: String, did: String, key: GroupRingKey) {
+        override suspend fun storeRingKey(groupId: String, did: String, key: GroupRingKey, latest: Long) {
             if ((ringKeys["$groupId $did"]?.first ?: -1) < key.n) ringKeys["$groupId $did"] = key.n to Base64Url.encode(key.key)
         }
 
@@ -261,6 +262,21 @@ class IncomingGroupCallHandlerTest {
         whenever(sender.resolve(MEMBER)).thenReturn(null)
         handler.handleMessage(ringKey(first, 7))
         assertEquals(mapOf("$GROUP $MEMBER" to (6L to second)), ringKeys)
+    }
+
+    @Test
+    fun `the plain ring key a linked device sent and one numbered far ahead of the clock are dropped`() = runTest {
+        val key = Base64Url.encode(ByteArray(32) { 1 })
+        resolvesTo(ConversationType.GROUP)
+        val latest = NOW + GroupCallRules.RING_KEY_MAX_AHEAD_MS
+
+        handler.handleMessage(JSONObject(ringKey(key, 5)).put("via", "did:peer:2.EzMemberTablet").toString())
+        handler.handleMessage(ringKey(key, latest + 1))
+        handler.handleMessage(JSONObject(ringKey(key, latest + 1)).put("type", DidCommTypes.GCALL_RING_KEY_DEVICE).put("via", "did:peer:2.EzMemberTablet").toString())
+        assertEquals(emptyMap<String, Pair<Long, String>>(), ringKeys)
+
+        handler.handleMessage(ringKey(key, latest))
+        assertEquals(mapOf("$GROUP $MEMBER" to (latest to key)), ringKeys)
     }
 
     @Test

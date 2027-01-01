@@ -147,14 +147,14 @@ class CallSignalSenderTest {
     }
 
     /** A linked device's sender, whose contact [silent] has not been heard from and whose phone does not answer. */
-    private fun introducing(silent: Boolean, control: MediatorControlClient, navia: NaviaManager, requests: RootRequests) = CallSignalSender(
+    private fun introducing(silent: Boolean, control: MediatorControlClient, navia: NaviaManager, requests: RootRequests, mailbox: Boolean = false) = CallSignalSender(
         control,
         navia,
         CallSignalCodec(),
         PayFunding.None,
         dagger.Lazy { links },
         FakeUiState(),
-        introductions = dagger.Lazy { Introductions({ false }, { it }, { it }, { _, _ -> !silent }, { _, _ -> "c1" }, { requests }, { false }, {}, TestScope()) },
+        introductions = dagger.Lazy { Introductions({ false }, { it }, { it }, { _, _ -> !silent }, { _, _ -> "c1" }, { requests }, { false }, {}, TestScope(), offMain = { mailbox }) },
     )
 
     @Test
@@ -169,6 +169,11 @@ class CallSignalSenderTest {
         assertEquals(RelayOutcome.Failed(CallFailure.UNAVAILABLE, false), refused)
         verifyNoInteractions(silentControl, silentNavia)
         verify(silentPhone).askOnce(eq(LinkItems.OP_ANNOUNCE), any(), eq(3_000L), any(), anyOrNull())
+
+        // From a chat that is still on a mailbox nobody is asked
+        val unasked: RootRequests = mock()
+        assertEquals(refused, introducing(silent = true, silentControl, silentNavia, unasked, mailbox = true).send(peer, offer))
+        verifyNoInteractions(silentControl, silentNavia, unasked)
 
         val control: MediatorControlClient = mock()
         whenever(control.request(any(), any(), any(), any(), anyOrNull(), any())).thenReturn(ControlResult.Acked)

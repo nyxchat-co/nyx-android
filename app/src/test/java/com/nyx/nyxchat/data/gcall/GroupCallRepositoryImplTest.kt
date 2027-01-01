@@ -4,10 +4,12 @@ import androidx.room.Room
 import com.nyx.nyxchat.TestNyxChatApplication
 import com.nyx.nyxchat.data.local.database.TestAppDatabase
 import com.nyx.nyxchat.data.local.database.entity.ConversationEntity
+import com.nyx.nyxchat.data.local.database.entity.GroupMemberEntity
 import com.nyx.nyxchat.domain.gcall.GroupCallMedia
 import com.nyx.nyxchat.domain.gcall.GroupCallRules
 import com.nyx.nyxchat.domain.gcall.GroupCallStart
 import com.nyx.nyxchat.domain.gcall.GroupCallStatus
+import com.nyx.nyxchat.domain.gcall.GroupRingKey
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -25,6 +27,8 @@ class GroupCallRepositoryImplTest {
 
     private companion object {
         const val GROUP = "group-1"
+        const val BOB = "did:peer:2.EzBob"
+        const val CAROL = "did:peer:2.EzCarol"
         const val NOW = 1_800_000_000_000L
     }
 
@@ -59,6 +63,21 @@ class GroupCallRepositoryImplTest {
             assertEquals(later, true, calls.hasLaterLive(GROUP, "ours", NOW))
             calls.end(later, NOW + 2)
         }
+    }
+
+    @Test
+    fun `a ring key kept under a number far ahead gives way to the next one, and any other stays over a lower number`() = runTest {
+        for (did in listOf(BOB, CAROL)) database.groupMemberDao().insertMember(GroupMemberEntity(groupId = GROUP, groupDid = did, displayName = "", isSelf = false, addedAt = 1_000, addedByDid = null))
+        val latest = NOW + GroupCallRules.RING_KEY_MAX_AHEAD_MS
+        suspend fun store(did: String, byte: Int, n: Long, upTo: Long = latest) = calls.storeRingKey(GROUP, did, GroupRingKey(GROUP, ByteArray(32) { byte.toByte() }, n), upTo)
+        // Kept before such a number was refused
+        store(BOB, 1, latest + 1, upTo = Long.MAX_VALUE)
+        store(CAROL, 2, NOW)
+
+        store(BOB, 3, NOW)
+        store(CAROL, 4, NOW - 1)
+
+        assertEquals(listOf(3, 2), listOf(BOB, CAROL).map { calls.ringKeyOf(GROUP, it)?.first()?.toInt() })
     }
 
     @Test

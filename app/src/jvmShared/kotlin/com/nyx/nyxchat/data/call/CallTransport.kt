@@ -123,7 +123,7 @@ class CallSignalSender @Inject constructor(
 
     private suspend fun reaches(from: String, peer: CallPeer): Boolean {
         val known = introductions?.get() ?: return true
-        return known.known(from, peer.peerDid) || known.ensure(peer.conversationId, ANNOUNCE_WAIT_MS)
+        return known.known(from, peer.peerDid) || known.ensureFrom(from, peer.conversationId, ANNOUNCE_WAIT_MS)
     }
 
     /**
