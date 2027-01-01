@@ -44,6 +44,7 @@ import com.nyx.nyxchat.domain.auth.NoEngagedCallHook
 import com.nyx.nyxchat.domain.backup.BackupWorkHold
 import com.nyx.nyxchat.domain.call.CallEnvironment
 import com.nyx.nyxchat.domain.call.CallEvent
+import com.nyx.nyxchat.domain.call.CallHandledSync
 import com.nyx.nyxchat.domain.control.ControlFrameSender
 import com.nyx.nyxchat.domain.control.handler.IncomingControlFrameHandler
 import com.nyx.nyxchat.domain.control.handler.IncomingGroupCallHandler
@@ -296,6 +297,7 @@ class ClosedAppGroupRingTest {
             torWarmup = torWarmup,
             navia = navia,
             mailboxes = { mock() },
+            handled = { CallHandledSync.None },
             system = {
                 mock<CallSystem> {
                     on { audio } doReturn emptyFlow<CallAudio>()

@@ -7,6 +7,7 @@ import com.nyx.nyxchat.di.ApplicationScope
 import com.nyx.nyxchat.domain.auth.AppLockCleanup
 import com.nyx.nyxchat.domain.auth.firstOrRefusal
 import com.nyx.nyxchat.domain.call.CallConstants
+import com.nyx.nyxchat.domain.call.CallHandledHow
 import com.nyx.nyxchat.domain.gcall.GroupCall
 import com.nyx.nyxchat.domain.gcall.GroupCallAnnouncer
 import com.nyx.nyxchat.domain.gcall.GroupCallGatePort
@@ -97,7 +98,8 @@ class GroupCallAnnouncerImpl internal constructor(
         val members = if (chat != null && !chat.isMuted && !chat.isHidden) groups.get().getGroupMembers(call.groupId).firstOrRefusal().size else 0
         // A call already on takes no ring over it: the start is the plain chat notification
         val interrupting = mayRing && interruptions.allowed() && !engagement.isCallEngaged.value
-        return announce(call, chat, clock(), interrupting, members)
+        // Asked after the announcing, which may look into the room: a word of another device can come meanwhile
+        return announce(call, chat, clock(), interrupting, members).takeUnless { takeover.isHandledElsewhere(call) }
     }
 
     override fun stopRing(callId: String) {
@@ -109,7 +111,30 @@ class GroupCallAnnouncerImpl internal constructor(
     }
 
     override fun declineRing(callId: String) {
-        takeover.settled(callId)
+        takeover.declined(callId)
+        quiet(callId)
+    }
+
+    override fun answering(callId: String) = takeover.answering(callId)
+
+    override fun answerGivenUp(callId: String) {
+        takeover.answerGivenUp(callId)?.let { handledElsewhere(callId, it.groupId, it.how) }
+    }
+
+    override fun handledElsewhere(callId: String, groupId: String, how: CallHandledHow) {
+        if (!takeover.handledElsewhere(callId, GroupRingTakeover.Word(groupId, how))) return
+        if (how == CallHandledHow.DECLINED) {
+            quiet(callId)
+        } else {
+            checking.remove(callId)
+            watches.remove(callId)?.cancel()
+            declined.remove(callId)?.cancel()
+            ringer.stop(callId)
+        }
+    }
+
+    /** The ring of [callId] stops as a declined one does: its watch goes on, and says nothing when it ends. */
+    private fun quiet(callId: String) {
         checking.remove(callId)
         watches.remove(callId)?.let { watch ->
             declined[callId] = watch
