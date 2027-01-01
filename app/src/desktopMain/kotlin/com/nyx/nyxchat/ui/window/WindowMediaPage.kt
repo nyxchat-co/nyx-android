@@ -70,6 +70,8 @@ import java.time.Instant
 import java.time.YearMonth
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.time.format.DecimalStyle
+import java.util.Locale
 
 private val TileMin = 160.dp
 private val TileGap = 8.dp
@@ -131,13 +133,16 @@ private fun <T> byMonth(entries: List<T>, timestamp: (T) -> Long): List<Pair<Yea
     return entries.groupBy { YearMonth.from(Instant.ofEpochMilli(timestamp(it)).atZone(zone)) }.toList()
 }
 
+/** [month] by its name, with the year when it is not this one. */
+internal fun monthTitle(month: YearMonth, locale: Locale): String {
+    val pattern = if (month.year == YearMonth.now().year) "LLLL" else monthYearPattern(locale)
+    return DateTimeFormatter.ofPattern(pattern, locale).withDecimalStyle(DecimalStyle.of(locale)).format(month).replaceFirstChar { it.titlecase(locale) }
+}
+
 @Composable
 private fun Month(month: YearMonth) {
     val locale = currentLocale()
-    val text = remember(month, locale) {
-        val pattern = if (month.year == YearMonth.now().year) "LLLL" else monthYearPattern(locale)
-        DateTimeFormatter.ofPattern(pattern, locale).format(month).replaceFirstChar { it.titlecase(locale) }
-    }
+    val text = remember(month, locale) { monthTitle(month, locale) }
     Text(
         text = text,
         style = MonthStyle,

@@ -220,7 +220,6 @@ fun main(args: Array<String>) {
         LaunchedEffect(Unit) {
             try {
                 component.tray.install(
-                    locale = component.languages.locale.value,
                     onOpen = {
                         component.shellCommands.requestList()
                         show()
@@ -236,6 +235,7 @@ fun main(args: Array<String>) {
             } catch (e: Exception) {
                 Logger.w(TAG, "The tray was not installed: ${e.javaClass.simpleName}")
             }
+            component.tray.follow(component.languages.locale)
         }
         LaunchedEffect(Unit) {
             withContext(Dispatchers.Default) { watcher.run() }

@@ -1,15 +1,18 @@
 package com.nyx.nyxchat.ui.platform
 
 import androidx.compose.runtime.Composable
+import com.nyx.nyxchat.R
+import com.nyx.nyxchat.resources.AndroidResources
 import com.nyx.nyxchat.resources.LocalResourceLocale
 import com.nyx.nyxchat.utils.PlatformContext
-import java.text.DateFormat
 import java.text.NumberFormat
+import java.text.SimpleDateFormat
 import java.time.Instant
 import java.time.ZoneId
 import java.time.chrono.IsoChronology
 import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeFormatterBuilder
+import java.time.format.DecimalStyle
 import java.time.format.FormatStyle
 import java.util.Date
 import java.util.Locale
@@ -39,29 +42,30 @@ fun formatFileSize(context: PlatformContext, bytes: Long): String {
 
 fun isolateBidi(text: String): String = "⁨$text⁩"
 
+/** The words of the phone's `MeasureFormat`, which this JDK has no counterpart of, from the desktop's own plurals. */
 fun formatMeasure(locale: Locale, amount: Int, unit: DurationUnit, width: DurationWidth): String {
-    val number = NumberFormat.getIntegerInstance(locale).format(amount)
-    val name = unit.name.lowercase()
-    return when (width) {
-        DurationWidth.WIDE -> if (amount == 1) "$number $name" else "$number ${name}s"
-        DurationWidth.SHORT -> "$number ${shortName(unit)}"
-        DurationWidth.NARROW -> "$number${shortName(unit).take(1)}"
+    fun ofWidth(wide: Int, short: Int, narrow: Int) = when (width) {
+        DurationWidth.WIDE -> wide
+        DurationWidth.SHORT -> short
+        DurationWidth.NARROW -> narrow
     }
+    val words = when (unit) {
+        DurationUnit.SECOND -> ofWidth(R.plurals.desktop_duration_second_wide, R.plurals.desktop_duration_second_short, R.plurals.desktop_duration_second_narrow)
+        DurationUnit.MINUTE -> ofWidth(R.plurals.desktop_duration_minute_wide, R.plurals.desktop_duration_minute_short, R.plurals.desktop_duration_minute_narrow)
+        DurationUnit.HOUR -> ofWidth(R.plurals.desktop_duration_hour_wide, R.plurals.desktop_duration_hour_short, R.plurals.desktop_duration_hour_narrow)
+        DurationUnit.DAY -> ofWidth(R.plurals.desktop_duration_day_wide, R.plurals.desktop_duration_day_short, R.plurals.desktop_duration_day_narrow)
+        DurationUnit.WEEK -> ofWidth(R.plurals.desktop_duration_week_wide, R.plurals.desktop_duration_week_short, R.plurals.desktop_duration_week_narrow)
+    }
+    return String.format(locale, AndroidResources.plural(words, amount, locale), amount)
 }
 
-private fun shortName(unit: DurationUnit): String = when (unit) {
-    DurationUnit.SECOND -> "sec"
-    DurationUnit.MINUTE -> "min"
-    DurationUnit.HOUR -> "hr"
-    DurationUnit.DAY -> "day"
-    DurationUnit.WEEK -> "wk"
+fun formatRelativeMinutes(millis: Long, nowMillis: Long): String = formatDateAndTime(millis)
+
+fun formatShortDateTime(context: PlatformContext, millis: Long): String = formatDateAndTime(millis)
+
+fun formatShortDateWithYear(context: PlatformContext, millis: Long): String = formatLocale().let { locale ->
+    DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale).withDecimalStyle(DecimalStyle.of(locale)).format(Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()))
 }
-
-fun formatRelativeMinutes(millis: Long, nowMillis: Long): String = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, formatLocale()).format(Date(millis))
-
-fun formatShortDateTime(context: PlatformContext, millis: Long): String = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, formatLocale()).format(Date(millis))
-
-fun formatShortDateWithYear(context: PlatformContext, millis: Long): String = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(formatLocale()).format(Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()))
 
 /** The pattern of a day and month, with the year when [withYear], in the order and punctuation of [locale]. */
 fun dayMonthPattern(locale: Locale, withYear: Boolean): String {
@@ -83,9 +87,31 @@ private val quoted = Regex("'[^']*'")
 /** The day and what follows it up to the next field. */
 private val dayField = Regex("d+(?:'[^']*'|[^yML'])*")
 
-fun formatTimeOfDay(context: PlatformContext, millis: Long): String = DateFormat.getTimeInstance(DateFormat.SHORT, formatLocale()).format(Date(millis))
+fun formatTimeOfDay(context: PlatformContext, millis: Long): String = formatLocale().let { SimpleDateFormat(timePattern(it), it).format(Date(millis)) }
 
-fun is24HourClock(context: PlatformContext): Boolean = !DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(0)).contains(Regex("(?i)am|pm"))
+fun is24HourClock(context: PlatformContext): Boolean = countsTo24(shortTimePattern(ProcessLocale.computerFormats))
+
+/** The short time of [language] on the clock of [computer]: the language says how a time is written, the computer whether it counts to 12 or to 24. */
+internal fun timePattern(language: Locale, computer: Locale = ProcessLocale.computerFormats): String {
+    val own = shortTimePattern(language)
+    val to24 = countsTo24(shortTimePattern(computer))
+    return when {
+        countsTo24(own) == to24 -> own
+        to24 -> "HH:mm"
+        language.language == "ja" || language.language == "zh" -> "ah:mm"
+        else -> "h:mm a"
+    }
+}
+
+private fun formatDateAndTime(millis: Long): String {
+    val locale = formatLocale()
+    val pattern = DateTimeFormatterBuilder.getLocalizedDateTimePattern(FormatStyle.MEDIUM, FormatStyle.SHORT, IsoChronology.INSTANCE, locale)
+    return SimpleDateFormat(pattern.replace(shortTimePattern(locale), timePattern(locale)), locale).format(Date(millis))
+}
+
+private fun shortTimePattern(locale: Locale): String = DateTimeFormatterBuilder.getLocalizedDateTimePattern(null, FormatStyle.SHORT, IsoChronology.INSTANCE, locale)
+
+private fun countsTo24(pattern: String): Boolean = pattern.replace(quoted, "").any { it == 'H' || it == 'k' }
 
 /** The desktop's date picker reads the process's default locale: there is no configuration to give it another. */
 @Composable

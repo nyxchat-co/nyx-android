@@ -16,6 +16,7 @@ import java.awt.image.BufferedImage
 import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.flow.Flow
 
 /**
  * The tray icon: Open, Lock now and Quit, and a dot on the icon while something is unread. Where the desktop has no tray ([install]
@@ -25,16 +26,18 @@ import javax.inject.Singleton
 @Singleton
 class DesktopTray @Inject constructor() : NotificationSink {
     private var icon: TrayIcon? = null
+    private val entries = mutableListOf<Pair<Int, (String) -> Unit>>()
 
     val isInstalled: Boolean get() = icon != null
 
-    fun install(locale: Locale, onOpen: () -> Unit, onLock: () -> Unit, onQuit: () -> Unit): Boolean {
+    /** The menu's entries have no words until [follow] writes them. */
+    fun install(onOpen: () -> Unit, onLock: () -> Unit, onQuit: () -> Unit): Boolean {
         if (!SystemTray.isSupported()) return false
         val menu = PopupMenu().apply {
-            add(item(AndroidResources.string(R.string.tray_open, locale), onOpen))
-            add(item(AndroidResources.string(R.string.tray_lock_now, locale), onLock))
+            add(item(R.string.tray_open, onOpen))
+            add(item(R.string.tray_lock_now, onLock))
             addSeparator()
-            add(item(AndroidResources.string(R.string.tray_quit, locale), onQuit))
+            add(item(R.string.tray_quit, onQuit))
         }
         val created = TrayIcon(image(unread = false), TOOLTIP, menu).apply {
             isImageAutoSize = true
@@ -43,6 +46,16 @@ class DesktopTray @Inject constructor() : NotificationSink {
         SystemTray.getSystemTray().add(created)
         icon = created
         return true
+    }
+
+    /** Writes the menu in the app's language, and again at each change of it. */
+    suspend fun follow(languages: Flow<Locale>) = languages.collect { locale ->
+        entries.forEach { (words, write) -> write(AndroidResources.string(words, locale)) }
+    }
+
+    /** [write] puts the words named [words] on an entry, each time [follow] takes a language. */
+    internal fun worded(words: Int, write: (String) -> Unit) {
+        entries += words to write
     }
 
     fun setUnread(unread: Boolean) {
@@ -71,7 +84,10 @@ class DesktopTray @Inject constructor() : NotificationSink {
         }
     }
 
-    private fun item(label: String, action: () -> Unit) = MenuItem(label).apply { addActionListener { action() } }
+    private fun item(words: Int, action: () -> Unit) = MenuItem().apply {
+        addActionListener { action() }
+        worded(words) { label = it }
+    }
 
     private fun image(unread: Boolean): BufferedImage = BufferedImage(SIZE, SIZE, BufferedImage.TYPE_INT_ARGB).also { image ->
         val g = image.createGraphics()

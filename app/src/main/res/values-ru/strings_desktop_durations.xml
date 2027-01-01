@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="desktop_duration_second_wide">
+        <item quantity="one">%d секунда</item>
+        <item quantity="few">%d секунды</item>
+        <item quantity="many">%d секунд</item>
+        <item quantity="other">%d секунд</item>
+    </plurals>
+    <plurals name="desktop_duration_second_short">
+        <item quantity="one">%d с</item>
+        <item quantity="few">%d с</item>
+        <item quantity="many">%d с</item>
+        <item quantity="other">%d с</item>
+    </plurals>
+    <plurals name="desktop_duration_second_narrow">
+        <item quantity="one">%d с</item>
+        <item quantity="few">%d с</item>
+        <item quantity="many">%d с</item>
+        <item quantity="other">%d с</item>
+    </plurals>
+    <plurals name="desktop_duration_minute_wide">
+        <item quantity="one">%d минута</item>
+        <item quantity="few">%d минуты</item>
+        <item quantity="many">%d минут</item>
+        <item quantity="other">%d минут</item>
+    </plurals>
+    <plurals name="desktop_duration_minute_short">
+        <item quantity="one">%d мин</item>
+        <item quantity="few">%d мин</item>
+        <item quantity="many">%d мин</item>
+        <item quantity="other">%d мин</item>
+    </plurals>
+    <plurals name="desktop_duration_minute_narrow">
+        <item quantity="one">%d мин</item>
+        <item quantity="few">%d мин</item>
+        <item quantity="many">%d мин</item>
+        <item quantity="other">%d мин</item>
+    </plurals>
+    <plurals name="desktop_duration_hour_wide">
+        <item quantity="one">%d час</item>
+        <item quantity="few">%d часа</item>
+        <item quantity="many">%d часов</item>
+        <item quantity="other">%d часов</item>
+    </plurals>
+    <plurals name="desktop_duration_hour_short">
+        <item quantity="one">%d ч</item>
+        <item quantity="few">%d ч</item>
+        <item quantity="many">%d ч</item>
+        <item quantity="other">%d ч</item>
+    </plurals>
+    <plurals name="desktop_duration_hour_narrow">
+        <item quantity="one">%d ч</item>
+        <item quantity="few">%d ч</item>
+        <item quantity="many">%d ч</item>
+        <item quantity="other">%d ч</item>
+    </plurals>
+    <plurals name="desktop_duration_day_wide">
+        <item quantity="one">%d день</item>
+        <item quantity="few">%d дня</item>
+        <item quantity="many">%d дней</item>
+        <item quantity="other">%d дней</item>
+    </plurals>
+    <plurals name="desktop_duration_day_short">
+        <item quantity="one">%d дн</item>
+        <item quantity="few">%d дн</item>
+        <item quantity="many">%d дн</item>
+        <item quantity="other">%d дн</item>
+    </plurals>
+    <plurals name="desktop_duration_day_narrow">
+        <item quantity="one">%d д.</item>
+        <item quantity="few">%d д.</item>
+        <item quantity="many">%d д.</item>
+        <item quantity="other">%d д.</item>
+    </plurals>
+    <plurals name="desktop_duration_week_wide">
+        <item quantity="one">%d неделя</item>
+        <item quantity="few">%d недели</item>
+        <item quantity="many">%d недель</item>
+        <item quantity="other">%d недель</item>
+    </plurals>
+    <plurals name="desktop_duration_week_short">
+        <item quantity="one">%d нед</item>
+        <item quantity="few">%d нед</item>
+        <item quantity="many">%d нед</item>
+        <item quantity="other">%d нед</item>
+    </plurals>
+    <plurals name="desktop_duration_week_narrow">
+        <item quantity="one">%d н.</item>
+        <item quantity="few">%d н.</item>
+        <item quantity="many">%d н.</item>
+        <item quantity="other">%d н.</item>
+    </plurals>
+</resources>
