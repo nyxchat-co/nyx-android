@@ -1,6 +1,7 @@
 package com.nyx.nyxchat.domain.account
 
 import com.nyx.nyxchat.domain.devices.LinkedDevices
+import com.nyx.nyxchat.domain.group.GroupFailure
 import com.nyx.nyxchat.domain.model.Conversation
 import com.nyx.nyxchat.domain.model.ConversationStatus
 import com.nyx.nyxchat.domain.model.ConversationType
@@ -16,11 +17,15 @@ import com.nyx.nyxchat.domain.whistle.ChatSpacing
 import com.nyx.nyxchat.domain.whistle.MailboxDids
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.doReturn
@@ -187,6 +192,25 @@ class HandOverGroupsUseCaseTest {
         neverLeft("moving")
         neverLeft("mailbox")
         verify(groups, never()).resendPendingLeave(anyOrNull(), anyOrNull())
+    }
+
+    @Test
+    fun `a leave of this try is still known once the database has closed, and a read that fails says nothing`() = runTest {
+        chats(conversation("g"), conversation("refused"))
+        group("g", GroupAdmin(isUs = true, successors = listOf("did:b")))
+        group("refused", GroupAdmin(isUs = true, successors = listOf("did:b")))
+        whenever(groups.leaveGroup(eq("g"), anyOrNull(), anyOrNull(), anyOrNull())).thenReturn(Result.success(sent))
+        whenever(groups.leaveGroup(eq("refused"), anyOrNull(), anyOrNull(), anyOrNull())).thenReturn(Result.failure(GroupFailure.NotActiveGroup()))
+        val planned = useCase.plan()
+        useCase(planned)
+        // As a lock does it: what is watched ends with nothing
+        whenever(groups.observeGroupAdmin("g")).thenReturn(emptyFlow())
+        whenever(groups.observeGroupAdmin("refused")).thenReturn(emptyFlow())
+        whenever(groups.observeGroupAdmin("closed")).thenReturn(flow { error("closed") })
+
+        assertTrue(useCase.anyLeft(planned))
+        assertFalse(useCase.anyLeft(planned.filter { it.groupId == "refused" }))
+        assertFalse(useCase.anyLeft(listOf(planned.first().copy(groupId = "closed"))))
     }
 
     @Test

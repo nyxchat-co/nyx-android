@@ -1,9 +1,15 @@
 package com.nyx.nyxchat.ui.settings
 
+import com.nyx.nyxchat.domain.devices.AccountDevice
 import com.nyx.nyxchat.domain.devices.LinkDeviceUseCase
 import com.nyx.nyxchat.domain.devices.LinkStage
 import com.nyx.nyxchat.domain.devices.LinkedDevices
+import com.nyx.nyxchat.domain.devices.OwnDevice
+import com.nyx.nyxchat.domain.devices.RelinkAtMaximum
+import com.nyx.nyxchat.domain.devices.RelinkNeed
 import com.nyx.nyxchat.domain.devices.UnlinkDeviceUseCase
+import com.nyx.nyxchat.domain.tor.model.PrivacyLevel
+import com.nyx.nyxchat.domain.tor.usecase.ObservePrivacyLevelUseCase
 import com.nyx.nyxchat.ui.security.PinStepUpTestKit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -25,6 +31,7 @@ import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyBlocking
+import org.mockito.kotlin.whenever
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class LinkedDevicesViewModelTest {
@@ -35,6 +42,8 @@ class LinkedDevicesViewModelTest {
         onBlocking { isMain() } doReturn true
     }
     private val link: LinkDeviceUseCase = mock { on { stage } doReturn stage }
+    private val relink: RelinkAtMaximum = mock { onBlocking { atMaximum() } doReturn RelinkNeed() }
+    private val level: ObservePrivacyLevelUseCase = mock { on { invoke() } doReturn MutableStateFlow(PrivacyLevel.MAXIMUM) }
 
     @Before
     fun setUp() {
@@ -46,7 +55,18 @@ class LinkedDevicesViewModelTest {
         Dispatchers.resetMain()
     }
 
-    private fun viewModel() = LinkedDevicesViewModel(devices, link, mock<UnlinkDeviceUseCase>(), PinStepUpTestKit().pinStepUp)
+    private fun viewModel() = LinkedDevicesViewModel(devices, link, mock<UnlinkDeviceUseCase>(), PinStepUpTestKit().pinStepUp, relink, level)
+
+    @Test
+    fun `a device linked below Maximum says so on its row`() = runTest(dispatcher) {
+        whenever(devices.observe()).thenReturn(flowOf(listOf(AccountDevice("d1", "Tablet", "android", main = false), AccountDevice("d2", "Mac", "computer", main = false))))
+        whenever(relink.atMaximum()).thenReturn(RelinkNeed(listOf(OwnDevice("d1", "Tablet", "android", false, "did:peer:l1", "did:peer:l2"))))
+
+        val viewModel = viewModel()
+        advanceUntilIdle()
+
+        assertEquals(listOf("d1" to true, "d2" to false), viewModel.uiState.value.devices.map { it.id to it.linkedBelowMaximum })
+    }
 
     @Test
     fun `the link is in progress exactly while it runs, and a failure shows once and clears the spinner`() = runTest(dispatcher) {

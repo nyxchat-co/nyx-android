@@ -10,10 +10,14 @@ import com.nyx.nyxchat.domain.repository.GroupRepository
 import com.nyx.nyxchat.domain.repository.MessageRepository
 import com.nyx.nyxchat.domain.whistle.ChatSpacing
 import com.nyx.nyxchat.domain.whistle.MailboxDids
+import com.nyx.nyxchat.utils.logging.Logger
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.firstOrNull
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 
 /**
@@ -38,6 +42,9 @@ class HandOverGroupsUseCase @Inject constructor(
     private val devices: LinkedDevices,
     private val moves: GroupMoveLeave,
 ) {
+    /** The groups [invoke] has left, for [anyLeft]: a lock can close the database under a delete, and it no longer says so. */
+    private val left = ConcurrentHashMap.newKeySet<String>()
+
     /** Whether a delete of this account hands groups over: on the main device below Maximum. */
     suspend fun applies(): Boolean = !spacing.isMaximum && devices.isMain()
 
@@ -69,7 +76,7 @@ class HandOverGroupsUseCase @Inject constructor(
             if (!maySpeak(group.groupId, messages.getConversationsIncludingHidden().first().firstOrNull { it.id == group.groupId }?.ourDid())) continue
             // A leave that has begun is finished whatever becomes of the caller, so a cancel is looked at between two
             currentCoroutineContext().ensureActive()
-            groups.leaveGroup(group.groupId, successor = successor)
+            if (groups.leaveGroup(group.groupId, successor = successor).isSuccess) left += group.groupId
         }
         var owed = groups.getGroupsWithPendingLeave()
         while (true) {
@@ -80,7 +87,17 @@ class HandOverGroupsUseCase @Inject constructor(
     }
 
     /** Whether any of [planned] has been left: we are its admin no more. */
-    suspend fun anyLeft(planned: List<AdminGroup>): Boolean = planned.any { !groups.observeGroupAdmin(it.groupId).first().isUs }
+    suspend fun anyLeft(planned: List<AdminGroup>): Boolean = planned.any { it.groupId in left } || planned.any { readsAsLeft(it.groupId) }
+
+    /** False where it cannot be read. */
+    private suspend fun readsAsLeft(groupId: String): Boolean = try {
+        groups.observeGroupAdmin(groupId).firstOrNull()?.isUs == false
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Logger.w(TAG, "A group was not read: ${e.javaClass.simpleName}")
+        false
+    }
 
     /**
      * Whether a frame of [groupId] may go from [ourDid] at a delete: not from a mailbox, not while the group is on its way to or
@@ -94,6 +111,7 @@ class HandOverGroupsUseCase @Inject constructor(
     private fun stillOwes(result: Result<GroupFanOutResult>): Boolean = result.getOrNull()?.let { it.queued > it.held } ?: true
 
     private companion object {
+        const val TAG = "HandOverGroups"
         const val RESEND_MS = 500L
     }
 }

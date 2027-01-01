@@ -6,7 +6,9 @@ import com.nyx.nyxchat.domain.devices.LinkDeviceUseCase
 import com.nyx.nyxchat.domain.devices.LinkRefusal
 import com.nyx.nyxchat.domain.devices.LinkStage
 import com.nyx.nyxchat.domain.devices.LinkedDevices
+import com.nyx.nyxchat.domain.devices.RelinkAtMaximum
 import com.nyx.nyxchat.domain.devices.UnlinkDeviceUseCase
+import com.nyx.nyxchat.domain.tor.usecase.ObservePrivacyLevelUseCase
 import com.nyx.nyxchat.ui.base.BaseViewModel
 import com.nyx.nyxchat.ui.security.PinStepUp
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -14,12 +16,13 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import javax.inject.Inject
 
 /** One linked device in the list. [pending] is a device that has been scanned and has not answered yet. */
-data class LinkedDeviceRow(val id: String, val name: String, val platform: String, val pending: Boolean)
+data class LinkedDeviceRow(val id: String, val name: String, val platform: String, val pending: Boolean, val linkedBelowMaximum: Boolean = false)
 
 enum class LinkedDevicesNotice { LINKED, FAILED, NOT_A_LINK_CODE, UNREACHED_ON_REMOVE }
 
@@ -42,6 +45,8 @@ class LinkedDevicesViewModel @Inject constructor(
     private val link: LinkDeviceUseCase,
     private val unlink: UnlinkDeviceUseCase,
     pinStepUp: PinStepUp,
+    private val relink: RelinkAtMaximum,
+    level: ObservePrivacyLevelUseCase,
 ) : BaseViewModel() {
 
     val stepUp = pinStepUp.prompt(viewModelScope)
@@ -53,11 +58,12 @@ class LinkedDevicesViewModel @Inject constructor(
 
     init {
         launchWithErrorHandling(showGlobalBanner = false) { link.dropStale() }
-        devices.observe().onEach { rows ->
+        combine(devices.observe(), level()) { rows, _ -> rows }.onEach { rows ->
             val main = devices.isMain()
+            val below = if (main) relink.atMaximum().devices.map { it.id }.toSet() else emptySet()
             _uiState.value = _uiState.value.copy(
                 isMain = main,
-                devices = rows.filter { !it.main }.map { LinkedDeviceRow(it.id, it.name, it.platform, pending = it.pending) },
+                devices = rows.filter { !it.main }.map { LinkedDeviceRow(it.id, it.name, it.platform, pending = it.pending, linkedBelowMaximum = it.id in below) },
             )
         }.launchIn(viewModelScope)
         link.stage.onEach { stage ->

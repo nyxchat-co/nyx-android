@@ -101,6 +101,7 @@ class DidRebindSenderTest {
     private var peerDevices = emptyList<String>()
     private var linkDids = emptyList<String>()
     private var backupMarks = 0
+    private var movesHeld = false
 
     private var sender = newSender()
 
@@ -130,6 +131,7 @@ class DidRebindSenderTest {
         },
         RosterLock(),
         dagger.Lazy { groups },
+        relink = { com.nyx.nyxchat.domain.devices.RelinkHold { movesHeld } },
         devices = object : com.nyx.nyxchat.domain.devices.PeerDevices {
             override suspend fun fanOut(roots: List<String>) = roots.associateWith { it }
 
@@ -360,6 +362,16 @@ class DidRebindSenderTest {
         verify(registry).clearRebind(NEW)
         verify(receiveDids).discard(NEW)
         verify(lists).dropped(NEW)
+    }
+
+    @Test
+    fun `no chat moves while a linked device waits to be unlinked or asked about`() = runTest {
+        givenUnmovedChat()
+        movesHeld = true
+        assertFalse(sender.moveNext())
+
+        movesHeld = false
+        assertTrue(sender.moveNext())
     }
 
     @Test

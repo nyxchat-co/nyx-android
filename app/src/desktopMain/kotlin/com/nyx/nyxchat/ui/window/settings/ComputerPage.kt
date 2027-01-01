@@ -29,6 +29,10 @@ internal fun ComputerPage(unlink: UnlinkDeviceViewModel, back: SettingsBack?) {
 
     SettingsPage(stringResource(SettingsTopic.COMPUTER.titleRes()), back) {
         Text(stringResource(R.string.desktop_computer_linked), style = RowDetail, color = colors.contentSecondary, modifier = Modifier.padding(horizontal = 4.dp))
+        val linkedBelowMaximum by unlink.linkedBelowMaximum.collectAsStateWithLifecycle()
+        if (linkedBelowMaximum) {
+            Text(stringResource(R.string.max_anonymity_relink_this), style = RowDetail, color = colors.content, modifier = Modifier.padding(horizontal = 4.dp))
+        }
         SettingsCard {
             SettingsRow(
                 label = stringResource(R.string.desktop_unlink_computer),
