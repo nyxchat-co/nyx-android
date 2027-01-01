@@ -11,14 +11,18 @@ import com.nyx.nyxchat.domain.call.CallEvent
 import com.nyx.nyxchat.domain.call.model.CallMedia
 import com.nyx.nyxchat.domain.call.usecase.ObserveConversationCallsUseCase
 import com.nyx.nyxchat.domain.conversation.usecase.SetConversationBlockedUseCase
+import com.nyx.nyxchat.domain.devices.ChatSetups
 import com.nyx.nyxchat.domain.devices.DeviceReceiveDids
 import com.nyx.nyxchat.domain.pay.PaywallGate
 import com.nyx.nyxchat.domain.pay.PaywallReason
 import com.nyx.nyxchat.domain.tor.usecase.ObserveTorForAllUseCase
 import com.nyx.nyxchat.domain.whistle.MailboxDids
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -59,6 +63,7 @@ class ChatCallViewModel @Inject constructor(
     private val mailboxDids: MailboxDids,
     private val paywall: PaywallGate,
     private val deviceDids: DeviceReceiveDids = DeviceReceiveDids.None,
+    private val setups: ChatSetups = ChatSetups { flowOf(null) },
 ) : ViewModel() {
     private val torForAll: StateFlow<Boolean> = observeTorForAll().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
@@ -84,6 +89,9 @@ class ChatCallViewModel @Inject constructor(
     fun isBusy(): Boolean = controller.get().state.value.isEngaged
 
     fun calls(conversationId: String) = observeCalls(conversationId)
+
+    /** Whether a call is offered in [conversationId] on this device ([ChatSetups.observeNoCall]). */
+    fun callsHere(conversationId: String): Flow<Boolean> = setups.observeNoCall().map { conversationId !in it }
 
     fun block(conversationId: String, blocked: Boolean) {
         viewModelScope.launch {

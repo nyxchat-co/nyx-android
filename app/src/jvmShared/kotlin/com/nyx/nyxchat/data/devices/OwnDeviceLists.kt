@@ -28,7 +28,6 @@ import com.nyx.nyxchat.domain.devices.SpareHandOver
 import com.nyx.nyxchat.domain.rebind.RebindLists
 import com.nyx.nyxchat.domain.repository.ControlOutboxRepository
 import com.nyx.nyxchat.domain.storage.StorageClock
-import com.nyx.nyxchat.domain.whistle.MailboxDids
 import com.nyx.nyxchat.utils.logging.Logger
 import kotlinx.coroutines.CancellationException
 import javax.inject.Inject
@@ -61,7 +60,6 @@ class OwnDeviceLists internal constructor(
     private val release: suspend (conversationId: String, recipient: String) -> Unit = { _, _ -> },
     private val transaction: DatabaseTransactionRunner = InPlace,
     private val forgetDevice: suspend (deviceDid: String) -> Unit = {},
-    private val isMailbox: suspend (ourDid: String) -> Boolean = { false },
 ) : RebindLists {
 
     @Inject
@@ -80,7 +78,6 @@ class OwnDeviceLists internal constructor(
         controlRepository: dagger.Lazy<ControlOutboxRepository>,
         routes: SyncRoutes,
         transaction: DatabaseTransactionRunner,
-        mailboxes: dagger.Lazy<MailboxDids>,
     ) : this(
         dao,
         roots,
@@ -102,7 +99,6 @@ class OwnDeviceLists internal constructor(
         { conversationId, recipient -> if (!routes.perConversation()) controlRepository.get().releaseDevices(conversationId, recipient) },
         transaction,
         { deviceDid -> ratchet.get().forgetDevice(deviceDid) },
-        { did -> mailboxes.get().isMailboxOrUnknown(did) },
     )
 
     /** Where the spares of the peers come from, so the book is tested without a ratchet. */
@@ -113,8 +109,8 @@ class OwnDeviceLists internal constructor(
     /**
      * Linked device [ownDeviceId] runs 1.0.3, and one linked earlier may have lost what it was told: it is queued the account's name and
      * level as they are, then once more the ring tokens of every chat it has a DID in, as when it reported that DID. A chat it has no
-     * DID in gets them with the DID ([takeKeys]), and none is given for a chat on a mailbox ([giveRingTokensOfMove] says why). All of
-     * it leaves behind a user frame or at a connect. The mark follows, so a try that was cut short, or that storage failed, is made again.
+     * DID in gets them with the DID ([takeKeys]). All of it leaves behind a user frame or at a connect. The mark follows, so a try
+     * that was cut short, or that storage failed, is made again.
      */
     suspend fun giveRingTokensAgain(ownDeviceId: String) {
         val mark = "$RINGS_AGAIN_SCOPE$ownDeviceId"
@@ -124,7 +120,7 @@ class OwnDeviceLists internal constructor(
         var all = true
         for (row in dao.devicesOfOwn(ownDeviceId)) {
             val chat = roots.of(row.rootDid) ?: continue
-            if (!isMailbox(chat.root) && !ringTokens(ownDeviceId, chat.root, chat.peers)) all = false
+            if (!ringTokens(ownDeviceId, chat.root, chat.peers)) all = false
         }
         if (all) dao.putRev(SyncRevEntity(mark, 1))
     }
@@ -132,13 +128,10 @@ class OwnDeviceLists internal constructor(
     /**
      * A move made the pairs of [ourRoot] and [peers] new, so the tokens a linked device holds ring nobody there: each one that has a
      * DID under [ourRoot] is queued the new ones. Only one heard to run 1.0.3 ([giveRingTokensAgain]): an older one may keep none and
-     * loses what comes behind one, and is given all of them when it is heard. None for a chat that is on a mailbox of ours: this device
-     * cannot tell whether the DID the linked device has there is a mailbox, and a token used from any other would tie the chat to the
-     * account. The move stands when this fails.
+     * loses what comes behind one, and is given all of them when it is heard. The move stands when this fails.
      */
     suspend fun giveRingTokensOfMove(ourRoot: String, peers: List<String>) {
         try {
-            if (isMailbox(ourRoot)) return
             for (row in dao.linkedDevicesOf(ourRoot)) {
                 val device = row.ownerDeviceId ?: continue
                 if (dao.revOf("$RINGS_AGAIN_SCOPE$device") != null) ringTokens(device, ourRoot, peers)

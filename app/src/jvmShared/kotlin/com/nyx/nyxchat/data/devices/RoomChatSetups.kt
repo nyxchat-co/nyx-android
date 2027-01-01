@@ -42,6 +42,8 @@ class RoomChatSetups internal constructor(
 
     override fun observeNotReady(): Flow<Set<String>> = onLinked(emptySet()) { maximum -> notReady(maximum).map { it.keys.toSet() }.catch { report(it) } }.distinctUntilChanged().flowOn(dispatcher)
 
+    override fun observeNoCall(): Flow<Set<String>> = onLinked(emptySet()) { maximum -> notReady(maximum, forCalls = true).map { it.keys.toSet() }.catch { report(it) } }.distinctUntilChanged().flowOn(dispatcher)
+
     /** A read that fails here leaves the composer closed: open, it would send from a chat that may not work yet. */
     override fun observe(conversationId: String): Flow<ChatSetup?> = onLinked<ChatSetup?>(null) { maximum ->
         notReady(maximum).map { it[conversationId] }.catch {
@@ -56,10 +58,14 @@ class RoomChatSetups internal constructor(
         dao.observeIsLinked().endOnLock().distinctUntilChanged().flatMapLatest { linked -> if (linked) there(maximum) else flowOf(elsewhere) }
     }
 
-    /** The chats that do not work here, by their id. */
-    private fun notReady(maximum: Boolean): Flow<Map<String, ChatSetup>> = dao.observeChatSetups().endOnLock().map { rows ->
+    /** The chats that do not work here, by their id; [forCalls] adds those that take messages and no call. */
+    private fun notReady(maximum: Boolean, forCalls: Boolean = false): Flow<Map<String, ChatSetup>> = dao.observeChatSetups().endOnLock().map { rows ->
         rows.filter { row ->
-            if (maximum) row.wait != null || !listed(row) else row.did != null && !listed(row) && mailboxes.get().isMailbox(row.did)
+            if (maximum) {
+                row.wait != null || !listed(row) || forCalls && row.did?.let { mailboxes.get().isMailbox(it) } != true
+            } else {
+                row.did != null && !listed(row) && mailboxes.get().isMailbox(row.did)
+            }
         }.associate { it.conversationId to stateOf(it) }
     }
 

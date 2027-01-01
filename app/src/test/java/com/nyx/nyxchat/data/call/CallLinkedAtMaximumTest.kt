@@ -1,8 +1,12 @@
 package com.nyx.nyxchat.data.call
 
 import androidx.room.Room
+import com.nyx.nyxchat.data.devices.DeviceDirectory
+import com.nyx.nyxchat.data.devices.RingTokens
 import com.nyx.nyxchat.data.local.database.TestAppDatabase
 import com.nyx.nyxchat.data.local.database.entity.ConversationEntity
+import com.nyx.nyxchat.data.local.database.entity.DeviceEntity
+import com.nyx.nyxchat.data.local.database.entity.OwnDeviceEntity
 import com.nyx.nyxchat.data.local.database.mapper.ConversationMapper
 import com.nyx.nyxchat.data.navia.NaviaManager
 import com.nyx.nyxchat.data.navia.WhistleDidOnMainSocketException
@@ -17,6 +21,7 @@ import com.nyx.nyxchat.domain.call.CallHarness
 import com.nyx.nyxchat.domain.call.CallIds
 import com.nyx.nyxchat.domain.call.grant
 import com.nyx.nyxchat.domain.call.model.CallEndReason
+import com.nyx.nyxchat.domain.call.model.CallFailure
 import com.nyx.nyxchat.domain.call.model.CallMedia
 import com.nyx.nyxchat.domain.call.model.CallPeer
 import com.nyx.nyxchat.domain.call.model.CallPhase
@@ -29,6 +34,7 @@ import com.nyx.nyxchat.domain.pay.FakeUiState
 import com.nyx.nyxchat.domain.pay.FundResult
 import com.nyx.nyxchat.domain.pay.MarkKind
 import com.nyx.nyxchat.domain.pay.PayFunding
+import com.nyx.nyxchat.domain.tor.MaxAnonymityMode
 import com.nyx.nyxchat.domain.websocket.model.ControlResult
 import com.nyx.nyxchat.domain.whistle.MailboxDids
 import com.nyx.nyxchat.utils.Base64Url
@@ -40,11 +46,13 @@ import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.any
+import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
@@ -79,8 +87,13 @@ class CallLinkedAtMaximumTest {
         override suspend fun givenToken(callee: String) = givenToken.takeIf { callee == PEER }
     }
 
+    private var maximum = true
+
+    /** Whether [OWN] is a mailbox. */
+    private var ownIsMailbox = true
+
     private val mailboxDids = object : MailboxDids {
-        override suspend fun isMailbox(did: String) = did == OWN
+        override suspend fun isMailbox(did: String) = did == OWN && ownIsMailbox
 
         override suspend fun withoutMailboxes(dids: List<String>) = dids - OWN
 
@@ -257,6 +270,55 @@ class CallLinkedAtMaximumTest {
         assertEquals(CallPeer("c1", ROOT, PEER, mailbox = true, deviceDid = OWN), incoming)
         assertTrue(incoming.isSame(outgoing))
         assertEquals(OWN, outgoing.wireDid)
+    }
+
+    /** The rule as the app asks it, over the tables a linked device keeps. */
+    private suspend fun linkedDevices(): CallDevices {
+        database.deviceDao().putOwnDevice(OwnDeviceEntity("phone", "Phone", "android", main = true, linkOurDid = "did:peer:l1", linkPeerDid = "did:peer:l2"))
+        database.deviceDao().putDevice(DeviceEntity(OWN, ROOT, ByteArray(32), thisDevice = true))
+        val mode = object : MaxAnonymityMode {
+            override fun isOn() = maximum
+            override val isLevelChosen = true
+        }
+        return DirectoryCallDevices(DeviceDirectory(database.deviceDao()), mock<RingTokens> { onBlocking { given(PEER) } doReturn givenToken }, mode, dagger.Lazy { mailboxDids })
+    }
+
+    @Test
+    fun `at Maximum a linked device places no call and takes none from a DID that is no mailbox of its own`() = runTest {
+        val devices = linkedDevices()
+        val resolver = CallPeerResolver(dagger.Lazy { database.conversationDao() }, dagger.Lazy { mailboxDids }, dagger.Lazy { devices })
+
+        ownIsMailbox = false
+        assertNull(resolver.outbound("c1"))
+        assertNull(resolver.inbound(PEER, OWN))
+
+        maximum = false
+        assertEquals(OWN, resolver.outbound("c1")?.wireDid)
+        assertEquals(OWN, resolver.inbound(PEER, OWN)?.wireDid)
+
+        maximum = true
+        ownIsMailbox = true
+        assertEquals(OWN, resolver.outbound("c1")?.wireDid)
+        assertEquals(OWN, resolver.inbound(PEER, OWN)?.wireDid)
+    }
+
+    @Test
+    fun `nothing of a call leaves once the level is raised over a DID that is no mailbox`() = runTest {
+        val devices = linkedDevices()
+        val resolver = CallPeerResolver(dagger.Lazy { database.conversationDao() }, dagger.Lazy { mailboxDids }, dagger.Lazy { devices })
+        whenever(navia.packDirectIfOpen(any(), any(), any())).thenReturn("""{"protected":"x"}""")
+        // An ordinary DID: it has no link of its own, so what it sends goes on the main socket
+        whenever(links.owns(OWN)).thenReturn(false)
+        ownIsMailbox = false
+        maximum = false
+        val peer = requireNotNull(resolver.outbound("c1"))
+        val sender = CallSignalSender(control, navia, CallSignalCodec(), pay, dagger.Lazy { links }, FakeUiState(), dagger.Lazy { devices })
+
+        maximum = true
+        val sent = sender.send(peer, CallSignal.End(CallIds.MID_ID, seq = 1, reason = CallEndReason.DECLINED))
+
+        assertEquals(RelayOutcome.Failed(CallFailure.UNAVAILABLE, mayHaveBeenQueued = false), sent)
+        assertMainSocketSilent()
     }
 
     private fun grantBody(): String = JSONObject()

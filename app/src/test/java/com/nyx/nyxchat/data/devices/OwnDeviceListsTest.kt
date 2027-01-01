@@ -71,7 +71,6 @@ class OwnDeviceListsTest {
 
     /** How much the wire had carried when ring tokens were last asked for. */
     private var sentBeforeRings = 0
-    private val mailboxes = mutableSetOf<String>()
     private val store = RecordingStore()
     private val ringsGiven = mutableListOf<Triple<String, String, List<String>>>()
     private var signFails = false
@@ -143,7 +142,6 @@ class OwnDeviceListsTest {
             transaction = watched(database.transactionRunner()),
             // With whether the row was still live when its sessions went
             forgetDevice = { did -> forgotten += did to (database.deviceDao().getDevice(did)?.retiredAt == null) },
-            isMailbox = { it in mailboxes },
         )
     }
 
@@ -268,21 +266,6 @@ class OwnDeviceListsTest {
         chatMovedTo(ROOT)
         lists.moved(MOVED_AGAIN, ROOT)
         assertEquals(ROOT, database.deviceDao().getDevice(DEVICE)!!.rootDid)
-    }
-
-    @Test
-    fun `no token of a chat on a mailbox is given again, to a device that is heard or after a move`() = runTest {
-        lists.takeKeys(linkedRow, keys())
-        ringsGiven.clear()
-        mailboxes += listOf(ROOT, MOVED)
-
-        lists.giveRingTokensAgain("d1")
-        chatMovedTo(MOVED)
-        lists.moved(ROOT, MOVED)
-
-        assertEquals(emptyList<Any>(), ringsGiven)
-        // Nothing waits for a next try
-        assertEquals(1L, database.deviceDao().revOf("rings-again:d1"))
     }
 
     @Test

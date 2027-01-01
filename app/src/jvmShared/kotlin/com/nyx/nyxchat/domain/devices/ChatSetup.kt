@@ -23,10 +23,15 @@ fun interface ChatSetups {
 
     /** The chats with such a reason, anew at each change: none of them is a target of a forward or a share, and none takes a call. */
     fun observeNotReady(): Flow<Set<String>> = flowOf(emptySet())
+
+    /** The chats no call is offered in here: those not ready, and on a linked device at Maximum each whose DID here is no mailbox. */
+    fun observeNoCall(): Flow<Set<String>> = observeNotReady()
 }
 
 class ObserveChatSetupUseCase @Inject constructor(private val setups: ChatSetups) {
     operator fun invoke(conversationId: String): Flow<ChatSetup?> = setups.observe(conversationId)
 
     fun notReady(): Flow<Set<String>> = setups.observeNotReady()
+
+    fun noCall(): Flow<Set<String>> = setups.observeNoCall()
 }
