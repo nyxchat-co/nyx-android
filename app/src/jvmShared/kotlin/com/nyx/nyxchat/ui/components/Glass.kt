@@ -20,8 +20,6 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.unit.dp
 import com.nyx.nyxchat.ui.theme.NyxTheme
 import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.HazeStyle
-import dev.chrisbanes.haze.hazeEffect
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 
@@ -47,13 +45,12 @@ enum class GrayTone(internal val alpha: Float) {
 private val GlassRimWidth = 0.5.dp
 private const val GLASS_FILL_ALPHA = 0.05f
 private const val GLASS_BASE_ALPHA = 0.92f
-private val GlassBlurStyle = HazeStyle(tints = emptyList(), noiseFactor = 0f)
 
 /**
  * Blurs whatever [state] captured behind this node. Clip the node first to cut the blur to a
  * shape. The opaque colour under it comes from the theme's `LocalHazeStyle`.
  */
-fun Modifier.glassBlur(state: HazeState): Modifier = hazeEffect(state, GlassBlurStyle)
+fun Modifier.glassBlur(state: HazeState): Modifier = backdropBlur(state)
 
 /**
  * Frosts what the glass in [content] floats over: it provides the [HazeState] that

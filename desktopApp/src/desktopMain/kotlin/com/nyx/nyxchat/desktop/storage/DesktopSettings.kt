@@ -16,6 +16,13 @@ class DesktopSettings(private val store: KeyValueStore) : FlexibleUpdateDismissa
         get() = store.getBoolean(KEY_AUTOSTART, false)
         set(value) = store.edit().putBoolean(KEY_AUTOSTART, value).apply()
 
+    /** The language picked in the app, null until one is: the computer's then. */
+    var languageCode: String?
+        get() = ifReadable { store.getString(KEY_LANGUAGE, null) }
+        set(value) {
+            ifReadable { store.edit().putString(KEY_LANGUAGE, value).apply() }
+        }
+
     override fun dismissedVersionCode(): Int = ifReadable { store.getInt(KEY_DISMISSED_UPDATE, 0) } ?: 0
 
     override fun dismiss(versionCode: Int) {
@@ -24,10 +31,10 @@ class DesktopSettings(private val store: KeyValueStore) : FlexibleUpdateDismissa
     }
 
     /**
-     * The dismissal is read as the process starts, so a file that does not open (changed, or its key store away) must not end
+     * The dismissal and the language are read as the process starts, so a file that does not open (changed, or its key store away) must not end
      * it. Nothing is written over such a file.
      */
-    private fun <T : Any> ifReadable(access: () -> T): T? = try {
+    private fun <T> ifReadable(access: () -> T): T? = try {
         access()
     } catch (e: Exception) {
         Logger.w(TAG, "The settings file does not open (${e.javaClass.simpleName})")
@@ -38,6 +45,7 @@ class DesktopSettings(private val store: KeyValueStore) : FlexibleUpdateDismissa
         const val TAG = "DesktopSettings"
         const val KEY_CLOSE_TO_TRAY = "close_to_tray"
         const val KEY_AUTOSTART = "autostart"
+        const val KEY_LANGUAGE = "language_code"
         const val KEY_DISMISSED_UPDATE = "dismissed_update_version_code"
     }
 }
