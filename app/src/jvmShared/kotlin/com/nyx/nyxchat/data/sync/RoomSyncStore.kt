@@ -36,6 +36,7 @@ import com.nyx.nyxchat.domain.sync.SyncItem
 import com.nyx.nyxchat.domain.tor.model.PrivacyLevel
 import dagger.Lazy
 import org.json.JSONObject
+import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -117,8 +118,15 @@ class RoomSyncStore @Inject constructor(
         .flatMap { messageDao.getMessagesByIds(conversationId, it) }
         .map { it.wireId }
 
+    override suspend fun displayName(): String? = accountDao.get()?.displayName
+
+    override suspend fun setDisplayName(name: String) {
+        if (accountDao.get()?.displayName != name) accountDao.setDisplayName(name)
+    }
+
+    override fun levelInForce(): String = privacyLevel.get().level.name.lowercase(Locale.ROOT)
+
     override suspend fun applySettings(item: SyncItem.Settings) {
-        item.name?.takeIf { it.isNotBlank() }?.let { if (accountDao.get()?.displayName != it) accountDao.setDisplayName(it) }
         // Also one no higher than ours: the follower raises nothing for it, and keeps it where ours is a guess or was never written
         levelNamed(item.level)?.let { takeOver(it) }
     }

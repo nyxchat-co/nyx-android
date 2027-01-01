@@ -1,9 +1,13 @@
 package com.nyx.nyxchat.data.attachments.transfer
 
+import android.app.Notification
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
+import android.os.Looper
+import com.nyx.nyxchat.TestNyxChatApplication
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceTimeBy
@@ -13,11 +17,16 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
 
 /**
  * [PrepareService]'s foreground type (`docs/protocols/attachments.md`, "On the device"): a video's transcode runs
@@ -26,13 +35,35 @@ import org.mockito.kotlin.mock
  * preparation runs in the WorkManager foreground worker instead.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
+@RunWith(RobolectricTestRunner::class)
+@Config(application = TestNyxChatApplication::class)
 class PrepareServiceTest {
+
+    @Test
+    fun `should stop by the id of its last start once its passes end, so that a start on its way is not cut off`() {
+        val job = mock<TransferJob> { onBlocking { run(any(), any()) } doReturn TransferJobOutcome.DONE }
+        val texts = mock<TransferNotifications> { on { preparing() } doReturn Notification() }
+        val service = Robolectric.buildService(PrepareService::class.java).get().apply {
+            transferJob = dagger.Lazy { job }
+            notifications = dagger.Lazy { texts }
+        }
+
+        service.onStartCommand(null, 0, 1)
+        service.onStartCommand(null, 0, 2)
+
+        val deadline = System.currentTimeMillis() + 5_000
+        while (!shadowOf(service).isStoppedBySelf && System.currentTimeMillis() < deadline) {
+            shadowOf(Looper.getMainLooper()).idle()
+            Thread.sleep(5)
+        }
+        assertEquals(2, shadowOf(service).stopSelfId)
+    }
 
     @Test
     fun `should not stop a service it has asked to start and that has not gone foreground yet`() {
         val stopped = mutableListOf<Intent>()
         val context: Context = mock {
-            on { startForegroundService(anyOrNull()) } doReturn null
+            on { startForegroundService(anyOrNull()) } doReturn mock<ComponentName>()
             on { stopService(any()) } doAnswer { stopped.add(it.getArgument(0)) }
         }
 
@@ -41,7 +72,7 @@ class PrepareServiceTest {
         PrepareService.stop(context)
 
         assertTrue("stopping it now would end the app", stopped.isEmpty())
-        assertTrue("the answer is the one that stops it", PrepareService.startAnswered())
+        assertTrue("the answer is the one that stops it", PrepareService.starts.answered())
 
         // With nothing unanswered a stop goes at once
         PrepareService.stop(context)

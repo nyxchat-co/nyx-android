@@ -234,10 +234,9 @@ class CallService : Service() {
         private const val TAG = "CallService"
         private const val PROXIMITY_MAX_MS = 4L * 60 * 60 * 1000
 
-        /** Starts or re-starts the service. False when the platform refuses a background start. */
+        /** Starts or re-starts the service. False when the platform refuses a background start, which it also does with null and nothing thrown. */
         fun start(context: Context): Boolean = try {
-            ContextCompat.startForegroundService(context, Intent(context, CallService::class.java))
-            true
+            context.startForegroundService(Intent(context, CallService::class.java)) != null
         } catch (e: IllegalStateException) {
             false
         } catch (e: SecurityException) {

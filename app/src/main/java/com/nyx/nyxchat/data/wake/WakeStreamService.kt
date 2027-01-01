@@ -9,10 +9,10 @@ import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
-import androidx.core.content.ContextCompat
 import com.nyx.nyxchat.R
 import com.nyx.nyxchat.ui.notification.AppLanguageStrings
 import com.nyx.nyxchat.ui.notification.NotificationChannelSpec
+import com.nyx.nyxchat.utils.ForegroundStarts
 import com.nyx.nyxchat.utils.logging.Logger
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
@@ -53,7 +53,12 @@ class WakeStreamService : Service() {
         } catch (e: IllegalStateException) {
             // Started outside the foreground (ForegroundServiceStartNotAllowedException): the type only.
             Logger.w(TAG, "Wake stream refused a foreground start: ${e.javaClass.simpleName}")
+            starts.answered()
             stopSelf()
+            return START_NOT_STICKY
+        }
+        if (starts.answered()) {
+            stopSelf(startId)
             return START_NOT_STICKY
         }
         followStream()
@@ -94,16 +99,11 @@ class WakeStreamService : Service() {
         const val NOTIFICATION_ID = 5_001
         private const val FOLLOW_RETAKE_MS = 30_000L
 
-        /** Starts the service; false when the platform refused because the app is not in the foreground. */
-        fun start(context: Context): Boolean = try {
-            ContextCompat.startForegroundService(context, Intent(context, WakeStreamService::class.java))
-            true
-        } catch (e: IllegalStateException) {
-            false
-        }
+        internal val starts = ForegroundStarts(WakeStreamService::class.java)
 
-        fun stop(context: Context) {
-            context.stopService(Intent(context, WakeStreamService::class.java))
-        }
+        /** Starts the service; false when the platform refused because the app is not in the foreground. */
+        fun start(context: Context): Boolean = starts.start(context)
+
+        fun stop(context: Context) = starts.stop(context)
     }
 }

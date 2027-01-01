@@ -30,7 +30,16 @@ interface SyncStore {
     /** Whether [conversationId] is the note-to-self conversation of this device. */
     suspend fun isNote(conversationId: String): Boolean
 
-    /** Takes [item]'s name over without owing it to a peer, and its level only when it is higher than ours. */
+    /** The account's name as it is stored here, or null when there is none. */
+    suspend fun displayName(): String?
+
+    /** Stores [name], which another device gave the account, without owing it to a peer. */
+    suspend fun setDisplayName(name: String)
+
+    /** The level in force here, as a `settings` item names it. */
+    fun levelInForce(): String?
+
+    /** Takes [item]'s level over, only when it is higher than ours. Its name goes through [setDisplayName]. */
     suspend fun applySettings(item: SyncItem.Settings)
 
     /** The level the main device told in a `settings` item, under its [rev]: kept, and taken over when it is higher than ours, unless a newer one is held. */

@@ -367,7 +367,8 @@ class RoomSyncStoreTest {
     fun `a name is taken without owing it to peers, and a level no higher than ours is handed over too, for a raise that is kept`() = runTest {
         whenever(level.takeOver(any())).thenReturn(PrivacyLevelResult.APPLIED)
 
-        store.applySettings(SyncItem.Settings(1, "Bea", "standard"))
+        store.setDisplayName("Bea")
+        store.applySettings(SyncItem.Settings(1, null, "standard"))
         assertEquals("Bea", database.accountDao().get()?.displayName)
         // Whether it is in force and stored is the follower's answer: ours may be a guess or a raise that was never written
         verify(level).takeOver(eq(PrivacyLevel.STANDARD))
@@ -413,13 +414,12 @@ class RoomSyncStoreTest {
             whenever(level.takeOver(PrivacyLevel.MAXIMUM)).thenReturn(result)
             val untaken = result != PrivacyLevelResult.APPLIED && result != PrivacyLevelResult.BELOW_MAIN
 
-            val byItem = runCatching { store.applySettings(SyncItem.Settings(1, "Bea", "maximum")) }.exceptionOrNull()
+            val byItem = runCatching { store.applySettings(SyncItem.Settings(1, null, "maximum")) }.exceptionOrNull()
             val byMain = runCatching { store.takeMainLevel("maximum", 2) }.exceptionOrNull()
 
             assertEquals("$result", untaken, byItem is LevelNotTaken)
             assertEquals("$result", untaken, byMain is LevelNotTaken)
         }
-        assertEquals("Bea", database.accountDao().get()?.displayName)
     }
 
     @Test
