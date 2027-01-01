@@ -106,6 +106,21 @@ class OwnDeviceLists internal constructor(
     }
 
     /**
+     * Linked device [ownDeviceId] runs 1.0.3: it is given once more the ring tokens of every chat it has a DID in, as it was when it
+     * reported that DID, since one linked earlier did not keep them. A chat it has no DID in gets them with the DID ([takeKeys]). The
+     * items leave behind a user frame or at a connect. The mark follows them, so a try that was cut short is made again.
+     */
+    suspend fun giveRingTokensAgain(ownDeviceId: String) {
+        val mark = "$RINGS_AGAIN_SCOPE$ownDeviceId"
+        if (dao.revOf(mark) != null) return
+        for (row in dao.devicesOfOwn(ownDeviceId)) {
+            val chat = roots.of(row.rootDid) ?: continue
+            ringTokens(ownDeviceId, chat.root, chat.peers)
+        }
+        dao.putRev(SyncRevEntity(mark, 1))
+    }
+
+    /**
      * Takes what linked device [device] reports of the DID it minted under [keys]`.root`: the DID is filed, the
      * list is signed anew, the peers named by the bundles are owed it, and the device gets its copy with the spares.
      * All but the bundles is one write: a DID that is filed is taken for one the device has its copy for.
@@ -265,5 +280,8 @@ class OwnDeviceLists internal constructor(
 
         /** How many moves of one root are followed. */
         const val MAX_MOVES = 32
+
+        /** The scope prefix in `sync_revs` that marks a linked device given its ring tokens again: `rings-again:<own device id>`. */
+        const val RINGS_AGAIN_SCOPE = "rings-again:"
     }
 }

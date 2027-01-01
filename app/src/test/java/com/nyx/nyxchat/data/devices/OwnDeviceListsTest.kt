@@ -63,6 +63,7 @@ class OwnDeviceListsTest {
     private val released = mutableListOf<String>()
     private val peerDevices = mutableListOf<String>()
     private var ringTokensFail = false
+    private val ringsGiven = mutableListOf<Triple<String, String, List<String>>>()
     private var signFails = false
     private val forgotten = mutableListOf<Pair<String, Boolean>>()
     private val signedVersions = mutableListOf<Long>()
@@ -121,7 +122,10 @@ class OwnDeviceListsTest {
             },
             { inUseHere },
             { 5L },
-            ringTokens = { _, _, _ -> if (ringTokensFail) throw SQLiteFullException("database or disk is full (code 13 SQLITE_FULL)") },
+            ringTokens = { device, root, peers ->
+                if (ringTokensFail) throw SQLiteFullException("database or disk is full (code 13 SQLITE_FULL)")
+                ringsGiven += Triple(device, root, peers)
+            },
             devicesOf = { peer -> listOf(peer) + peerDevices },
             release = release,
             transaction = watched(database.transactionRunner()),
@@ -191,6 +195,37 @@ class OwnDeviceListsTest {
         lists.takeKeys(linkedRow, keys())
         assertNotNull(database.deviceDao().getDevice(DEVICE))
         assertEquals(1, wire.sent.size)
+    }
+
+    @Test
+    fun `a device that runs 1-0-3 is given the ring tokens of the chats it has a DID in once more, and not again after a restart`() = runTest {
+        val unreported = Conversation(
+            "c2", null,
+            listOf(Participant("did:peer:our-other-root", "me", null, ParticipantRole.MEMBER, 0L, true), Participant("did:peer:other-peer", "them", null, ParticipantRole.MEMBER, 0L, false)),
+            null, 0, false, 0L, 0L, ConversationType.DIRECT, ConversationStatus.ACTIVE, null,
+        )
+        database.conversationDao().insertConversation(ConversationMapper.toEntity(unreported))
+        lists.takeKeys(linkedRow, keys())
+        ringsGiven.clear()
+
+        lists.giveRingTokensAgain("d1")
+        lists.giveRingTokensAgain("d1")
+        lists { _, _ -> }.giveRingTokensAgain("d1")
+
+        assertEquals(listOf(Triple("d1", ROOT, listOf(PEER))), ringsGiven)
+    }
+
+    @Test
+    fun `ring tokens that could not be queued again are given at the next try`() = runTest {
+        lists.takeKeys(linkedRow, keys())
+        ringsGiven.clear()
+        ringTokensFail = true
+        assertTrue(runCatching { lists.giveRingTokensAgain("d1") }.isFailure)
+        ringTokensFail = false
+
+        lists.giveRingTokensAgain("d1")
+
+        assertEquals(listOf(Triple("d1", ROOT, listOf(PEER))), ringsGiven)
     }
 
     @Test

@@ -5,6 +5,7 @@ import com.nyx.nyxchat.constants.AppConstants
 import com.nyx.nyxchat.data.devices.DeviceDirectory
 import com.nyx.nyxchat.data.devices.OutboxSyncQueue
 import com.nyx.nyxchat.data.local.database.TestAppDatabase
+import com.nyx.nyxchat.data.local.database.entity.DeviceEntity
 import com.nyx.nyxchat.data.local.database.entity.OwnDeviceEntity
 import com.nyx.nyxchat.domain.control.WireResult
 import com.nyx.nyxchat.domain.control.handler.IncomingSyncHandler
@@ -445,6 +446,21 @@ class MailboxSyncTest {
 
         assertTrue(wire.sent.isEmpty())
         assertTrue(database.deviceDao().syncItemsOf("d1").isEmpty())
+    }
+
+    @Test
+    fun `a linked device is heard to run 1-0-3 on a chat's mailbox as well, by the DID it speaks with there`() = runTest {
+        pairWith(otherIsMain = false)
+        database.deviceDao().putDevice(DeviceEntity("did:peer:d1-in-c1", "did:peer:root1", null, ownerDeviceId = "d1"))
+        val heard = mutableListOf<String>()
+        val routes = Routes(emptyMap(), own = mapOf("did:peer:root1" to "c1"))
+        val applier = SyncApplier(database.deviceDao(), DeviceDirectory(database.deviceDao()), store, routes, heard103 = { heard += it }) { _, _ -> }
+        val read = JSONObject().put("t", "read").put("conv", "c1").put("until", 9).put("ids", JSONArray())
+
+        applier.apply("did:peer:root1", "did:peer:root1", body(read), via = "did:peer:nobody-we-know")
+        applier.apply("did:peer:root1", "did:peer:root1", body(read), via = "did:peer:d1-in-c1")
+
+        assertEquals(listOf("d1"), heard)
     }
 
     @Test

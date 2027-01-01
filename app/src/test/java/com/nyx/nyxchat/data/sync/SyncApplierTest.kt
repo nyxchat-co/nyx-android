@@ -373,6 +373,37 @@ class SyncApplierTest {
     }
 
     @Test
+    fun `only a linked device whose read names ids or whose sent says when it left is heard to run 1-0-3, and a failure there costs the frame nothing`() = runTest {
+        val heard = mutableListOf<String>()
+        var fails = false
+        val applier = SyncApplier(database.deviceDao(), DeviceDirectory(database.deviceDao()), store, mainReplaced = guard, clock = { CLOCK }, heard103 = {
+            heard += it
+            check(!fails) { "closed" }
+        }) { _, _ -> }
+
+        fun read() = JSONObject().put("t", "read").put("conv", "c1").put("until", 9)
+        fun readByName() = read().put("ids", JSONArray())
+        fun sent() = JSONObject().put("t", "sent").put("conv", "c1").put("inner", JSONObject(INNER))
+        suspend fun heardOf(vararg items: JSONObject): List<String> {
+            heard.clear()
+            applier.apply(PEER_LINK, OUR_LINK, body(*items))
+            return heard.toList()
+        }
+
+        pairWith(otherIsMain = false)
+        assertEquals("as 1.0.2 writes them", emptyList<String>(), heardOf(read(), sent()))
+        assertEquals(listOf("d1"), heardOf(readByName()))
+        assertEquals(listOf("d1"), heardOf(sent().put("sent_at", 5)))
+        assertEquals("once a frame", listOf("d1"), heardOf(readByName(), sent().put("sent_at", 5)))
+        fails = true
+        store.appliedConvs.clear()
+        assertEquals(listOf("d1"), heardOf(readByName(), conv(1)))
+        assertEquals(1, store.appliedConvs.size)
+        pairWith(otherIsMain = true)
+        assertEquals("from the main device", emptyList<String>(), heardOf(readByName()))
+    }
+
+    @Test
     fun `a linked device's ask and device keys reach the main device only`() = runTest {
         pairWith(otherIsMain = false)
         applier.apply(PEER_LINK, OUR_LINK, body(item("ask"), item("device-keys")))

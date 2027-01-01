@@ -91,7 +91,10 @@ class RingTokens internal constructor(
         for (item in itemsFor(ourRoot, callees)) queue(item)
     }
 
-    /** The main device queues the tokens that ring [callees] from our root [ourRoot] for the one new device [ownDeviceId]. */
+    /**
+     * The main device queues the tokens that ring [callees] from our root [ourRoot] for the one linked device [ownDeviceId]. Nothing is
+     * sent here: they leave with what the caller flushes, or behind a user frame or at a connect. Fails when they cannot be queued.
+     */
     suspend fun giveTo(ownDeviceId: String, ourRoot: String, callees: List<String>) {
         if (!directory.isMain()) return
         val items = itemsFor(ourRoot, callees)

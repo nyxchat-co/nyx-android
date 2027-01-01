@@ -136,6 +136,9 @@ object SyncWire {
 
     fun body(items: List<SyncItem>): JSONObject = JSONObject().put(FIELD_ITEMS, JSONArray().apply { items.forEach { put(encode(it)) } })
 
+    /** Whether [item] has a member that no app before 1.0.3 writes, the `ids` of a `read` or the `sent_at` of a `sent`. */
+    fun isOf103(item: SyncItem): Boolean = item is SyncItem.Read && item.ids != null || item is SyncItem.Sent && item.sentAt != null
+
     /** A `read` naming the newest of [wireIds], the newest last, that it has room for: a peer chooses its ids, and they can be longer than ours. */
     fun read(conv: String, until: Long, wireIds: List<String>): SyncItem.Read {
         var room = MAX_READ_BYTES - bytesOf(SyncItem.Read(conv, until))
