@@ -47,6 +47,8 @@ import com.nyx.nyxchat.data.devices.LinkSyncItems
 import com.nyx.nyxchat.data.devices.LinkedRootMove
 import com.nyx.nyxchat.data.devices.NaviaLinkTransport
 import com.nyx.nyxchat.data.devices.LeaveWhenClosed
+import com.nyx.nyxchat.data.devices.DeviceClosings
+import com.nyx.nyxchat.data.devices.MediatorDidCloser
 import com.nyx.nyxchat.data.devices.NaviaCloser
 import com.nyx.nyxchat.data.devices.NaviaListSigner
 import com.nyx.nyxchat.data.devices.NewContactRingsImpl
@@ -210,6 +212,8 @@ import com.nyx.nyxchat.domain.devices.OwedHistory
 import com.nyx.nyxchat.domain.devices.LinkedRootMover
 import com.nyx.nyxchat.domain.devices.ClosedRefusal
 import com.nyx.nyxchat.domain.devices.Closer
+import com.nyx.nyxchat.domain.devices.ClosingBook
+import com.nyx.nyxchat.domain.devices.DidCloser
 import com.nyx.nyxchat.domain.devices.ListSigner
 import com.nyx.nyxchat.domain.devices.MainReplacedGuard
 import com.nyx.nyxchat.domain.devices.NewContactRings
@@ -566,6 +570,10 @@ interface SharedBindingsModule {
     @Binds fun closer(impl: NaviaCloser): Closer
 
     @Binds fun closedRefusal(impl: LeaveWhenClosed): ClosedRefusal
+
+    @Binds fun closingBook(impl: DeviceClosings): ClosingBook
+
+    @Binds fun didCloser(impl: MediatorDidCloser): DidCloser
 
     @Binds fun rootChats(impl: OwnRootChats): RootChats
 

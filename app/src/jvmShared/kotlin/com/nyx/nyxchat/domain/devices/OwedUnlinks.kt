@@ -25,10 +25,12 @@ internal suspend fun MailboxHold.reaches(device: OwnDevice, up: String?): Boolea
 class LinkPairUpkeep @Inject constructor(
     private val owed: OwedUnlinks,
     private val link: LinkDeviceUseCase,
+    private val closes: OwedCloses,
 ) : UnlinkRetry {
     override suspend fun run(up: String?) {
         owed.run(up)
         link.resume(up)
+        closes.run(up)
     }
 }
 

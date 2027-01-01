@@ -44,8 +44,9 @@ class OwedUnlinksTest {
     private val transport: LinkTransport = mock { onBlocking { send(any(), any(), any(), any()) } doReturn WireResult.ACKED }
     private val queue: SyncQueue = mock { onBlocking { queueForPerson(any(), any(), any()) } doReturn true }
     private val mainLevel: MainDeviceLevel = mock()
+    private val closes: OwedCloses = mock()
 
-    private fun unlinking() = UnlinkDeviceUseCase(book, DeviceWithdrawal { emptyList() }, queue, transport, mainLevel)
+    private fun unlinking() = UnlinkDeviceUseCase(book, DeviceWithdrawal { emptyList() }, queue, transport, mainLevel, closes)
 
     @Test
     fun `a raise still owed to a linked device goes with the last one, unlinked or gone of its own`() = runTest {
@@ -88,6 +89,7 @@ class OwedUnlinksTest {
             queue,
             transport,
             mainLevel,
+            closes,
         ).left(device.id)
 
         assertEquals(listOf(device.id), withdrawn)

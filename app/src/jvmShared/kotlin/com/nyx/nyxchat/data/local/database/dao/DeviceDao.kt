@@ -10,6 +10,7 @@ import com.nyx.nyxchat.data.local.database.KIND_RELAYED_DELETE
 import com.nyx.nyxchat.data.local.database.SYNC_COPY
 import com.nyx.nyxchat.data.local.database.SYNC_PASSING
 import com.nyx.nyxchat.data.local.database.SYNC_RELAYED_DELETE
+import com.nyx.nyxchat.data.local.database.entity.DeviceClosingEntity
 import com.nyx.nyxchat.data.local.database.entity.DeviceEntity
 import com.nyx.nyxchat.data.local.database.entity.DeviceListEntity
 import com.nyx.nyxchat.data.local.database.entity.OwnDeviceEntity
@@ -454,4 +455,21 @@ abstract class DeviceDao {
 
     @Query("DELETE FROM pending_unlinks WHERE own_device_id = :ownDeviceId")
     abstract suspend fun deletePendingUnlink(ownDeviceId: String): Int
+
+    /** Kept as first held: a closing filed again must not lose when it is owed. */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    abstract suspend fun putClosing(closing: DeviceClosingEntity)
+
+    @Query("SELECT * FROM device_closings WHERE own_device_id = :ownDeviceId ORDER BY did")
+    abstract suspend fun closingsOf(ownDeviceId: String): List<DeviceClosingEntity>
+
+    /** Every closing of each device that is owed one, those that are not owed with them. */
+    @Query("SELECT * FROM device_closings WHERE own_device_id IN (SELECT own_device_id FROM device_closings WHERE owed_at IS NOT NULL) ORDER BY own_device_id, did")
+    abstract suspend fun closingsOfOwingDevices(): List<DeviceClosingEntity>
+
+    @Query("UPDATE device_closings SET owed_at = :at WHERE did IN (:dids)")
+    abstract suspend fun oweClosings(dids: List<String>, at: Long)
+
+    @Query("DELETE FROM device_closings WHERE did = :did")
+    abstract suspend fun deleteClosing(did: String)
 }

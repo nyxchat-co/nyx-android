@@ -24,7 +24,7 @@ import javax.inject.Singleton
  * Where the `sync` items of linking, calls and payments land (protocol 7.7), once [com.nyx.nyxchat.data.sync.SyncApplier] has
  * checked that their sender may send them. Each goes to the code that owns it: the snapshot and the lists to the join,
  * the device keys to the main device's book of lists, `ask` and `answer` to the root requests, `tokens` to the payment engine, `ring` to the call
- * ring tokens, `closings-want` to a linked device's closings, and `unlink` and `account-delete` to the device leaving its account. An
+ * ring tokens, `closings-want` to a linked device's closings, `closings` to the main device's store of them, and `unlink` and `account-delete` to the device leaving its account. An
  * item that is not the shape of its kind is dropped.
  */
 @Singleton
@@ -39,6 +39,7 @@ class LinkSyncItems @Inject constructor(
     private val unlink: dagger.Lazy<UnlinkDeviceUseCase>,
     private val contacts: dagger.Lazy<ContactSource>,
     private val closings: dagger.Lazy<LinkedClosings>,
+    private val held: dagger.Lazy<DeviceClosings>,
 ) : OtherSyncItems {
 
     override suspend fun take(from: OwnDeviceEntity, item: SyncItem.Other) {
@@ -52,6 +53,7 @@ class LinkSyncItems @Inject constructor(
                 pay.get().giveToDevices()
             }
             LinkItems.CLOSINGS_WANT -> closings.get().answer(from)
+            LinkItems.CLOSINGS -> LinkItems.parseClosings(item)?.let { held.get().take(from, it) }
             LinkItems.ASK -> LinkItems.parseAsk(item)?.let { requests.get().take(from.toDomain(), it) }
             LinkItems.ANSWER -> LinkItems.parseAnswer(item)?.let { requests.get().onAnswer(it, from.main) }
             LinkItems.TOKENS -> TokenItems.parse(item.json)?.let { pay.get().take(it) }

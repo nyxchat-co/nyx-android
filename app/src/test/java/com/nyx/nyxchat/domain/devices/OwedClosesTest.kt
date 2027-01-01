@@ -1,0 +1,177 @@
+package com.nyx.nyxchat.domain.devices
+
+import com.nyx.nyxchat.domain.tor.MaxAnonymityMode
+import com.nyx.nyxchat.domain.whistle.MailboxHold
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.mockito.kotlin.any
+import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.mock
+import org.robolectric.RobolectricTestRunner
+
+@RunWith(RobolectricTestRunner::class)
+class OwedClosesTest {
+
+    private class Book : ClosingBook {
+        val rows = LinkedHashMap<String, HeldClosing>()
+
+        fun hold(did: String, via: String = MAIN, account: Boolean = false, device: String = "d1") {
+            rows[did] = HeldClosing(did, device, via, did.encodeToByteArray(), account, null)
+        }
+
+        override suspend fun of(ownDeviceId: String) = rows.values.filter { it.ownDeviceId == ownDeviceId }
+        override suspend fun owed() = rows.values.filter { it.dueAt != null }.map { it.ownDeviceId }.toSet().flatMap { of(it) }
+        override suspend fun dueAt(dids: List<String>, at: Long) = dids.forEach { did ->
+            rows.getValue(did).let { rows[did] = HeldClosing(did, it.ownDeviceId, it.via, it.closing, it.account, at) }
+        }
+        override suspend fun drop(did: String) {
+            rows.remove(did)
+        }
+        override suspend fun ask() = Unit
+    }
+
+    /** What went to the mediator, frame by frame, and on which mailbox, null for the main connection. */
+    private class Wire(var answer: (Int) -> CloseAnswer = ::taken) : DidCloser {
+        val frames = mutableListOf<Pair<String?, List<String>>>()
+
+        override suspend fun close(closings: List<ByteArray>, mailbox: String?): CloseAnswer {
+            frames += mailbox to closings.map { it.decodeToString() }
+            return answer(closings.size)
+        }
+    }
+
+    private var now = 1_000L
+    private var maximum = false
+    private val book = Book()
+    private val wire = Wire()
+    private val mode = object : MaxAnonymityMode {
+        override fun isOn() = maximum
+        override val isLevelChosen = true
+    }
+    private val closes = OwedCloses(book, wire, MailboxHold(mailbox = { it.startsWith("did:box:") }, test = { false }), mode, { now }, { WEEK })
+
+    private fun holdDevice() {
+        book.hold("did:account", account = true)
+        book.hold("did:device-1")
+        book.hold("did:link", via = "did:our-link")
+        book.hold("did:device-2")
+    }
+
+    private val device = OwnDevice("d1", "Desk", "desktop", main = false, linkOurDid = "did:our-link", linkPeerDid = "did:link")
+
+    private fun unlinking(): UnlinkDeviceUseCase {
+        val devices: DeviceBook = mock {
+            onBlocking { ownDeviceById("d1") } doReturn device
+            onBlocking { isMain() } doReturn true
+            onBlocking { ownDevices() } doReturn emptyList()
+        }
+        val queue: SyncQueue = mock { onBlocking { queueForPerson(any(), any(), any()) } doReturn false }
+        return UnlinkDeviceUseCase(devices, DeviceWithdrawal { emptyList() }, queue, mock(), mock(), closes)
+    }
+
+    @Test
+    fun `a removal presents every DID of the device with the account last, and again a week later`() = runTest {
+        val removals: List<suspend (UnlinkDeviceUseCase) -> Unit> = listOf({ it("d1") }, { it.left("d1") })
+        for (remove in removals) {
+            holdDevice()
+            wire.frames.clear()
+
+            remove(unlinking())
+
+            assertEquals(listOf(null to listOf("did:device-1", "did:link", "did:device-2", "did:account")), wire.frames)
+            // Taken: kept, and not due before its time
+            closes.run(null)
+            assertEquals(1, wire.frames.size)
+            now += WEEK
+            closes.run(null)
+            assertEquals(2, wire.frames.size)
+            assertEquals(4, book.rows.size)
+        }
+    }
+
+    @Test
+    fun `what the mediator did with a closing decides when it goes again`() = runTest {
+        class Case(val name: String, val answer: (Int) -> CloseAnswer, val kept: Boolean, val againAfter: Long)
+        val cases = listOf(
+            Case("no connection, no close/1 or no answer", { CloseAnswer.NotTaken }, kept = true, againAfter = 0),
+            Case("later", { CloseAnswer.Answered(List(it) { CloseResult.LATER }, 30) }, kept = true, againAfter = 30_000),
+            Case("rate_limited", { CloseAnswer.RateLimited(20) }, kept = true, againAfter = 20_000),
+            Case("unavailable", { CloseAnswer.Unavailable(10) }, kept = true, againAfter = 10_000),
+            Case("invalid", { CloseAnswer.Answered(List(it) { CloseResult.INVALID }, null) }, kept = false, againAfter = 0),
+        )
+        for (case in cases) {
+            book.rows.clear()
+            book.hold("did:device")
+            wire.answer = case.answer
+            closes.owe("d1")
+            closes.run(null)
+            wire.frames.clear()
+            wire.answer = ::taken
+
+            assertEquals(case.name, case.kept, book.rows.isNotEmpty())
+            if (case.againAfter > 0) {
+                now += case.againAfter - 1
+                closes.run(null)
+                assertEquals(case.name, 0, wire.frames.size)
+                now += 1
+            }
+            closes.run(null)
+            assertEquals(case.name, if (case.kept) 1 else 0, wire.frames.size)
+        }
+    }
+
+    @Test
+    fun `a frame the store could not take twice is halved`() = runTest {
+        repeat(LinkItems.MAX_CLOSINGS) { book.hold("did:device-$it") }
+        wire.answer = { CloseAnswer.Unavailable(null) }
+        closes.owe("d1")
+        repeat(3) {
+            closes.run(null)
+            now += WEEK
+        }
+
+        assertEquals(listOf(LinkItems.MAX_CLOSINGS, LinkItems.MAX_CLOSINGS, LinkItems.MAX_CLOSINGS / 2), wire.frames.map { it.second.size })
+    }
+
+    @Test
+    fun `the account DID waits while another DID of its device has not been presented`() = runTest {
+        book.hold("did:account", account = true)
+        book.hold("did:device", via = "did:box:1")
+
+        closes.owe("d1")
+        closes.run(null)
+
+        assertEquals(emptyList<Any>(), wire.frames)
+    }
+
+    @Test
+    fun `at Maximum a closing goes on its own mailbox's link`() = runTest {
+        maximum = true
+        book.hold("did:account", account = true)
+        book.hold("did:device-1", via = "did:box:1")
+        book.hold("did:device-2", via = "did:box:2")
+
+        closes.owe("d1")
+        closes.run(null)
+        closes.run("did:box:1")
+        assertEquals(emptyList<Any>(), wire.frames)
+        assertEquals(emptySet<String>(), closes.dueMailboxes())
+
+        closes.owe("d1", atOnce = true)
+        assertEquals(setOf("did:box:1", "did:box:2"), closes.dueMailboxes())
+        closes.run(null)
+        closes.run("did:box:1")
+
+        assertEquals(listOf("did:box:1" to listOf("did:device-1")), wire.frames)
+        assertEquals(setOf("did:box:2"), closes.dueMailboxes())
+    }
+
+    private companion object {
+        const val MAIN = "did:our-root"
+        const val WEEK = 7L * 24 * 60 * 60 * 1000
+
+        fun taken(sent: Int): CloseAnswer = CloseAnswer.Answered(List(sent) { CloseResult.OK }, null)
+    }
+}

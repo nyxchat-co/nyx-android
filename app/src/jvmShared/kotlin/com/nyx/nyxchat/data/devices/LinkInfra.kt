@@ -149,6 +149,8 @@ class NaviaCloser @Inject constructor(
         block()
     } catch (e: CancellationException) {
         throw e
+    } catch (e: com.nyx.nyxchat.data.navia.NaviaClosedException) {
+        throw e
     } catch (e: Exception) {
         // The type only: a Navia error can quote a DID
         Logger.d("DEVICE_LINK", "A closing was not signed or not read: ${e.javaClass.simpleName}")

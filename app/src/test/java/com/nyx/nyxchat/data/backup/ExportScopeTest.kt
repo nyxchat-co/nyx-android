@@ -79,7 +79,7 @@ class ExportScopeTest {
         // A new table forces a decision here: carry it, or exclude it on purpose.
         assertEquals(tablesInSchema, decided)
         assertEquals(
-            setOf("whistle_features", "inbox_journal", "pending_invitations", "message_pending_ops", "group_pending_frames", "chat_delete_outbox", "ratchet_accounts", "ratchet_sessions", "ratchet_peers", "hidden_code", "account", "calls", "call_seen", "group_calls", "group_ring_keys", "pay_tokens", "pay_pending_issue", "pay_funded", "pay_parked", "spares_in", "spares_out", "sync_outbox", "pending_unlinks", "sync_revs", "diag_event"),
+            setOf("whistle_features", "inbox_journal", "pending_invitations", "message_pending_ops", "group_pending_frames", "chat_delete_outbox", "ratchet_accounts", "ratchet_sessions", "ratchet_peers", "hidden_code", "account", "calls", "call_seen", "group_calls", "group_ring_keys", "pay_tokens", "pay_pending_issue", "pay_funded", "pay_parked", "spares_in", "spares_out", "sync_outbox", "pending_unlinks", "device_closings", "sync_revs", "diag_event"),
             ExportScope.EXCLUDED_TABLES,
         )
         assertEquals(ExportScope.TABLES.size, ExportScope.TABLES.map { it.name }.toSet().size)

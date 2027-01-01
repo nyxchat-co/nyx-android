@@ -62,6 +62,7 @@ class OwnDeviceLists internal constructor(
     private val transaction: DatabaseTransactionRunner = InPlace,
     private val forgetDevice: suspend (deviceDid: String) -> Unit = {},
     private val isMailbox: suspend (did: String) -> Boolean = { false },
+    private val closings: KeyClosings = KeyClosings.None,
 ) : RebindLists {
 
     @Inject
@@ -81,6 +82,7 @@ class OwnDeviceLists internal constructor(
         routes: SyncRoutes,
         transaction: DatabaseTransactionRunner,
         mailboxes: dagger.Lazy<MailboxHold>,
+        closings: DeviceClosings,
     ) : this(
         dao,
         roots,
@@ -103,6 +105,7 @@ class OwnDeviceLists internal constructor(
         transaction,
         { deviceDid -> ratchet.get().forgetDevice(deviceDid) },
         { did -> mailboxes.get().isMailbox(did) },
+        closings,
     )
 
     /** Where the spares of the peers come from, so the book is tested without a ratchet. */
@@ -126,11 +129,13 @@ class OwnDeviceLists internal constructor(
         } else if (known.rootDid != root || known.ownerDeviceId != device.id) {
             return Logger.d(TAG, "Device keys refused: the DID belongs to another")
         }
+        if (!closings.admits(device.id, keys)) return Logger.d(TAG, "Device keys refused: no closing for the DID")
         // The list names it: signed now for a DID filed here, and also for one an earlier run filed without signing
         val named = list?.let { DeviceListBlob.devicesOf(it.blob) }.orEmpty()
         if (known?.retiredAt == null && keys.did !in named) {
             list = transaction {
                 if (known == null) dao.putDevice(DeviceEntity(keys.did, root, keys.ik, ownerDeviceId = device.id))
+                closings.keep(device.id, root, keys)
                 val signed = sign(root) ?: return@transaction null
                 val handedOver = handOverSpares(chat)
                 outbox.queueQuietFor(device.id, listOf(LinkItems.lists(OwnLists(listOf(OwnList(root, signed.blob)), handedOver))))
@@ -139,6 +144,8 @@ class OwnDeviceLists internal constructor(
                 signed
             } ?: return
             outbox.flushLinking()
+        } else {
+            closings.keep(device.id, root, keys)
         }
         val blob = list?.blob ?: return
         // Quiet, so linking wakes no contact: a row goes behind the next frame to its peer, when a linked device asks for the chat

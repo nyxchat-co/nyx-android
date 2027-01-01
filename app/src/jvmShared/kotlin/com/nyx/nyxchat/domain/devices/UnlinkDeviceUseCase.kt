@@ -9,8 +9,9 @@ import javax.inject.Inject
  * The device is told to leave (`sync unlink`: it closes its own accounts and wipes through the retire path) and the
  * lists are signed anew without it. The peers get the new lists quietly, behind the next frame to each of them, so two
  * contacts never see the change at the same moment. Removal stops new messages to the device; it cannot erase what the
- * device already holds. A device that cannot be reached still goes: it is gone from the account either way, and the `unlink`
- * stays owed over its pair until the mediator takes it ([OwedUnlinks]).
+ * device already holds. The mediator is handed the closings the device signed, which end its DIDs there ([OwedCloses]). A
+ * device that cannot be reached still goes: it is gone from the account either way, and the `unlink` stays owed over its pair
+ * until the mediator takes it ([OwedUnlinks]).
  */
 class UnlinkDeviceUseCase @Inject constructor(
     private val devices: DeviceBook,
@@ -18,6 +19,7 @@ class UnlinkDeviceUseCase @Inject constructor(
     private val outbox: SyncQueue,
     private val transport: LinkTransport,
     private val mainLevel: MainDeviceLevel,
+    private val closes: OwedCloses,
 ) {
 
     enum class Outcome {
@@ -38,6 +40,7 @@ class UnlinkDeviceUseCase @Inject constructor(
         val reached = outbox.queueForPerson(device.id, listOf(LinkItems.bare(LinkItems.UNLINK))) && outbox.nothingOwedTo(device.id)
         // The lists first: they need the device's rows, which the removal retires
         lists.withdraw(device.id)
+        closes.owe(device.id)
         if (reached) {
             remove(device)
             transport.retire(device.linkOurDid, device.linkPeerDid)
@@ -46,6 +49,7 @@ class UnlinkDeviceUseCase @Inject constructor(
             remove(device)
             Logger.d(TAG, "A removed device was not told")
         }
+        closes.run(null)
         return if (reached) Outcome.Removed else Outcome.RemovedUnreached
     }
 
@@ -54,8 +58,10 @@ class UnlinkDeviceUseCase @Inject constructor(
         val device = devices.ownDeviceById(ownDeviceId)
         if (device == null || device.main || !devices.isMain()) return
         lists.withdraw(device.id)
+        closes.owe(device.id)
         remove(device)
         transport.retire(device.linkOurDid, device.linkPeerDid)
+        closes.run(null)
     }
 
     private suspend fun remove(device: OwnDevice) {

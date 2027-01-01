@@ -16,6 +16,7 @@ import com.nyx.nyxchat.data.sync.deviceListBlob
 import com.nyx.nyxchat.domain.devices.DeviceFrames
 import com.nyx.nyxchat.domain.devices.DeviceKeyBundle
 import com.nyx.nyxchat.domain.devices.DeviceKeys
+import com.nyx.nyxchat.domain.devices.FakeCloser
 import com.nyx.nyxchat.domain.devices.LinkItems
 import com.nyx.nyxchat.domain.devices.ListSigner
 import com.nyx.nyxchat.domain.devices.ListVersions
@@ -38,6 +39,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.kotlin.mock
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
@@ -128,6 +130,7 @@ class OwnDeviceListsTest {
             transaction = watched(database.transactionRunner()),
             // With whether the row was still live when its sessions went
             forgetDevice = { did -> forgotten += did to (database.deviceDao().getDevice(did)?.retiredAt == null) },
+            closings = DeviceClosings(database.deviceDao(), FakeCloser(), { outbox }, mock(), mock()),
         )
     }
 
@@ -136,9 +139,27 @@ class OwnDeviceListsTest {
         database.close()
     }
 
-    private fun keys(did: String = DEVICE, root: String = ROOT) = DeviceKeys(root, did, ByteArray(32) { 9 }, listOf(DeviceKeyBundle(did, PEER, ByteArray(32) { 4 }, ByteArray(1184) { 5 }, 0)))
+    private fun keys(did: String = DEVICE, root: String = ROOT, close: ByteArray? = null) = DeviceKeys(root, did, ByteArray(32) { 9 }, listOf(DeviceKeyBundle(did, PEER, ByteArray(32) { 4 }, ByteArray(1184) { 5 }, 0)), close)
 
     private suspend fun owedToPeer() = database.messageControlOutboxDao().getAll().filter { it.kind == ControlOutboxKind.DEVICES.name }
+
+    @Test
+    fun `a device that gave a closing is listed only with a closing for each DID it reports`() = runTest {
+        class Case(val name: String, val did: String, val closing: ByteArray?, val listed: List<String>)
+        // In order: what was filed stays filed
+        val cases = listOf(
+            Case("a closing for another DID", DEVICE, FakeCloser.of(OTHER_DEVICE), emptyList()),
+            Case("its own closing", DEVICE, FakeCloser.of(DEVICE), listOf(DEVICE)),
+            Case("none from a device that gave one", OTHER_DEVICE, null, listOf(DEVICE)),
+        )
+        for (case in cases) {
+            lists.takeKeys(linkedRow, keys(case.did, close = case.closing))
+
+            assertEquals(case.name, case.listed, database.deviceDao().linkedDevicesOf(ROOT).map { it.deviceDid })
+            assertEquals(case.name, case.listed, database.deviceDao().closingsOf("d1").map { it.did })
+        }
+        assertEquals(1, signedVersions.size)
+    }
 
     @Test
     fun `a reported DID is filed under the root and the list is signed with it`() = runTest {

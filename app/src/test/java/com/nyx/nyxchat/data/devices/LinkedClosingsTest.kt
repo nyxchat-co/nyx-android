@@ -33,7 +33,7 @@ class LinkedClosingsTest {
     }
     private val account: MediatorDidRepository = mock { onBlocking { getOwnMediatorDid() } doReturn "did:peer:account" }
     private val closings = LinkedClosings(dao, { account }, FakeCloser(), { outbox })
-    private val items = LinkSyncItems({ mock() }, { mock() }, { mock() }, { mock() }, { mock() }, { mock() }, { mock() }, { mock() }, { mock() }, { closings })
+    private val items = LinkSyncItems({ mock() }, { mock() }, { mock() }, { mock() }, { mock() }, { mock() }, { mock() }, { mock() }, { mock() }, { closings }, { mock() })
 
     private fun device(main: Boolean) = OwnDeviceEntity("d", "Phone", "android", main, "did:peer:our-link", "did:peer:their-link")
 

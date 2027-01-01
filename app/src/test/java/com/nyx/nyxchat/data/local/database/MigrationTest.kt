@@ -110,6 +110,7 @@ class MigrationTest {
 
         assertEquals(before, filled.associateWith { db.all(it) })
         assertEquals(0, db.count("contact_pictures"))
+        assertEquals("no closing is held of a device that was linked before", 0, db.count("device_closings"))
         db.execSQL("INSERT INTO contact_pictures (conversation_id, jpeg, rev) VALUES ('c1', x'ffd8ff', 1)")
         db.execSQL("DELETE FROM conversations WHERE id = 'c1'")
         assertEquals("the picture goes with the chat", 0, db.count("contact_pictures"))

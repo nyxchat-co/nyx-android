@@ -6,10 +6,10 @@ package com.nyx.nyxchat.domain.devices
  */
 interface Closer {
 
-    /** The closing of [did], a DID of ours, signed with its key; null when it cannot be signed now. */
+    /** The closing of [did], a DID of ours, signed with its key; null when it could not be made. Throws while the store is closed. */
     suspend fun sign(did: String): ByteArray?
 
-    /** The DID that [closing] closes; null when it is no closing, its signature does not verify or it cannot be checked now. */
+    /** The DID that [closing] closes; null when it is no closing or its signature does not verify. Throws while the store is closed. */
     suspend fun owner(closing: ByteArray): String?
 }
 

@@ -24,7 +24,16 @@ class LeaveWhenClosed @Inject constructor(
     private val leaving = AtomicBoolean(false)
 
     override suspend fun take(did: String, closing: ByteArray) {
-        if (closer.owner(closing) != did || !leaving.compareAndSet(false, true)) return
+        val ours = try {
+            closer.owner(closing) == did
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // Navia closed under a lock: the next refusal is read again
+            Logger.d(TAG, "A closing was not read: ${e.javaClass.simpleName}")
+            false
+        }
+        if (!ours || !leaving.compareAndSet(false, true)) return
         try {
             delete.get().eraseOnly(notice = null)
         } catch (e: CancellationException) {

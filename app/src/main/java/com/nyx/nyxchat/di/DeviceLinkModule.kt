@@ -2,6 +2,7 @@ package com.nyx.nyxchat.di
 
 import com.nyx.nyxchat.data.devices.AccountDeleteSync
 import com.nyx.nyxchat.data.devices.DefaultNetworkChanges
+import com.nyx.nyxchat.data.devices.DeviceClosings
 import com.nyx.nyxchat.data.devices.Introductions
 import com.nyx.nyxchat.data.devices.LeaveAccount
 import com.nyx.nyxchat.data.devices.LeaveWhenClosed
@@ -10,6 +11,7 @@ import com.nyx.nyxchat.data.devices.LinkFrameTaker
 import com.nyx.nyxchat.data.devices.LinkSyncItems
 import com.nyx.nyxchat.data.devices.LinkedRootMove
 import com.nyx.nyxchat.data.devices.ListsDeviceWithdrawal
+import com.nyx.nyxchat.data.devices.MediatorDidCloser
 import com.nyx.nyxchat.data.devices.MonotonicLinkClock
 import com.nyx.nyxchat.data.devices.NaviaCloser
 import com.nyx.nyxchat.data.devices.NaviaLinkTransport
@@ -43,10 +45,12 @@ import com.nyx.nyxchat.domain.devices.AndroidLinkDevice
 import com.nyx.nyxchat.domain.devices.ChatSetups
 import com.nyx.nyxchat.domain.devices.ClosedRefusal
 import com.nyx.nyxchat.domain.devices.Closer
+import com.nyx.nyxchat.domain.devices.ClosingBook
 import com.nyx.nyxchat.domain.devices.DeviceBook
 import com.nyx.nyxchat.domain.devices.DeviceLeaver
 import com.nyx.nyxchat.domain.devices.DeviceReceiveDids
 import com.nyx.nyxchat.domain.devices.DeviceWithdrawal
+import com.nyx.nyxchat.domain.devices.DidCloser
 import com.nyx.nyxchat.domain.devices.HistoryArrival
 import com.nyx.nyxchat.domain.devices.HistoryDebt
 import com.nyx.nyxchat.domain.devices.JoinMarker
@@ -124,6 +128,12 @@ abstract class DeviceLinkModule {
 
     @Binds
     abstract fun bindClosedRefusal(impl: LeaveWhenClosed): ClosedRefusal
+
+    @Binds
+    abstract fun bindClosingBook(impl: DeviceClosings): ClosingBook
+
+    @Binds
+    abstract fun bindDidCloser(impl: MediatorDidCloser): DidCloser
 
     @Binds
     @Singleton

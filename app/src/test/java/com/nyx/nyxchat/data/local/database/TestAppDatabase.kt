@@ -117,6 +117,7 @@ import com.nyx.nyxchat.data.local.database.entity.WhistleFeaturesEntity
         com.nyx.nyxchat.data.local.database.entity.OwnDeviceEntity::class,
         com.nyx.nyxchat.data.local.database.entity.SyncOutboxEntity::class,
         com.nyx.nyxchat.data.local.database.entity.PendingUnlinkEntity::class,
+        com.nyx.nyxchat.data.local.database.entity.DeviceClosingEntity::class,
         com.nyx.nyxchat.data.local.database.entity.SyncRevEntity::class,
         com.nyx.nyxchat.data.diag.DiagEventEntity::class,
     ],
