@@ -7,6 +7,7 @@ import com.nyx.nyxchat.data.attachments.view.DecryptedBytes
 import com.nyx.nyxchat.data.attachments.view.DecryptedVideo
 import com.nyx.nyxchat.domain.attachment.model.AttachmentKind
 import com.nyx.nyxchat.ui.attachmentviewer.VideoSurface
+import com.nyx.nyxchat.ui.chat.PlaybackSpeeds
 import com.nyx.nyxchat.ui.chat.PlaybackUi
 import com.nyx.nyxchat.ui.chat.VoicePlayback
 import com.nyx.nyxchat.ui.chat.VoicePlaybackFactory
@@ -29,7 +30,7 @@ import javax.inject.Singleton
 /**
  * Plays the voice notes and videos of a chat on the desktop: a note is decrypted in memory, decoded by the OS codec in a child process and
  * written to the sound line; a video is read through its cipher a chunk at a time, its access units go to the decode child and the frames and
- * sound come back. Nothing is written to disk. One item plays at a time, a note at its own rate.
+ * sound come back. Nothing is written to disk. One item plays at a time, a note at the speed picked for the notes of the chat.
  */
 @Singleton
 class DesktopVoicePlayback @Inject constructor(
@@ -50,18 +51,21 @@ class DesktopVoicePlayback @Inject constructor(
         storedSpeed: Float?,
         onSpeedChosen: (Float) -> Unit,
         onEnded: (attachmentId: String) -> Unit,
-    ): VoicePlayback = Playback(scope, onPlayback, onFailure, onEnded)
+    ): VoicePlayback = Playback(scope, onPlayback, onFailure, storedSpeed, onSpeedChosen, onEnded)
 
     private inner class Playback(
         private val scope: CoroutineScope,
         private val onPlayback: (PlaybackUi?) -> Unit,
         private val onFailure: () -> Unit,
+        storedSpeed: Float?,
+        private val onSpeedChosen: (Float) -> Unit,
         private val onEnded: (attachmentId: String) -> Unit,
     ) : VoicePlayback {
         private var attachmentId: String? = null
         private var track: Track? = null
         private var surface: DesktopVideoSurface? = null
         private var muted = false
+        private var speed = PlaybackSpeeds.startingAt(storedSpeed)
         private var playing = false
             set(value) {
                 field = value
@@ -94,8 +98,12 @@ class DesktopVoicePlayback @Inject constructor(
             open(attachmentId, kind, startFraction = fraction)
         }
 
-        /** The desktop player does not stretch time, so the chat never offers a speed. */
-        override fun cycleSpeed() = Unit
+        override fun cycleSpeed() {
+            speed = PlaybackSpeeds.after(speed)
+            track?.setSpeed(speed)
+            onSpeedChosen(speed)
+            publish()
+        }
 
         override fun setMuted(muted: Boolean) {
             this.muted = muted
@@ -149,6 +157,7 @@ class DesktopVoicePlayback @Inject constructor(
                 }
                 durationMs = loaded.durationMs
                 loaded.mute(muted)
+                loaded.setSpeed(speed)
                 if (startFraction > 0f) loaded.seekTo(positionAt(startFraction, loaded.durationMs))
                 play(loaded)
             }
@@ -232,7 +241,7 @@ class DesktopVoicePlayback @Inject constructor(
         private fun publish() {
             val current = track ?: return
             val id = attachmentId ?: return
-            onPlayback(PlaybackUi(id, isPlaying = playing, positionMs = current.positionMs, durationMs = durationMs))
+            onPlayback(PlaybackUi(id, isPlaying = playing, positionMs = current.positionMs, durationMs = durationMs, speed = speed))
         }
 
         private fun positionAt(fraction: Float, totalMs: Long): Long =
@@ -252,6 +261,9 @@ class DesktopVoicePlayback @Inject constructor(
 
         fun mute(muted: Boolean) = Unit
 
+        /** A video has no speed control and ignores it. */
+        fun setSpeed(speed: Float) = Unit
+
         /** Whether it is playing and moving, for the app lock. */
         val isAdvancing: Boolean
     }
@@ -266,6 +278,10 @@ class DesktopVoicePlayback @Inject constructor(
         override fun pause() = player.pause()
 
         override fun seekTo(positionMs: Long) = player.seekTo(positionMs)
+
+        override fun setSpeed(speed: Float) {
+            player.speed = speed
+        }
 
         override fun close() = player.close()
     }

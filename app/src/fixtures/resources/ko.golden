@@ -1550,6 +1550,7 @@ s subscription_ends_on=종료일
 s subscription_failed=구매가 완료되지 않았습니다. 다시 시도하세요.
 s subscription_family_codes_count=%1$d / %2$d
 s subscription_family_organiser=가족 관리자
+s subscription_lifetime_still_renews=평생 이용할 수 있습니다. 구독은 계속 갱신되니 Google Play에서 해지하세요.
 s subscription_main_device=기본 기기
 s subscription_manage=Google Play에서 관리
 s subscription_managed_on=관리하는 곳

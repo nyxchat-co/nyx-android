@@ -52,7 +52,6 @@ import com.nyx.nyxchat.ui.chat.AttachmentAction
 import com.nyx.nyxchat.ui.chat.AttachmentUi
 import com.nyx.nyxchat.ui.chat.MAX_LEVEL
 import com.nyx.nyxchat.ui.chat.PlaybackUi
-import com.nyx.nyxchat.ui.chat.canChangeVoiceSpeed
 import com.nyx.nyxchat.ui.chat.formatPlaybackTime
 import com.nyx.nyxchat.ui.icons.NyxIcon
 import com.nyx.nyxchat.ui.icons.NyxIcons
@@ -216,7 +215,6 @@ internal fun VoiceTile(
  */
 @Composable
 internal fun SpeedChip(speed: Float, onBubble: Color, onClick: () -> Unit) {
-    if (!canChangeVoiceSpeed) return
     // The activity handles locale changes itself, so the format follows the configuration
     val locale = currentLocale()
     val speedText = remember(speed, locale) { NumberFormat.getNumberInstance(locale).apply { maximumFractionDigits = 1 }.format(speed) }

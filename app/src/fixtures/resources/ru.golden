@@ -1550,6 +1550,7 @@ s subscription_ends_on=Заканчивается
 s subscription_failed=Покупка не состоялась. Попробуйте ещё раз.
 s subscription_family_codes_count=%1$d из %2$d
 s subscription_family_organiser=Организатор семьи
+s subscription_lifetime_still_renews=У вас пожизненный доступ. Подписка по-прежнему продлевается: отмените её в Google Play.
 s subscription_main_device=Основное устройство
 s subscription_manage=Управлять в Google Play
 s subscription_managed_on=Управляется на

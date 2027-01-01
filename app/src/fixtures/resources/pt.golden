@@ -1550,6 +1550,7 @@ s subscription_ends_on=Termina em
 s subscription_failed=A compra não foi concluída. Tente novamente.
 s subscription_family_codes_count=%1$d de %2$d
 s subscription_family_organiser=Organizador da família
+s subscription_lifetime_still_renews=Você tem acesso vitalício. Sua assinatura continua sendo renovada: cancele-a no Google Play.
 s subscription_main_device=Dispositivo principal
 s subscription_manage=Gerenciar no Google Play
 s subscription_managed_on=Gerido em

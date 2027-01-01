@@ -32,6 +32,9 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
@@ -62,6 +65,9 @@ import com.nyx.nyxchat.ui.platform.currentLocale
 import com.nyx.nyxchat.ui.theme.Dimensions
 import com.nyx.nyxchat.ui.theme.NyxTheme
 import com.nyx.nyxchat.utils.rememberPlatformContext
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.combine
 import java.time.ZoneId
 
 /**
@@ -146,8 +152,10 @@ internal fun MessagesContent(
     LaunchedEffect(topDate) { topDate?.let { shownDate = it } }
     // Only the user's own scrolling shows it, not the list following a message to the bottom
     val dragged = listState.interactionSource.collectIsDraggedAsState()
+    val wheelTurns = remember { MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST) }
     val pillVisible by remember {
-        floatingDateVisible(userScrolling(dragged = snapshotFlow { dragged.value }, scrolling = snapshotFlow { listState.isScrollInProgress }))
+        val moved = combine(snapshotFlow { dragged.value }, wheelTurning(wheelTurns)) { drag, wheel -> drag || wheel }
+        floatingDateVisible(userScrolling(dragged = moved, scrolling = snapshotFlow { listState.isScrollInProgress }))
     }.collectAsState(initial = false)
     val locale = currentLocale()
     val pillDate = remember(shownDate, locale) {
@@ -163,7 +171,7 @@ internal fun MessagesContent(
             CompositionLocalProvider(LocalTextBubbleMaxWidth provides textBubbleMax) {
                 ScrollbarOverlay(listState) {
                     LazyColumn(
-                        modifier = Modifier.fillMaxSize().then(LocalChatLook.current.messageList),
+                        modifier = Modifier.fillMaxSize().then(LocalChatLook.current.messageList).onWheel { wheelTurns.tryEmit(Unit) },
                         state = listState,
                         contentPadding = PaddingValues(
                             top = Dimensions.chatListTopPadding + topPadding,
@@ -415,4 +423,14 @@ private fun SystemLine.pinTarget(): MessageRef? = when (this) {
     is SystemLine.Pinned -> MessageRef(targetSender, targetId)
     is SystemLine.Unpinned -> MessageRef(targetSender, targetId)
     else -> null
+}
+
+/** Calls [onTurn] at each turn of a wheel or a trackpad up or down over this, and leaves the turn to the list. */
+private fun Modifier.onWheel(onTurn: () -> Unit): Modifier = pointerInput(Unit) {
+    awaitPointerEventScope {
+        while (true) {
+            val event = awaitPointerEvent(PointerEventPass.Initial)
+            if (event.type == PointerEventType.Scroll && event.changes.any { it.scrollDelta.y != 0f }) onTurn()
+        }
+    }
 }

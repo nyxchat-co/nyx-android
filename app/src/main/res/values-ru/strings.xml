@@ -614,6 +614,7 @@
     <string name="redeem_unknown">Сервер недоступен. Код активации сохранён, попытка повторится.</string>
     <string name="redeem_already_issued">Этот код активации уже использован за этот месяц. Он сохранён для следующего.</string>
     <string name="subscription_month_used_up">Активации за этот месяц израсходованы. Начинать чаты, создавать группы и звонить снова можно с %1$s.</string>
+    <string name="subscription_lifetime_still_renews">У вас пожизненный доступ. Подписка по-прежнему продлевается: отмените её в Google Play.</string>
     <string name="redeem_not_yet">Пока не готово. Nyx сам повторит попытку с этим кодом активации.</string>
     <string name="subscription_section">Подписка</string>
     <string name="subscription_failed">Покупка не состоялась. Попробуйте ещё раз.</string>

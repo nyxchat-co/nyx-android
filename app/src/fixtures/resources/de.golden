@@ -1550,6 +1550,7 @@ s subscription_ends_on=Endet am
 s subscription_failed=Der Kauf ist nicht zustande gekommen. Versuche es erneut.
 s subscription_family_codes_count=%1$d von %2$d
 s subscription_family_organiser=Familienorganisator
+s subscription_lifetime_still_renews=Du hast lebenslangen Zugang. Dein Abo verlängert sich weiterhin: Kündige es in Google Play.
 s subscription_main_device=Hauptgerät
 s subscription_manage=In Google Play verwalten
 s subscription_managed_on=Verwaltet auf

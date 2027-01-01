@@ -1550,6 +1550,7 @@ s subscription_ends_on=終了日
 s subscription_failed=購入できませんでした。もう一度お試しください。
 s subscription_family_codes_count=%1$d / %2$d
 s subscription_family_organiser=ファミリーの管理者
+s subscription_lifetime_still_renews=永久アクセスがあります。サブスクリプションは引き続き更新されます。Google Play で解約してください。
 s subscription_main_device=メインデバイス
 s subscription_manage=Google Play で管理
 s subscription_managed_on=管理元

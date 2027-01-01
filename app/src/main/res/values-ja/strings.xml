@@ -613,6 +613,7 @@
     <string name="redeem_unknown">サーバーに接続できません。アクティベーションコードは保存され、再度試行されます。</string>
     <string name="redeem_already_issued">このアクティベーションコードは今月分としてすでに使用されました。次の月のために保存されています。</string>
     <string name="subscription_month_used_up">今月のアクティベーションは使い切りました。チャットの開始、グループ作成、通話は%1$sから再び使えます。</string>
+    <string name="subscription_lifetime_still_renews">永久アクセスがあります。サブスクリプションは引き続き更新されます。Google Play で解約してください。</string>
     <string name="redeem_not_yet">まだ準備ができていません。Nyx が自動でこのアクティベーションコードを再試行します。</string>
     <string name="subscription_section">サブスクリプション</string>
     <string name="subscription_failed">購入できませんでした。もう一度お試しください。</string>

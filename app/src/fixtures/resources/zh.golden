@@ -1550,6 +1550,7 @@ s subscription_ends_on=结束日期
 s subscription_failed=购买未完成。请重试。
 s subscription_family_codes_count=%1$d / %2$d
 s subscription_family_organiser=家庭组织者
+s subscription_lifetime_still_renews=你已拥有终身访问权限。订阅仍会续订：请在 Google Play 中取消。
 s subscription_main_device=主设备
 s subscription_manage=在 Google Play 中管理
 s subscription_managed_on=管理位置

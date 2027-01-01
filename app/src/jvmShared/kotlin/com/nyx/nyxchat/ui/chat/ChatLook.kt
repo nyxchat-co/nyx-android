@@ -54,7 +54,7 @@ import com.nyx.nyxchat.ui.theme.NyxTheme
  * @param liveGroupStrip what stands under the header while a call of the group is on, in place of the strip that joins it
  * @param sendWindow holds what waits to be sent, with its caption, in place of the strip over the composer
  * @param dropHint is told the chat's name, to say where files dragged over the window would go
- * @param lockedRecording what a hands-free voice recording shows in the composer, in place of the phone's time and Cancel
+ * @param recording what a voice recording shows in the composer, in place of the phone's own row
  */
 @Immutable
 internal class ChatLook(
@@ -84,8 +84,17 @@ internal class ChatLook(
     val liveGroupStrip: (@Composable (Modifier) -> Unit)? = null,
     val sendWindow: (@Composable (SendUi) -> Unit)? = null,
     val dropHint: (@Composable (chat: String) -> Unit)? = null,
-    val lockedRecording: (@Composable RowScope.(elapsedMs: Long, levels: List<Int>, onDiscard: () -> Unit) -> Unit)? = null,
+    val recording: (@Composable RowScope.(RecordingUi) -> Unit)? = null,
 )
+
+/**
+ * A voice recording under way in the composer.
+ *
+ * @property levels how loud it has been so far, oldest first
+ * @property locked it goes on by itself; until then the mic is held
+ * @property slide how far the held mic has been slid towards cancelling, from 0 to 1
+ */
+internal class RecordingUi(val elapsedMs: Long, val levels: List<Int>, val locked: Boolean, val slide: Float, val onDiscard: () -> Unit)
 
 internal val LocalChatLook = staticCompositionLocalOf { ChatLook() }
 
@@ -98,12 +107,15 @@ internal fun chatSurface(): Color = NyxTheme.colors.let { LocalChatLook.current.
 
 /** The composer and the bars around it: glass, or the look's solid surface with a hairline. */
 @Composable
-internal fun Modifier.composerFill(shape: Shape): Modifier = if (LocalChatLook.current.surface == null) {
-    glassFill(shape)
-} else {
-    background(chatSurface(), shape)
-        .border(Dimensions.borderWidthThin, NyxTheme.colors.content.copy(alpha = MessageItemDefaults.OTHER_BUBBLE_BORDER_ALPHA), shape)
-}
+internal fun Modifier.composerFill(shape: Shape): Modifier = if (LocalChatLook.current.surface == null) glassFill(shape) else surfaceFill(shape)
+
+/** The solid fill of a date between the messages, with a hairline where the look's surface may be close to the background. */
+@Composable
+internal fun Modifier.dateFill(shape: Shape): Modifier = if (LocalChatLook.current.surface == null) background(chatSurface(), shape) else surfaceFill(shape)
+
+@Composable
+private fun Modifier.surfaceFill(shape: Shape): Modifier = background(chatSurface(), shape)
+    .border(Dimensions.borderWidthThin, NyxTheme.colors.content.copy(alpha = MessageItemDefaults.OTHER_BUBBLE_BORDER_ALPHA), shape)
 
 /** What a header of a chat shows and does. [onCall] is null where the header offers no call. */
 internal class ChatHeaderUi(

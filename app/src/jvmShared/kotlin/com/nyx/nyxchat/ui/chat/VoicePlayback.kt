@@ -4,6 +4,16 @@ import com.nyx.nyxchat.domain.attachment.model.AttachmentKind
 import com.nyx.nyxchat.ui.attachmentviewer.VideoSurface
 import kotlinx.coroutines.CoroutineScope
 
+/** The speeds a voice note steps through. */
+object PlaybackSpeeds {
+    private val steps = listOf(1f, 1.5f, 2f)
+
+    /** The speed to start at: [stored], or 1x when none was chosen or it is none of ours. */
+    fun startingAt(stored: Float?): Float = stored?.takeIf { it in steps } ?: steps.first()
+
+    fun after(speed: Float): Float = steps[(steps.indexOf(speed) + 1) % steps.size]
+}
+
 /** What a chat does to the one voice note it has open; the phone drives media3 behind it, the desktop its own player. */
 interface VoicePlayback {
     /** The video this has open, for the viewer to draw; null while none is, and always on a platform that plays no video. */

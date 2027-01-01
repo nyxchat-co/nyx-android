@@ -1550,6 +1550,7 @@ s subscription_ends_on=ينتهي في
 s subscription_failed=لم تتم عملية الشراء. حاول مرة أخرى.
 s subscription_family_codes_count=%1$d من %2$d
 s subscription_family_organiser=منظم العائلة
+s subscription_lifetime_still_renews=لديك وصول مدى الحياة. لا يزال اشتراكك يتجدد: ألغه في Google Play.
 s subscription_main_device=الجهاز الرئيسي
 s subscription_manage=الإدارة في Google Play
 s subscription_managed_on=تتم الإدارة على
