@@ -334,7 +334,7 @@ internal class BackupImporter(
             placeMedia(collected, staging)
             importNavia(collected.navia)
             history.set(collected.newestMessageMs)
-            commitSettings(collected, manifest)
+            commitSettings(collected, manifest, link)
             marker.clear()
             journalFile().delete()
             progress(BackupProgress(tracking.count, reader.recordCount))
@@ -671,15 +671,17 @@ internal class BackupImporter(
         return maxOf(current, archived + 1)
     }
 
-    private suspend fun commitSettings(collected: Collected, manifest: Manifest) {
+    private suspend fun commitSettings(collected: Collected, manifest: Manifest, link: Boolean) {
         val carried = collected.prefs
         val displayName = carried.strings[BackupPrefKeys.DISPLAY_NAME]?.takeIf { it.isNotBlank() }
             ?: throw ArchiveCorruptException("The archive has no display name")
+        val held = prefs.read()
+        val answered = if (link) held.strings.keys.intersect(BackupPrefKeys.ASKED_IN_SETUP) else emptySet()
         // The new phone has no enrolled biometric key; the user turns it on again.
-        val written = carried.copy(bools = carried.bools + (BackupPrefKeys.BIOMETRICS to false))
+        val written = carried.copy(strings = carried.strings - answered, bools = carried.bools + (BackupPrefKeys.BIOMETRICS to false))
         // What the writes below add where there was nothing is journalled first, so an undo or a
         // recovery before the setup flag takes it back. A value that was there stays, overwritten.
-        journalNewSettings(written)
+        journalNewSettings(written, held)
         prefs.write(written)
         if (deviceEpoch.get() == null) journal("E", "")
         deviceEpoch.set(restoredEpoch(manifest.deviceEpoch))
@@ -689,12 +691,11 @@ internal class BackupImporter(
     }
 
     /**
-     * Journals the key of each setting of [written] that the store holds no value for yet, as
+     * Journals the key of each setting of [written] that the store holds no value for yet ([held]), as
      * [BackupPrefsStore.write] names it (the profile's display name and avatar are the profile's,
      * not written).
      */
-    private suspend fun journalNewSettings(written: BackupPrefs) {
-        val held = prefs.read()
+    private suspend fun journalNewSettings(written: BackupPrefs, held: BackupPrefs) {
         val keys = written.strings.keys.filter { it != BackupPrefKeys.DISPLAY_NAME && it != BackupPrefKeys.AVATAR && it !in held.strings } +
             written.longs.keys.filter { it !in held.longs } +
             written.bools.keys.filter { it !in held.bools }

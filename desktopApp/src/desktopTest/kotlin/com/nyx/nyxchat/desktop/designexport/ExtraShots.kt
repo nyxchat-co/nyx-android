@@ -28,10 +28,10 @@ import com.nyx.nyxchat.domain.model.ThemeMode
 import com.nyx.nyxchat.domain.pay.PaywallReason
 import com.nyx.nyxchat.domain.security.AppLockTimeout
 import com.nyx.nyxchat.ui.Destinations
+import com.nyx.nyxchat.ui.chat.components.AttachSheetContent
 import com.nyx.nyxchat.ui.chat.components.ChatStatusBanner
 import com.nyx.nyxchat.ui.chats.ChatsScreen
 import com.nyx.nyxchat.ui.chats.components.NewChatChooserContent
-import com.nyx.nyxchat.ui.chat.components.AttachSheetContent
 import com.nyx.nyxchat.ui.components.AcceptInvitationModal
 import com.nyx.nyxchat.ui.components.ChatMenuModal
 import com.nyx.nyxchat.ui.components.ConnectionStrip
@@ -42,7 +42,7 @@ import com.nyx.nyxchat.ui.components.GroupInviteModal
 import com.nyx.nyxchat.ui.components.InfoModal
 import com.nyx.nyxchat.ui.components.InviteConnectionModal
 import com.nyx.nyxchat.ui.components.MuteSheet
-import com.nyx.nyxchat.ui.inapp.NyxNotificationHost
+import com.nyx.nyxchat.ui.inapp.InAppNotifier
 import com.nyx.nyxchat.ui.navigation.NavigationHandlerImpl
 import com.nyx.nyxchat.ui.platform.AppPermission
 import com.nyx.nyxchat.ui.settings.components.LockTimeoutModal
@@ -50,6 +50,7 @@ import com.nyx.nyxchat.ui.update.UpdateReadOnlyBanner
 import com.nyx.nyxchat.ui.update.UpdateRequiredSheet
 import com.nyx.nyxchat.ui.whistles.components.WhistleBanner
 import com.nyx.nyxchat.ui.whistles.components.WhistleBannerAction
+import com.nyx.nyxchat.ui.window.WindowNotices
 
 private const val PANE = "com.nyx.nyxchat.desktop.paneDestinations"
 
@@ -169,12 +170,13 @@ internal fun surfaceShots(component: DesktopComponent) {
             )
         }
     }
-    over("global", "in-app-notice", "error", "com.nyx.nyxchat.ui.inapp.NyxNotificationHost", "A short notice floating at the top of the window, here an error.", act = {
-        component.inApp.error(R.string.settings_profile_picture_failed)
-    }) { Box(Modifier.fillMaxSize()) { NyxNotificationHost(component.inApp, Modifier.align(Alignment.TopCenter)) } }
-    over("global", "in-app-notice", "success", "com.nyx.nyxchat.ui.inapp.NyxNotificationHost", "A short notice floating at the top of the window, here a success.", act = {
-        component.inApp.success(R.string.settings_name_saved)
-    }) { Box(Modifier.fillMaxSize()) { NyxNotificationHost(component.inApp, Modifier.align(Alignment.TopCenter)) } }
+    fun notice(state: String, raise: InAppNotifier.() -> Unit) =
+        capture(
+            Shot("global", "in-app-notice", state, "com.nyx.nyxchat.ui.window.WindowNotices", "A short notice floating at the top of the window, here: $state."),
+            act = { component.inApp.raise() },
+        ) { mode -> Stage(component, mode) { WindowNotices(component.inApp, Modifier.fillMaxSize()) { PaneHost(Destinations.chatRoute(Fake.alexChat)) } } }
+    notice("error") { error(R.string.settings_profile_picture_failed) }
+    notice("success") { success(R.string.settings_name_saved) }
     for (indicator in ConnectionIndicator.entries.filter { it != ConnectionIndicator.HIDDEN }) {
         over("global", "connection-strip", indicator.name.lowercase(), "com.nyx.nyxchat.ui.components.ConnectionStrip", "The strip at the top that says the connection to the server is ${indicator.name.lowercase().replace('_', ' ')}.") {
             Column(Modifier.padding(0.dp)) { ConnectionStrip(indicator, onOpenTorSettings = {}) }

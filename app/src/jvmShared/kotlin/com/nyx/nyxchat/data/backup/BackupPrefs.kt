@@ -54,6 +54,9 @@ internal object BackupPrefKeys {
 
     private val STRINGS = setOf(DISPLAY_NAME, AVATAR, NAME_REV, AVATAR_REV, LANGUAGE, MEDIATOR_DID, PLAYBACK_SPEED, LINK_PREVIEWS, INCOGNITO_KEYBOARD, DEFAULT_CHAT_TIMER, THEME_MODE, PRIVACY_LEVEL)
 
+    /** What the setup of a device asks for, so a link leaves the answer given there as it is. */
+    val ASKED_IN_SETUP = setOf(LANGUAGE, THEME_MODE)
+
     /** [prefs] cut down to the carried keys. */
     fun filter(prefs: BackupPrefs) = BackupPrefs(
         strings = prefs.strings.filterKeys(::isCarriedString),
