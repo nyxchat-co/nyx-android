@@ -2,7 +2,6 @@ package com.nyx.nyxchat.data.sync
 
 import androidx.room.Room
 import com.nyx.nyxchat.data.devices.DeviceDirectory
-import com.nyx.nyxchat.data.devices.OutboxSyncQueue
 import com.nyx.nyxchat.data.devices.RoomDeviceBook
 import com.nyx.nyxchat.data.local.database.TestAppDatabase
 import com.nyx.nyxchat.data.local.database.entity.ConversationEntity
@@ -18,6 +17,8 @@ import com.nyx.nyxchat.domain.control.MessageEditCodec
 import com.nyx.nyxchat.domain.control.ReactionCodec
 import com.nyx.nyxchat.domain.control.WireResult
 import com.nyx.nyxchat.domain.control.usecase.FlushControlOutboxUseCase
+import com.nyx.nyxchat.domain.devices.LinkTransport
+import com.nyx.nyxchat.domain.devices.OwedUnlinks
 import com.nyx.nyxchat.domain.devices.UnlinkDeviceUseCase
 import com.nyx.nyxchat.domain.model.ConversationStatus
 import com.nyx.nyxchat.domain.model.ConversationType
@@ -218,31 +219,17 @@ class LinkedBacklogTest {
         )) {
             database.deviceDao().putOwnDevice(OwnDeviceEntity("d2", "Tablet", "android", main = false, linkOurDid = "did:peer:l-ours", linkPeerDid = "did:peer:l-theirs"))
             database.deviceDao().enqueueSync(SyncOutboxEntity(ownDeviceId = "d2", item = SyncWire.encode(recv("waiting")).toString(), queuedAt = now))
-            wire.result = result
             val transaction = object : DatabaseTransactionRunner {
                 override suspend fun <R> invoke(block: suspend () -> R): R = block()
             }
-            val unlink = UnlinkDeviceUseCase(RoomDeviceBook(database.deviceDao(), transaction), { _, _ -> emptyList() }, OutboxSyncQueue(outbox), mock(), mock(), mock(), this, { mock() })
+            val book = RoomDeviceBook(database.deviceDao(), transaction)
+            val transport: LinkTransport = mock { onBlocking { send(any(), any(), any(), any()) } doReturn result }
+            val unlink = UnlinkDeviceUseCase(book, { _, _ -> emptyList() }, OwedUnlinks(book, transport), transport, mock(), mock(), this, { mock() })
 
             assertEquals(case, outcome, unlink("d2"))
 
             assertEquals(case, emptyList<SyncOutboxEntity>(), database.deviceDao().syncItemsOf("d2"))
         }
-    }
-
-    @Test
-    fun `an unlink that could not be queued is not said to have reached the device, and stays owed`() = runTest {
-        database.deviceDao().putOwnDevice(OwnDeviceEntity("d2", "Tablet", "android", main = false, linkOurDid = "did:peer:l-ours", linkPeerDid = "did:peer:l-theirs"))
-        database.openHelper.writableDatabase.execSQL("CREATE TRIGGER no_room BEFORE INSERT ON sync_outbox BEGIN SELECT RAISE(ABORT, 'no room'); END")
-        val transaction = object : DatabaseTransactionRunner {
-            override suspend fun <R> invoke(block: suspend () -> R): R = block()
-        }
-        val book = RoomDeviceBook(database.deviceDao(), transaction)
-
-        val outcome = UnlinkDeviceUseCase(book, { _, _ -> emptyList() }, OutboxSyncQueue(outbox), mock(), mock(), mock(), this, { mock() })("d2")
-
-        assertEquals(UnlinkDeviceUseCase.Outcome.RemovedUnreached, outcome)
-        assertEquals(listOf("d2"), book.owedUnlinks().map { it.id })
     }
 
     @Test

@@ -426,18 +426,7 @@ class SyncOutbox internal constructor(
     }
 
     /** [queueFor] for what the person just asked for: at Maximum it may dial that device's link pair when it is a mailbox. [onQueued] runs before the send. */
-    suspend fun queueForByPerson(ownDeviceId: String, items: List<SyncItem>, onQueued: () -> Unit = {}): Boolean = byPerson(ownDeviceId, items, onQueued, only = null)
-
-    /** [queueForByPerson] where at Maximum no other device's pair is written: a device being removed is told at once, and nothing goes to the others behind it. */
-    suspend fun queueForAlone(ownDeviceId: String, items: List<SyncItem>): Boolean = byPerson(ownDeviceId, items, {}, only = ownDeviceId.takeIf { routes.perConversation() })
-
-    /** [queueFor] that sends nothing now: the items leave behind a user frame or at a connect. */
-    suspend fun queueForLater(ownDeviceId: String, items: List<SyncItem>): Boolean = keeping { kept ->
-        queueQuietFor(ownDeviceId, items)
-        kept()
-    }
-
-    private suspend fun byPerson(ownDeviceId: String, items: List<SyncItem>, onQueued: () -> Unit, only: String?): Boolean = keeping { kept ->
+    suspend fun queueForByPerson(ownDeviceId: String, items: List<SyncItem>, onQueued: () -> Unit = {}): Boolean = keeping { kept ->
         queueQuietFor(ownDeviceId, items)
         kept()
         snapshot?.takeIf { it.ownDeviceId == ownDeviceId }?.let {
@@ -446,7 +435,13 @@ class SyncOutbox internal constructor(
             snapshot = null
         }
         onQueued()
-        linking(Trigger.Person(ownDeviceId), only)
+        linking(Trigger.Person(ownDeviceId))
+    }
+
+    /** [queueFor] that sends nothing now: the items leave behind a user frame or at a connect. */
+    suspend fun queueForLater(ownDeviceId: String, items: List<SyncItem>): Boolean = keeping { kept ->
+        queueQuietFor(ownDeviceId, items)
+        kept()
     }
 
     /**
@@ -628,9 +623,9 @@ class SyncOutbox internal constructor(
     /** Sends the items of linking; those of the chats go with them only where all share the link pair. A request at Maximum would otherwise write to the mailbox of every chat at once. */
     suspend fun flushLinking() = guarded { linking(Trigger.Owed(linkingOnly = true)) }
 
-    private suspend fun linking(trigger: Trigger, only: String? = null) {
+    private suspend fun linking(trigger: Trigger) {
         announceContacts(null)
-        pass(trigger, only)
+        pass(trigger)
     }
 
     /**

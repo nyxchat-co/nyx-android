@@ -44,12 +44,11 @@ class OwedUnlinksTest {
     private val device = OwnDevice("d1", "Desk", "desktop", main = false, linkOurDid = "did:peer:ours", linkPeerDid = "did:peer:desk")
     private val book = Book().also { it.rows[device.id] = device }
     private val transport: LinkTransport = mock { onBlocking { send(any(), any(), any(), any()) } doReturn WireResult.ACKED }
-    private val queue: SyncQueue = mock { onBlocking { queueForAlone(any(), any()) } doReturn true }
     private val mainLevel: MainDeviceLevel = mock()
     private val closes: OwedCloses = mock()
     private val scope = CoroutineScope(Dispatchers.Unconfined)
 
-    private fun unlinking() = UnlinkDeviceUseCase(book, DeviceWithdrawal { _, _ -> emptyList() }, queue, transport, mainLevel, closes, scope) { mock() }
+    private fun unlinking() = UnlinkDeviceUseCase(book, DeviceWithdrawal { _, _ -> emptyList() }, OwedUnlinks(book, transport), transport, mainLevel, closes, scope) { mock() }
 
     @Test
     fun `a raise still owed to a linked device goes with the last one, unlinked or gone of its own`() = runTest {
@@ -66,7 +65,7 @@ class OwedUnlinksTest {
     }
 
     private suspend fun unlink(reached: Boolean): UnlinkDeviceUseCase.Outcome {
-        whenever(queue.nothingOwedTo(device.id)).thenReturn(reached)
+        whenever(transport.send(any(), any(), any(), any())).thenReturn(if (reached) WireResult.ACKED else WireResult.HELD)
         return unlinking()(device.id)
     }
 
@@ -89,7 +88,7 @@ class OwedUnlinksTest {
                 withdrawn += id
                 emptyList()
             },
-            queue,
+            OwedUnlinks(book, transport),
             transport,
             mainLevel,
             closes,
@@ -127,7 +126,8 @@ class OwedUnlinksTest {
 
         assertTrue(book.debts.isEmpty())
         verify(transport).retire(device.linkOurDid, device.linkPeerDid)
-        verify(transport, org.mockito.kotlin.times(3)).send(eq(SyncWire.TYPE), any(), eq(device.linkOurDid), eq(device.linkPeerDid))
+        // One more: the send of the removal itself
+        verify(transport, org.mockito.kotlin.times(4)).send(eq(SyncWire.TYPE), any(), eq(device.linkOurDid), eq(device.linkPeerDid))
     }
 
     @Test

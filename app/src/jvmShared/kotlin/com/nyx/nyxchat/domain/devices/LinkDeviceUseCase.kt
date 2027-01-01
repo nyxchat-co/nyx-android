@@ -325,6 +325,7 @@ class LinkDeviceUseCase @Inject constructor(
         }
         devices.deleteOwnDevice(device.id)
         if (told) transport.retire(device.linkOurDid, device.linkPeerDid)
+        if (answered) lists.sendWithdrawn()
         if (pending.get()?.isOf(device) == true) pending.clear()
         // A link started meanwhile has its own stage
         if (current.get() == null) _stage.value = then

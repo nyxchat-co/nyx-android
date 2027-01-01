@@ -52,14 +52,19 @@ class OwedUnlinks @Inject constructor(
 
     override suspend fun run(up: String?) = lock.withLock {
         for (device in devices.owedUnlinks()) {
-            if (!mailboxes.reaches(device, up)) continue
-            when (transport.send(SyncWire.TYPE, if (device.main) LinkItems.leftBody() else LinkItems.unlinkBody(), device.linkOurDid, device.linkPeerDid)) {
-                WireResult.ACKED, WireResult.REFUSED -> {
-                    devices.settleUnlink(device)
-                    transport.retire(device.linkOurDid, device.linkPeerDid)
-                }
-                else -> Unit
-            }
+            if (mailboxes.reaches(device, up)) send(device)
         }
+    }
+
+    /** Sends what is owed to [device] now, dialling a pair that is a mailbox, as the person just removed it. True when the mediator took it. */
+    suspend fun tell(device: OwnDevice): Boolean = lock.withLock { send(device) == WireResult.ACKED }
+
+    private suspend fun send(device: OwnDevice): WireResult {
+        val result = transport.send(SyncWire.TYPE, if (device.main) LinkItems.leftBody() else LinkItems.unlinkBody(), device.linkOurDid, device.linkPeerDid)
+        if (result == WireResult.ACKED || result == WireResult.REFUSED) {
+            devices.settleUnlink(device)
+            transport.retire(device.linkOurDid, device.linkPeerDid)
+        }
+        return result
     }
 }

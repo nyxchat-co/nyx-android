@@ -82,12 +82,12 @@ class OwedClosesTest {
             onBlocking { isMain() } doReturn true
             onBlocking { ownDevices() } doReturn emptyList()
         }
-        val queue: SyncQueue = mock { onBlocking { queueForAlone(any(), any()) } doReturn false }
         val withdrawal = DeviceWithdrawal { _, atOnce ->
             toldAtOnce += atOnce
             emptyList()
         }
-        return UnlinkDeviceUseCase(devices, withdrawal, queue, mock(), mock(), closes, CoroutineScope(Dispatchers.Unconfined)) { control }
+        val unlinks: OwedUnlinks = mock { onBlocking { tell(any()) } doReturn false }
+        return UnlinkDeviceUseCase(devices, withdrawal, unlinks, mock(), mock(), closes, CoroutineScope(Dispatchers.Unconfined)) { control }
     }
 
     @Test
@@ -275,21 +275,38 @@ class OwedClosesTest {
     }
 
     @Test
-    fun `a held closing that was in no frame stays held when the mediator asks to wait`() = runTest {
-        maximum = true
-        repeat(LinkItems.MAX_CLOSINGS + 1) { book.hold("did:device-$it", via = "did:box:1") }
-        closes.owe("d1")
+    fun `a held closing the mediator did not take stays held, and waits in memory`() = runTest {
+        val answers = listOf<Pair<String, (Int) -> CloseAnswer>>(
+            "rate_limited" to { CloseAnswer.RateLimited(20) },
+            "unavailable" to { CloseAnswer.Unavailable(20) },
+            "later" to { CloseAnswer.Answered(List(it) { CloseResult.LATER }, 20) },
+        )
+        for ((name, answer) in answers) {
+            book.rows.clear()
+            maximum = true
+            // More than one frame takes: one of them is in none
+            repeat(LinkItems.MAX_CLOSINGS + 1) { book.hold("did:$name-$it", via = "did:box:1") }
+            closes.owe("d1")
+            maximum = false
+            wire.answer = answer
+            closes.run("did:box:1")
+            wire.answer = ::taken
+            wire.frames.clear()
 
-        maximum = false
-        wire.answer = { CloseAnswer.RateLimited(20) }
-        closes.run("did:box:1")
-        maximum = true
-        now += 20_000
-        wire.answer = ::taken
-        wire.frames.clear()
-        closes.run("did:box:1")
-
-        assertEquals(LinkItems.MAX_CLOSINGS, wire.frames.sumOf { it.second.size })
+            // Below Maximum it waits as long as it was told
+            closes.run("did:box:1")
+            assertEquals(name, emptyList<Any>(), wire.frames)
+            assertEquals(name, emptySet<String>(), closes.dueMailboxes())
+            // Raised, it is the person's to say again, and still marked as held
+            maximum = true
+            now += 20_000
+            closes.run("did:box:1")
+            assertEquals(name, emptyList<Any>(), wire.frames)
+            assertEquals(name, LinkItems.MAX_CLOSINGS + 1, book.rows.values.count { it.dueAt == HELD_BACK })
+            maximum = false
+            closes.run("did:box:1")
+            assertEquals(name, LinkItems.MAX_CLOSINGS + 1, wire.frames.sumOf { it.second.size })
+        }
     }
 
     @Test
