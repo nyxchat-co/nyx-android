@@ -69,7 +69,7 @@ class DeleteAccountUseCase @Inject constructor(
     /** The groups a delete would find this account administering, for the screen that asks before it. */
     suspend fun adminGroups(): List<AdminGroup> = handOver.plan()
 
-    /** The delete. On [Outcome.Failed] nothing was wiped and the caller may run it again or [eraseOnly]. */
+    /** The delete. On [Outcome.Failed] and [Outcome.FailedHandedOver] nothing was wiped and the caller may run it again or [eraseOnly]. */
     suspend operator fun invoke(notice: WipeNotice? = null): Outcome = scope.async { run(notice) }.await()
 
     /** Wipes this phone with no call to the mediator, for a person who cannot or will not reach it. */
@@ -83,7 +83,7 @@ class DeleteAccountUseCase @Inject constructor(
         var deleted = false
         try {
             val outcome = close(notice)
-            deleted = outcome != Outcome.Failed
+            deleted = outcome == Outcome.Deleted || outcome == Outcome.WipeFailed
             return outcome
         } finally {
             if (!deleted) channel.stopAdvertising(false)
