@@ -115,7 +115,8 @@ internal suspend fun MessageRepositoryImpl.sendToWhistle(message: Message, conve
 private suspend fun MessageRepositoryImpl.copyOnMailbox(own: String, root: String, envelope: String) {
     for (device in devices.linkedOf(root)) {
         try {
-            sendOnWire(own, device, envelope)
+            val answer = sendOnWire(own, device, envelope)
+            if (answer is AckResult.Nacked && answer.closed) devices.closed(device)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

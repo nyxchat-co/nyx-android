@@ -56,6 +56,7 @@ internal object MediatorDirectFrame {
     private const val MAX_MIN_CLIENT = 0xFFFF_FFFFL
     private const val FIELD_CODE = "code"
     private const val FIELD_RETRY_AFTER = "retry_after_s"
+    private const val FIELD_CLOSED = "closed"
     private const val FIELD_REQUEST_ID = "request_id"
 
     /** The longest nonce taken, as the mediator takes a control frame's `id` of 1–128 printable ASCII characters. */
@@ -68,11 +69,13 @@ internal object MediatorDirectFrame {
      *   ([MediatorEnvelope.ackIds])
      * @property retryAfterSeconds `retry_after_s` when it is a positive whole number and [code]
      *   may carry one ([NackCode.mayCarryRetryAfter]); null otherwise
+     * @property closed `closed`, beside `gone`: the DID forwarded to was closed by its own signature
      */
     class Nack(
         val ids: List<String>,
         val code: NackCode,
         val retryAfterSeconds: Long?,
+        val closed: Boolean = false,
     ) {
         override fun toString(): String = "Nack(code=${code.wire}, ids=${ids.size}, retryAfterSeconds=$retryAfterSeconds)"
     }
@@ -212,7 +215,8 @@ internal object MediatorDirectFrame {
             is Long -> raw
             else -> null
         }?.takeIf { it > 0 && code.mayCarryRetryAfter }
-        return Nack(ids = MediatorEnvelope.ackIds(body), code = code, retryAfterSeconds = retryAfter)
+        val closed = code == NackCode.GONE && fields?.opt(FIELD_CLOSED) == true
+        return Nack(ids = MediatorEnvelope.ackIds(body), code = code, retryAfterSeconds = retryAfter, closed = closed)
     }
 
     /** The `request_id` by which a content reply names the request it answers, or null when it is missing, blank or not a string. */

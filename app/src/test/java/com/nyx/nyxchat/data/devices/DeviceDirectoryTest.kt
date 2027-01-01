@@ -3,6 +3,7 @@ package com.nyx.nyxchat.data.devices
 import androidx.room.Room
 import com.nyx.nyxchat.data.local.database.TestAppDatabase
 import com.nyx.nyxchat.data.local.database.entity.DeviceEntity
+import com.nyx.nyxchat.data.local.database.entity.DeviceListEntity
 import com.nyx.nyxchat.data.local.database.entity.OwnDeviceEntity
 import com.nyx.nyxchat.data.local.database.entity.SpareInEntity
 import kotlinx.coroutines.test.runTest
@@ -143,5 +144,35 @@ class DeviceDirectoryTest {
 
         assertEquals(PEER_LINKED, directory.takeSpare(OUR_ROOT, PEER_LINKED)?.ownerDid)
         assertNull(directory.takeSpare(OUR_ROOT, PEER_LINKED))
+    }
+
+    @Test
+    fun `a peer's device the mediator calls closed is left out until a list of its root is applied`() = runTest {
+        device(PEER_LINKED, PEER_ROOT)
+
+        directory.closed(PEER_LINKED)
+
+        assertEquals(PEER_LINKED, directory.rootOf(PEER_LINKED))
+        assertTrue(directory.isRetired(PEER_LINKED))
+        assertEquals(emptyList<String>(), directory.linkedOf(PEER_ROOT))
+        assertEquals(mapOf(PEER_ROOT to PEER_ROOT), directory.fanOut(listOf(PEER_ROOT)))
+        // A retirement would refuse the next list that names the device
+        assertNull(database.deviceDao().getDevice(PEER_LINKED)?.retiredAt)
+
+        directory.listed(listOf(PEER_LINKED))
+
+        assertEquals(PEER_ROOT, directory.rootOf(PEER_LINKED))
+        assertFalse(directory.isRetired(PEER_LINKED))
+    }
+
+    @Test
+    fun `a closed answer marks no root and no device of our own`() = runTest {
+        device(OUR_DEVICE, OUR_ROOT, thisDevice = true)
+        device(PEER_LINKED, OUR_ROOT)
+        database.deviceDao().putList(DeviceListEntity(OUR_ROOT, own = true, version = 1, tag = "t", blob = ByteArray(1)))
+
+        listOf(OUR_DEVICE, PEER_LINKED, PEER_ROOT).forEach { directory.closed(it) }
+
+        listOf(OUR_DEVICE, PEER_LINKED, PEER_ROOT).forEach { assertFalse(it, directory.isRetired(it)) }
     }
 }

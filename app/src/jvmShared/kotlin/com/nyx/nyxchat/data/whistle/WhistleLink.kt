@@ -337,7 +337,7 @@ internal class WhistleLink(
                     waiter.await()
                     AckResult.Acked
                 } catch (e: MediatorNackedException) {
-                    AckResult.Nacked(e.code, e.retryAfterSeconds)
+                    AckResult.Nacked(e.code, e.retryAfterSeconds, e.closed)
                 } catch (e: IOException) {
                     AckResult.Failed("The link closed")
                 }
@@ -849,7 +849,7 @@ internal class WhistleLink(
             }
             DidCommTypes.NACK -> {
                 val nack = MediatorDirectFrame.nackOf(unpacked.body)
-                ackTracker.onNackReceived(nack.ids, nack.code, nack.retryAfterSeconds)
+                ackTracker.onNackReceived(nack.ids, nack.code, nack.retryAfterSeconds, nack.closed)
                 correlator.onNack(live.connectionId, nack.ids, nack.code, nack.retryAfterSeconds)
                 false
             }

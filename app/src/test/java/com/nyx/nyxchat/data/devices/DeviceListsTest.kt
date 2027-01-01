@@ -135,6 +135,17 @@ class DeviceListsTest {
     private suspend fun linked(root: String = ROOT) = directory.linkedOf(root)
 
     @Test
+    fun `the next list of its root takes back a device the mediator called closed`() = runTest {
+        assertTrue(applied(list(3, ROOT, D1, D2)))
+        directory.closed(D1)
+        assertEquals(listOf(D2), linked())
+
+        assertTrue(applied(list(4, ROOT, D1, D2)))
+
+        assertEquals(listOf(D1, D2), linked())
+    }
+
+    @Test
     fun `a newer list adds its devices, pins their keys and is stored with its tag`() = runTest {
         assertTrue(applied(list(3, ROOT, D1, D2)))
 

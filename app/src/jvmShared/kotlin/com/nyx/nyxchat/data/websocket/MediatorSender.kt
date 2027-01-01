@@ -265,7 +265,7 @@ internal class MediatorSender(
         throw e
     } catch (e: MediatorNackedException) {
         Logger.w(TAG, "NACK matched for ${redact(messageId)}: ${e.code.wire}")
-        AckResult.Nacked(e.code, e.retryAfterSeconds)
+        AckResult.Nacked(e.code, e.retryAfterSeconds, e.closed)
     } catch (e: IOException) {
         AckResult.Failed(e.message ?: "Connection lost while waiting for ACK")
     }

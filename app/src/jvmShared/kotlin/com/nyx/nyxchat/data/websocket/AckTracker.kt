@@ -60,11 +60,11 @@ class AckTracker @Inject constructor() {
      *
      * @return how many outstanding waiters this NACK resolved.
      */
-    fun onNackReceived(nackedIds: Collection<String>, code: NackCode, retryAfterSeconds: Long?): Int {
+    fun onNackReceived(nackedIds: Collection<String>, code: NackCode, retryAfterSeconds: Long?, closed: Boolean = false): Int {
         var matched = 0
         for (id in nackedIds) {
             val waiter = waiters.remove(id) ?: continue
-            waiter.completeExceptionally(MediatorNackedException(code, retryAfterSeconds))
+            waiter.completeExceptionally(MediatorNackedException(code, retryAfterSeconds, closed))
             matched++
         }
         return matched

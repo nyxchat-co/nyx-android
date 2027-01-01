@@ -44,6 +44,12 @@ const val MOVED_ROOT_SCOPE_END = "moved-root;"
 /** The scope prefix in `sync_revs` that marks a chat a linked device learned of after the link: `new-chat:<conversation id>`. */
 const val NEW_CHAT_SCOPE = "new-chat:"
 
+/**
+ * The scope prefix in `sync_revs` that marks a linked device of a peer the mediator answered as closed: `closed-device:<did>`.
+ * It is not `retired_at`, which would refuse the next list that names the device.
+ */
+const val CLOSED_DEVICE_SCOPE = "closed-device:"
+
 /** The scope of the wait of a mailbox a linked device has just made, before its DID (`NewMailboxWait`), and the first scope after them. */
 const val NEW_MAILBOX_SCOPE = "mailbox-wait:"
 const val NEW_MAILBOX_SCOPE_END = "mailbox-wait;"

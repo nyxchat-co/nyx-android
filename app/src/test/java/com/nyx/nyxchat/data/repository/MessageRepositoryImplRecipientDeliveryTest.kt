@@ -2,8 +2,10 @@ package com.nyx.nyxchat.data.repository
 
 import androidx.room.Room
 import com.nyx.nyxchat.data.attachments.transfer.NoOutgoingAttachments
+import com.nyx.nyxchat.data.devices.DeviceDirectory
 import com.nyx.nyxchat.data.local.database.TestAppDatabase
 import com.nyx.nyxchat.data.local.database.dao.MessageDao
+import com.nyx.nyxchat.data.local.database.entity.DeviceEntity
 import com.nyx.nyxchat.data.local.database.entity.GroupInviteEntity
 import com.nyx.nyxchat.data.local.database.entity.GroupMemberEntity
 import com.nyx.nyxchat.data.local.database.entity.MessageRecipientEntity
@@ -77,6 +79,7 @@ class MessageRepositoryImplRecipientDeliveryTest {
         const val BOB_GROUP_DID = "did:key:zBobGroupDid000000000"
         const val CAROL_GROUP_DID = "did:key:zCarolGroupDid0000000"
         const val DAVID_GROUP_DID = "did:key:zDavidGroupDid0000000"
+        const val BOB_DEVICE_DID = "did:key:zBobDeviceDid000000000"
 
         /** When we and the first members joined: before every message here. */
         const val JOINED_AT = 500L
@@ -97,6 +100,9 @@ class MessageRepositoryImplRecipientDeliveryTest {
 
     /** Recipients whose copy the mediator answers `gone`: their account is closed. */
     private val gone = mutableSetOf<String>()
+
+    /** Recipients whose copy the mediator answers `gone` with `closed`: a device cut off. */
+    private val closed = mutableSetOf<String>()
 
     /** Every copy the socket took, as "message id>recipient". */
     private val wire = mutableListOf<String>()
@@ -131,6 +137,7 @@ class MessageRepositoryImplRecipientDeliveryTest {
             onWrite[recipientDid]?.let { runBlocking { it() } }
             check(recipientDid !in refused) { "socket closed" }
             if (recipientDid in gone) throw MediatorNackedException(NackCode.GONE, null)
+            if (recipientDid in closed) throw MediatorNackedException(NackCode.GONE, null, closed = true)
             wire += frame
             Unit
         }
@@ -201,6 +208,22 @@ class MessageRepositoryImplRecipientDeliveryTest {
             recipientStatuses(),
         )
         assertEquals(listOf(MESSAGE_ID), repository.getFailedMessages().map { it.id })
+    }
+
+    @Test
+    fun `should send no second copy to a member's device the mediator answered as closed`() = runTest {
+        // Given Bob has a linked device, cut off since
+        database.deviceDao().putDevice(DeviceEntity(BOB_DEVICE_DID, BOB_GROUP_DID, ByteArray(32) { 1 }))
+        closed += BOB_DEVICE_DID
+
+        // When
+        val first = repository.sendMessage(outboundMessage())
+        repository.sendMessage(outboundMessage().copy(id = "message-uuid-2", wireId = "message-uuid-2"))
+
+        // Then the first message is sent, and the second is not for the closed device at all
+        assertEquals(MessageStatus.SENT, first.status)
+        assertEquals(setOf(BOB_GROUP_DID, CAROL_GROUP_DID, BOB_DEVICE_DID), messageDao.getRecipients(MESSAGE_ID).map { it.recipientDid }.toSet())
+        assertEquals(setOf(BOB_GROUP_DID, CAROL_GROUP_DID), messageDao.getRecipients("message-uuid-2").map { it.recipientDid }.toSet())
     }
 
     @Test
@@ -936,6 +959,7 @@ class MessageRepositoryImplRecipientDeliveryTest {
         chatDeleteOutboxDao = org.mockito.kotlin.mock(),
         outgoingAttachments = NoOutgoingAttachments,
         whistleWire = com.nyx.nyxchat.data.whistle.NoWhistleWire,
+        devices = DeviceDirectory(database.deviceDao()),
     )
 
     /**

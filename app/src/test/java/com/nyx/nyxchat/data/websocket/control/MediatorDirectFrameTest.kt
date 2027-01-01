@@ -46,7 +46,7 @@ class MediatorDirectFrameTest {
     @Test
     fun `should read every feature of the registry`() {
         val session = MediatorDirectFrame.sessionOf(
-            ackBody("""{"nonce":"$NONCE","features":["blob/1","call/2","ice-servers/1","gcall/1","push/1","unifiedpush/1","prekey/1","slot/1","pay/1","wakelog/1"],"vapid":"$VAPID"}"""),
+            ackBody("""{"nonce":"$NONCE","features":["blob/1","call/2","ice-servers/1","gcall/1","push/1","unifiedpush/1","prekey/1","slot/1","pay/1","close/1","wakelog/1"],"vapid":"$VAPID"}"""),
         )
 
         assertEquals(MediatorFeature.entries.toSet(), session?.features)
@@ -263,6 +263,16 @@ class MediatorDirectFrameTest {
         assertEquals(listOf("req-1"), nack.ids)
         assertEquals(NackCode.RATE_LIMITED, nack.code)
         assertEquals(600L, nack.retryAfterSeconds)
+    }
+
+    @Test
+    fun `should read closed beside gone only, and only when it is true`() {
+        listOf(
+            """{"ids":["a"],"code":"gone","closed":true}""" to true,
+            """{"ids":["a"],"code":"gone"}""" to false,
+            """{"ids":["a"],"code":"gone","closed":"true"}""" to false,
+            """{"ids":["a"],"code":"forbidden","closed":true}""" to false,
+        ).forEach { (body, closed) -> assertEquals(body, closed, MediatorDirectFrame.nackOf(body).closed) }
     }
 
     @Test

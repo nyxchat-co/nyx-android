@@ -165,6 +165,7 @@ class DeviceLists internal constructor(
      */
     private suspend fun commit(ourDid: String, root: String, list: VerifiedDeviceList?, blob: ByteArray?, vouchedBy: String?) {
         val kept = list?.devices?.map { it.did }?.toSet().orEmpty()
+        devices.listed(dao.linkedDevicesOf(root).map { it.deviceDid } + kept)
         for (gone in dao.linkedDevicesOf(root).filter { it.deviceDid !in kept }) {
             dao.retireDevice(gone.deviceDid, clock())
             ratchet.get().forgetPeer(ourDid, gone.deviceDid)

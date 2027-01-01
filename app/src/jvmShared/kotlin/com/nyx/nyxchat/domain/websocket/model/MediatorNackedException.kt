@@ -10,8 +10,10 @@ package com.nyx.nyxchat.domain.websocket.model
  *
  * @property code why the mediator refused the frame
  * @property retryAfterSeconds `retry_after_s` of the NACK, when it carried one
+ * @property closed the DID a forward was for is closed ([NackCode.GONE] only)
  */
 class MediatorNackedException(
     val code: NackCode,
     val retryAfterSeconds: Long?,
+    val closed: Boolean = false,
 ) : IllegalStateException("The mediator refused the frame: ${code.wire}")

@@ -24,6 +24,9 @@ interface PeerDevices {
     /** Our root this linked device made [did] under, once that root's own signed list names [did]; null on the main device. */
     suspend fun rootNaming(did: String): String? = null
 
+    /** The mediator says [did] is closed. A linked device of a peer is left out until a list of its root is applied. */
+    suspend fun closed(did: String) = Unit
+
     companion object {
         /** No peer has a linked device. */
         val None: PeerDevices = object : PeerDevices {

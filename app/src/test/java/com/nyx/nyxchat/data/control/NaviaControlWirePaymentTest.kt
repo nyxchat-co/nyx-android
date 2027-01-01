@@ -3,6 +3,7 @@ package com.nyx.nyxchat.data.control
 import com.nyx.nyxchat.data.navia.NaviaManager
 import com.nyx.nyxchat.data.whistle.WhistleWire
 import com.nyx.nyxchat.domain.control.WireResult
+import com.nyx.nyxchat.domain.devices.PeerDevices
 import com.nyx.nyxchat.domain.pay.FundResult
 import com.nyx.nyxchat.domain.pay.MarkKind
 import com.nyx.nyxchat.domain.pay.PayFunding
@@ -62,7 +63,7 @@ class NaviaControlWirePaymentTest {
             }
             val funding = Funding(case.funded)
 
-            val result = NaviaControlWire(navia, socket, whistles, funding).send("{}", "did:me", "did:peer")
+            val result = NaviaControlWire(navia, socket, whistles, funding, PeerDevices.None).send("{}", "did:me", "did:peer")
 
             assertEquals(case.name, case.expected, result)
             verify(socket, times(case.sends)).sendRouted(any())
@@ -75,7 +76,7 @@ class NaviaControlWirePaymentTest {
         whenever(whistles.carries(any())).thenReturn(true)
         whenever(whistles.send(any(), any(), any(), any(), any())).thenReturn(AckResult.Nacked(NackCode.PAYMENT_REQUIRED, null))
 
-        assertEquals(WireResult.UNPAID, NaviaControlWire(navia, socket, whistles, Funding(::paid)).send("{}", "did:mailbox", "did:peer"))
+        assertEquals(WireResult.UNPAID, NaviaControlWire(navia, socket, whistles, Funding(::paid), PeerDevices.None).send("{}", "did:mailbox", "did:peer"))
     }
 
     private fun paid(dids: Collection<String>) = FundResult(dids.toSet(), emptySet(), emptySet())
@@ -87,7 +88,7 @@ class NaviaControlWirePaymentTest {
         whenever(socket.sendRouted(any())).thenThrow(MediatorNackedException(NackCode.RATE_LIMITED, null))
         val funding = Funding(::paid)
 
-        assertEquals(WireResult.HELD, NaviaControlWire(navia, socket, whistles, funding).send("{}", "did:me", "did:peer"))
+        assertEquals(WireResult.HELD, NaviaControlWire(navia, socket, whistles, funding, PeerDevices.None).send("{}", "did:me", "did:peer"))
         assertEquals(emptyList<Any>(), funding.asked)
     }
 }
