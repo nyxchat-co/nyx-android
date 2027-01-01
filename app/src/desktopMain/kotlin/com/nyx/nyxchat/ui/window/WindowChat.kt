@@ -55,6 +55,7 @@ import com.nyx.nyxchat.ui.chat.ChatSearchUi
 import com.nyx.nyxchat.ui.chat.ChatSelectionUi
 import com.nyx.nyxchat.ui.chat.LocalChatLook
 import com.nyx.nyxchat.ui.chat.components.MessageItemDefaults
+import com.nyx.nyxchat.ui.chat.components.RecordingStrip
 import com.nyx.nyxchat.ui.chat.components.icon
 import com.nyx.nyxchat.ui.chat.components.labelRes
 import com.nyx.nyxchat.ui.chat.components.searchStatusText
@@ -126,7 +127,7 @@ fun WindowChatLook(alone: Boolean, windowButtons: Dp = 0.dp, content: @Composabl
             liveGroupStrip = { WindowGroupStrip(it) },
             sendWindow = { WindowSendPanel(it) },
             dropHint = { WindowDropHint(it) },
-            lockedRecording = { elapsed, levels, onDiscard -> WindowRecording(elapsed, levels, onDiscard) },
+            recording = { RecordingStrip(it) },
         )
     }
     CompositionLocalProvider(

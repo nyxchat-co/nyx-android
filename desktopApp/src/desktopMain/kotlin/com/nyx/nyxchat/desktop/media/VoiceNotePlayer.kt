@@ -4,6 +4,8 @@ import com.nyx.nyxchat.data.attachments.media.DecodedVoice
 import com.nyx.nyxchat.data.attachments.media.Mp4VoiceReader
 import com.nyx.nyxchat.data.attachments.media.VoiceNoteDecoder
 import java.io.Closeable
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import javax.sound.sampled.AudioFormat
 import javax.sound.sampled.AudioSystem
 import javax.sound.sampled.SourceDataLine
@@ -29,13 +31,23 @@ class VoiceNotePlayer(
 
     @Volatile private var cursor = 0
 
+    /** How fast the note plays, its voice as high as ever; positions stay those of the note. */
+    var speed = 1f
+        set(value) {
+            if (value == field) return
+            val wasRunning = running
+            pause()
+            field = value
+            if (wasRunning) resume()
+        }
+
     val durationMs: Long get() = voice?.let { it.samples.size * MILLIS_PER_SECOND / it.sampleRate } ?: 0
 
     val positionMs: Long
         get() {
             val loaded = voice ?: return 0
-            val played = if (running) origin + (checkNotNull(line).longFramePosition - lineBase).toInt() else cursor
-            return min(played, loaded.samples.size) * MILLIS_PER_SECOND / loaded.sampleRate
+            val at = if (running) played(loaded, checkNotNull(line)) else cursor
+            return at * MILLIS_PER_SECOND / loaded.sampleRate
         }
 
     /** Decodes [file], the voice note's `audio/mp4`, and stops what played before it. */
@@ -51,6 +63,12 @@ class VoiceNotePlayer(
         if (running) return
         onEnded = ended
         if (cursor >= loaded.samples.size) cursor = 0
+        resume()
+    }
+
+    /** Plays from the position on; at the end of the note that is its end. */
+    private fun resume() {
+        val loaded = checkNotNull(voice)
         val output = line ?: openLine(loaded.sampleRate).also { line = it }
         origin = cursor
         lineBase = output.longFramePosition
@@ -62,32 +80,38 @@ class VoiceNotePlayer(
         }
     }
 
+    private fun played(loaded: DecodedVoice, output: SourceDataLine): Int =
+        min(origin + ((output.longFramePosition - lineBase) * speed.toDouble()).toInt(), loaded.samples.size)
+
     private fun stream(loaded: DecodedVoice, output: SourceDataLine) {
-        val chunk = ByteArray(CHUNK_SAMPLES * Short.SIZE_BYTES)
-        var next = origin
-        while (running && next < loaded.samples.size) {
-            val count = min(CHUNK_SAMPLES, loaded.samples.size - next)
-            for (i in 0 until count) {
-                val sample = loaded.samples[next + i].toInt()
-                chunk[i * 2] = sample.toByte()
-                chunk[i * 2 + 1] = (sample shr 8).toByte()
-            }
-            output.write(chunk, 0, count * Short.SIZE_BYTES)
-            next += count
+        for (samples in pieces(loaded)) {
+            if (!running) break
+            val chunk = ByteArray(samples.size * Short.SIZE_BYTES)
+            ByteBuffer.wrap(chunk).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().put(samples)
+            output.write(chunk, 0, chunk.size)
         }
         if (running) {
             output.drain()
+            // Closing the line ends the wait too, and then the note goes on elsewhere or stays paused
+            if (!running) return
             running = false
             cursor = loaded.samples.size
             onEnded()
         }
     }
 
+    private fun pieces(loaded: DecodedVoice): Sequence<ShortArray> =
+        if (speed == 1f) {
+            (origin until loaded.samples.size step CHUNK_SAMPLES).asSequence().map { loaded.samples.copyOfRange(it, min(it + CHUNK_SAMPLES, loaded.samples.size)) }
+        } else {
+            fasterSpeech(loaded.samples, loaded.sampleRate, origin, speed)
+        }
+
     /** Stops where it is, closing the line so a write that waits for room returns; [play] goes on from there. */
     fun pause() {
         val output = line
         if (!running || output == null) return
-        val played = origin + (output.longFramePosition - lineBase).toInt()
+        val played = played(checkNotNull(voice), output)
         running = false
         output.close()
         line = null
@@ -101,7 +125,7 @@ class VoiceNotePlayer(
         val wasRunning = running
         pause()
         cursor = (positionMs.coerceIn(0, durationMs) * loaded.sampleRate / MILLIS_PER_SECOND).toInt()
-        if (wasRunning) play(onEnded)
+        if (wasRunning) resume()
     }
 
     override fun close() {
