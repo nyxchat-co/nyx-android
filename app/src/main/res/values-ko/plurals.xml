@@ -37,6 +37,6 @@
     </plurals>
 
     <plurals name="linked_devices_untold">
-        <item quantity="other">아직 알림을 받지 못한 연락처 %d명</item>
+        <item quantity="other">연락처 %d명은 기기가 제거된 것을 아직 몰라요</item>
     </plurals>
 </resources>

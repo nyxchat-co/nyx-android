@@ -22,7 +22,8 @@ object LinkFrames {
         override fun toString() = "Link([REDACTED])"
     }
 
-    class Accept(val nonce: String, val name: String, val platform: String) {
+    /** [closings] says the new device gives the closings of its DIDs, which an app before 1.0.3 does not say. */
+    class Accept(val nonce: String, val name: String, val platform: String, val closings: Boolean = false) {
         override fun toString() = "Accept([REDACTED])"
     }
 
@@ -33,7 +34,7 @@ object LinkFrames {
 
     fun linkBody(nonce: String, name: String): JSONObject = JSONObject().put("nonce", nonce).put("name", name.take(MAX_NAME))
 
-    fun acceptBody(nonce: String, name: String, platform: String): JSONObject = linkBody(nonce, name).put("platform", platform)
+    fun acceptBody(nonce: String, name: String, platform: String): JSONObject = linkBody(nonce, name).put("platform", platform).put("closings", true)
 
     fun refusedBody(nonce: String, reason: LinkRefusal): JSONObject = JSONObject().put("nonce", nonce).put("reason", reason.name)
 
@@ -45,7 +46,7 @@ object LinkFrames {
     fun parseAccept(body: JSONObject?): Accept? {
         val link = parseLink(body) ?: return null
         val platform = body?.optString("platform")?.takeIf { it.isNotBlank() } ?: return null
-        return Accept(link.nonce, link.name, platform.take(MAX_NAME))
+        return Accept(link.nonce, link.name, platform.take(MAX_NAME), closings = body.opt("closings") == true)
     }
 
     fun parseRefused(body: JSONObject?): Refused? {

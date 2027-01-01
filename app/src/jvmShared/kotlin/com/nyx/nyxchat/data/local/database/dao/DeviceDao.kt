@@ -50,6 +50,9 @@ const val NEW_CHAT_SCOPE = "new-chat:"
  */
 const val CLOSED_DEVICE_SCOPE = "closed-device:"
 
+/** The scope prefix in `sync_revs` that marks a linked device of ours which said in its `link-accept` that it gives closings: `gives-closings:<own device id>`. */
+const val GIVES_CLOSINGS_SCOPE = "gives-closings:"
+
 /** The scope of the wait of a mailbox a linked device has just made, before its DID (`NewMailboxWait`), and the first scope after them. */
 const val NEW_MAILBOX_SCOPE = "mailbox-wait:"
 const val NEW_MAILBOX_SCOPE_END = "mailbox-wait;"
@@ -469,8 +472,11 @@ abstract class DeviceDao {
     @Query("SELECT * FROM device_closings WHERE own_device_id = :ownDeviceId ORDER BY did")
     abstract suspend fun closingsOf(ownDeviceId: String): List<DeviceClosingEntity>
 
-    /** The linked devices that gave a closing. */
-    @Query("SELECT DISTINCT own_device_id FROM device_closings")
+    /** The linked devices that gave a closing, or said they give them ([GIVES_CLOSINGS_SCOPE]). */
+    @Query(
+        "SELECT own_device_id FROM device_closings UNION " +
+            "SELECT substr(scope, length('$GIVES_CLOSINGS_SCOPE') + 1) FROM sync_revs WHERE scope >= '$GIVES_CLOSINGS_SCOPE' AND scope < 'gives-closings;'",
+    )
     abstract fun observeClosingOwners(): kotlinx.coroutines.flow.Flow<List<String>>
 
     /** Every closing of each device that is owed one, those that are not owed with them. */

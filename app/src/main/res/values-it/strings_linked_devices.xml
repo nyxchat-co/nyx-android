@@ -27,8 +27,8 @@
     <string name="linked_devices_notice_unreached">Il dispositivo è stato rimosso, ma non è stato raggiunto. Resta attivo finché non viene a sapere della rimozione.</string>
     <string name="linked_devices_lost">È stato perso o rubato</string>
     <string name="linked_devices_lost_cost">Se scegli perso o rubato, i tuoi contatti vengono avvisati subito, e chi usa una versione precedente di Nyx può ricevere una notifica vuota.</string>
-    <string name="linked_devices_lost_cost_maximum">Se scegli perso o rubato, il server potrà capire che quelle chat sono di una stessa persona.</string>
-    <string name="linked_devices_cannot_cut">Non si può scollegare del tutto finché non viene aggiornato</string>
+    <string name="linked_devices_lost_cost_maximum">Se scegli perso o rubato, il server può capire che le chat su questo dispositivo sono di una stessa persona.</string>
+    <string name="linked_devices_cannot_cut">Aggiorna Nyx su questo dispositivo, per poterlo scollegare del tutto se si perde</string>
     <string name="link_join_title">Dispositivo collegato</string>
     <string name="link_join_scan_hint">Sul dispositivo principale apri Impostazioni, Dispositivi collegati, e scansiona questo codice.</string>
     <string name="link_join_qr_content_desc">Codice che il dispositivo principale scansiona</string>

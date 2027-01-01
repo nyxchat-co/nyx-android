@@ -1,6 +1,7 @@
 package com.nyx.nyxchat.data.devices
 
 import androidx.room.Room
+import com.nyx.nyxchat.data.attachments.transfer.transactionRunner
 import com.nyx.nyxchat.data.local.database.TestAppDatabase
 import com.nyx.nyxchat.data.local.database.entity.ControlOutboxKind
 import com.nyx.nyxchat.data.local.database.entity.ConversationEntity
@@ -46,8 +47,13 @@ class RoomRemovalStateTest {
         device("main", "Phone", main = true)
         device("old", "Laptop")
         device("new", "Desk")
+        device("says", "Tablet")
         device("scanned", "")
         database.deviceDao().putClosing(DeviceClosingEntity("did:peer:new", "new", "did:peer:root", ByteArray(64), account = false))
+
+        // It said at linking that it gives them, and has not been asked yet
+        val book = RoomDeviceBook(database.deviceDao(), database.transactionRunner())
+        book.noteGivesClosings("says")
 
         assertEquals(setOf("old"), state.observeUncuttable().first())
     }

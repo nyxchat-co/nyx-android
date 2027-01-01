@@ -27,8 +27,8 @@
     <string name="linked_devices_notice_unreached">El dispositivo se quitó, pero no se pudo contactar con él. Sigue activo hasta que se entere de la baja.</string>
     <string name="linked_devices_lost">Se ha perdido o lo han robado</string>
     <string name="linked_devices_lost_cost">Si eliges perdido o robado, se avisa ahora a tus contactos, y quienes usen una versión anterior de Nyx pueden recibir una notificación vacía.</string>
-    <string name="linked_devices_lost_cost_maximum">Si eliges perdido o robado, el servidor podrá saber entonces que esos chats son de una misma persona.</string>
-    <string name="linked_devices_cannot_cut">No se puede desconectar hasta que se actualice</string>
+    <string name="linked_devices_lost_cost_maximum">Si eliges perdido o robado, el servidor puede saber que los chats de este dispositivo son de una misma persona.</string>
+    <string name="linked_devices_cannot_cut">Actualiza Nyx en este dispositivo para poder desconectarlo si se pierde</string>
     <string name="link_join_title">Dispositivo vinculado</string>
     <string name="link_join_scan_hint">En tu dispositivo principal abre Ajustes, Dispositivos vinculados, y escanea este código.</string>
     <string name="link_join_qr_content_desc">Código que escanea tu dispositivo principal</string>

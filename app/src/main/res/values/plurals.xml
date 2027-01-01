@@ -46,7 +46,7 @@
     </plurals>
 
     <plurals name="linked_devices_untold">
-        <item quantity="one">%d contact has not been told yet</item>
-        <item quantity="other">%d contacts have not been told yet</item>
+        <item quantity="one">%d contact does not know yet that a device was removed</item>
+        <item quantity="other">%d contacts do not know yet that a device was removed</item>
     </plurals>
 </resources>

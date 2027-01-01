@@ -37,6 +37,6 @@
     </plurals>
 
     <plurals name="linked_devices_untold">
-        <item quantity="other">还有 %d 位联系人未获告知</item>
+        <item quantity="other">还有 %d 位联系人不知道有设备已被移除</item>
     </plurals>
 </resources>

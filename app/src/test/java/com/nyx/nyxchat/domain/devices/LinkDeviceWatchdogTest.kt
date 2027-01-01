@@ -30,6 +30,7 @@ import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.stub
+import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -111,7 +112,7 @@ class LinkDeviceWatchdogTest {
     }
     private val roots: RootChats = RootChats { listOf(RootChat("did:peer:root", "conv", emptyList())) }
 
-    private fun TestScope.useCase(mailboxes: MailboxHold = MailboxHold.None): LinkDeviceUseCase {
+    private fun TestScope.useCase(mailboxes: MailboxHold = MailboxHold.None, book: DeviceBook = this@LinkDeviceWatchdogTest.book): LinkDeviceUseCase {
         val queue: SyncQueue = object : SyncQueue by outbox {
             override suspend fun owedTo(ownDeviceId: String) = owed
         }
@@ -125,6 +126,17 @@ class LinkDeviceWatchdogTest {
 
     private suspend fun TestScope.passSeconds(seconds: Long) {
         advanceTimeBy(seconds * 1000)
+    }
+
+    @Test
+    fun `a new device that says it gives closings is noted, and one that does not say so is not`() = runTest {
+        for ((body, noted) in listOf(LinkFrames.acceptBody(code.nonce, "Desk", "desktop") to true, LinkFrames.linkBody(code.nonce, "Desk").put("platform", "desktop") to false)) {
+            val inner: DeviceBook = mock()
+            val useCase = useCase(book = Book(inner = inner))
+            useCase.link(code)
+            useCase.accepted("did:peer:new", LinkFrames.parseAccept(body)!!)
+            verify(inner, times(if (noted) 1 else 0)).noteGivesClosings(code.nonce)
+        }
     }
 
     @Test

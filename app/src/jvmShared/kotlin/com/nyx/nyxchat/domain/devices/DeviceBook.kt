@@ -37,6 +37,9 @@ interface DeviceBook {
     /** Names the pending device [id], which the new device answered; false when it is gone or already named, so a link that was undone meanwhile is not brought back. */
     suspend fun nameOwnDevice(id: String, name: String, platform: String): Boolean
 
+    /** The pending device [id] said it gives the closings of its DIDs (protocol 7.6), so it needs no update to be cut off. */
+    suspend fun noteGivesClosings(id: String)
+
     /** Whether [ownDeviceId] has a DID on a list we signed: it filed the account and is a device of it. */
     suspend fun isListed(ownDeviceId: String): Boolean
 

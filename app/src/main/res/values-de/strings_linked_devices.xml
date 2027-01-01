@@ -27,8 +27,8 @@
     <string name="linked_devices_notice_unreached">Das Gerät wurde entfernt, aber nicht erreicht. Es bleibt bestehen, bis es vom Entfernen erfährt.</string>
     <string name="linked_devices_lost">Es ist verloren oder gestohlen</string>
     <string name="linked_devices_lost_cost">Wenn du „verloren oder gestohlen“ wählst, erfahren es deine Kontakte sofort, und wer eine ältere Version von Nyx nutzt, bekommt eventuell eine leere Benachrichtigung.</string>
-    <string name="linked_devices_lost_cost_maximum">Wenn du „verloren oder gestohlen“ wählst, kann der Server danach erkennen, dass diese Chats zu einer Person gehören.</string>
-    <string name="linked_devices_cannot_cut">Kann erst nach einem Update abgeschnitten werden</string>
+    <string name="linked_devices_lost_cost_maximum">Wenn du „verloren oder gestohlen“ wählst, kann der Server erkennen, dass die Chats auf diesem Gerät zu einer Person gehören.</string>
+    <string name="linked_devices_cannot_cut">Aktualisiere Nyx auf diesem Gerät, damit es abgeschnitten werden kann, falls es verloren geht</string>
     <string name="link_join_title">Verknüpftes Gerät</string>
     <string name="link_join_scan_hint">Öffne auf deinem Hauptgerät Einstellungen, Verknüpfte Geräte, und scanne diesen Code.</string>
     <string name="link_join_qr_content_desc">Code, den dein Hauptgerät scannt</string>

@@ -46,7 +46,7 @@
     </plurals>
 
     <plurals name="linked_devices_untold">
-        <item quantity="one">%d مخاطب هنوز باخبر نشده</item>
-        <item quantity="other">%d مخاطب هنوز باخبر نشده‌اند</item>
+        <item quantity="one">%d مخاطب هنوز نمی‌داند دستگاهی حذف شده</item>
+        <item quantity="other">%d مخاطب هنوز نمی‌دانند دستگاهی حذف شده</item>
     </plurals>
 </resources>

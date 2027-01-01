@@ -27,8 +27,8 @@
     <string name="linked_devices_notice_unreached">デバイスは削除されましたが、連絡がつきませんでした。削除を知るまでそのまま残ります。</string>
     <string name="linked_devices_lost">紛失または盗難にあった</string>
     <string name="linked_devices_lost_cost">「紛失または盗難」を選ぶと、連絡先にはすぐに知らされ、古いバージョンの Nyx を使っている相手には空の通知が届くことがあります。</string>
-    <string name="linked_devices_lost_cost_maximum">「紛失または盗難」を選ぶと、それらのチャットが同じ人のものだとサーバーに分かる可能性があります。</string>
-    <string name="linked_devices_cannot_cut">アップデートされるまで遮断できません</string>
+    <string name="linked_devices_lost_cost_maximum">「紛失または盗難」を選ぶと、このデバイスのチャットが同じ人のものだとサーバーに分かる可能性があります。</string>
+    <string name="linked_devices_cannot_cut">紛失したときに遮断できるよう、このデバイスの Nyx をアップデートしてください</string>
     <string name="link_join_title">リンクされたデバイス</string>
     <string name="link_join_scan_hint">メインデバイスで設定、リンクされたデバイスを開き、このコードをスキャンしてください。</string>
     <string name="link_join_qr_content_desc">メインデバイスがスキャンするコード</string>

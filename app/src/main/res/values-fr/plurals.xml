@@ -49,8 +49,8 @@
     </plurals>
 
     <plurals name="linked_devices_untold">
-        <item quantity="one">%d contact n\'est pas encore prévenu</item>
-        <item quantity="many">%d contacts ne sont pas encore prévenus</item>
-        <item quantity="other">%d contacts ne sont pas encore prévenus</item>
+        <item quantity="one">%d contact ne sait pas encore qu\'un appareil a été retiré</item>
+        <item quantity="many">%d contacts ne savent pas encore qu\'un appareil a été retiré</item>
+        <item quantity="other">%d contacts ne savent pas encore qu\'un appareil a été retiré</item>
     </plurals>
 </resources>

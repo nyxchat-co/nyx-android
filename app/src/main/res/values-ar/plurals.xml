@@ -82,11 +82,11 @@
     </plurals>
 
     <plurals name="linked_devices_untold">
-        <item quantity="zero">لم تعد هناك جهات اتصال لم تُبلَّغ</item>
-        <item quantity="one">جهة اتصال واحدة لم تُبلَّغ بعد</item>
-        <item quantity="two">جهتا اتصال لم تُبلَّغا بعد</item>
-        <item quantity="few">%d جهات اتصال لم تُبلَّغ بعد</item>
-        <item quantity="many">%d جهة اتصال لم تُبلَّغ بعد</item>
-        <item quantity="other">%d جهة اتصال لم تُبلَّغ بعد</item>
+        <item quantity="zero">لا توجد جهة اتصال لا تعرف أن جهازًا أُزيل</item>
+        <item quantity="one">جهة اتصال واحدة لا تعرف بعد أن جهازًا أُزيل</item>
+        <item quantity="two">جهتا اتصال لا تعرفان بعد أن جهازًا أُزيل</item>
+        <item quantity="few">%d جهات اتصال لا تعرف بعد أن جهازًا أُزيل</item>
+        <item quantity="many">%d جهة اتصال لا تعرف بعد أن جهازًا أُزيل</item>
+        <item quantity="other">%d جهة اتصال لا تعرف بعد أن جهازًا أُزيل</item>
     </plurals>
 </resources>

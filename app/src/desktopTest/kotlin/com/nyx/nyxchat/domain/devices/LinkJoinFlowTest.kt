@@ -72,6 +72,8 @@ class LinkJoinFlowTest {
             rows[device.id] = device
         }
 
+        override suspend fun noteGivesClosings(id: String) = Unit
+
         override suspend fun deleteOwnDevice(id: String) {
             rows.remove(id)
         }

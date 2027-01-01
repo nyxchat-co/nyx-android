@@ -27,8 +27,8 @@
     <string name="linked_devices_notice_unreached">أُزيل الجهاز لكن لم يتم الوصول إليه. يبقى كما هو إلى أن يعلم بالإزالة.</string>
     <string name="linked_devices_lost">فُقد أو سُرق</string>
     <string name="linked_devices_lost_cost">إذا اخترت «فُقد أو سُرق»، تُبلَّغ جهات اتصالك الآن، وقد يصل إلى من يستخدم إصدارًا أقدم من Nyx إشعار فارغ.</string>
-    <string name="linked_devices_lost_cost_maximum">إذا اخترت «فُقد أو سُرق»، يمكن للخادم عندئذ أن يعرف أن تلك المحادثات تخص شخصًا واحدًا.</string>
-    <string name="linked_devices_cannot_cut">لا يمكن قطعه إلى أن يتم تحديثه</string>
+    <string name="linked_devices_lost_cost_maximum">إذا اخترت «فُقد أو سُرق»، يمكن للخادم أن يعرف أن المحادثات الموجودة على هذا الجهاز تخص شخصًا واحدًا.</string>
+    <string name="linked_devices_cannot_cut">حدّث Nyx على هذا الجهاز ليمكن قطعه إذا فُقد</string>
     <string name="link_join_title">جهاز مرتبط</string>
     <string name="link_join_scan_hint">على جهازك الرئيسي افتح الإعدادات ثم الأجهزة المرتبطة، وامسح هذا الرمز.</string>
     <string name="link_join_qr_content_desc">رمز يمسحه جهازك الرئيسي</string>

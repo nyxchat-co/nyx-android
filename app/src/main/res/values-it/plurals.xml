@@ -49,8 +49,8 @@
     </plurals>
 
     <plurals name="linked_devices_untold">
-        <item quantity="one">%d contatto non è ancora stato avvisato</item>
-        <item quantity="many">%d contatti non sono ancora stati avvisati</item>
-        <item quantity="other">%d contatti non sono ancora stati avvisati</item>
+        <item quantity="one">%d contatto non sa ancora che un dispositivo è stato rimosso</item>
+        <item quantity="many">%d contatti non sanno ancora che un dispositivo è stato rimosso</item>
+        <item quantity="other">%d contatti non sanno ancora che un dispositivo è stato rimosso</item>
     </plurals>
 </resources>
