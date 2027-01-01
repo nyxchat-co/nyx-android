@@ -66,12 +66,12 @@ enum class GroupRemoveOutcome {
     NOT_OUR_GROUP,
 
     /**
-     * We do not know who created the group yet: the removal is kept, and applied once a roster
-     * names its sender as the creator, or discarded once one names somebody else.
+     * We do not know that the sender is the group's admin: we know of no admin yet, or a member who is not it sent the removal
+     * and may be the next one. It is kept, and applied once our row names the sender.
      */
     PENDING_CREATOR,
 
-    /** The sender is not the group's creator as our own row records it, or left the group. */
+    /** The sender is not the group's admin as our own row records it, and is not a member who could become it. */
     NOT_CREATOR,
 
     /** The frame named the creator, the one member a removal cannot name. */

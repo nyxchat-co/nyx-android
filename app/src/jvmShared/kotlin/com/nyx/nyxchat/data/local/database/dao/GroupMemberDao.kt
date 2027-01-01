@@ -236,10 +236,20 @@ interface GroupMemberDao {
      * @return the number of rows changed (0 or 1)
      */
     @Query(
-        "UPDATE group_members SET left_at = :leftAt, left_reason = :reason " +
+        "UPDATE group_members SET left_at = :leftAt, left_reason = :reason, admin_did = NULL " +
             "WHERE group_id = :groupId AND group_did = :groupDid AND is_self = 0 AND left_at IS NULL",
     )
     suspend fun markLeft(groupId: String, groupDid: String, leftAt: Long, reason: String): Int
+
+    /**
+     * Records on the tombstone of a member who left who they named as the next admin; the first name stays. Only a leaver's own
+     * leave names anybody, and whether it counts is decided from our own row.
+     */
+    @Query(
+        "UPDATE group_members SET admin_did = :named " +
+            "WHERE group_id = :groupId AND group_did = :groupDid AND is_self = 0 AND left_reason = 'LEFT' AND admin_did IS NULL",
+    )
+    suspend fun nameSuccessor(groupId: String, groupDid: String, named: String): Int
 
     /**
      * Delete all members for a group, tombstones included.

@@ -346,14 +346,25 @@ class GroupRepositoryImpl @Inject constructor(
 
     // Leaving
 
-    override suspend fun recordMemberLeft(groupId: String, memberGroupDid: String, receivedAt: Long): Result<GroupLeaveOutcome> = try {
+    override suspend fun recordMemberLeft(groupId: String, memberGroupDid: String, receivedAt: Long, successorDid: String?): Result<GroupLeaveOutcome> = try {
         val leftAt = System.currentTimeMillis()
         // The checks share the transaction with the writes they guard, as an accept's do.
         // rosterLock keeps a delivery that is mid-flight from sending a roster built before the
         // tombstone, or to the member whose queued rows this removes.
+        var closed: RemovalApplied? = null
         val outcome = rosterLock.withLock {
-            transaction { applyMemberLeave(groupId, memberGroupDid, leftAt, receivedAt) }
+            transaction {
+                applyMemberLeave(groupId, memberGroupDid, leftAt, receivedAt).also {
+                    if (it == GroupLeaveOutcome.LEFT || it == GroupLeaveOutcome.ALREADY_LEFT) {
+                        successorDid?.let { named -> groupMemberDao.nameSuccessor(groupId, memberGroupDid, named) }
+                        closed = resolveAdmin(groupId, leftAt, receivedAt)
+                    }
+                }
+            }
         }
+        // A removal the new admin had sent ahead of the leave closed the group, as one applied on arrival does
+        closed?.closedGroupDid?.let(mediatorAuthAdvertiser::advertiseLater)
+        if (closed?.leaveOwed == true) deliverLeave(groupId) { mailboxes.goesNow(it) }
         Result.success(outcome)
     } catch (e: CancellationException) {
         throw e

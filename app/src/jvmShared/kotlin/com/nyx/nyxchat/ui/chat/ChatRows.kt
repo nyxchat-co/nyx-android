@@ -436,7 +436,8 @@ private fun String.isPlainSystemText(): Boolean = !startsWith("{")
 
 private fun systemRowOf(message: Message, currentUserDid: String?): ChatRow.SystemRow {
     val line = SystemLineCodec.decode(message.content)
-    val byDid = line?.byDid
+    // Nobody hands a member the group in their own name: that line is ours when the new admin is us
+    val byDid = if (line is SystemLine.MemberChanged && line.event == SystemLine.MemberEvent.ADMIN) line.memberDid else line?.byDid
     val byOwn = byDid != null && isOwnMessage(byDid, currentUserDid)
     return ChatRow.SystemRow(message.id, message.content, line, byOwn)
 }

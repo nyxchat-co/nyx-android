@@ -826,6 +826,9 @@ object AppConstants {
          */
         const val MAX_PENDING_REMOVALS_FROM_NON_MEMBERS = 16
 
+        /** How long a kept `group-remove` waits for its sender to turn out to be the group's admin: as long as the mediator holds a queued leave. */
+        const val PENDING_REMOVAL_MAX_AGE_MS = 30L * 24 * 60 * 60 * 1000
+
         /**
          * The most chat and attachment frames one group keeps for senders its roster does not name
          * yet. A frame past the bound pushes out the oldest one of the sender who holds the most

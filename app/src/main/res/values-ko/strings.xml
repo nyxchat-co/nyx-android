@@ -441,6 +441,8 @@
     <string name="group_member_left">%1$s님이 그룹에서 나갔습니다.</string>
     <string name="group_member_removed_you">%1$s님을 그룹에서 내보냈습니다.</string>
     <string name="group_member_removed_other">%1$s님이 %2$s님을 그룹에서 내보냈습니다.</string>
+    <string name="group_member_admin">%1$s님이 이제 관리자입니다.</string>
+    <string name="group_member_admin_you">이제 관리자가 되었습니다.</string>
     <!-- Connection pairing confirmations, shown as a toast (see GlobalModalManager) -->
     <string name="invite_accepted_confirmation">연결되었습니다. 채팅을 엽니다.</string>
     <string name="invite_connection_active">초대가 수락되었습니다. 이제 채팅할 수 있습니다.</string>

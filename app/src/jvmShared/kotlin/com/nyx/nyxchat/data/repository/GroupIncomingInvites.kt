@@ -345,6 +345,8 @@ internal suspend fun GroupRepositoryImpl.joinFromInvite(
                     newStatus = ConversationStatus.ACTIVE.name,
                 ) > 0
                 if (reopened) fileOurOldMessagesUnder(invite.groupId, ourGroupDid)
+                // Who left the group while we were out of it may have named the admin after the one the invite names
+                resolveAdmin(invite.groupId, joinedAt)
                 sync.get().joined(invite.groupId)
                 updateConversationParticipants(invite.groupId)
                 true

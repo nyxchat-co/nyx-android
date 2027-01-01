@@ -14,16 +14,17 @@ import com.nyx.nyxchat.domain.model.GroupRemoveOutcome
 import com.nyx.nyxchat.utils.logging.Logger
 import kotlinx.coroutines.flow.map
 
-// How GroupRepositoryImpl applies a removal a group creator sent, and the pending removals kept
-// until the creator is known.
+// How GroupRepositoryImpl applies a removal a group's admin sent, and the pending removals kept
+// until their sender is known to be the admin.
 
 /**
  * The body of [recordMemberRemoved]'s transaction. The caller holds [rosterLock].
  *
- * Only the creator may remove a member, and the creator is the group DID our own row records
- * for the group: from the invite we accepted, or from a roster of the member we joined through.
- * Nothing a removal carries can change who that is. While our row records no creator, the
- * removal is kept for later ([keepUntilCreatorKnown]).
+ * Only the admin may remove a member, and the admin is the group DID our own row records
+ * for the group: from the invite we accepted, from a roster of the member we joined through, or from
+ * the leave of the admin before ([resolveAdmin]). Nothing a removal carries can change who that is.
+ * While our row records none, and from a current member who is not the admin, the removal is kept
+ * for later ([keepUntilCreatorKnown]).
  */
 internal suspend fun GroupRepositoryImpl.applyMemberRemoval(
     groupId: String,
@@ -39,21 +40,26 @@ internal suspend fun GroupRepositoryImpl.applyMemberRemoval(
     if (senderGroupDid in ourGroupDids) return RemovalApplied(GroupRemoveOutcome.OUR_OWN_DID)
 
     val creatorDid = ourRow.adminDid
-        ?: return RemovalApplied(keepUntilCreatorKnown(groupId, ourRow, ourGroupDids, senderGroupDid, removedGroupDid, removedAt))
-    if (senderGroupDid != creatorDid) return RemovalApplied(GroupRemoveOutcome.NOT_CREATOR)
+    if (creatorDid == null || senderGroupDid != creatorDid) {
+        // Somebody who is not here will never be the admin; a member may be the next one, whose leave has not reached us
+        if (creatorDid != null && groupMemberDao.getMember(groupId, senderGroupDid)?.let { !it.isSelf && it.leftAt == null } != true) {
+            return RemovalApplied(GroupRemoveOutcome.NOT_CREATOR)
+        }
+        return RemovalApplied(keepUntilCreatorKnown(groupId, ourRow, ourGroupDids, senderGroupDid, removedGroupDid, removedAt))
+    }
     return applyCreatorRemoval(groupId, ourRow, ourGroupDids, creatorDid, removedGroupDid, removedAt, lineAt, left)
 }
 
 /**
- * Keeps a removal that arrived while [ourRow] records no creator, inside [applyMemberRemoval]'s
- * transaction (`docs/protocols/groups.md`, "Leaving and removal"). The creator's outbox lets go of a removal once its frame
- * reaches the socket, so dropping it here would lose it for good.
+ * Keeps a removal that cannot be applied yet, inside [applyMemberRemoval]'s transaction (`docs/protocols/groups.md`,
+ * "Leaving and removal"): [ourRow] records no admin, or another one than its sender. The sender's outbox lets go of a removal
+ * once its frame reaches the socket, so dropping it here would lose it for good.
  *
- * Only what can be told without the creator is checked now, and a frame that fails it is not
+ * Only what can be told without the admin is checked now, and a frame that fails it is not
  * kept: a sender who left the group can never be its creator, a removal naming its own sender
  * would name the creator, and a member who is already gone or another of our own group DIDs
- * leaves nothing to remove. The rest, the sender above all, is checked once a roster names the
- * creator ([settlePendingRemovals]).
+ * leaves nothing to remove. The rest, the sender above all, is checked once our row names the
+ * admin ([settlePendingRemovals]).
  *
  * Any authenticated DID can send one, so the kept rows are bounded per sender, not per group: a
  * bound per group would let a flood from anybody who knows the group id push out the creator's
@@ -94,45 +100,47 @@ internal suspend fun GroupRepositoryImpl.keepUntilCreatorKnown(
         groupPendingRemovalDao.trimNonMemberSenders(groupId, AppConstants.Group.MAX_PENDING_REMOVALS_FROM_NON_MEMBERS)
     }
     if (pushedOut > 0) {
-        Logger.w(GROUP_FLOW_TAG, "Too many removals kept from one source for a group whose creator we do not know; dropped the oldest $pushedOut")
+        Logger.w(GROUP_FLOW_TAG, "Too many removals kept from one source; dropped the oldest $pushedOut")
     }
     return GroupRemoveOutcome.PENDING_CREATOR
 }
 
 /**
- * Settles the removals kept while [groupId]'s creator was unknown, inside the transaction of
- * the roster that just recorded it ([applyMemberRoster]); the caller holds [rosterLock].
+ * Applies the removals kept for [groupId] whose sender our row now names as the admin, inside the
+ * caller's transaction; the caller holds [rosterLock]. It runs when a roster records the admin
+ * ([applyMemberRoster]) and when a leave hands the group on ([resolveAdmin]).
  *
- * Every kept row goes. Those from the creator are applied oldest first, with every check a
- * removal from the creator gets ([applyCreatorRemoval]); those from anybody else are discarded,
- * as they would have been had the creator been known when they arrived. One that removes us
- * closes the group, and nothing after it applies.
+ * The admin's rows are applied oldest first, with every check a removal from the admin gets
+ * ([applyCreatorRemoval]), and go. One of another current member stays, as they may be the admin
+ * later; one of anybody else goes, as does one older than [AppConstants.Group.PENDING_REMOVAL_MAX_AGE_MS].
+ * One that removes us closes the group, and nothing after it applies.
  *
  * @return what the removal that closed the group left owed, or null when the group is still open
  */
 internal suspend fun GroupRepositoryImpl.settlePendingRemovals(groupId: String, at: Long): RemovalApplied? {
+    groupPendingRemovalDao.deleteReceivedBefore(at - AppConstants.Group.PENDING_REMOVAL_MAX_AGE_MS)
     val kept = groupPendingRemovalDao.getForGroup(groupId)
     if (kept.isEmpty()) return null
-    groupPendingRemovalDao.clearGroup(groupId)
 
     val ourRow = groupMemberDao.getSelfMember(groupId) ?: return null
     val creatorDid = ourRow.adminDid ?: return null
     val ourGroupDids = groupMemberDao.getAllOurGroupDids()
 
     var applied = 0
-    var closed: RemovalApplied? = null
     for (row in kept) {
-        if (row.senderDid != creatorDid) continue
+        val senderDid = groupMemberDao.currentDidOf(groupId, row.senderDid)
+        if (senderDid != creatorDid) {
+            val sender = groupMemberDao.getMember(groupId, senderDid)
+            if (sender == null || sender.isSelf || sender.leftAt != null) groupPendingRemovalDao.delete(row.id)
+            continue
+        }
+        groupPendingRemovalDao.delete(row.id)
         val result = applyCreatorRemoval(groupId, ourRow, ourGroupDids, creatorDid, row.removedDid, at)
         if (result.outcome in WRITTEN_REMOVALS) applied++
-        if (result.closedGroupDid != null) {
-            closed = result
-            break
-        }
+        if (result.closedGroupDid != null) return result
     }
-    val discarded = kept.count { it.senderDid != creatorDid }
-    Logger.i(GROUP_FLOW_TAG, "Settled ${kept.size} kept removal(s) once the creator was known: $applied applied, $discarded from somebody else discarded")
-    return closed
+    if (applied > 0) Logger.i(GROUP_FLOW_TAG, "Applied $applied removal(s) kept from the admin")
+    return null
 }
 
 /**

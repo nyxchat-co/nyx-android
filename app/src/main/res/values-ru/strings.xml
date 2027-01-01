@@ -442,6 +442,8 @@
     <string name="group_member_left">%1$s вышел(ла) из группы.</string>
     <string name="group_member_removed_you">Вы удалили %1$s из группы.</string>
     <string name="group_member_removed_other">%1$s удалил(а) %2$s из группы.</string>
+    <string name="group_member_admin">%1$s теперь админ.</string>
+    <string name="group_member_admin_you">Теперь вы админ.</string>
     <!-- Connection pairing confirmations, shown as a toast (see GlobalModalManager) -->
     <string name="invite_accepted_confirmation">Подключено. Открываем чат.</string>
     <string name="invite_connection_active">Ваше приглашение принято. Теперь можно общаться.</string>

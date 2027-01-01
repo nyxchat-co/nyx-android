@@ -27,9 +27,12 @@ sealed interface SystemLine {
         JOINED("joined"),
         LEFT("left"),
         REMOVED("removed"),
+
+        /** The admin left and named this member to take over. */
+        ADMIN("admin"),
     }
 
-    /** [memberDid] joined, left or was removed from the group; [byDid] is the remover, set only for a removal. */
+    /** [memberDid] joined, left, was removed from the group or became its admin; [byDid] is the remover, set only for a removal. */
     data class MemberChanged(val event: MemberEvent, val memberDid: String, override val byDid: String?) : SystemLine {
         // Both DIDs are members of this chat
         override fun toString(): String = "MemberChanged(event=$event)"
@@ -75,7 +78,7 @@ sealed interface SystemLine {
 
 /**
  * Writes and reads the `content` of a `SYSTEM` message: `{"k":"timer","secs":int,"by":"did"?}`,
- * `{"k":"member","ev":"joined"|"left"|"removed","did":"did","by":"did"?}` or
+ * `{"k":"member","ev":"joined"|"left"|"removed"|"admin","did":"did","by":"did"?}` or
  * `{"k":"pin","by":"did","id":"wire id","from":"sender did"}` (`"k":"unpin"` for an unpin),
  * `{"k":"name","did":"did","was":"name","now":"name"}` `{"k":"gname","by":"did","now":"name"}`, `{"k":"gpic","by":"did"}` or `{"k":"restored"}`.
  */

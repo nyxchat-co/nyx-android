@@ -404,13 +404,18 @@ interface GroupRepository {
      * the member's rows from the roster outbox. A second leave for the same member changes
      * nothing.
      *
-     * @return success with what happened ([GroupLeaveOutcome.LEFT] is the only outcome that wrote
-     *   anything); failure only when a read or write throws.
+     * [successorDid] is the member the leave names as the next admin, given only for a leave whose sender's own phone sent it.
+     * It is kept on the leaver's tombstone, and the group is handed to them when the leaver is its admin
+     * (`docs/protocols/groups.md`, "Handing the group over").
+     *
+     * @return success with what happened ([GroupLeaveOutcome.LEFT] is the only outcome that removed
+     *   anybody); failure only when a read or write throws.
      */
     suspend fun recordMemberLeft(
         groupId: String,
         memberGroupDid: String,
         receivedAt: Long = System.currentTimeMillis(),
+        successorDid: String? = null,
     ): Result<GroupLeaveOutcome>
 
     /**

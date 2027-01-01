@@ -441,6 +441,8 @@
     <string name="group_member_left">%1$s je napustio/la grupu.</string>
     <string name="group_member_removed_you">Uklonili ste %1$s iz grupe.</string>
     <string name="group_member_removed_other">%1$s je uklonio/la %2$s iz grupe.</string>
+    <string name="group_member_admin">%1$s je sada admin.</string>
+    <string name="group_member_admin_you">Sada ste vi admin.</string>
     <!-- Connection pairing confirmations, shown as a toast (see GlobalModalManager) -->
     <string name="invite_accepted_confirmation">Povezani ste. Otvaramo razgovor.</string>
     <string name="invite_connection_active">Vaš poziv je prihvaćen. Sada možete da ćaskate.</string>

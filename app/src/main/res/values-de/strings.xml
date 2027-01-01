@@ -442,6 +442,8 @@
     <string name="group_member_left">%1$s hat die Gruppe verlassen.</string>
     <string name="group_member_removed_you">Du hast %1$s aus der Gruppe entfernt.</string>
     <string name="group_member_removed_other">%1$s hat %2$s aus der Gruppe entfernt.</string>
+    <string name="group_member_admin">%1$s ist jetzt Admin.</string>
+    <string name="group_member_admin_you">Du bist jetzt Admin.</string>
     <!-- Connection pairing confirmations, shown as a toast (see GlobalModalManager) -->
     <string name="invite_accepted_confirmation">Verbunden. Ihr Chat wird geöffnet.</string>
     <string name="invite_connection_active">Ihre Einladung wurde angenommen. Sie können jetzt chatten.</string>

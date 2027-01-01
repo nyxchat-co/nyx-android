@@ -306,14 +306,15 @@ class GroupRepositoryImplRemoveTest {
     }
 
     @Test
-    fun `should drop a removal from a member who is not the creator`() = runTest {
+    fun `should remove nobody on the word of a member who is not the creator, and keep it in case they take over`() = runTest {
         givenGroup(creator = BOB_GROUP_DID)
 
         val handled = handler.handleMessage(remove(from = DAVE_GROUP_DID, did = CAROL_GROUP_DID))
 
         assertTrue(handled)
-        assertEquals(GroupRemoveOutcome.NOT_CREATOR, repository.recordMemberRemoved(GROUP_ID, DAVE_GROUP_DID, CAROL_GROUP_DID).getOrThrow())
+        assertEquals(GroupRemoveOutcome.PENDING_CREATOR, repository.recordMemberRemoved(GROUP_ID, DAVE_GROUP_DID, CAROL_GROUP_DID).getOrThrow())
         assertNothingChanged()
+        assertEquals(listOf(DAVE_GROUP_DID to CAROL_GROUP_DID), kept())
     }
 
     @Test
@@ -688,13 +689,13 @@ class GroupRepositoryImplRemoveTest {
         assertEquals(GroupRemoveOutcome.PENDING_CREATOR, repository.recordMemberRemoved(GROUP_ID, CAROL_GROUP_DID, BOB_GROUP_DID).getOrThrow())
         assertNull(database.groupMemberDao().getMember(GROUP_ID, BOB_GROUP_DID)?.leftAt)
 
-        // And once Bob's roster names Bob as the creator, Carol's removal is discarded
+        // And once Bob's roster names Bob as the creator, Carol's removal still removes nobody
         handler.handleMessage(
             roster(from = BOB_GROUP_DID, "Bobo" to BOB_GROUP_DID, "Caty" to CAROL_GROUP_DID, "Alice" to OUR_GROUP_DID, admin = BOB_GROUP_DID),
         )
         assertEquals(BOB_GROUP_DID, database.groupMemberDao().getAdminDid(GROUP_ID))
         assertNull(database.groupMemberDao().getMember(GROUP_ID, BOB_GROUP_DID)?.leftAt)
-        assertTrue(kept().isEmpty())
+        assertEquals(listOf(CAROL_GROUP_DID to BOB_GROUP_DID), kept())
     }
 
     @Test
@@ -753,7 +754,7 @@ class GroupRepositoryImplRemoveTest {
     }
 
     @Test
-    fun `should discard a kept removal from somebody the roster does not name as the creator`() = runTest {
+    fun `should apply no kept removal from somebody the roster does not name as the creator`() = runTest {
         // Given Dave's removal of Carol arrived while nobody had named the creator
         givenGroup(creator = null)
         assertEquals(GroupRemoveOutcome.PENDING_CREATOR, repository.recordMemberRemoved(GROUP_ID, DAVE_GROUP_DID, CAROL_GROUP_DID).getOrThrow())
@@ -763,10 +764,9 @@ class GroupRepositoryImplRemoveTest {
             roster(from = BOB_GROUP_DID, "Bobo" to BOB_GROUP_DID, "Caty" to CAROL_GROUP_DID, "Alice" to OUR_GROUP_DID, "Dave" to DAVE_GROUP_DID, admin = BOB_GROUP_DID),
         )
 
-        // Then Carol stays, and the kept removal is gone for good
+        // Then Carol stays, and the removal waits: Dave may yet be named as the next admin
         assertNull(database.groupMemberDao().getMember(GROUP_ID, CAROL_GROUP_DID)?.leftAt)
-        assertTrue(kept().isEmpty())
-        assertEquals(GroupRemoveOutcome.NOT_CREATOR, repository.recordMemberRemoved(GROUP_ID, DAVE_GROUP_DID, CAROL_GROUP_DID).getOrThrow())
+        assertEquals(listOf(DAVE_GROUP_DID to CAROL_GROUP_DID), kept())
     }
 
     @Test

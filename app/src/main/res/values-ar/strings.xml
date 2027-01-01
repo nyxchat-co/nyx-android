@@ -441,6 +441,8 @@
     <string name="group_member_left">غادر %1$s المجموعة.</string>
     <string name="group_member_removed_you">لقد أزلت %1$s من المجموعة.</string>
     <string name="group_member_removed_other">أزال %1$s العضو %2$s من المجموعة.</string>
+    <string name="group_member_admin">أصبح %1$s مشرف المجموعة.</string>
+    <string name="group_member_admin_you">أنت الآن مشرف المجموعة.</string>
     <!-- Connection pairing confirmations, shown as a toast (see GlobalModalManager) -->
     <string name="invite_accepted_confirmation">تم الاتصال. جارٍ فتح الدردشة.</string>
     <string name="invite_connection_active">تم قبول دعوتك. يمكنك الدردشة الآن.</string>

@@ -441,6 +441,8 @@
     <string name="group_member_left">%1$s退出了群组。</string>
     <string name="group_member_removed_you">你已将%1$s移出群组。</string>
     <string name="group_member_removed_other">%1$s将%2$s移出了群组。</string>
+    <string name="group_member_admin">%1$s现在是管理员。</string>
+    <string name="group_member_admin_you">你现在是管理员。</string>
     <!-- Connection pairing confirmations, shown as a toast (see GlobalModalManager) -->
     <string name="invite_accepted_confirmation">已连接。正在打开聊天。</string>
     <string name="invite_connection_active">您的邀请已被接受。现在可以聊天了。</string>

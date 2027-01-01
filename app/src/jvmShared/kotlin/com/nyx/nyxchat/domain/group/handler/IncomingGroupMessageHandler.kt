@@ -9,6 +9,7 @@ import com.nyx.nyxchat.domain.model.GroupInviteAcceptOutcome
 import com.nyx.nyxchat.domain.model.GroupLeaveOutcome
 import com.nyx.nyxchat.domain.model.GroupMember
 import com.nyx.nyxchat.domain.model.GroupRemoveOutcome
+import com.nyx.nyxchat.domain.model.InboundChannel
 import com.nyx.nyxchat.domain.model.InboundReceivedAt
 import com.nyx.nyxchat.domain.model.IncomingGroupInvite
 import com.nyx.nyxchat.domain.model.PeerBundle
@@ -409,7 +410,10 @@ class IncomingGroupMessageHandler @Inject constructor(
             messageDeletion.applyDeleteAllFrom(groupId, from)
         }
 
-        groupRepository.recordMemberLeft(groupId, from, InboundReceivedAt.timestampOf(messageJson, System.currentTimeMillis()))
+        // Only the leaver's own phone names the next admin: a copy from a linked device of theirs carries `via` and names nobody
+        val successor = (body?.opt("admin") as? String)?.takeIf { it.isNotBlank() && !messageJson.has("via") && InboundChannel.isRatchet(messageJson) }
+
+        groupRepository.recordMemberLeft(groupId, from, InboundReceivedAt.timestampOf(messageJson, System.currentTimeMillis()), successor)
             .onSuccess { outcome ->
                 when (outcome) {
                     GroupLeaveOutcome.LEFT -> Logger.i(TAG, "✅ Member left the group")
@@ -481,7 +485,7 @@ class IncomingGroupMessageHandler @Inject constructor(
                     GroupRemoveOutcome.REMOVED -> Logger.i(TAG, "✅ Member removed from the group")
                     GroupRemoveOutcome.REMOVED_UNKNOWN -> Logger.i(TAG, "✅ A member we did not know yet recorded as removed")
                     GroupRemoveOutcome.REMOVED_US -> Logger.i(TAG, "✅ The group's creator removed us; the group is closed")
-                    GroupRemoveOutcome.PENDING_CREATOR -> Logger.i(TAG, "group-remove kept until a roster names the group's creator")
+                    GroupRemoveOutcome.PENDING_CREATOR -> Logger.i(TAG, "group-remove kept until its sender is known to be the group's admin")
                     GroupRemoveOutcome.ALREADY_GONE -> Logger.d(TAG, "group-remove for a member who already left; nothing changed")
                     GroupRemoveOutcome.NOT_OUR_GROUP -> Logger.w(TAG, "group-remove for a group we are not a member of ignored")
                     GroupRemoveOutcome.NOT_CREATOR -> Logger.w(TAG, "group-remove from a sender who is not the group's creator ignored")

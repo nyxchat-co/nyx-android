@@ -441,6 +441,8 @@
     <string name="group_member_left">%1$s از گروه خارج شد.</string>
     <string name="group_member_removed_you">شما %1$s را از گروه حذف کردید.</string>
     <string name="group_member_removed_other">%1$s، %2$s را از گروه حذف کرد.</string>
+    <string name="group_member_admin">%1$s اکنون مدیر گروه است.</string>
+    <string name="group_member_admin_you">اکنون شما مدیر گروه هستید.</string>
     <!-- Connection pairing confirmations, shown as a toast (see GlobalModalManager) -->
     <string name="invite_accepted_confirmation">متصل شد. چت شما باز می‌شود.</string>
     <string name="invite_connection_active">دعوت‌نامه‌تان پذیرفته شد. حالا می‌توانید چت کنید.</string>

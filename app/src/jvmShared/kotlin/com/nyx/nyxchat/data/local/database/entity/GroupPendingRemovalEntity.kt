@@ -6,14 +6,12 @@ import androidx.room.Index
 import androidx.room.PrimaryKey
 
 /**
- * A `group-remove` that arrived while we did not know who created the group (`docs/protocols/groups.md`,
- * E4.1b, "Uklanjanje pre nego sto znamo tvorca").
+ * A `group-remove` from somebody we do not know to be the group's admin (`docs/protocols/groups.md`, "Leaving and removal").
  *
- * Only the creator may remove a member, so a removal cannot be checked before our own member row
- * records the creator. It waits here instead of being dropped, because the creator's outbox lets go
- * of a removal once the frame reaches the socket and never sends it again. When a roster records
- * the creator, the rows whose [senderDid] is that creator are applied and every other row is
- * discarded. Nothing here is applied before that.
+ * Only the admin may remove a member. A removal waits here instead of being dropped, because its sender's outbox lets go of it
+ * once the frame reaches the socket and never sends it again: our own member row may not name the admin yet, or the sender may
+ * be the next one, with the leave that names them still on its way. The rows whose [senderDid] turns out to be the admin are
+ * applied, within `AppConstants.Group.PENDING_REMOVAL_MAX_AGE_MS`. Nothing here is applied before that.
  *
  * At most `AppConstants.Group.MAX_PENDING_REMOVALS_PER_MEMBER` rows per group from each sender who
  * is a current member of it, and `AppConstants.Group.MAX_PENDING_REMOVALS_FROM_NON_MEMBERS` in all
@@ -35,7 +33,7 @@ data class GroupPendingRemovalEntity(
     @ColumnInfo(name = "group_id")
     val groupId: String,
 
-    // The authenticated `from` of the frame: applied only if it turns out to be the creator
+    // The authenticated `from` of the frame: applied only if it turns out to be the admin
     @ColumnInfo(name = "sender_did")
     val senderDid: String,
 

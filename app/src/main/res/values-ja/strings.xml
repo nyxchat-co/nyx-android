@@ -441,6 +441,8 @@
     <string name="group_member_left">%1$sさんがグループを退出しました。</string>
     <string name="group_member_removed_you">%1$sさんをグループから削除しました。</string>
     <string name="group_member_removed_other">%1$sさんが%2$sさんをグループから削除しました。</string>
+    <string name="group_member_admin">%1$sさんが管理者になりました。</string>
+    <string name="group_member_admin_you">あなたが管理者になりました。</string>
     <!-- Connection pairing confirmations, shown as a toast (see GlobalModalManager) -->
     <string name="invite_accepted_confirmation">接続しました。チャットを開きます。</string>
     <string name="invite_connection_active">招待が承認されました。チャットを始められます。</string>

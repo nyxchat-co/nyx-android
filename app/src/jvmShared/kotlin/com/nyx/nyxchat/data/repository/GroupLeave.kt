@@ -1,5 +1,6 @@
 package com.nyx.nyxchat.data.repository
 
+import com.nyx.nyxchat.constants.AppConstants
 import com.nyx.nyxchat.data.local.database.entity.EndedGroupMembershipEntity
 import com.nyx.nyxchat.data.local.database.entity.GroupLeaveOutboxEntity
 import com.nyx.nyxchat.data.navia.NaviaClosedException
@@ -44,6 +45,43 @@ internal suspend fun GroupRepositoryImpl.applyMemberLeave(
     tombstoneMember(groupId, memberGroupDid, leftAt, GroupMemberLeftReason.LEFT)
     writeMemberLine(groupId, SystemLine.MemberEvent.LEFT, memberGroupDid, byDid = null, at = lineAt)
     return GroupLeaveOutcome.LEFT
+}
+
+/**
+ * Hands [groupId] on from an admin who left to the member their leave named, and on from that one if they left too
+ * (`docs/protocols/groups.md`, "Handing the group over"), inside the caller's transaction, under [withRosterLock].
+ *
+ * The walk starts at the admin our own row records and follows the name on each `LEFT` tombstone. It stops at a member who is
+ * here, at a tombstone that names nobody, and at a name that is no member of this group or one who was removed. It runs after
+ * every leave and every roster, so the order in which the leaves and the roster that names the admin arrive does not matter.
+ *
+ * With a new admin the name and the picture start their revisions again, the chat gets a line, and the removals kept from the
+ * new admin are applied.
+ *
+ * @return what a kept removal that closed the group left owed, or null when the group is still open
+ */
+internal suspend fun GroupRepositoryImpl.resolveAdmin(groupId: String, at: Long, lineAt: Long = at): RemovalApplied? {
+    val recorded = groupMemberDao.getAdminDid(groupId) ?: return null
+    val start = groupMemberDao.currentDidOf(groupId, recorded)
+    var admin = start
+    val seen = mutableSetOf(start)
+    while (true) {
+        val left = groupMemberDao.getMember(groupId, admin)?.takeIf { it.leftReason == GroupMemberLeftReason.LEFT.name } ?: break
+        val named = groupMemberDao.currentDidOf(groupId, left.adminDid ?: break)
+        val heir = groupMemberDao.getMember(groupId, named) ?: break
+        if (heir.leftReason == GroupMemberLeftReason.REMOVED.name || !seen.add(named)) break
+        admin = named
+    }
+    if (admin == start) return null
+
+    groupMemberDao.repointAdmin(groupId, recorded, admin)
+    conversationDao.resetProfileRevs(groupId)
+    // One who has left as well is no news: the group then has no admin, which the members sheet says
+    if (groupMemberDao.getMember(groupId, admin)?.leftAt == null) {
+        // One millisecond on, so it reads after the line of the leave that brought it about
+        writeMemberLine(groupId, SystemLine.MemberEvent.ADMIN, admin, byDid = null, at = lineAt + 1)
+    }
+    return settlePendingRemovals(groupId, at)
 }
 
 /**
@@ -126,6 +164,8 @@ internal suspend fun GroupRepositoryImpl.purgeEndedKeys(endedBefore: Long): Resu
         if (outcome) deleted++
     }
     val forgotten = endedGroupMembershipDao.deleteSettledOfDeletedGroups()
+    // A removal nobody turned out to be the admin for
+    groupPendingRemovalDao.deleteReceivedBefore(System.currentTimeMillis() - AppConstants.Group.PENDING_REMOVAL_MAX_AGE_MS)
     if (deleted > 0 || forgotten > 0) {
         Logger.i(GROUP_FLOW_TAG, "Deleted the keys of $deleted ended membership(s); forgot $forgotten of deleted groups")
     }
