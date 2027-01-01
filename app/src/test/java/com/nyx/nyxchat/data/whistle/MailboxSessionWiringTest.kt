@@ -14,6 +14,7 @@ import com.nyx.nyxchat.data.wake.WakeLogScheduler
 import com.nyx.nyxchat.data.wake.WakeSlot
 import com.nyx.nyxchat.data.wake.WakeState
 import com.nyx.nyxchat.data.wake.WakeTagStore
+import com.nyx.nyxchat.domain.devices.OwedCloses
 import com.nyx.nyxchat.domain.devices.UnlinkRetry
 import com.nyx.nyxchat.domain.invite.repository.InviteRepository
 import com.nyx.nyxchat.domain.ratchet.RatchetSessions
@@ -97,6 +98,7 @@ class MailboxSessionWiringTest {
     private val dialer = RecordingDialer(mapOf(KEY_A to BOX_A))
     private val dials = PairDials()
     private val waits: NewMailboxWait = mock { onBlocking { holds(any(), any()) } doReturn false }
+    private val closes: OwedCloses = mock()
 
     private fun TestScope.wiring(): MailboxSessionWiring {
         whenever(links.authentications).thenReturn(authentications)
@@ -117,6 +119,7 @@ class MailboxSessionWiringTest {
             StorageClock { testScheduler.currentTime },
             dials = dials,
             waits = dagger.Lazy { waits },
+            closes = dagger.Lazy { closes },
         )
             .also { it.start() }
     }
@@ -137,6 +140,8 @@ class MailboxSessionWiringTest {
             verify(messages).flushMailboxQueue(CONVERSATION, BOX_A)
             verify(outbox).flush(BOX_A, 40L)
         }
+        // A removed device's DID under this chat's root is closed on this mailbox and no other socket
+        verify(closes).run(BOX_A)
     }
 
     @Test

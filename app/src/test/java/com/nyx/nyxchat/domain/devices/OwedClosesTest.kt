@@ -17,17 +17,14 @@ class OwedClosesTest {
     private class Book : ClosingBook {
         val rows = LinkedHashMap<String, HeldClosing>()
 
-        fun hold(did: String, via: String = MAIN, account: Boolean = false, device: String = "d1") {
-            rows[did] = HeldClosing(did, device, via, did.encodeToByteArray(), account, null)
+        fun hold(did: String, via: String = MAIN, account: Boolean = false, device: String = "d1", link: Boolean = false) {
+            rows[did] = HeldClosing(did, device, via, did.encodeToByteArray(), account, null, link)
         }
 
         override suspend fun of(ownDeviceId: String) = rows.values.filter { it.ownDeviceId == ownDeviceId }
         override suspend fun owed() = rows.values.filter { it.dueAt != null }.map { it.ownDeviceId }.toSet().flatMap { of(it) }
         override suspend fun dueAt(dids: List<String>, at: Long) = dids.forEach { did ->
-            rows.getValue(did).let { rows[did] = HeldClosing(did, it.ownDeviceId, it.via, it.closing, it.account, at) }
-        }
-        override suspend fun drop(did: String) {
-            rows.remove(did)
+            rows.getValue(did).let { rows[did] = HeldClosing(did, it.ownDeviceId, it.via, it.closing, it.account, at, it.link) }
         }
         override suspend fun ask() = Unit
     }
@@ -99,7 +96,8 @@ class OwedClosesTest {
             Case("later", { CloseAnswer.Answered(List(it) { CloseResult.LATER }, 30) }, kept = true, againAfter = 30_000),
             Case("rate_limited", { CloseAnswer.RateLimited(20) }, kept = true, againAfter = 20_000),
             Case("unavailable", { CloseAnswer.Unavailable(10) }, kept = true, againAfter = 10_000),
-            Case("invalid", { CloseAnswer.Answered(List(it) { CloseResult.INVALID }, null) }, kept = false, againAfter = 0),
+            // The mediator also answers invalid for a DID it could not resolve, and a removed device cannot be asked again
+            Case("invalid", { CloseAnswer.Answered(List(it) { CloseResult.INVALID }, null) }, kept = true, againAfter = WEEK),
         )
         for (case in cases) {
             book.rows.clear()
@@ -136,14 +134,54 @@ class OwedClosesTest {
     }
 
     @Test
-    fun `the account DID waits while another DID of its device has not been presented`() = runTest {
+    fun `below Maximum a DID on a mailbox is owed, and the account DID waits for it`() = runTest {
         book.hold("did:account", account = true)
         book.hold("did:device", via = "did:box:1")
 
         closes.owe("d1")
+        // Owed with the removal, so the sweep dials the mailbox before any run
+        assertEquals(setOf("did:box:1"), closes.dueMailboxes())
+        closes.run(null)
+        assertEquals(emptyList<Any>(), wire.frames)
+
+        closes.run("did:box:1")
         closes.run(null)
 
-        assertEquals(emptyList<Any>(), wire.frames)
+        assertEquals(listOf("did:box:1" to listOf("did:device"), null to listOf("did:account")), wire.frames)
+    }
+
+    @Test
+    fun `below Maximum the closing of a link pair that is a mailbox goes on the main connection`() = runTest {
+        book.hold("did:account", account = true)
+        book.hold("did:link", via = "did:box:link", link = true)
+
+        closes.owe("d1")
+        closes.run(null)
+
+        assertEquals(listOf(null to listOf("did:link", "did:account")), wire.frames)
+    }
+
+    @Test
+    fun `at Maximum what needs no mailbox is presented on the main connection, the account DID after it`() = runTest {
+        maximum = true
+        book.hold("did:account", account = true)
+        book.hold("did:device-1")
+        book.hold("did:link", via = "did:our-link", link = true)
+        book.hold("did:device-2", via = "did:box:2")
+        // A device whose DIDs are all on mailboxes
+        book.hold("did:device-3", via = "did:box:3", device = "d2")
+
+        closes.owe("d1")
+        closes.owe("d2")
+        closes.run(null)
+
+        assertEquals(listOf(null to listOf("did:device-1", "did:link", "did:account")), wire.frames)
+        assertEquals(emptySet<String>(), closes.dueMailboxes())
+
+        // Lowered later
+        maximum = false
+        closes.run(null)
+        assertEquals(setOf("did:box:2", "did:box:3"), closes.dueMailboxes())
     }
 
     @Test

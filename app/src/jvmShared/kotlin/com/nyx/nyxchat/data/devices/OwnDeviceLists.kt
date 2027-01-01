@@ -231,6 +231,8 @@ class OwnDeviceLists internal constructor(
             dao.dropScopesBetween(from, "$MOVED_ROOT_SCOPE$old!")
             dao.putRev(SyncRevEntity("$from$new", 1))
         }
+        // The closings go where the device rows go; those of devices that stay behind keep the socket they have
+        if (!behind) dao.moveClosings(old, new)
         val signed = dao.getList(new)?.takeIf { it.own }
         if (signed == null && dao.linkedDevicesOf(old).isEmpty()) return null
         // Retired where they are: a report that names one again is refused, and no list under [new] ever does

@@ -5,6 +5,7 @@ import androidx.room.Room
 import com.nyx.nyxchat.data.attachments.transfer.transactionRunner
 import com.nyx.nyxchat.data.local.database.TestAppDatabase
 import com.nyx.nyxchat.data.local.database.entity.ControlOutboxKind
+import com.nyx.nyxchat.data.local.database.entity.DeviceClosingEntity
 import com.nyx.nyxchat.data.local.database.entity.DeviceEntity
 import com.nyx.nyxchat.data.local.database.entity.OwnDeviceEntity
 import com.nyx.nyxchat.data.local.database.mapper.ConversationMapper
@@ -312,6 +313,15 @@ class OwnDeviceListsTest {
         val participants = listOf(Participant(to, "me", null, ParticipantRole.MEMBER, 0L, true), Participant(PEER, "them", null, ParticipantRole.MEMBER, 0L, false))
         database.conversationDao().updateParticipants("c1", ConversationMapper.serializeParticipants(participants))
         lists.moved(from, to)
+    }
+
+    @Test
+    fun `a closing goes where its root moves, also when no device is left on the account`() = runTest {
+        database.deviceDao().putClosing(DeviceClosingEntity(DEVICE, "d1", ROOT, ByteArray(64), account = false))
+
+        move(ROOT, "did:peer:second-root")
+
+        assertEquals(listOf("did:peer:second-root"), database.deviceDao().closingsOf("d1").map { it.via })
     }
 
     @Test

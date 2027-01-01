@@ -138,6 +138,9 @@ object LinkItems {
     const val CLOSINGS_WANT = "closings-want"
     const val CLOSINGS = "closings"
 
+    /** The member of a `device-keys` item that carries the closing of its DID. */
+    private const val CLOSE = "close"
+
     /** The most rows one `closings` item holds; a device with more sends more items. */
     const val MAX_CLOSINGS = 64
 
@@ -209,8 +212,11 @@ object LinkItems {
                     }
                 },
             )
-            .putOpt("close", keys.close?.let(Base64Url::encode)),
+            .putOpt(CLOSE, keys.close?.let(Base64Url::encode)),
     )
+
+    /** [report], a `device-keys` item, with the closing of its DID. */
+    fun withClosing(report: JSONObject, closing: ByteArray): JSONObject = report.put(CLOSE, Base64Url.encode(closing))
 
     /**
      * [item], a `device-keys` item, filled with a member `pad` until its JSON is [FULL_REPORT_BYTES] long, so that its size does not say how
@@ -237,7 +243,7 @@ object LinkItems {
                 caps = (entry.opt("caps") as? Int)?.takeIf { it in 0..PeerBundle.MAX_CAPS } ?: return@parse null,
             )
         }
-        DeviceKeys(root, did, ik, bundles, closingOf(json.opt("close")))
+        DeviceKeys(root, did, ik, bundles, closingOf(json.opt(CLOSE)))
     }
 
     fun closings(value: DidClosings): SyncItem.Other = other(

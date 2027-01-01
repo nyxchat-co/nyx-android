@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 38,
-    "identityHash": "db8b8aace6dc9e8e1e76b15d61ffc7f1",
+    "identityHash": "ab0944718ce610a49d5c4112dfd69d12",
     "entities": [
       {
         "tableName": "messages",
@@ -3261,7 +3261,7 @@
       },
       {
         "tableName": "device_closings",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`did` TEXT NOT NULL, `own_device_id` TEXT NOT NULL, `via` TEXT NOT NULL, `sig` BLOB NOT NULL, `account` INTEGER NOT NULL, `owed_at` INTEGER, PRIMARY KEY(`did`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`did` TEXT NOT NULL, `own_device_id` TEXT NOT NULL, `via` TEXT NOT NULL, `sig` BLOB NOT NULL, `account` INTEGER NOT NULL, `link` INTEGER NOT NULL, `owed_at` INTEGER, PRIMARY KEY(`did`))",
         "fields": [
           {
             "fieldPath": "did",
@@ -3290,6 +3290,12 @@
           {
             "fieldPath": "account",
             "columnName": "account",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "link",
+            "columnName": "link",
             "affinity": "INTEGER",
             "notNull": true
           },
@@ -3363,7 +3369,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'db8b8aace6dc9e8e1e76b15d61ffc7f1')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'ab0944718ce610a49d5c4112dfd69d12')"
     ]
   }
 }

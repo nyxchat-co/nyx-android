@@ -7,6 +7,7 @@ import com.nyx.nyxchat.data.local.database.entity.OwnDeviceEntity
 import com.nyx.nyxchat.data.sync.RecordingStore
 import com.nyx.nyxchat.data.sync.RecordingWire
 import com.nyx.nyxchat.data.sync.SyncOutbox
+import com.nyx.nyxchat.domain.devices.DeviceKeys
 import com.nyx.nyxchat.domain.devices.DidClosings
 import com.nyx.nyxchat.domain.devices.FakeCloser
 import com.nyx.nyxchat.domain.devices.LinkItems
@@ -76,8 +77,24 @@ class DeviceClosingsTest {
             ),
             closings.of("d1").map { Triple(it.did, it.via, it.account) },
         )
+        assertEquals(listOf("did:peer:their-link"), closings.of("d1").filter { it.link }.map { it.did })
         // None is owed while the device is on the account
         assertEquals(emptyList<Any>(), closings.owed())
+    }
+
+    @Test
+    fun `the account's closing is one for a device, of a DID that is nothing else, and gives way to a report`() = runTest {
+        suspend fun account(did: String) = closings.take(linked, DidClosings(FakeCloser.of(did), null, emptyList()))
+        account("did:peer:of-another")
+        account("did:peer:their-link")
+        assertEquals(emptyList<Any>(), closings.of("d1"))
+        account("did:peer:fresh")
+        account("did:peer:second")
+        assertEquals(listOf("did:peer:fresh" to true), closings.of("d1").map { it.did to it.account })
+
+        closings.keep("d1", "did:peer:root", DeviceKeys("did:peer:root", "did:peer:fresh", ByteArray(32), emptyList(), FakeCloser.of("did:peer:fresh")))
+
+        assertEquals(listOf(Triple("did:peer:fresh", "did:peer:root", false)), closings.of("d1").map { Triple(it.did, it.via, it.account) })
     }
 
     @Test

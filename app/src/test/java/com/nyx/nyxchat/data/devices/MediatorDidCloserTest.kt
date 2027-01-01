@@ -1,12 +1,20 @@
 package com.nyx.nyxchat.data.devices
 
+import com.nyx.nyxchat.data.websocket.control.MediatorControlClient
 import com.nyx.nyxchat.domain.devices.CloseAnswer
 import com.nyx.nyxchat.domain.devices.CloseResult
 import com.nyx.nyxchat.domain.websocket.model.ControlResult
 import com.nyx.nyxchat.domain.websocket.model.NackCode
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.kotlin.any
+import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.eq
+import org.mockito.kotlin.mock
+import org.mockito.kotlin.verify
 import org.robolectric.RobolectricTestRunner
 
 @RunWith(RobolectricTestRunner::class)
@@ -17,6 +25,15 @@ class MediatorDidCloserTest {
         is CloseAnswer.RateLimited -> "rate ${answer.retryAfterSeconds}"
         is CloseAnswer.Unavailable -> "unavailable ${answer.retryAfterSeconds}"
         CloseAnswer.NotTaken -> "not taken"
+    }
+
+    @Test
+    fun `a frame is given longer than the 20 s the mediator may take over it`() = runTest {
+        val control: MediatorControlClient = mock { onBlocking { request(any(), any(), any(), any(), anyOrNull(), any()) } doReturn ControlResult.Acked }
+
+        MediatorDidCloser(control, { mock() }).close(listOf(ByteArray(4)), null)
+
+        verify(control).request(any(), any(), any(), any(), anyOrNull(), eq(25_000L))
     }
 
     @Test

@@ -24,7 +24,7 @@ val MIGRATION_36_37 = object : Migration(36, 37) {
 /** The main device keeps the closings of its linked devices, in a table of their own that no archive or snapshot carries. */
 val MIGRATION_37_38 = object : Migration(37, 38) {
     override fun migrate(connection: SQLiteConnection) {
-        connection.execSQL("CREATE TABLE IF NOT EXISTS `device_closings` (`did` TEXT NOT NULL, `own_device_id` TEXT NOT NULL, `via` TEXT NOT NULL, `sig` BLOB NOT NULL, `account` INTEGER NOT NULL, `owed_at` INTEGER, PRIMARY KEY(`did`))")
+        connection.execSQL("CREATE TABLE IF NOT EXISTS `device_closings` (`did` TEXT NOT NULL, `own_device_id` TEXT NOT NULL, `via` TEXT NOT NULL, `sig` BLOB NOT NULL, `account` INTEGER NOT NULL, `link` INTEGER NOT NULL, `owed_at` INTEGER, PRIMARY KEY(`did`))")
     }
 }
 

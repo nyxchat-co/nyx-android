@@ -74,8 +74,9 @@ Items that belong to no chat (settings, contacts, device lists, tokens) go on th
 is written when its own link authenticates, behind a frame that arrived on it or a note to self sent on it, or by a
 linking action the person started (linking, unlinking, signing out, deleting the account, a request to the main device and
 its answer). A removed device is told to leave when its own pair authenticates. A closing of one of its DIDs that is a
-mailbox (`did-close`) goes on that mailbox's own link only, never on the main socket; the sweep takes a mailbox that has one
-waiting. A `closings` item keeps the rules of a `device-keys` report. The report of a new mailbox (`device-keys`)
+mailbox (`did-close`) goes on that mailbox's own link, and at Maximum never on the main socket. Below Maximum the closing of a
+link pair's DID goes on the main socket, as the pair never leaves its mailbox. The sweep takes a mailbox that has one waiting. A `closings` item
+keeps the rules of a `device-keys` report. The report of a new mailbox (`device-keys`)
 is the exception: it leaves only on a link-up of the pair that the sweep itself dialled (until it is days late, see below), never
 behind a frame or the mint. A
 note to self that goes to several devices writes the first pair at once and each further one after a gap.

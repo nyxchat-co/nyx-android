@@ -6,7 +6,7 @@ import androidx.room.Entity
 /**
  * A closing (`nyx-close/v1`) a linked device signed for one of its DIDs, which the main device presents to the mediator once the device is
  * removed (protocol 7.6, "Closings of a linked device"). [via] is the DID of ours whose socket presents it, [account] marks the device's
- * account DID, and [owedAt] is when it is next to be presented, null while the device is on the account. Never exported.
+ * account DID and [link] its DID of our link pair, and [owedAt] is when it is next to be presented (see HeldClosing). Never exported.
  */
 @Entity(tableName = "device_closings", primaryKeys = ["did"])
 data class DeviceClosingEntity(
@@ -24,6 +24,9 @@ data class DeviceClosingEntity(
 
     @ColumnInfo(name = "account")
     val account: Boolean,
+
+    @ColumnInfo(name = "link")
+    val link: Boolean = false,
 
     @ColumnInfo(name = "owed_at")
     val owedAt: Long? = null,

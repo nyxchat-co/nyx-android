@@ -476,6 +476,17 @@ abstract class DeviceDao {
     @Query("UPDATE device_closings SET owed_at = :at WHERE did IN (:dids)")
     abstract suspend fun oweClosings(dids: List<String>, at: Long)
 
-    @Query("DELETE FROM device_closings WHERE did = :did")
-    abstract suspend fun deleteClosing(did: String)
+    /** The closing of a DID the device reported itself takes the place of one it gave as its account's. */
+    @Transaction
+    open suspend fun putReportedClosing(closing: DeviceClosingEntity) {
+        dropAccountClosing(closing.did)
+        putClosing(closing)
+    }
+
+    @Query("DELETE FROM device_closings WHERE did = :did AND account = 1")
+    protected abstract suspend fun dropAccountClosing(did: String)
+
+    /** The closings that went on the root [old] of ours go on [new]: the devices of the root moved with it. */
+    @Query("UPDATE device_closings SET via = :new WHERE via = :old")
+    abstract suspend fun moveClosings(old: String, new: String)
 }

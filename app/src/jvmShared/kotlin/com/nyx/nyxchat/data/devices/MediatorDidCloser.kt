@@ -1,6 +1,5 @@
 package com.nyx.nyxchat.data.devices
 
-import com.nyx.nyxchat.constants.AppConstants
 import com.nyx.nyxchat.data.websocket.control.MediatorControlClient
 import com.nyx.nyxchat.data.whistle.MailboxLinks
 import com.nyx.nyxchat.domain.devices.CloseAnswer
@@ -27,15 +26,18 @@ class MediatorDidCloser @Inject constructor(
         val members = JSONObject().put("closings", JSONArray(closings.map(Base64Url::encode)))
         val requires = setOf(MediatorFeature.CLOSE)
         val result = if (mailbox == null) {
-            control.request(TYPE_DID_CLOSE, requires, members)
+            control.request(TYPE_DID_CLOSE, requires, members, timeoutMs = REPLY_TIMEOUT_MS)
         } else {
-            mailboxes.get().request(mailbox, TYPE_DID_CLOSE, requires, members, AppConstants.Mediator.CONTROL_REPLY_TIMEOUT_MS).result
+            mailboxes.get().request(mailbox, TYPE_DID_CLOSE, requires, members, REPLY_TIMEOUT_MS).result
         }
         return answerOf(result, closings.size)
     }
 
     internal companion object {
         const val TYPE_DID_CLOSE = "https://didcomm.org/navia/1.0/did-close"
+
+        /** The mediator takes up to 20 s over a full frame; an answer given up on leaves the frame's size as it is. */
+        const val REPLY_TIMEOUT_MS = 25_000L
 
         fun answerOf(result: ControlResult, sent: Int): CloseAnswer = when {
             result is ControlResult.Replied -> resultsOf(result.body, sent)

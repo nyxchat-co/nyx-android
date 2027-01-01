@@ -10,6 +10,7 @@ import com.nyx.nyxchat.domain.control.WireResult
 import com.nyx.nyxchat.domain.control.handler.IncomingSyncHandler
 import com.nyx.nyxchat.domain.control.usecase.FlushControlOutboxUseCase
 import com.nyx.nyxchat.domain.devices.DeviceKeys
+import com.nyx.nyxchat.domain.devices.DidClosings
 import com.nyx.nyxchat.domain.devices.LinkItems
 import com.nyx.nyxchat.domain.devices.OwnList
 import com.nyx.nyxchat.domain.devices.OwnLists
@@ -583,6 +584,21 @@ class MailboxSyncTest {
         outbox.userFrame()
         outbox.queueForByPerson("d1", listOf(LinkItems.bare(LinkItems.LEFT)))
         assertEquals(listOf(listOf(LinkItems.LEFT)), wire.sent.map { it.items.map { item -> item.t } })
+    }
+
+    @Test
+    fun `closings wait and leave as a report of keys does`() = runTest {
+        pairWith(otherIsMain = true, ourLink = "did:mb:link")
+        val outbox = outbox(twoChats)
+        outbox.queueQuietFor("d1", listOf(LinkItems.closings(DidClosings(null, byteArrayOf(1), emptyList())), LinkItems.bare(LinkItems.LEFT)))
+
+        withContext(MailboxReach("did:mb:link")) { handler(outbox).handleMessage(arrived) }
+        assertEquals(listOf(listOf(LinkItems.LEFT)), wire.sent.map { it.items.map { item -> item.t } })
+
+        wire.sent.clear()
+        now += DAY
+        outbox.fromMailbox("did:mb:link", queuedBy = now, reports = true)
+        assertEquals(listOf(LinkItems.CLOSINGS), wire.sent.flatMap { it.items }.map { it.t })
     }
 
     private fun report(root: String, did: String = "did:mb:$root") = LinkItems.deviceKeys(DeviceKeys(root, did, ByteArray(32), emptyList()))
