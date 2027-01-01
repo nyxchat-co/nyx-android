@@ -51,7 +51,7 @@ import org.mockito.kotlin.mock
 /** A phone with the real 1:1 call machine, whose generic ring a group call's start and ring find. */
 class GroupRingTakeoverTest {
 
-    private class Phone(private val test: TestScope, muted: Boolean = false, hidden: Boolean = false) {
+    private class Phone(private val test: TestScope, muted: Boolean = false, hidden: Boolean = false, private val ownDid: String = US) {
         /** What the person got, in order. */
         val seen = mutableListOf<String>()
         val engagement = CallEngagement()
@@ -136,7 +136,11 @@ class GroupRingTakeoverTest {
                 seen += "missed"
             }
         }
-        private val takeover = GroupRingTakeover({ oneToOne.manager }, oneToOne.environment, calls, { conversations }, { members }, { CallDevices.None }, gate, endCheck, ringer, engagement, { mediator }, test.backgroundScope, { oneToOne.now }, { now + clockError }, { handled })
+        private val takeover = GroupRingTakeover({ oneToOne.manager }, oneToOne.environment, calls, { conversations }, { members }, {
+            object : CallDevices by CallDevices.None {
+                override suspend fun ownDevice(ourRoot: String) = ownDid
+            }
+        }, gate, endCheck, ringer, engagement, { mediator }, test.backgroundScope, { oneToOne.now }, { now + clockError }, { handled })
         val announcer = GroupCallAnnouncerImpl({ groups }, { conversations }, ringer, { true }, engagement, gate, takeover, notifier, test.backgroundScope) { now + clockError }
 
         /** The starter starts the call now; its frames are read when [start] and [ring] say so. */
@@ -157,7 +161,7 @@ class GroupRingTakeoverTest {
 
         /** The call's `gcall-ring` is read, with the id [ringId] of its wake: the first call's is 1 and the next one's 2. */
         fun ring(callId: String = this.callId, ringId: Long? = if (callId == NEXT_CALL) 2 else 1) {
-            announcer.rang(GroupRingFrame(GROUP, callId, THEM, US, ageMs = now - began.getValue(callId), ringId))
+            announcer.rang(GroupRingFrame(GROUP, callId, THEM, ownDid, ageMs = now - began.getValue(callId), ringId))
             pass(0)
         }
 
@@ -859,6 +863,20 @@ class GroupRingTakeoverTest {
             pass(12_000)
         },
     )
+
+    @Test
+    fun `a linked device takes the ring sent to its own DID, though the group names the root`() = runTest {
+        val phone = Phone(this, ownDid = "did:peer:2.ourTablet")
+        phone.callBegins()
+        phone.wake()
+        phone.answer()
+        phone.ring()
+        phone.pass(9_000)
+        phone.start()
+        phone.pass(250)
+
+        assertEquals(listOf("joined"), phone.got())
+    }
 
     @Test
     fun `an offer that takes the generic ring while a start is awaited keeps it, and the start does not ring`() = runTest {

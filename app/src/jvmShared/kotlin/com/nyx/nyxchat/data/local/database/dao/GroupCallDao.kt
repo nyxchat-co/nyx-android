@@ -21,7 +21,7 @@ interface GroupCallDao {
 
     @Query(
         "SELECT EXISTS(SELECT 1 FROM group_calls WHERE group_id = :groupId AND call_id != :callId AND status = 'LIVE' " +
-            "AND (received_at >= :since OR (own_start = 0 AND received_at >= :since - ${GroupCallRules.RING_SPREAD_MAX_MS})))",
+            "AND received_at >= :since - ${GroupCallRules.RING_SPREAD_MAX_MS})",
     )
     suspend fun hasLaterLive(groupId: String, callId: String, since: Long): Boolean
 

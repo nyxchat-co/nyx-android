@@ -17,9 +17,9 @@ interface GroupCallRepository {
     suspend fun get(callId: String): GroupCall?
 
     /**
-     * Whether a call of [groupId] other than [callId] is open whose start reached this device at [sinceMs] or later, or, from another
-     * member, so shortly before that its rings may have left after ours ([GroupCallRules.RING_SPREAD_MAX_MS]). An older one can stay open
-     * long after everyone left it, as nobody says the end of a call that failed.
+     * Whether a call of [groupId] other than [callId] is open whose start reached this device at [sinceMs] or later, or so shortly
+     * before that its rings may have left after ours ([GroupCallRules.RING_SPREAD_MAX_MS]): another member's or another device of ours.
+     * An older one can stay open long after everyone left it, as nobody says the end of a call that failed.
      */
     suspend fun hasLaterLive(groupId: String, callId: String, sinceMs: Long): Boolean
 
@@ -34,8 +34,12 @@ interface GroupCallRepository {
     /** Ends every call whose start reached this device before [beforeMs]: a room lives 12 hours. */
     suspend fun expire(beforeMs: Long, nowMs: Long)
 
-    /** Keeps the ring key [did] handed us in [groupId] unless one with an `n` as high is there, and forgets those of DIDs that left. */
-    suspend fun storeRingKey(groupId: String, did: String, key: GroupRingKey)
+    /**
+     * Keeps the ring key [did] handed us in [groupId] unless one with an `n` as high is there, and forgets those of DIDs that left.
+     * An `n` above [latest], the highest taken now, is kept as [latest], and of two such keys the later one to arrive stays. A key
+     * kept with a higher `n` than that gives way.
+     */
+    suspend fun storeRingKey(groupId: String, did: String, key: GroupRingKey, latest: Long)
 
     /** The ring key of [did] in [groupId] while it is on the roster; null when it handed us none. */
     suspend fun ringKeyOf(groupId: String, did: String): ByteArray?

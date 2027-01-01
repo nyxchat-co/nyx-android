@@ -5,6 +5,7 @@ import com.nyx.nyxchat.data.repository.ReceiveDidAttributesReader
 import com.nyx.nyxchat.data.websocket.control.MediatorControlClient
 import com.nyx.nyxchat.data.whistle.MailboxLinks
 import com.nyx.nyxchat.di.WebSocketScope
+import com.nyx.nyxchat.domain.devices.DeviceReceiveDids
 import com.nyx.nyxchat.domain.model.AppError
 import com.nyx.nyxchat.domain.model.DidCommTypes
 import com.nyx.nyxchat.domain.model.Result
@@ -73,7 +74,11 @@ import kotlin.coroutines.EmptyCoroutineContext
  * mediator's routing table — and the source would sit on a `PENDING` conversation forever with
  * nothing to retry.
  *
- * The attribute reader is held through a [dagger.Lazy]: it reads Room, and building this writer
+ * **A linked device** is bound and rung under its own device DIDs, and a chat, a mute or a leave names the account's root, which
+ * it holds no key for. Whatever DID a caller names, the DID it speaks as is the one advertised, so a change reaches the mediator
+ * from every caller alike.
+ *
+ * The attribute reader and the device DIDs are held through a [dagger.Lazy]: they read Room, and building this writer
  * builds no database.
  */
 @Singleton
@@ -85,6 +90,7 @@ class MediatorAuthAdvertiser @Inject constructor(
     private val mailboxDids: MailboxDids,
     private val mailboxLinks: dagger.Lazy<MailboxLinks>,
     @WebSocketScope private val scope: CoroutineScope,
+    private val deviceDids: dagger.Lazy<DeviceReceiveDids> = dagger.Lazy { DeviceReceiveDids.None },
 ) {
 
     /** One lock per DID, kept only while an advertise of that DID holds or waits for it. */
@@ -122,12 +128,27 @@ class MediatorAuthAdvertiser @Inject constructor(
         request: AdvertiseRequest,
         timeoutMs: Long = AppConstants.Mediator.AUTH_ACK_TIMEOUT_MS,
     ): Result<Unit> {
+        val ours = speakingAs(did)
         // A mailbox is its own account on its own socket: the main socket never carries its binding, and only its ring verifier follows a change
-        if (mailboxDids.isMailbox(did)) {
-            if (request == AdvertiseRequest.Changed) mailboxLinks.get().syncCallAuth(did)
+        if (mailboxDids.isMailbox(ours)) {
+            if (request == AdvertiseRequest.Changed) mailboxLinks.get().syncCallAuth(ours)
             return Result.Success(Unit)
         }
-        return locks.withLock(did) { advertiseLocked(did, request, timeoutMs) }
+        return locks.withLock(ours) { advertiseLocked(ours, request, timeoutMs) }
+    }
+
+    /**
+     * The DID this device advertises where [did] is named: on a linked device its own under the root [did], and otherwise [did]
+     * itself, which a device DID or a link DID of ours already is.
+     */
+    private suspend fun speakingAs(did: String): String = try {
+        deviceDids.get().speakingAs(listOf(did)).firstOrNull() ?: did
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        // A closed database, which the read of the attributes meets next and reports
+        Logger.w(TAG, "Could not look up the DID this device speaks as (${e.javaClass.simpleName})")
+        did
     }
 
     /**
@@ -135,7 +156,10 @@ class MediatorAuthAdvertiser @Inject constructor(
      * acknowledged it. Unlike [advertise] it is an error when no frame could be sent, on a closed main socket or on a connection
      * that carries no attributes, so the caller keeps the DID's keys and tries again.
      */
-    suspend fun advertiseClosing(did: String, timeoutMs: Long = AppConstants.Mediator.AUTH_ACK_TIMEOUT_MS): Result<Unit> = locks.withLock(did) { advertiseLocked(did, AdvertiseRequest.Changed, timeoutMs, mustSend = true) }
+    suspend fun advertiseClosing(did: String, timeoutMs: Long = AppConstants.Mediator.AUTH_ACK_TIMEOUT_MS): Result<Unit> {
+        val ours = speakingAs(did)
+        return locks.withLock(ours) { advertiseLocked(ours, AdvertiseRequest.Changed, timeoutMs, mustSend = true) }
+    }
 
     /**
      * Advertises [did] after a change to the conversation it belongs to ([AdvertiseRequest.Changed]),

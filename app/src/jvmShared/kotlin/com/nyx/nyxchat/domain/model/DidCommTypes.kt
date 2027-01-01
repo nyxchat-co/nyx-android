@@ -33,8 +33,14 @@ object DidCommTypes {
     /** The ring of a group call on the call lane: `{group_id, call_id}`, after the start went to the same member. */
     const val GCALL_RING = "https://didcomm.org/navia/1.0/gcall-ring"
 
-    /** A member's ring key for its DID in a group: `{group_id, key, n}`. Only an iPhone sends one; quiet, it never leaves alone. */
+    /** A member's ring key for its DID in a group: `{group_id, key, n}`. Only its main device sends one; quiet, it never leaves alone. */
     const val GCALL_RING_KEY = "https://didcomm.org/navia/1.0/gcall-ring-key"
+
+    /**
+     * The ring key of a linked device, for its own DID, body and rules as [GCALL_RING_KEY]. A type of its own, as a 1.0 app files a
+     * device's frame under its person and would put this key over the phone's.
+     */
+    const val GCALL_RING_KEY_DEVICE = "https://didcomm.org/navia/1.0/gcall-ring-key-device"
 
     /** One device of ours to the others, inside a `sync` item: this person answered or declined that call. No peer gets it. */
     const val GCALL_HANDLED = "https://didcomm.org/navia/1.0/gcall-handled"

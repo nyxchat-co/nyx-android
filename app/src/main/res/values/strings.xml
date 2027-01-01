@@ -33,12 +33,13 @@
     <!-- Biometrics Screen -->
     <string name="biometrics_maybe_later">Maybe later</string>
     <string name="biometrics_prompt_title">Enable biometric authentication</string>
-    <string name="biometrics_prompt_subtitle">Use your fingerprint or face to unlock the app</string>
+    <string name="biometrics_unlock_title">Unlock Nyx</string>
+    <!-- Read by the iOS app alone, whose strings are generated from these -->
+    <string name="biometrics_prompt_subtitle" tools:ignore="UnusedResources">Use your fingerprint or face to unlock the app</string>
     <string name="biometrics_prompt_retry">Touch the sensor again</string>
     <string name="biometrics_prompt_cancel">Cancel</string>
     <string name="login_biometric_invalidated_notice">Biometrics changed. Enter PIN.</string>
     <string name="login_biometric_failed_notice">Fingerprint failed. Enter PIN.</string>
-    <string name="biometrics_reconfirm_subtitle">Confirm your fingerprint or face to keep unlocking Nyx with it</string>
 
     <!-- Invite Connection Modal -->
     <string name="invite_contact_name_placeholder">Mark Anderson</string>
@@ -203,7 +204,7 @@
     <string name="greeting_good_evening">Good evening</string>
 
     <!-- Login Screen -->
-    <string name="login_touch_fingerprint_instruction">Touch the fingerprint sensor below\nto verify your fingerprint.</string>
+    <string name="login_touch_fingerprint_instruction">Touch the fingerprint sensor below to verify your fingerprint.</string>
     <string name="login_use_pin_instead">Use PIN instead</string>
     <string name="login_enter_passcode_instruction">Enter your passcode to log in.</string>
     <string name="login_pin_first">Enter your PIN to finish the update. Biometric unlock comes back after that.</string>

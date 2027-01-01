@@ -255,8 +255,6 @@ class ChatGroupCallViewModel @Inject constructor(
     /** The group's calls as the call rows of the chat. */
     fun rows(groupId: String): Flow<List<CallLogRow>> = controller.get().callsOf(groupId).map { all -> all.map(::rowOf) }
 
-    suspend fun worksHere(): Boolean = unlessLocked(false) { controller.get().worksHere() }
-
     suspend fun canCall(groupId: String): Boolean = unlessLocked(false) { controller.get().canCall(groupId) }
 
     suspend fun needsWarning(groupId: String): Boolean = unlessLocked(true) { controller.get().needsWarning(groupId) }
@@ -281,7 +279,8 @@ class ChatGroupCallViewModel @Inject constructor(
             startedAtMs = call.startedAtMs,
             durationMs = duration,
             canCall = false,
-            outcomeKnown = joined || call.endedAtMs != null,
+            // One of ours this device was never in was started on another device, which alone knows whether anyone answered
+            outcomeKnown = joined || (call.endedAtMs != null && !call.ownStart),
         )
     }
 }

@@ -6,6 +6,7 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.WindowState
 import com.nyx.nyxchat.ui.Destinations
@@ -53,6 +54,7 @@ internal fun JFrame.applyForm(small: Boolean, mac: Boolean) {
 
 /** Gives the window the size of its new form, in the middle of the screen. */
 internal fun WindowState.resizeFor(small: Boolean) {
+    placement = WindowPlacement.Floating
     size = windowSize(small)
     position = WindowPosition(Alignment.Center)
 }

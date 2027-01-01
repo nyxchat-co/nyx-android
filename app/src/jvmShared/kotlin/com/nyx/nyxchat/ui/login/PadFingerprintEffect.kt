@@ -25,7 +25,7 @@ internal fun PadFingerprintEffect(
         var over = false
         var cancel: (() -> Unit)? = null
         if (cipher != null) {
-            val subtitle = context.getString(if (ui.biometricRetry) R.string.biometrics_prompt_retry else R.string.biometrics_prompt_subtitle)
+            val title = context.getString(if (ui.biometricRetry) R.string.biometrics_prompt_retry else R.string.biometrics_unlock_title)
             val succeeded = { authorised: Cipher? ->
                 if (!over) {
                     over = true
@@ -38,7 +38,7 @@ internal fun PadFingerprintEffect(
                     login.onBiometricCancelled()
                 }
             }
-            cancel = show(context, cipher, subtitle, succeeded, ended)
+            cancel = show(context, cipher, title, succeeded, ended)
             if (cancel == null) ended()
         }
         onDispose {

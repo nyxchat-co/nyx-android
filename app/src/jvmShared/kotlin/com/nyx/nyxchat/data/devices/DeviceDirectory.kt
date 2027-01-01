@@ -44,7 +44,7 @@ class DeviceDirectory @Inject constructor(
     }
 
     /** The DID this device speaks as for our [root]: its own device DID on a linked device, [root] on the main one. */
-    suspend fun ourDeviceDid(root: String): String = dao.thisDeviceOf(root) ?: root
+    override suspend fun ourDeviceDid(root: String): String = dao.thisDeviceOf(root) ?: root
 
     /**
      * [ourDeviceDid] for what is asked of the mediator or paid for: null where this device speaks as nothing, which is a root a

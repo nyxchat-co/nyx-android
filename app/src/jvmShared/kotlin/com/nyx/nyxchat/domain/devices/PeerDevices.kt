@@ -18,6 +18,9 @@ interface PeerDevices {
     /** The root of [did]: [did] itself unless it is a live device of another DID. */
     suspend fun rootOf(did: String): String
 
+    /** The DID this install speaks as for our [root]: its own device DID on a linked device, [root] itself otherwise. */
+    suspend fun ourDeviceDid(root: String): String = root
+
     /** Our root this linked device made [did] under, once that root's own signed list names [did]; null on the main device. */
     suspend fun rootNaming(did: String): String? = null
 
