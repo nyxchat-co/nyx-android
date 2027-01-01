@@ -425,11 +425,12 @@ private fun SystemLine.pinTarget(): MessageRef? = when (this) {
     else -> null
 }
 
-/** Calls [onTurn] at each turn of a wheel or a trackpad over this, and leaves the turn to the list. */
+/** Calls [onTurn] at each turn of a wheel or a trackpad up or down over this, and leaves the turn to the list. */
 private fun Modifier.onWheel(onTurn: () -> Unit): Modifier = pointerInput(Unit) {
     awaitPointerEventScope {
         while (true) {
-            if (awaitPointerEvent(PointerEventPass.Initial).type == PointerEventType.Scroll) onTurn()
+            val event = awaitPointerEvent(PointerEventPass.Initial)
+            if (event.type == PointerEventType.Scroll && event.changes.any { it.scrollDelta.y != 0f }) onTurn()
         }
     }
 }

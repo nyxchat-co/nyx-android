@@ -2,6 +2,7 @@ package com.nyx.nyxchat.ui.chat
 
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ComposeUiTest
@@ -12,19 +13,24 @@ import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import com.nyx.nyxchat.domain.model.MessageStatus
 import com.nyx.nyxchat.ui.theme.MyApplicationTheme
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 @OptIn(ExperimentalTestApi::class)
 class FloatingDateWheelTest {
     private val list = LazyListState()
     private var pill = FloatingPill()
+    private lateinit var scope: CoroutineScope
 
     private fun ComposeUiTest.chat() {
         val rows = (30 downTo 1).map { ChatRow.MessageRow("$it", "peer", "Message $it", "10:00", MessageStatus.DELIVERED, isOwn = false, startsRun = true) } +
             ChatRow.DateRow(date = "today", timestamp = System.currentTimeMillis())
         setContent {
+            scope = rememberCoroutineScope()
             MyApplicationTheme {
                 MessagesContent(
                     rows = rows, state = ChatUiState(), listState = list, highlightedMessageId = null, searchQuery = "",
@@ -50,6 +56,7 @@ class FloatingDateWheelTest {
         }
         waitUntil { pill.visible }
         assertEquals(FloatingDate.Today, pill.date)
+        waitUntil { list.canScrollBackward }
 
         waitUntil(timeoutMillis = 5_000) { !pill.visible }
     }
@@ -59,12 +66,14 @@ class FloatingDateWheelTest {
         chat()
         var shown = false
 
-        runOnIdle { list.requestScrollToItem(20) }
-        repeat(20) {
+        mainClock.autoAdvance = false
+        scope.launch { list.animateScrollToItem(20) }
+        repeat(40) {
             mainClock.advanceTimeBy(50)
             shown = shown || pill.visible
         }
 
+        assertTrue(list.firstVisibleItemIndex > 0)
         assertFalse(shown)
     }
 
