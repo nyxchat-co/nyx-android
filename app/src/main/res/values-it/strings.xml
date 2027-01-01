@@ -35,12 +35,12 @@
     <!-- Biometrics Screen -->
     <string name="biometrics_maybe_later">Forse più tardi</string>
     <string name="biometrics_prompt_title">Abilita autenticazione biometrica</string>
+    <string name="biometrics_unlock_title">Sblocca Nyx</string>
     <string name="biometrics_prompt_subtitle">Usa la tua impronta digitale o il viso per sbloccare l\'app</string>
     <string name="biometrics_prompt_retry">Tocca di nuovo il sensore</string>
     <string name="biometrics_prompt_cancel">Annulla</string>
     <string name="login_biometric_invalidated_notice">Biometria cambiata. Usi il PIN.</string>
     <string name="login_biometric_failed_notice">Impronta fallita. Usi il PIN.</string>
-    <string name="biometrics_reconfirm_subtitle">Conferma la tua impronta o il tuo viso per continuare a sbloccare Nyx con essi</string>
 
     <!-- About You Screen -->
     <string name="about_you_title">Scegli il tuo nome di visualizzazione</string>
@@ -151,7 +151,7 @@
     <string name="greeting_good_evening">Buonasera</string>
 
     <!-- Login Screen -->
-    <string name="login_touch_fingerprint_instruction">Tocca il sensore di impronte digitali qui sotto\nper verificare la tua impronta.</string>
+    <string name="login_touch_fingerprint_instruction">Tocca il sensore di impronte digitali qui sotto per verificare la tua impronta.</string>
     <string name="login_use_pin_instead">Usa PIN invece</string>
     <string name="login_enter_passcode_instruction">Inserisci il tuo codice di accesso per accedere.</string>
     <string name="login_pin_first">Inserisci il tuo PIN per completare l\'aggiornamento. Poi torna lo sblocco biometrico.</string>

@@ -11,7 +11,7 @@ class LogInStringsTest {
 
     @Test
     fun `should spell the fingerprint instruction right`() {
-        assertEquals("Touch the fingerprint sensor below\\nto verify your fingerprint.", english()["login_touch_fingerprint_instruction"])
+        assertEquals("Touch the fingerprint sensor below to verify your fingerprint.", english()["login_touch_fingerprint_instruction"])
     }
 
     /** Every `<string>` of the English resources, by name, across all of their files. */

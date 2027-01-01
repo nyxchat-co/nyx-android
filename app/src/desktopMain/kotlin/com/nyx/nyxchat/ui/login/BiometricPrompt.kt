@@ -6,7 +6,7 @@ import javax.crypto.Cipher
 internal fun showBiometricPrompt(
     context: PlatformContext,
     cipher: Cipher,
-    subtitle: String,
+    title: String,
     onSucceeded: (Cipher?) -> Unit,
     onEnded: () -> Unit,
 ): (() -> Unit)? = null

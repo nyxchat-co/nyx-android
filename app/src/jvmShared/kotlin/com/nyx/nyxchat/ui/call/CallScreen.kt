@@ -23,6 +23,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -30,6 +31,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -234,6 +236,8 @@ internal fun PinStep(onVerified: () -> Unit, loginFor: @Composable (pad: String)
         onPinResetHandled = login::onPinResetHandled,
         subtitle = stringResource(if (ui.pinFirst) R.string.login_pin_first else R.string.login_enter_passcode_instruction),
         onFingerprintClick = if (ui.offersFingerprint) login::requestBiometricAuthentication else null,
+        // Blurred behind the system's fingerprint sheet, as the login's pad is
+        modifier = if (ui.isBiometricSheetOpen) Modifier.blur(20.dp) else Modifier,
     )
 }
 
