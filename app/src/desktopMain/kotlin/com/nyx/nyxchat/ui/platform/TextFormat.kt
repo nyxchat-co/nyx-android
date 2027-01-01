@@ -10,6 +10,7 @@ import java.time.ZoneId
 import java.time.chrono.IsoChronology
 import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeFormatterBuilder
+import java.time.format.DecimalStyle
 import java.time.format.FormatStyle
 import java.util.Date
 import java.util.Locale
@@ -61,7 +62,9 @@ fun formatRelativeMinutes(millis: Long, nowMillis: Long): String = formatDateAnd
 
 fun formatShortDateTime(context: PlatformContext, millis: Long): String = formatDateAndTime(millis)
 
-fun formatShortDateWithYear(context: PlatformContext, millis: Long): String = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(formatLocale()).format(Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()))
+fun formatShortDateWithYear(context: PlatformContext, millis: Long): String = formatLocale().let { locale ->
+    DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale).withDecimalStyle(DecimalStyle.of(locale)).format(Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()))
+}
 
 /** The pattern of a day and month, with the year when [withYear], in the order and punctuation of [locale]. */
 fun dayMonthPattern(locale: Locale, withYear: Boolean): String {
