@@ -35,12 +35,12 @@
     <!-- Biometrics Screen -->
     <string name="biometrics_maybe_later">Možda kasnije</string>
     <string name="biometrics_prompt_title">Omogućite biometrijsku autentifikaciju</string>
+    <string name="biometrics_unlock_title">Otključajte Nyx</string>
     <string name="biometrics_prompt_subtitle">Koristite svoj otisak prsta ili lice za otključavanje aplikacije</string>
     <string name="biometrics_prompt_retry">Dodirnite senzor ponovo</string>
     <string name="biometrics_prompt_cancel">Otkaži</string>
     <string name="login_biometric_invalidated_notice">Biometrija izmenjena. Unesite PIN</string>
     <string name="login_biometric_failed_notice">Otisak nije prošao. Unesite PIN.</string>
-    <string name="biometrics_reconfirm_subtitle">Potvrdite otisak prsta ili lice da biste i dalje otključavali Nyx njima</string>
 
     <!-- About You Screen -->
     <string name="about_you_title">Izaberite vaše ime za prikaz</string>
@@ -151,7 +151,7 @@
     <string name="greeting_good_evening">Dobro veče</string>
 
     <!-- Login Screen -->
-    <string name="login_touch_fingerprint_instruction">Dodirnite senzor za otisak prsta ispod\nda biste verifikovali svoj otisak.</string>
+    <string name="login_touch_fingerprint_instruction">Dodirnite senzor za otisak prsta ispod da biste verifikovali svoj otisak.</string>
     <string name="login_use_pin_instead">Koristi PIN umesto toga</string>
     <string name="login_enter_passcode_instruction">Unesite svoju lozinku za prijavu.</string>
     <string name="login_pin_first">Unesite PIN da biste završili ažuriranje. Posle toga se vraća biometrijsko otključavanje.</string>

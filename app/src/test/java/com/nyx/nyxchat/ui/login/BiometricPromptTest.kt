@@ -19,6 +19,6 @@ class BiometricPromptTest {
     fun `a window that has saved its state says it cannot host a prompt`() {
         val window = Robolectric.buildActivity(FragmentActivity::class.java).create().start().resume().pause().saveInstanceState(Bundle())
 
-        assertNull(showBiometricPrompt(window.get(), Cipher.getInstance("AES/GCM/NoPadding"), "subtitle", {}, {}))
+        assertNull(showBiometricPrompt(window.get(), Cipher.getInstance("AES/GCM/NoPadding"), "title", {}, {}))
     }
 }
