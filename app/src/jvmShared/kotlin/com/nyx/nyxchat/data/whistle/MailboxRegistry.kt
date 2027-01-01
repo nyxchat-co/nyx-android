@@ -144,6 +144,8 @@ class MailboxRegistry internal constructor(
         }
     }
 
+    override suspend fun isClosed(did: String): Boolean = dao.get().get(did) == null && recordedInNavia(did)
+
     /** Whether the table still has a row for [did]. */
     suspend fun has(did: String): Boolean = dao.get().get(did) != null
 

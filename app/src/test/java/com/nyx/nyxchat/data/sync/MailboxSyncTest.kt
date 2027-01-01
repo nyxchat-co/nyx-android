@@ -671,6 +671,8 @@ class MailboxSyncTest {
 
         wire.sent.clear()
         now += DAY
+        // The sweep dials the pair for it, and it leaves on that link-up
+        assertTrue(outbox.reportDue())
         outbox.fromMailbox("did:mb:link", queuedBy = now, reports = true)
         assertEquals(listOf(LinkItems.CLOSINGS), wire.sent.flatMap { it.items }.map { it.t })
     }

@@ -48,4 +48,15 @@ class MailboxRegistryGenTest {
 
         assertEquals(0, registry.gen("did:peer:2.box"))
     }
+
+    @Test
+    fun `a mailbox is closed once Navia still knows it and its row is gone`() = runTest {
+        whenever(navia.isMailboxDidIfOpen("did:peer:2.gone")).thenReturn(true)
+        whenever(navia.isMailboxDidIfOpen("did:peer:2.open")).thenReturn(true)
+        whenever(navia.isMailboxDidIfOpen("did:peer:2.other")).thenReturn(false)
+        whenever(dao.get("did:peer:2.open")).thenReturn(MailboxEntity(did = "did:peer:2.open", wakeKey = "k", state = "CLOSING"))
+        val registry = MailboxRegistry(navia, dagger.Lazy { dao }, Random(1))
+
+        assertEquals(listOf(true, false, false), listOf("did:peer:2.gone", "did:peer:2.open", "did:peer:2.other").map { registry.isClosed(it) })
+    }
 }

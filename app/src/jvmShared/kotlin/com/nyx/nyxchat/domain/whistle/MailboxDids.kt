@@ -15,6 +15,9 @@ interface MailboxDids {
      */
     suspend fun isMailboxOrUnknown(did: String): Boolean = isMailbox(did)
 
+    /** Whether [did] was a mailbox that is closed by now: it stays one, and no link of it comes up again. */
+    suspend fun isClosed(did: String): Boolean = false
+
     /** [dids] without the mailbox DIDs, in their order. */
     suspend fun withoutMailboxes(dids: List<String>): List<String>
 

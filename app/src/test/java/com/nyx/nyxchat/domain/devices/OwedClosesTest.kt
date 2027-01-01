@@ -59,7 +59,8 @@ class OwedClosesTest {
         override fun isOn() = maximum
         override val isLevelChosen = true
     }
-    private val closes = OwedCloses(book, wire, MailboxHold(mailbox = { it.startsWith("did:box:") }, test = { false }), mode, { now }, { WEEK })
+    private val closedBoxes = mutableSetOf<String>()
+    private val closes = OwedCloses(book, wire, MailboxHold(mailbox = { it.startsWith("did:box:") }, closed = { it in closedBoxes }, test = { false }), mode, { now }, { WEEK })
 
     private fun holdDevice() {
         book.hold("did:account", account = true)
@@ -289,6 +290,20 @@ class OwedClosesTest {
         closes.run("did:box:1")
 
         assertEquals(LinkItems.MAX_CLOSINGS, wire.frames.sumOf { it.second.size })
+    }
+
+    @Test
+    fun `a closing whose mailbox is closed is neither dialled for nor waited for`() = runTest {
+        book.hold("did:account", account = true)
+        book.hold("did:device")
+        book.hold("did:of-a-deleted-chat", via = "did:box:gone")
+        closedBoxes += "did:box:gone"
+
+        closes.owe("d1")
+        assertEquals(emptySet<String>(), closes.dueMailboxes())
+        closes.run(null)
+
+        assertEquals(listOf(null to listOf("did:device", "did:account")), wire.frames)
     }
 
     private companion object {

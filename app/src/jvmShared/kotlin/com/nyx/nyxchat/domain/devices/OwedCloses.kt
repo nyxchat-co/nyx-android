@@ -62,7 +62,8 @@ fun interface DidCloser {
  *
  * Each closing goes only on the socket that already forwards to its DID: on the main connection, or on a mailbox's own link.
  * One of a mailbox goes at Maximum by the person's choice alone. A level lowered and raised again
- * changes nothing of what is still held; what was presented in between stays presented.
+ * changes nothing of what is still held; what was presented in between stays presented. A closing whose mailbox of ours is closed,
+ * as that of a deleted chat, can go on no link: it is neither dialled for nor waited for.
  * Below Maximum that of a link pair that is a mailbox goes on the main connection, as the pair never leaves its mailbox. The account DID goes after every other
  * owed DID of its device, and never alone. A closing the mediator answered with `ok` or `invalid` is kept and presented again about
  * a week later: a mediator restored from an older copy would have forgotten it, and `invalid` is also what a DID it could not
@@ -99,7 +100,7 @@ class OwedCloses internal constructor(
     suspend fun dueMailboxes(): Set<String> {
         val at = now()
         val maximum = mode.isOn()
-        return book.owed().filter { it.isDue(at, maximum) }.mapNotNullTo(HashSet()) { it.mailbox(maximum) }
+        return reachable(maximum).filter { it.isDue(at, maximum) }.mapNotNullTo(HashSet()) { it.mailbox(maximum) }
     }
 
     override suspend fun run(up: String?) {
@@ -140,7 +141,7 @@ class OwedCloses internal constructor(
 
     private suspend fun due(up: String?, maximum: Boolean): List<HeldClosing> {
         val at = now()
-        val held = book.owed()
+        val held = reachable(maximum)
         val (accounts, others) = held.filter { it.isDue(at, maximum) && it.mailbox(maximum) == up }.partition { it.account }
         val sending = others.mapTo(HashSet()) { it.did }
         // Every other owed DID of the device has been presented or goes ahead of it; one with no time is not waited for
@@ -161,6 +162,9 @@ class OwedCloses internal constructor(
     private suspend fun later(closings: List<HeldClosing>, seconds: Long) {
         if (closings.isNotEmpty()) book.dueAt(closings.map { it.did }, now() + seconds * MILLIS)
     }
+
+    /** The owed closings without those whose mailbox is closed. */
+    private suspend fun reachable(maximum: Boolean): List<HeldClosing> = book.owed().filterNot { closing -> closing.mailbox(maximum)?.let { mailboxes.isClosedMailbox(it) } == true }
 
     private fun HeldClosing.isDue(at: Long, maximum: Boolean) = dueAt != null && (dueAt <= at || (dueAt == HELD_BACK && !maximum))
 
