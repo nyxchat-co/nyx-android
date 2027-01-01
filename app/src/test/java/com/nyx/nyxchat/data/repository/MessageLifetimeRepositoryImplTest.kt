@@ -189,6 +189,32 @@ class MessageLifetimeRepositoryImplTest {
     }
 
     @Test
+    fun `should start the clock a copy of our own message was filed without, from its send, and of no other row`() = runTest {
+        database.conversationDao().insertConversation(conversation("note", ConversationType.NOTE_TO_SELF))
+        val sent = 1_000_000L
+        suspend fun ofOurs(id: String, status: MessageStatus, conversation: String = DIRECT, timestamp: Long = sent) =
+            store(id, conversation, received = false, status = status, ttlSecs = 3_600, timestamp = timestamp)
+        // An attachment filed by an earlier version does not say it came from another device: it is SENT all the same
+        ofOurs("copy", MessageStatus.SENT)
+        store("receipted", status = MessageStatus.READ, ttlSecs = 3_600, timestamp = sent)
+        database.messageDao().markFromSync(PEER, "wire-receipted")
+        ofOurs("ahead", MessageStatus.SENT, timestamp = Long.MAX_VALUE / 2)
+        ofOurs("sending", MessageStatus.SENDING)
+        ofOurs("failed", MessageStatus.FAILED)
+        ofOurs("scheduled", MessageStatus.SCHEDULED)
+        ofOurs("note", MessageStatus.SENT, conversation = "note")
+        store("unread", ttlSecs = 3_600, timestamp = sent)
+        val before = System.currentTimeMillis()
+
+        repo.startMissingClocks()
+
+        assertEquals(listOf(sent + HOUR, sent + HOUR), listOf("copy", "receipted").map { row(it)!!.expiresAt })
+        assertTrue(row("ahead")!!.expiresAt!! in (before - 1_000 + HOUR)..(System.currentTimeMillis() + 1_000 + HOUR))
+        for (id in listOf("sending", "failed", "scheduled", "unread")) assertNull(id, row(id)!!.expiresAt)
+        assertNull(database.messageDao().getMessageById("note")!!.expiresAt)
+    }
+
+    @Test
     fun `should not start a clock for a message with no lifetime or one that failed`() = runTest {
         store("m1", received = false, status = MessageStatus.SENDING)
         store("m2", received = false, status = MessageStatus.SENDING, ttlSecs = 3_600)

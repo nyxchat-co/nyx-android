@@ -132,16 +132,26 @@ internal suspend fun MessageRepositoryImpl.storeIncoming(message: Message, timer
     val now = clock()
     if (messageDao.findBySenderAndWireId(message.senderId, message.wireId) != null) return@transaction IncomingStore.REPLAY
     if (messageDao.isTombstoned(message.senderId, message.wireId, now)) return@transaction IncomingStore.REPLAY
+    val conversation = conversationDao.getConversationById(message.conversationId)
+    // A copy of our own is filed with its clock running since the send: nothing here would start it later
+    val expiresAt = if (ours) MessageControlOps.clockOfSentCopy(conversation, message.ttlSecs, message.timestamp, now) else message.expiresAt
     // A reply to a message that is deleted here is stored without what it quoted
-    val stored = message.copy(replyTo = MessageControlOps.quoteAsStored(messageDao, message.replyTo, now))
+    val stored = message.copy(replyTo = MessageControlOps.quoteAsStored(messageDao, message.replyTo, now), expiresAt = expiresAt)
     storeMessage(stored, received = true)
     if (ours) messageDao.markFromSync(stored.senderId, stored.wireId)
-    val inGroup = conversationDao.getConversationById(message.conversationId)?.type == ConversationType.GROUP.name
+    val inGroup = conversation?.type == ConversationType.GROUP.name
     MessageControlOps.applyParked(messageDao, MessageMapper.toEntity(stored), now, inGroup)
     if (timer != null) MessageControlOps.adoptTimer(messageDao, conversationDao, message.conversationId, timer, byDid = null, lineAt = message.timestamp - 1)
     conversationDao.updateTimestamp(message.conversationId, message.timestamp, now)
-    // A message of ours from another device of ours is read already
-    if (ours) return@transaction IncomingStore.STORED
+    if (ours) {
+        // One whose time has run out goes again in the same write, and leaves what the sweep would
+        if (expiresAt != null && expiresAt <= now) {
+            MessageControlOps.removeRow(messageDao, MessageMapper.toEntity(stored), now)
+            return@transaction IncomingStore.REPLAY
+        }
+        // A message of ours from another device of ours is read already
+        return@transaction IncomingStore.STORED
+    }
     val ourDid = if (inGroup && message.mentions.isNotEmpty()) groupMemberDao.getOurGroupDid(message.conversationId) else null
     val mentionsUs = ourDid != null && message.mentions.any { it.did == ourDid }
     conversationDao.incrementUnreadCount(message.conversationId, mentionsUs)

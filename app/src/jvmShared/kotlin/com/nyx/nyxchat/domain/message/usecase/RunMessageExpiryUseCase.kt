@@ -26,6 +26,7 @@ import javax.inject.Inject
  *
  * There is no background job and no alarm: without the PIN there is no database key, so nothing can
  * be deleted. The work starts when the signed-in shell opens (the session open is awaited), and
+ * - starts the clocks that copies of our own messages from another device were filed without,
  * - sweeps at once, which is what finishes a deadline that passed while the process was dead or the
  *   app locked,
  * - then waits for the earliest `expires_at` and sweeps when it comes, again whenever that moves
@@ -87,6 +88,8 @@ class RunMessageExpiryUseCase @Inject constructor(
 
     private suspend fun watchExpiry() {
         try {
+            // Ahead of the first sweep: a copy of our own message that was filed with no clock has none to wake it
+            lifetimes.get().startMissingClocks()
             lifetimes.get().observeNextExpiry().distinctUntilChanged().collectLatest { next ->
                 if (next == null) return@collectLatest
                 while (true) {

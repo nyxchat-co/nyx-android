@@ -131,15 +131,23 @@ class IncomingAttachmentRepositoryImpl internal constructor(
             val now = System.currentTimeMillis()
             if (messageDao.findBySenderAndWireId(senderDid, wireId) != null) return@transaction DescriptorStoreResult.DUPLICATE
             if (messageDao.isTombstoned(senderDid, wireId, now)) return@transaction DescriptorStoreResult.TOMBSTONED
-            messageDao.insertNewMessage(message)
+            // A copy of our own is filed with its clock running since the send: nothing here would start it later
+            val row = if (ours) message.copy(expiresAt = MessageControlOps.clockOfSentCopy(conversationDao.getConversationById(conversation.id), message.ttlSecs, receivedAt, now)) else message
+            messageDao.insertNewMessage(row)
             if (ours) messageDao.markFromSync(senderDid, wireId)
             // What waited for the message, and the setting its timer teaches, in the same transaction
-            MessageControlOps.applyParked(messageDao, message, now)
+            MessageControlOps.applyParked(messageDao, row, now)
             descriptor.timer?.let { MessageControlOps.adoptTimer(messageDao, conversationDao, conversation.id, it, byDid = null, lineAt = receivedAt - 1) }
             conversationDao.updateTimestamp(conversation.id, receivedAt, now)
             if (!ours) conversationDao.incrementUnreadCount(conversation.id, mentionsUs = false)
             attachmentDao.insertAttachments(items)
             previews.forEach { attachmentDao.insertPreview(it) }
+            // One whose time has run out goes again in the same write, and leaves what the sweep would
+            val goesAt = row.expiresAt
+            if (ours && goesAt != null && goesAt <= now) {
+                MessageControlOps.removeRow(messageDao, row, now)
+                return@transaction DescriptorStoreResult.TOMBSTONED
+            }
             DescriptorStoreResult.STORED
         }
     }
