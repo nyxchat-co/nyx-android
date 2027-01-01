@@ -156,6 +156,9 @@ interface ControlOutboxRepository : PeerFrameFollower {
      */
     suspend fun startGroupCall(start: GroupCallStart): Boolean
 
+    /** Whether the mediator took the start of [callId] for a member, or may have. Waits for a pass that runs and what was asked meanwhile. */
+    suspend fun groupStartLeft(callId: String): Boolean
+
     /**
      * Owes the members of [groupId] the `gcall-end` of [callId], held behind the next frame to each of them so it
      * never leaves alone. A member whose `gcall-start` has not left yet is owed neither: the start row goes.

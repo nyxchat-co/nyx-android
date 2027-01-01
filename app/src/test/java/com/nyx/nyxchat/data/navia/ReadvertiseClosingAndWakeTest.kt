@@ -359,7 +359,7 @@ class ReadvertiseClosingAndWakeTest {
         )
         val pass = ReadvertiseReceiveDidsUseCase(
             inviteRepository = inviteRepository,
-            mediatorRoutingRepository = MediatorRoutingRepositoryImpl(conversationDao, groupMemberDao, advertiser),
+            mediatorRoutingRepository = MediatorRoutingRepositoryImpl(conversationDao, groupMemberDao, advertiser, mock()),
             webSocketRepository = webSocketRepository,
             backgroundDeliverySetting = switch,
             mailboxDids = NoMailboxDids,

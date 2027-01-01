@@ -139,24 +139,37 @@ chat of an administered group asks the same. Deleting several chats at once asks
 member who would have been picked, and the dialog says so.
 
 **Taking it.** `admin` counts only from the leaver's own phone: not in a copy from a linked device of theirs (`via`), and
-the copy a person's own devices get of a leave carries none. The receiver stores the name on the leaver's tombstone; the
-first name stays, and a name longer than a DID may be is not taken. Then it walks from the admin its own row records along the names on the tombstones of members who left,
+the copy a person's own devices get of a leave carries none. The receiver stores the name on the leaver's tombstone, or
+the leaver's own DID where their phone named nobody; the first of these stays, and is taken for 30 days after the leaver
+was first shown as gone. A name longer than a DID may be is not taken. Then it walks from the admin its own row records along the names on the tombstones of members who left,
 and stops at a member who is here, at a tombstone that names nobody, and at a name that is no member or one who was
 removed. It walks after every leave and every roster, so the order in which leaves and the roster that names the admin
-arrive does not matter; it also walks again when a member's DID moves, as a name may be the new one. On a new admin the
+arrive does not matter; it also walks again when a member's DID or our own moves, as a name may be the new one, and on
+every sweep. On a new admin the
 chat shows "X is now the admin", the revisions of the group's name and picture start again (not on the new admin's own
 devices, which tell later joiners from them), and removals held from each admin the walk went through are applied. An admin who left and named nobody leaves the group
 without one: nobody can remove members or rename it. The member sheet says so and offers a new group with the same
 members, which is an ordinary new group with one's own contacts among them picked.
 
 **Sending it.** The leave rows and the name are written in one transaction, and the next admin is told first. The name is
-kept on the queued rows, so a retry carries it. Only the person's own leave on the main device names anybody. A linked
+kept on the queued rows, so a retry carries it, and beside the item that tells our other devices, never sent with it, so a
+leave that was cut off is finished with it. Only the person's own leave on the main device names anybody. A linked
 device of an admin cannot leave, or delete, an administered group with other members: it says to do it on the main
 device. A member who can no longer take over by the time the leave is written is not named, and the leave goes on. When a
 linked device carries out a leave its main device made, it holds its own frames of it for 10 minutes, so that the leave
 that names the next admin reaches the members first. Where the linked device's leave of the admin arrives first all the
 same, the receiver keeps its session with the admin until the admin's own leave has been taken, or for 30 days, and that
 leave hands the group on although the admin is already shown as gone.
+
+**At an account delete.** On the main device below Maximum, once the mediator is reached and before the account is
+closed there, each administered group with a member who can take over is left naming the longest standing one, with
+nobody asked. The delete screen lists the groups and who gets each, hidden chats not among them. Nobody else is told of
+the delete. A group with nobody to take over, one on a mailbox or on its way to or from one, and every group at Maximum stay as they are;
+this is looked at again right before each leave and before each frame of an earlier one is sent. The delete
+gives the leaves and their frames 10 seconds and goes on whatever happens, with no further group left after that. A delete
+that fails leaves the handed groups handed over: the screen says so, the next try waits for their frames too, and
+`account-close` names the group DIDs we left from while their keys are here. "Erase this phone only", the duress PIN and the presence check
+send nothing.
 
 **What the new admin sends.** What the person does: a removal, a new name or picture, invites. What an admin sends by
 itself, the removals repeated to a new or a returning member, goes only to members with the mark, as an app without the
@@ -299,7 +312,6 @@ with the id and time it came with; a linked device passes nothing on.
 - A chat that ends on the main device while it waits, or is folded into another chat of the contact, takes its queued `contact`
   item with it, and a computer that was told of it gets a `chat-delete`. A folded chat with messages stays on the computer.
 - The main device relays a `profile` and a `group-info` frame as it relays a message: to a device the sender does not know.
-- A linked device starts and joins no group call: the members send the call's keys to the root alone.
 
 - A removal counts from a linked device only while that device is in the signed list of our DID in the group, as the
   members check it.
@@ -378,5 +390,5 @@ leave.
   stays on its device until somebody does.
 - An invite a linked device on the first release sent itself cannot be repaired by inviting again: an invitee who took it
   answers a second invite from the session they have. They have to leave and be invited anew, or be listed by another member.
-- Nothing repairs an item that was lost on the way to another device. Linked devices cannot take part in group calls.
+- Nothing repairs an item that was lost on the way to another device.
 - A member the leaver never met gets no `group-leave` and keeps sending; the leaver's device drops those frames.

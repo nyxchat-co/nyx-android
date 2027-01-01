@@ -17,6 +17,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -32,6 +33,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -126,8 +128,8 @@ fun LogInScreen(
     val biometricCipher = uiState.biometricCipher
     LaunchedEffect(uiState.showBiometricPrompt, biometricCipher) {
         if (uiState.showBiometricPrompt) {
-            val subtitle = context.getString(if (uiState.biometricRetry) R.string.biometrics_prompt_retry else R.string.biometrics_prompt_subtitle)
-            if (biometricCipher == null || showBiometricPrompt(context, biometricCipher, subtitle, viewModel::onBiometricSuccess, viewModel::onBiometricCancelled) == null) {
+            val title = context.getString(if (uiState.biometricRetry) R.string.biometrics_prompt_retry else R.string.biometrics_unlock_title)
+            if (biometricCipher == null || showBiometricPrompt(context, biometricCipher, title, viewModel::onBiometricSuccess, viewModel::onBiometricCancelled) == null) {
                 viewModel.onBiometricCancelled()
             }
         }
@@ -137,8 +139,8 @@ fun LogInScreen(
     val enrolCipher = uiState.biometricEnrolCipher
     LaunchedEffect(enrolCipher) {
         if (enrolCipher != null) {
-            val subtitle = context.getString(R.string.biometrics_reconfirm_subtitle)
-            if (showBiometricPrompt(context, enrolCipher, subtitle, viewModel::onBiometricEnrolSuccess, viewModel::onBiometricEnrolDeclined) == null) {
+            val title = context.getString(R.string.biometrics_prompt_title)
+            if (showBiometricPrompt(context, enrolCipher, title, viewModel::onBiometricEnrolSuccess, viewModel::onBiometricEnrolDeclined) == null) {
                 viewModel.onBiometricEnrolDeclined()
             }
         }
@@ -159,6 +161,9 @@ fun LogInScreen(
         return
     }
 
+    // Nyx is blurred behind the system's fingerprint sheet, as behind its own dialogs
+    val isBehindDialog = uiState.showWrongPinModal || uiState.isBiometricSheetOpen
+
     // Switch between fingerprint and PIN screens
     if (uiState.showPinInput && pinScreen != null) {
         pinScreen(uiState, viewModel)
@@ -175,7 +180,7 @@ fun LogInScreen(
             onPinResetHandled = { viewModel.onPinResetHandled() },
             subtitle = stringResource(if (uiState.pinFirst) R.string.login_pin_first else R.string.login_enter_passcode_instruction),
             onFingerprintClick = if (uiState.offersFingerprint) viewModel::requestBiometricAuthentication else null,
-            modifier = if (uiState.showWrongPinModal) Modifier.blur(20.dp) else Modifier,
+            modifier = if (isBehindDialog) Modifier.blur(20.dp) else Modifier,
         )
     } else {
         // Fingerprint Screen - original design with logo and blur effect
@@ -184,7 +189,7 @@ fun LogInScreen(
             Modifier
                 .fillMaxSize()
                 .background(NyxTheme.colors.background)
-                .blur(if (uiState.showWrongPinModal) 20.dp else 0.dp), // Apply blur when modal is shown
+                .blur(if (isBehindDialog) 20.dp else 0.dp),
         ) {
             // Background gradient effect
             BlueMist(
@@ -300,6 +305,8 @@ internal fun FingerprintColumn(
                 color = NyxTheme.colors.contentSecondary, // rgba(255,255,255,0.75)
                 textAlign = TextAlign.Center,
                 lineHeight = 20.sp,
+                // Lines of like length, so no word is left on one of its own
+                style = LocalTextStyle.current.copy(lineBreak = LineBreak.Heading),
             )
 
             // Use PIN instead button.

@@ -18,7 +18,7 @@
     <string name="presence_unlock_hint">Svako otključavanje PIN-om ili biometrijom ponovo pokreće odbrojavanje. Pre nego što vreme istekne, Nyx šalje obaveštenje u kojem piše samo „Otključajte Nyx“.</string>
     <string name="presence_deadline">Otključajte Nyx do %1$s</string>
     <string name="presence_limits_title">Šta ne može</string>
-    <string name="presence_limit_running">Nyx mora da radi da bi se obrisao. Ako je telefon isključen, ponovo je pokrenut a još nije otključan, ili je Android zaustavio Nyx (prinudno zaustavljanje ili štednja baterije koja blokira aplikacije u pozadini), Nyx se briše pri sledećem pokretanju, pre nego što se bilo šta prikaže.</string>
+    <string name="presence_limit_running">Nyx mora da radi da bi se obrisao. Ako je Android zaustavio Nyx (prinudno zaustavljanje ili štednja baterije koja blokira aplikacije u pozadini), Nyx se briše pri sledećem pokretanju, pre nego što se bilo šta prikaže. Vreme dok je telefon isključen, ili ponovo pokrenut a još nije otključan, računa se samo do prvog podsetnika.</string>
     <string name="presence_limit_clock">Dok je telefon isključen, Nyx može da se osloni samo na sat telefona.</string>
     <string name="presence_limit_pin">Ne štiti od nekoga ko zna vaš PIN ili ko kopira memoriju telefona pre nego što vreme istekne.</string>
     <string name="presence_limit_backups">Rezervne kopije koje ste izvezli ne brišu se. Poruke koje ste poslali ostaju na telefonima drugih ljudi.</string>

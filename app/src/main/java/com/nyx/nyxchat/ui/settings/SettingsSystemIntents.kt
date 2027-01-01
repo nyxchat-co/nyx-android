@@ -37,13 +37,11 @@ internal fun rememberSettingsBiometric(
 ): ((Cipher) -> Unit)? {
     val prompt = rememberSettingsBiometricPrompt(onSucceeded, onCancelled, onFailed) ?: return null
     val title = stringResource(R.string.biometrics_prompt_title)
-    val subtitle = stringResource(R.string.biometrics_prompt_subtitle)
     val cancel = stringResource(R.string.biometrics_prompt_cancel)
     // Keyed on the strings so it survives recomposition but still rebuilds after a locale change.
-    val info = remember(title, subtitle, cancel) {
+    val info = remember(title, cancel) {
         BiometricPrompt.PromptInfo.Builder()
             .setTitle(title)
-            .setSubtitle(subtitle)
             .setNegativeButtonText(cancel)
             .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
             .build()

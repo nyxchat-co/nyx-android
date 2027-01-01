@@ -154,6 +154,7 @@
     <string name="settings_delete_account_description">Efface tout ce que le serveur conserve pour livrer vos messages et efface Nyx de ce téléphone.</string>
     <string name="delete_account_body">Cela efface tout ce que le serveur conserve pour livrer vos messages et tout ce que contient Nyx sur ce téléphone : messages, contacts, médias et clés. C’est irréversible.</string>
     <string name="delete_account_limit_contacts">Vos contacts ne sont pas prévenus. Les messages que vous avez envoyés restent sur leurs téléphones.</string>
+    <string name="delete_account_limit_contacts_handover">Vos contacts ne sont pas prévenus, sauf dans les groupes dont vous êtes admin, même masqués, qui passent au prochain admin. Les messages que vous avez envoyés restent sur leurs téléphones.</string>
     <string name="delete_account_limit_subscription">Un abonnement n’est pas résilié. Résiliez-le d’abord dans la boutique.</string>
     <string name="delete_account_limit_backups">Les fichiers de sauvegarde que vous avez exportés ne sont pas effacés.</string>
     <string name="delete_account_limit_mailboxes">Les boîtes privées et les whistles ne sont pas fermés ensemble, pour que rien n’indique qu’ils sont à vous. Ils expirent sous 90 jours.</string>
@@ -163,8 +164,12 @@
     <string name="delete_account_step_up_subtitle">Saisissez votre PIN pour tout effacer.</string>
     <string name="delete_account_progress">Effacement…</string>
     <string name="delete_account_failed">Nyx n’a pas pu tout effacer du serveur. Réessayez, ou effacez ce téléphone maintenant : ce que le serveur conserve expire alors de lui-même sous 90 jours.</string>
+    <string name="delete_account_failed_groups_left">Nyx n’a pas pu tout effacer du serveur, mais vous avez déjà quitté des groupes dont vous étiez admin. Réessayez, ou effacez ce téléphone maintenant : ce que le serveur conserve expire alors de lui-même sous 90 jours.</string>
     <string name="delete_account_retry">Réessayer</string>
     <string name="delete_account_erase_only">Effacer ce téléphone seulement</string>
     <string name="delete_account_wipe_failed">Le serveur ne conserve plus rien pour vous, mais Nyx n’a pas pu effacer ce téléphone. Effacez-le maintenant.</string>
     <string name="delete_account_how_it_works">Comment fonctionne l’effacement</string>
+    <string name="delete_account_groups">Groupes dont vous êtes admin</string>
+    <string name="delete_account_group_next">Prochain admin : %1$s</string>
+    <string name="delete_account_group_none">N\'aura plus d\'admin</string>
 </resources>

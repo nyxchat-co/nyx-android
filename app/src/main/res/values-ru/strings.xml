@@ -35,12 +35,12 @@
     <!-- Biometrics Screen -->
     <string name="biometrics_maybe_later">Может быть, позже</string>
     <string name="biometrics_prompt_title">Включить биометрическую аутентификацию</string>
+    <string name="biometrics_unlock_title">Разблокировать Nyx</string>
     <string name="biometrics_prompt_subtitle">Используйте ваш отпечаток пальца или лицо для разблокировки приложения</string>
     <string name="biometrics_prompt_retry">Коснитесь датчика ещё раз</string>
     <string name="biometrics_prompt_cancel">Отменить</string>
     <string name="login_biometric_invalidated_notice">Биометрия изменена. Введите PIN</string>
     <string name="login_biometric_failed_notice">Сбой отпечатка. Введите PIN</string>
-    <string name="biometrics_reconfirm_subtitle">Подтвердите отпечаток пальца или лицо, чтобы и дальше разблокировать Nyx с их помощью</string>
 
     <!-- About You Screen -->
     <string name="about_you_title">Выберите ваше отображаемое имя</string>
@@ -151,7 +151,7 @@
     <string name="greeting_good_evening">Добрый вечер</string>
 
     <!-- Login Screen -->
-    <string name="login_touch_fingerprint_instruction">Коснитесь датчика отпечатков пальцев ниже,\nчтобы подтвердить ваш отпечаток.</string>
+    <string name="login_touch_fingerprint_instruction">Коснитесь датчика отпечатков пальцев ниже, чтобы подтвердить ваш отпечаток.</string>
     <string name="login_use_pin_instead">Использовать PIN вместо этого</string>
     <string name="login_enter_passcode_instruction">Введите ваш код доступа для входа.</string>
     <string name="login_pin_first">Введите PIN-код, чтобы завершить обновление. После этого биометрическая разблокировка вернётся.</string>

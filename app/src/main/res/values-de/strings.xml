@@ -35,12 +35,12 @@
     <!-- Biometrics Screen -->
     <string name="biometrics_maybe_later">Vielleicht später</string>
     <string name="biometrics_prompt_title">Biometrische Authentifizierung aktivieren</string>
+    <string name="biometrics_unlock_title">Nyx entsperren</string>
     <string name="biometrics_prompt_subtitle">Verwende deinen Fingerabdruck oder dein Gesicht, um die App zu entsperren</string>
     <string name="biometrics_prompt_retry">Berühre den Sensor erneut</string>
     <string name="biometrics_prompt_cancel">Abbrechen</string>
     <string name="login_biometric_invalidated_notice">Biometrie geändert. PIN eingeben.</string>
     <string name="login_biometric_failed_notice">Scan fehlgeschlagen. PIN eingeben.</string>
-    <string name="biometrics_reconfirm_subtitle">Bestätige deinen Fingerabdruck oder dein Gesicht, um Nyx weiterhin damit zu entsperren</string>
 
     <!-- About You Screen -->
     <string name="about_you_title">Wähle deinen Anzeigenamen</string>
@@ -151,7 +151,7 @@
     <string name="greeting_good_evening">Guten Abend</string>
 
     <!-- Login Screen -->
-    <string name="login_touch_fingerprint_instruction">Berühre den Fingerabdrucksensor unten,\num deinen Fingerabdruck zu verifizieren.</string>
+    <string name="login_touch_fingerprint_instruction">Berühre den Fingerabdrucksensor unten, um deinen Fingerabdruck zu verifizieren.</string>
     <string name="login_use_pin_instead">Stattdessen PIN verwenden</string>
     <string name="login_enter_passcode_instruction">Gib deinen Zugangscode ein, um dich anzumelden.</string>
     <string name="login_pin_first">Gib deine PIN ein, um das Update abzuschließen. Danach ist die biometrische Entsperrung wieder da.</string>

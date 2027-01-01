@@ -14,6 +14,7 @@ import com.nyx.nyxchat.domain.devices.MainDeviceLevel
 import com.nyx.nyxchat.domain.devices.RootRequests
 import com.nyx.nyxchat.domain.tor.MaxAnonymityMode
 import com.nyx.nyxchat.domain.tor.model.PrivacyLevel
+import com.nyx.nyxchat.domain.whistle.MailboxDids
 import com.nyx.nyxchat.utils.logging.Logger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -47,6 +48,8 @@ class Introductions internal constructor(
     private val scope: CoroutineScope,
     /** Whether the session is open. */
     private val open: () -> Boolean = { true },
+    /** Whether the DID [ourDid] we speak from is on a mailbox: an ask for its chat goes out on the main connection, which would tie the two. */
+    private val offMain: suspend (ourDid: String) -> Boolean = { false },
 ) : AppLockCleanup,
     LateAnnouncements {
 
@@ -61,6 +64,7 @@ class Introductions internal constructor(
         mainLevel: MainDeviceLevel,
         @ApplicationScope scope: CoroutineScope,
         usable: SessionUsableCheck,
+        mailboxes: dagger.Lazy<MailboxDids>,
     ) : this(
         directory::isMain,
         directory::rootOf,
@@ -72,6 +76,7 @@ class Introductions internal constructor(
         { conversationId -> messages.get().touchSending(conversationId) },
         scope,
         { usable.usableOrFalse() },
+        { ourDid -> mailboxes.get().isMailboxOrUnknown(ourDid) },
     )
 
     private val guard = Any()
@@ -138,10 +143,20 @@ class Introductions internal constructor(
         later { if (open() && !isMain()) take(conversationId, RootRequests.Reply.Done(result), asked) }
     }
 
-    /** Runs [then] once [peerDid] can know our [ourDeviceDid], and asks for its chat, one ask for all its pairs. */
+    /**
+     * [ensure] for a chat we speak in from [ourDeviceDid]. Below Maximum a chat that is still on a mailbox asks nothing and is
+     * false: nobody there is to be waited for.
+     */
+    suspend fun ensureFrom(ourDeviceDid: String, conversationId: String, waitMs: Long): Boolean = (atMaximum() || isMain() || !offMain(ourDeviceDid)) && ensure(conversationId, waitMs)
+
+    /**
+     * Runs [then] once [peerDid] can know our [ourDeviceDid], and asks for its chat, one ask for all its pairs. From a chat on a
+     * mailbox nothing is asked and [then] does not run: what waits is brought back at a later connect ([resume]).
+     */
     fun introduce(ourDeviceDid: String, peerDid: String, then: suspend () -> Unit) = later {
         val peerRoot = rootOf(peerDid)
         val chat = chatOf(ourDeviceDid, peerRoot) ?: return@later then()
+        if (offMain(ourDeviceDid)) return@later
         val ask = synchronized(guard) {
             if (announced[chat]?.contains(peerRoot) == false) {
                 null

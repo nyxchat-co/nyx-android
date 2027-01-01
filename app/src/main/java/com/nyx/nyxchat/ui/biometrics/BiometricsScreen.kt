@@ -174,7 +174,6 @@ fun BiometricsScreen(
     val promptInfo =
         BiometricPrompt.PromptInfo.Builder()
             .setTitle(stringResource(R.string.biometrics_prompt_title))
-            .setSubtitle(stringResource(R.string.biometrics_prompt_subtitle))
             .setNegativeButtonText(stringResource(R.string.biometrics_prompt_cancel))
             .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
             .build()
