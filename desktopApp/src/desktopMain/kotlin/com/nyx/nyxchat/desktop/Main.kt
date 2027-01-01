@@ -174,8 +174,8 @@ fun main(args: Array<String>) {
     // Swing paints only the blank ground under Skia's layer; its back buffer would be one more picture of the window
     if (mac) RepaintManager.currentManager(null).isDoubleBufferingEnabled = false
     application {
-        var setup by remember { mutableStateOf(isSetupRoute(startRoute)) }
-        val windowState = rememberWindowState(size = windowSize(setup), position = WindowPosition(Alignment.Center))
+        var small by remember { mutableStateOf(hasSmallWindow(startRoute)) }
+        val windowState = rememberWindowState(size = windowSize(small), position = WindowPosition(Alignment.Center))
         val scope = rememberCoroutineScope()
         val quit: () -> Unit = {
             scope.launch {
@@ -252,7 +252,7 @@ fun main(args: Array<String>) {
             visible = windowShown && !windowHidden,
             onPreviewKeyEvent = { handleShortcut(it, mac, component.shellCommands::run) },
         ) {
-            remember(setup) { window.applyForm(setup, mac) }
+            remember(small) { window.applyForm(small, mac) }
             if (mac) ShortcutMenuBar(locale, component.shellCommands::run)
             DisposableEffect(window) {
                 window.acceptMediaDrops(component.composerInbox::offer) { over ->
@@ -262,7 +262,7 @@ fun main(args: Array<String>) {
             }
             LaunchedEffect(window) {
                 component.viewOnceCapture.excluded = CaptureExclusion.exclude(window.windowHandle)
-                snapshotFlow { setup }.first { !it }
+                snapshotFlow { small }.first { !it }
                 LimitNotices(dirs.root, component.inApp).show(capturesBlocked = component.viewOnceCapture.excluded, vaultBound = secrets.available)
             }
             LaunchedEffect(window) {
@@ -296,10 +296,10 @@ fun main(args: Array<String>) {
                 component = component,
                 startRoute = startRoute,
                 topInset = if (mac) MacTitleBarHeight else 0.dp,
-                onSetupShown = { shown ->
-                    if (shown != setup) {
-                        setup = shown
-                        windowState.resizeFor(shown)
+                onSmallWindow = { wanted ->
+                    if (wanted != small) {
+                        small = wanted
+                        windowState.resizeFor(wanted)
                     }
                 },
             )
