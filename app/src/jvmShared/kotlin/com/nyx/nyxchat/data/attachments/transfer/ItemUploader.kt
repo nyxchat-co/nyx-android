@@ -100,7 +100,7 @@ class ItemUploader internal constructor(
             return UploadOutcome.Failed(SendFailure.NOT_ACCEPTED)
         }
         // A whistle thread's blob and a mailbox chat's go by their own lane, over the account's own link and Tor, never the main account's
-        val lane = whistleLanes.laneOf(item.conversationId)?.let { UploadLane(it.grants, it.uploads) } ?: if (conversationType == ConversationType.WHISTLE) {
+        val lane = whistleLanes.laneOf(item.conversationId)?.let { UploadLane(it.grants, it.uploads, it.mailbox) } ?: if (conversationType == ConversationType.WHISTLE) {
             Logger.w(TAG, "Item's whistle thread has no blob lane; not uploaded")
             return UploadOutcome.Failed(SendFailure.NOT_ACCEPTED)
         } else {
@@ -132,7 +132,7 @@ class ItemUploader internal constructor(
     }
 
     /** The grants and the upload calls an item goes by: the main account's, or its whistle thread's. */
-    private class UploadLane(val grants: BlobGrants, val uploads: BlobUploads)
+    private class UploadLane(val grants: BlobGrants, val uploads: BlobUploads, val mailbox: Boolean = false)
 
     private sealed interface Granted {
         class Stored(val item: AttachmentEntity) : Granted
@@ -162,7 +162,7 @@ class ItemUploader internal constructor(
         }
         val granted = item.copy(
             blobId = grant.blobId,
-            uploadUrl = UploadSession.encode(grant.target),
+            uploadUrl = UploadSession.encode(grant.target, lane.mailbox),
             transferState = TransferState.UPLOADING.name,
             transferredBytes = 0,
         )
@@ -177,7 +177,7 @@ class ItemUploader internal constructor(
         var offset = 0L
         if (queryFirst) {
             when (val status = lane.uploads.queryUpload(target, ciphertextSize)) {
-                BlobPutResult.Complete -> return Sent.Done(uploaded(current, ciphertextSize))
+                BlobPutResult.Complete -> return Sent.Done(uploaded(lane, current, ciphertextSize))
                 is BlobPutResult.Incomplete -> offset = status.persistedBytes
                 is BlobPutResult.Failed -> return failedSend(current, status.failure)
             }
@@ -187,7 +187,7 @@ class ItemUploader internal constructor(
             if (!session.checkSessionUsable()) throw CancellationException("Session not usable")
             val length = minOf(CHUNK_BYTES, ciphertextSize - offset)
             when (val put = lane.uploads.put(target, ciphertextSize, file, offset, length)) {
-                BlobPutResult.Complete -> return Sent.Done(uploaded(current, ciphertextSize))
+                BlobPutResult.Complete -> return Sent.Done(uploaded(lane, current, ciphertextSize))
                 is BlobPutResult.Incomplete -> {
                     offset = put.persistedBytes
                     val next = current.copy(transferredBytes = offset)
@@ -201,11 +201,11 @@ class ItemUploader internal constructor(
         return Sent.Done(UploadOutcome.Retry(RETRY_AFTER_MS))
     }
 
-    private suspend fun uploaded(item: AttachmentEntity, ciphertextSize: Long): UploadOutcome {
+    private suspend fun uploaded(lane: UploadLane, item: AttachmentEntity, ciphertextSize: Long): UploadOutcome {
         val done = item.copy(
             transferState = TransferState.UPLOADED.name,
             transferredBytes = ciphertextSize,
-            uploadUrl = null,
+            uploadUrl = UploadSession.complete(lane.mailbox),
             uploadedAt = clock(),
         )
         return if (store.update(done, from = item.transferState)) UploadOutcome.Uploaded(done) else UploadOutcome.Gone

@@ -16,8 +16,11 @@ interface PayDevices {
     /** The ids of the linked devices of the account. Only the main device has any. */
     suspend fun linked(): List<String>
 
-    /** The DID this device speaks as for our [root]: on a linked device its own, which is the one its contacts write to. */
-    suspend fun ourDid(root: String): String = root
+    /**
+     * The DID this device speaks as for our [root]: on a linked device its own, which is the one its contacts write to, and null
+     * where it has none under that root.
+     */
+    suspend fun ourDid(root: String): String? = root
 
     /** Sends the linked device [deviceId] what [take] hands over; taking it and queueing it are one write, so nothing is lost between the two. */
     suspend fun send(deviceId: String, take: suspend () -> List<SyncItem.Other>)

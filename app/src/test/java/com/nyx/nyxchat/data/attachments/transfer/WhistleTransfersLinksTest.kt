@@ -8,6 +8,7 @@ import com.nyx.nyxchat.data.attachments.control.BlobFeatureJudge
 import com.nyx.nyxchat.data.attachments.control.BlobGrants
 import com.nyx.nyxchat.data.attachments.control.WhistleBlobControl
 import com.nyx.nyxchat.data.attachments.crypto.NyxBlob
+import com.nyx.nyxchat.data.devices.NewMailboxWait
 import com.nyx.nyxchat.data.local.database.TestAppDatabase
 import com.nyx.nyxchat.data.local.database.dao.MailboxDao
 import com.nyx.nyxchat.data.navia.NaviaManager
@@ -328,6 +329,7 @@ class WhistleTransfersLinksTest {
             spacing = spacing,
             turns = turns,
             main = dagger.Lazy { main },
+            waits = dagger.Lazy { mock<NewMailboxWait> { onBlocking { holdsSealing(any()) } doReturn false } },
         )
     }
 

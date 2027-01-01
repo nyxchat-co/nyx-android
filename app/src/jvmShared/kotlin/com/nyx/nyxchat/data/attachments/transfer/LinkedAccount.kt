@@ -13,6 +13,9 @@ import javax.inject.Singleton
  */
 fun interface LinkedAccount {
     suspend fun sharesNoteAttachments(): Boolean
+
+    /** Whether this device is a linked one, whose chats keep the main device's DIDs. */
+    suspend fun isLinkedDevice(): Boolean = false
 }
 
 /** An account of one device: the transfer layer of a test that has no linked device. */
@@ -26,4 +29,6 @@ class RoomLinkedAccount @Inject constructor(
     private val maximum: MaxAnonymityMode,
 ) : LinkedAccount {
     override suspend fun sharesNoteAttachments(): Boolean = !maximum.isOn() && dao.ownDevices().isNotEmpty()
+
+    override suspend fun isLinkedDevice(): Boolean = !dao.isMain()
 }

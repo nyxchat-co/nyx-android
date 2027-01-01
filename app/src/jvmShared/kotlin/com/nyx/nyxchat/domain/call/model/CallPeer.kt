@@ -13,7 +13,7 @@ package com.nyx.nyxchat.domain.call.model
 data class CallPeer(
     /** The `conversations.id` of the direct conversation. */
     val conversationId: String,
-    /** Our pairwise DID in that conversation: the `from` of everything we send. */
+    /** Our DID in that conversation, by which the chat is known here. On a linked device it is the account's root, whose key the device does not hold. */
     val ourDid: String,
     /** The contact's pairwise DID: the `to` of everything we send. */
     val peerDid: String,
@@ -21,11 +21,22 @@ data class CallPeer(
     val hidden: Boolean = false,
     /** The conversation is muted, always or until a time not yet reached, when the ring arrives: the call rings with no sound and no vibration. */
     val muted: Boolean = false,
-    /** Our DID in the chat is a mailbox: a call shows the mediator's TURN server our IP address, so it starts or is answered only after the warning. */
+    /** [wireDid] is a mailbox: a call shows the mediator's TURN server our IP address, so it starts or is answered only after the warning. */
     val mailbox: Boolean = false,
+    /** The DID this device made under [ourDid] and speaks as, on a linked device; null where it speaks as [ourDid] itself. */
+    val deviceDid: String? = null,
 ) {
-    /** [mailbox] counts: simultaneous calls answer without a tap, and that must not pass the warning about the IP address. */
-    fun isSame(other: CallPeer): Boolean = conversationId == other.conversationId && ourDid == other.ourDid && peerDid == other.peerDid && mailbox == other.mailbox
+    /**
+     * The DID this device speaks as in the chat. Every signal of a call is from it, and where it is a mailbox its link alone carries
+     * them, is held for the call and is asked for the relay credentials.
+     */
+    val wireDid: String get() = deviceDid ?: ourDid
+
+    /**
+     * [wireDid] and not [ourDid]: a move of the account's root during a call files the same device DID under a new root.
+     * [mailbox] counts: simultaneous calls answer without a tap, and that must not pass the warning about the IP address.
+     */
+    fun isSame(other: CallPeer): Boolean = conversationId == other.conversationId && wireDid == other.wireDid && peerDid == other.peerDid && mailbox == other.mailbox
 
     override fun toString(): String = "CallPeer(…)"
 }

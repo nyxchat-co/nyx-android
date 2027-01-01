@@ -170,7 +170,7 @@ fun ChatScreen(
     val callListed by callViewModel.listed.collectAsStateWithLifecycle()
     val callTor by callViewModel.tor.collectAsStateWithLifecycle()
     val ownDid = uiState.conversation?.participants?.firstOrNull { it.isCurrentUser }?.userId
-    val callMailbox by produceState(false, ownDid) { value = callViewModel.isMailbox(ownDid) }
+    val callMailbox by rememberCallMailbox(ownDid, uiState.takesActions, callViewModel::isMailbox)
     val groupCallViewModel: ChatGroupCallViewModel = hiltViewModel()
     val isGroupChat = uiState.conversation?.let { it.type == ConversationType.GROUP && it.status == ConversationStatus.ACTIVE } == true
     // No call is started or joined in a chat this device cannot write in yet; the rows of past calls stay

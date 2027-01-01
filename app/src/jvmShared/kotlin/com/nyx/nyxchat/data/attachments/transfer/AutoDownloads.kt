@@ -220,6 +220,12 @@ class AutoDownloads internal constructor(
         job?.cancel()
     }
 
+    /** Looks again at what waits, after a change of what holds an item that no connection or network tells of. */
+    fun recheck() {
+        synchronized(lock) { stalled.retainAll(stalledOn.keys) }
+        wake()
+    }
+
     private fun wake() {
         work.update { it + 1 }
         if (!started.compareAndSet(false, true)) return
@@ -322,6 +328,8 @@ class AutoDownloads internal constructor(
     private class Gate(val open: Boolean, val mailbox: Mailbox? = null)
 
     private suspend fun gateOf(item: AttachmentEntity): Gate {
+        // Asked of nobody until the chat has a mailbox of its own, whose link-up brings it back here
+        if (mailboxChats.awaitsMailbox(item.conversationId)) return Gate(open = false)
         val did = mailboxChats.mailboxDidOf(item.conversationId)?.takeIf { hold.holds(it) } ?: return Gate(open = true)
         val due = synchronized(lock) { did in authenticated || item.messageId in arrived }
         if (!due || !hold.goesNow(did)) return Gate(open = false)

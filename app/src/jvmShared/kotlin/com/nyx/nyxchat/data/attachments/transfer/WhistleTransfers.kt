@@ -1,5 +1,6 @@
 package com.nyx.nyxchat.data.attachments.transfer
 
+import com.nyx.nyxchat.data.devices.NewMailboxWait
 import com.nyx.nyxchat.data.tor.TorController
 import com.nyx.nyxchat.data.tor.TorStatus
 import com.nyx.nyxchat.data.whistle.MailboxLinks
@@ -87,6 +88,8 @@ internal class AccountLinks(
     val giveUp: (BlobAccount) -> Unit,
     /** Whether the link of an account is authenticated now. */
     val isUp: (BlobAccount) -> Boolean,
+    /** Whether an account is a mailbox that writes nothing yet ([NewMailboxWait]). */
+    val writesNothingYet: suspend (BlobAccount) -> Boolean = { false },
 )
 
 /**
@@ -117,6 +120,7 @@ internal class AccountLinks(
  *   a time, and the next follows a gap of 2 to 30 s after it ended. A turn starts only for a chat with something ready
  *   for the network, which a message that waits only for its peer is not; it dials the account's link and waits for it,
  *   then runs its passes to the end of their network work, bringing the link up again if it closed under them.
+ *   A mailbox that writes nothing yet ([NewMailboxWait]) has no pass, no dial and no turn: its chat comes again later.
  *   A link that does not come up, and work a pass left, pause the whole line ([DialTurns]), and the chat comes again
  *   after a wait drawn from one that doubles from 30 s to 5 min, or at that link's next authentication. What is queued
  *   is found again from what is stored, so an app that closed between two turns takes the rest the same way at the next
@@ -162,6 +166,7 @@ class WhistleTransfers internal constructor(
         spacing: ChatSpacing,
         turns: DialTurns,
         main: Lazy<TransferRunner>,
+        waits: Lazy<NewMailboxWait>,
     ) : this(
         runner,
         session,
@@ -175,6 +180,7 @@ class WhistleTransfers internal constructor(
             dial = { if (it.mailbox) mailboxes.get().dial(it.did) else whistles.get().dial(it.did) },
             giveUp = { if (it.mailbox) mailboxes.get().giveUp(it.did) else whistles.get().giveUp(it.did) },
             isUp = { if (it.mailbox) mailboxes.get().isUp(it.did) else whistles.get().isUp(it.did) },
+            writesNothingYet = { it.mailbox && waits.get().holdsSealing(it.did) },
         ),
         turns,
         { main.get().hasSends() },
@@ -223,6 +229,7 @@ class WhistleTransfers internal constructor(
         suspend fun runNow(account: BlobAccount?) {
             // A preparation was announced and is ended by the runner, which checks the session itself
             if (!prepares && !session.checkSessionUsable()) return
+            if (!prepares && account != null && writesNothingYet(account)) return comeAgain(0)
             val result = pass(account, inTurn = false)
             if (result is TransferPassResult.Retry) later(result.afterMs.coerceIn(MIN_RETRY_MS, MAX_RETRY_MS))
             if (prepares) {
@@ -291,7 +298,7 @@ class WhistleTransfers internal constructor(
             if (conversationId !in working()) return@launch
             // A send takes nothing with it that a tap would fetch
             val sends = loopsOf(conversationId).filter { it.phases != DOWNLOAD_PHASES }
-            if (asked) sends.forEach { it.byHand.set(true) }
+            if (asked && goesByHand(conversationId)) sends.forEach { it.byHand.set(true) }
             offer(conversationId, sends)
         }
     }
@@ -301,10 +308,16 @@ class WhistleTransfers internal constructor(
         scope.launch {
             if (conversationId !in working()) return@launch
             val fetches = loopsOf(conversationId).filter { it.phases == DOWNLOAD_PHASES }
-            fetches.forEach { it.byHand.set(true) }
+            if (goesByHand(conversationId)) fetches.forEach { it.byHand.set(true) }
             offer(conversationId, fetches)
         }
     }
+
+    /**
+     * Whether what the person does in [conversationId] can go at once. A chat that waits for a mailbox that writes keeps no such
+     * mark: several that get their DIDs together would all dial at once.
+     */
+    private suspend fun goesByHand(conversationId: String): Boolean = accountOf(conversationId)?.let { !writesNothingYet(it) } == true
 
     override fun kickInTurn(conversationId: String) {
         if (!spacing.isMaximum) return kick(conversationId)
@@ -353,6 +366,16 @@ class WhistleTransfers internal constructor(
     } catch (e: Exception) {
         Logger.e(TAG, "Whistle account not read: ${e.javaClass.simpleName}")
         null
+    }
+
+    /** A wait that cannot be read holds, as a link-up of the mailbox does. */
+    private suspend fun writesNothingYet(account: BlobAccount): Boolean = try {
+        links.writesNothingYet(account)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Logger.e(TAG, "The wait of a new mailbox could not be read: ${e.javaClass.simpleName}")
+        true
     }
 
     /** Offers every conversation with work: the PIN and a foregrounding, which also connect the main account. */
@@ -417,6 +440,7 @@ class WhistleTransfers internal constructor(
         if (ready.isEmpty()) return
         val conversationId = ready.first().conversationId
         val account = accountOf(conversationId) ?: return
+        if (writesNothingYet(account)) return ready.forEach { it.comeAgain(0) }
         if (account.mailbox) afterMainLane()
         val phases = ready.flatMapTo(HashSet()) { it.phases }
         var retryAfterMs = 0L

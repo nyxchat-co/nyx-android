@@ -18,14 +18,14 @@ import org.robolectric.annotation.Config
 class PayEngineDevicesTest {
     private val epoch = "2026-12"
 
-    private class Devices(var main: Boolean = true, val linked: List<String> = emptyList(), private val own: Map<String, String> = emptyMap()) : PayDevices {
+    private class Devices(var main: Boolean = true, val linked: List<String> = emptyList(), private val own: Map<String, String> = emptyMap(), private val noDid: Set<String> = emptySet()) : PayDevices {
         val sent = mutableMapOf<String, MutableList<SyncItem.Other>>()
 
         override suspend fun isMain() = main
 
         override suspend fun linked() = linked
 
-        override suspend fun ourDid(root: String) = own[root] ?: root
+        override suspend fun ourDid(root: String) = if (root in noDid) null else own[root] ?: root
 
         override suspend fun send(deviceId: String, take: suspend () -> List<SyncItem.Other>) {
             sent.getOrPut(deviceId) { mutableListOf() } += take()
@@ -174,5 +174,16 @@ class PayEngineDevicesTest {
 
         engine.fund(listOf("bob"), MarkKind.RING, ownDid = "root", group = false)
         assertEquals(listOf("device", "bob", "device"), funds.frames.flatten().map { it.did })
+    }
+
+    @Test
+    fun `no mark is paid for a root this device has no DID under, and a new mailbox of ours is marked`() = runTest {
+        val funds = ScriptedFunds(mailboxes = setOf("mailbox"))
+        val engine = engineOf(wallet = MemoryWallet().apply { give(epoch, 8) }, funds = funds, devices = Devices(main = false, noDid = setOf("root", "mailbox")))
+
+        engine.fund(listOf("bob"), MarkKind.IN, ownDid = "root", group = false)
+        engine.fund(emptyList(), MarkKind.IN, ownDid = "mailbox", group = false)
+
+        assertEquals(listOf("bob", "mailbox"), funds.frames.flatten().map { it.did })
     }
 }

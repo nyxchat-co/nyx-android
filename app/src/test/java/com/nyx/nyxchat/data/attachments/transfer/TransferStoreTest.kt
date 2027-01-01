@@ -67,6 +67,60 @@ class TransferStoreTest {
 
     private suspend fun stored() = database.attachmentDao().getAttachment(ITEM_ID)!!
 
+    private fun store(linkedDevice: Boolean, mailboxChat: Boolean) = TransferStore(
+        database.attachmentDao(),
+        database.messageDao(),
+        database.transactionRunner(),
+        mailboxChats = { "did:mailbox".takeIf { mailboxChat } },
+        linked = object : LinkedAccount {
+            override suspend fun sharesNoteAttachments() = false
+
+            override suspend fun isLinkedDevice() = linkedDevice
+        },
+    )
+
+    @Test
+    fun `should make anew on a linked device what the account was granted in a chat on its mailbox`() = runTest {
+        // Given - one object half uploaded and one whole, both granted before the chat's blobs went by its mailbox
+        val half = encrypted("half").copy(transferState = TransferState.UPLOADING.name, blobId = TEST_BLOB_ID, uploadUrl = UploadSession.encode(testRelayTarget()), transferredBytes = 7)
+        val whole = encrypted("whole").copy(transferState = TransferState.UPLOADED.name, blobId = "w".repeat(22), uploadedAt = 5)
+        database.attachmentDao().insertAttachments(listOf(half, whole.copy(itemIndex = 1)))
+        val store = store(linkedDevice = true, mailboxChat = true)
+        assertTrue(store.holdsAccountBlobs(MESSAGE_ID))
+
+        // When
+        assertTrue(store.encryptAccountBlobsAgain(MESSAGE_ID))
+
+        // Then - each is prepared again from this device's own copy, with nothing of the account's upload left
+        for (id in listOf("half", "whole")) {
+            val item = database.attachmentDao().getAttachment(id)!!
+            assertEquals(TransferState.PREPARING.name, item.transferState)
+            assertEquals("$id.nyxb", item.sourceUri)
+            assertNull(item.localFile)
+            assertNull(item.digest)
+            assertNull(item.blobId)
+            assertNull(item.uploadUrl)
+            assertNull(item.uploadedAt)
+            assertEquals(0L, item.transferredBytes)
+            assertEquals(32, item.blobKey?.size)
+        }
+        assertFalse(store.holdsAccountBlobs(MESSAGE_ID))
+    }
+
+    @Test
+    fun `should leave what a mailbox was granted, and everything on the main device or in a chat on no mailbox`() = runTest {
+        // Given
+        val granted = encrypted().copy(transferState = TransferState.UPLOADED.name, blobId = TEST_BLOB_ID, uploadedAt = 5)
+        database.attachmentDao().insertAttachments(listOf(granted))
+
+        // When / Then
+        assertFalse(store(linkedDevice = false, mailboxChat = true).encryptAccountBlobsAgain(MESSAGE_ID))
+        assertFalse(store(linkedDevice = true, mailboxChat = false).encryptAccountBlobsAgain(MESSAGE_ID))
+        database.attachmentDao().updateAttachment(granted.copy(uploadUrl = UploadSession.complete(mailbox = true)))
+        assertFalse(store(linkedDevice = true, mailboxChat = true).encryptAccountBlobsAgain(MESSAGE_ID))
+        assertEquals(TransferState.UPLOADED.name, stored().transferState)
+    }
+
     @Test
     fun `should write an item only from the state its writer last stored`() = runTest {
         // Given - a writer that read the item ENCRYPTED, and another that moved it on since

@@ -308,14 +308,14 @@ class CallRuntime @Inject constructor(
             is CallEffect.SendSignal -> sendLanes.submit(effect)
             is CallEffect.CheckPack -> scope.launch { handle(CallEvent.PackChecked(effect.token, sender.canPack(effect.peer))) }
             is CallEffect.RequestIceServers -> scope.launch {
-                when (val result = ice.request(effect.ourDid)) {
+                when (val result = ice.request(effect.wireDid)) {
                     is GrantResult.Granted -> handle(CallEvent.IceServersGranted(effect.token, result.grant))
                     is GrantResult.Refused -> handle(CallEvent.IceServersRefused(effect.token, result.failure))
                 }
             }
             is CallEffect.ReleaseIceServers -> scope.launch {
                 try {
-                    ice.release(effect.username, effect.ourDid)
+                    ice.release(effect.username, effect.wireDid)
                 } finally {
                     handle(CallEvent.EffectFinished())
                 }

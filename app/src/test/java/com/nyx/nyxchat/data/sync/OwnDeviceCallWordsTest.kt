@@ -139,6 +139,16 @@ class OwnDeviceCallWordsTest {
     }
 
     @Test
+    fun `a decline of a linked device is told after the root of the chat moved during the ring`() = runTest {
+        val device = Device(seat = { did -> "did:peer:our-phone".takeIf { did == ROOT } })
+        val rungAs = CallPeer(CHAT, ourDid = "did:peer:us-before", peerDid = "did:peer:bob", deviceDid = "did:peer:our-phone")
+
+        device.words(backgroundScope).declined(rungAs, requireNotNull(CallId.parse(CALL)), 0)
+
+        assertEquals(listOf(CHAT), device.queued.map { it.conv })
+    }
+
+    @Test
     fun `the items carry the word as both apps read it`() = runTest {
         val device = Device()
 

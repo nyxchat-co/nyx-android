@@ -1,5 +1,7 @@
 package com.nyx.nyxchat.desktop.ports
 
+import com.nyx.nyxchat.domain.tor.model.PrivacyLevel
+import com.nyx.nyxchat.domain.tor.repository.MediatorRouteRepository
 import com.nyx.nyxchat.domain.whistle.ChatSpacing
 import com.nyx.nyxchat.data.attachments.transfer.DialTurns
 import com.nyx.nyxchat.data.attachments.AttachmentFileStore
@@ -185,6 +187,8 @@ class DesktopTransfersTest {
             scope,
             dagger.Lazy { mock<WhistleTransferDriver>() },
             dagger.Lazy { whistleLanes },
+            mock<MediatorRouteRepository> { on { privacyLevel } doReturn MutableStateFlow(PrivacyLevel.STANDARD) },
+            { false },
         )
         manager = transfers
     }

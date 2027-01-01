@@ -40,6 +40,7 @@ class CallDevicesTest {
     private val callId = requireNotNull(CallId.parse("6f1c2b0e-8d3a-4e55-9a7b-0123456789ab"))
     private val peer = CallPeer("c1", "did:peer:2.EzOurRoot", "did:peer:2.EzPeerRoot")
     private val tablet = "did:peer:2.EzPeerTablet"
+    private val linked = peer.copy(deviceDid = "did:peer:2.EzOurPhone")
     private val offer = CallSignal.Offer(callId, seq = 1, media = CallMedia.AUDIO, sdp = "v=0")
 
     private val control: MediatorControlClient = mock()
@@ -47,10 +48,10 @@ class CallDevicesTest {
     private val links: MailboxLinks = mock()
     private val routes = CallRoutes()
 
-    private class Devices(val callees: List<String>, val own: String, val given: Map<String, ByteArray> = emptyMap()) : CallDevices {
+    private class Devices(val callees: List<String>, val given: Map<String, ByteArray> = emptyMap()) : CallDevices {
         override suspend fun calleeDevices(peerRoot: String) = callees
 
-        override suspend fun ownDevice(ourRoot: String) = own
+        override suspend fun ownDevice(ourRoot: String) = ourRoot
 
         override suspend fun rootOf(did: String) = did
 
@@ -73,7 +74,7 @@ class CallDevicesTest {
 
     @Test
     fun `an offer rings every device of the callee, one relay each, with the token for that device`() = runTest {
-        val sender = senderOf(Devices(listOf(peer.peerDid, tablet), peer.ourDid))
+        val sender = senderOf(Devices(listOf(peer.peerDid, tablet)))
 
         assertEquals(RelayOutcome.Acked, sender.send(peer, offer))
 
@@ -85,7 +86,7 @@ class CallDevicesTest {
 
     @Test
     fun `a signal after one device answered goes to that device only, and end elsewhere to the others`() = runTest {
-        val sender = senderOf(Devices(listOf(peer.peerDid, tablet), peer.ourDid))
+        val sender = senderOf(Devices(listOf(peer.peerDid, tablet)))
         sender.send(peer, offer)
         routes.settle(callId, tablet)
 
@@ -98,7 +99,7 @@ class CallDevicesTest {
 
     @Test
     fun `an end of a call we placed carries the cancel wake to every device not settled with`() = runTest {
-        val sender = senderOf(Devices(listOf(peer.peerDid, tablet), peer.ourDid))
+        val sender = senderOf(Devices(listOf(peer.peerDid, tablet)))
         sender.send(peer, offer)
 
         sender.send(peer, CallSignal.End(callId, seq = 2, reason = CallEndReason.TIMEOUT))
@@ -112,7 +113,7 @@ class CallDevicesTest {
 
     @Test
     fun `an end of a call we were called into carries no wake`() = runTest {
-        val sender = senderOf(Devices(listOf(peer.peerDid), peer.ourDid))
+        val sender = senderOf(Devices(listOf(peer.peerDid)))
 
         sender.send(peer, CallSignal.End(callId, seq = 2, reason = CallEndReason.DECLINED))
 
@@ -122,9 +123,9 @@ class CallDevicesTest {
     @Test
     fun `a linked device rings with the tokens the main device gave it and sends as its own device`() = runTest {
         val given = mapOf(peer.peerDid to ByteArray(32) { 1 }, tablet to ByteArray(32) { 2 })
-        val sender = senderOf(Devices(listOf(peer.peerDid, tablet), own = "did:peer:2.EzOurPhone", given = given))
+        val sender = senderOf(Devices(listOf(peer.peerDid, tablet), given = given))
 
-        assertEquals(RelayOutcome.Acked, sender.send(peer, offer))
+        assertEquals(RelayOutcome.Acked, sender.send(linked, offer))
 
         verify(navia).packDirectIfOpen(any(), eq("did:peer:2.EzOurPhone"), eq(tablet))
         verify(navia).packDirectIfOpen(any(), eq("did:peer:2.EzOurPhone"), eq(peer.peerDid))
@@ -134,9 +135,9 @@ class CallDevicesTest {
 
     @Test
     fun `a linked device with no token for a callee device does not ring it and rings the rest`() = runTest {
-        val sender = senderOf(Devices(listOf(peer.peerDid, tablet), own = "did:peer:2.EzOurPhone", given = mapOf(tablet to ByteArray(32) { 2 })))
+        val sender = senderOf(Devices(listOf(peer.peerDid, tablet), given = mapOf(tablet to ByteArray(32) { 2 })))
 
-        val outcome = sender.send(peer, offer)
+        val outcome = sender.send(linked, offer)
 
         assertEquals(RelayOutcome.Acked, outcome)
         assertEquals(listOf(tablet), relays(1).map { it.getString("next") })
@@ -144,8 +145,8 @@ class CallDevicesTest {
 
     @Test
     fun `a call no device of the callee takes fails with the first device's failure`() = runTest {
-        val sender = senderOf(Devices(listOf(peer.peerDid), own = "did:peer:2.EzOurPhone"))
+        val sender = senderOf(Devices(listOf(peer.peerDid)))
 
-        assertEquals(RelayOutcome.Failed(CallFailure.UNAVAILABLE, mayHaveBeenQueued = false), sender.send(peer, offer))
+        assertEquals(RelayOutcome.Failed(CallFailure.UNAVAILABLE, mayHaveBeenQueued = false), sender.send(linked, offer))
     }
 }

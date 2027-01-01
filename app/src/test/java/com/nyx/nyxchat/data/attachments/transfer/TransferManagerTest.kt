@@ -44,6 +44,7 @@ import com.nyx.nyxchat.domain.model.ConversationType
 import com.nyx.nyxchat.domain.model.Message
 import com.nyx.nyxchat.domain.model.MessageStatus
 import com.nyx.nyxchat.domain.repository.WebSocketRepository
+import com.nyx.nyxchat.domain.tor.model.PrivacyLevel
 import com.nyx.nyxchat.domain.websocket.model.NackCode
 import com.nyx.nyxchat.domain.whistle.MailboxReach
 import com.nyx.nyxchat.domain.whistle.SentByItself
@@ -171,6 +172,8 @@ class TransferManagerTest {
     private var usable = true
     private var visible = true
     private var connected = true
+    private val level = MutableStateFlow(PrivacyLevel.STANDARD)
+    private var linked = false
 
     /** The local clock the replay window is read by. */
     private var now = NOW
@@ -297,6 +300,8 @@ class TransferManagerTest {
         clock = { now },
         visible = { visible },
         connected = { connected },
+        level = level,
+        linkedDevice = { linked },
         whistleTransfers = dagger.Lazy { whistleDriver },
         whistleLanes = dagger.Lazy { whistleLanes },
     )
@@ -860,6 +865,32 @@ class TransferManagerTest {
     }
 
     @Test
+    fun `should upload anew, never send as it stands, what the account was granted in a linked device's mailbox chat`() = runTest {
+        // Given - a failed message whose object the account uploaded before the chat's blobs went by its mailbox
+        failedUploaded(uploadedAt = NOW - DAY)
+        store = TransferStore(
+            database.attachmentDao(),
+            database.messageDao(),
+            database.transactionRunner(),
+            mailboxChats = { "did:mailbox" },
+            linked = object : LinkedAccount {
+                override suspend fun sharesNoteAttachments() = false
+
+                override suspend fun isLinkedDevice() = true
+            },
+        )
+        val manager = manager()
+
+        // When / Then - the outbox does not send its descriptor
+        assertEquals(OutboxReplay.TRANSFER, manager.replayOf(MESSAGE_ID))
+
+        // When / Then - nor does a resend: the item is prepared again
+        database.messageDao().transitionStatus(MESSAGE_ID, listOf(MessageStatus.FAILED.name), MessageStatus.SENDING.name)
+        assertEquals(ResendStep.TRANSFER, manager.resend(MESSAGE_ID))
+        assertEquals(TransferState.PREPARING.name, state("uploaded"))
+    }
+
+    @Test
     fun `should say what a replay needs, a text, an upload, or nothing beyond the descriptor`() = runTest {
         // Given - a text, a message with an item still to upload, and one with every item uploaded
         database.messageDao().insertMessage(testMessage("text", MessageStatus.FAILED))
@@ -1042,6 +1073,41 @@ class TransferManagerTest {
         triggers.emit(Unit)
 
         // Then - the reschedule reads the queue on Room's own thread first
+        scheduler.firstScheduled.await()
+        assertEquals(1, scheduler.scheduled.size)
+    }
+
+    @Test
+    fun `should hand over what a chat kept back as soon as the level is lowered from Maximum`() = runTest {
+        // Given - work the main lane was never asked for, on a device at Maximum
+        level.value = PrivacyLevel.MAXIMUM
+        uploadableWork()
+        manager()
+        runCurrent()
+
+        // When
+        level.value = PrivacyLevel.STANDARD
+        runCurrent()
+
+        // Then
+        scheduler.firstScheduled.await()
+        assertEquals(1, scheduler.scheduled.size)
+        verify(autoDownloads).recheck()
+    }
+
+    @Test
+    fun `should look at the main lane on each trigger on a linked device at Maximum with nothing armed`() = runTest {
+        // Given - a chat that was kept back is the main lane's now, and nothing waits by the manager's own account
+        level.value = PrivacyLevel.MAXIMUM
+        linked = true
+        uploadableWork()
+        manager()
+        runCurrent()
+
+        // When - the app comes back
+        triggers.emit(Unit)
+
+        // Then
         scheduler.firstScheduled.await()
         assertEquals(1, scheduler.scheduled.size)
     }

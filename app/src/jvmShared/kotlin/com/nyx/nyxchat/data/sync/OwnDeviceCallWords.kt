@@ -64,7 +64,9 @@ class OwnDeviceCallWords @Inject constructor(
 ) : CallHandledSync {
 
     override suspend fun declined(peer: CallPeer, callId: CallId, ageMs: Long) = guarded {
-        send(peer.conversationId, peer.ourDid, CallHandledBody(groupId = null, callId.value, CallHandledHow.DECLINED), ageMs)
+        // On a linked device the chat may have moved to a new root since the ring, and the old one names no seat of ours
+        val ours = peer.deviceDid?.let { ourDidIn(peer.conversationId, groupId = null) } ?: peer.ourDid
+        send(peer.conversationId, ours, CallHandledBody(groupId = null, callId.value, CallHandledHow.DECLINED), ageMs)
     }
 
     override suspend fun group(groupId: String, callId: String, how: CallHandledHow, ageMs: Long) = guarded {

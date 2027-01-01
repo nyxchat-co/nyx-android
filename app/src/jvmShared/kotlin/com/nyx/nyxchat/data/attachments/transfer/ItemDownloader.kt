@@ -218,7 +218,11 @@ class ItemDownloader internal constructor(
                 }
                 when (val result = lane.grants.requestDownload(blobId, ciphertextSize, TRANSPORTS)) {
                     is BlobControlResult.Success -> HeldGrant(result.value, clock()).also { heldGrants[item.id] = it }
-                    is BlobControlResult.Failed -> return refused(current, result.failure)
+                    is BlobControlResult.Failed -> {
+                        // Never written: the mediator counted no grant, and neither does the run
+                        if (result.failure is BlobControlFailure.NotSent) giveBack(item.id)
+                        return refused(current, result.failure)
+                    }
                 }
             }
             var gets = 0
@@ -414,6 +418,10 @@ class ItemDownloader internal constructor(
             if (taken) count + 1 else count
         }
         return taken
+    }
+
+    private fun giveBack(itemId: String) {
+        grantsAsked.computeIfPresent(itemId) { _, asked -> (asked - 1).takeIf { it > 0 } }
     }
 
     /** [itemId]'s run ended: its kept grant and its count go. */

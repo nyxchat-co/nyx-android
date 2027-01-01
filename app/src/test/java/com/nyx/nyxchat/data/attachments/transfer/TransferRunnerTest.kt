@@ -411,6 +411,118 @@ class TransferRunnerTest {
     }
 
     @Test
+    fun `should encrypt again and upload by the mailbox what the account was granted in a linked device's mailbox chat`() = runTest {
+        // Given - an item half uploaded under the account's grant, with this device's own copy of it
+        val copy = sealObject(ByteArray(30_000) { (it % 251).toByte() }, key = ByteArray(32) { 1 })
+        File(File(noBackupDir, "attachments").apply { mkdirs() }, LOCAL_FILE).writeBytes(copy.bytes)
+        database.attachmentDao().insertAttachments(
+            listOf(
+                testItem(ITEM_ID, MESSAGE_ID, TransferState.UPLOADING, size = copy.size, paddedSize = copy.paddedSize, localFile = LOCAL_FILE, blobKey = copy.key, digest = copy.digest, blobId = TEST_BLOB_ID, uploadUrl = UploadSession.encode(testRelayTarget())),
+            ),
+        )
+        store = TransferStore(
+            database.attachmentDao(),
+            database.messageDao(),
+            database.transactionRunner(),
+            mailboxChats = { "did:mailbox" },
+            linked = object : LinkedAccount {
+                override suspend fun sharesNoteAttachments() = false
+
+                override suspend fun isLinkedDevice() = true
+            },
+        )
+        val mailboxGrants = FakeBlobGrants().apply { grant() }
+        val mailboxUploads = FakeBlobUploads().apply { putAnswers += BlobPutResult.Complete }
+        val lanes = lanesOf(mapOf(TEST_CONVERSATION_ID to BlobLane(mailboxGrants, mailboxUploads, FakeBlobDownloads(), mailbox = true)))
+
+        // When - a pass that only sends
+        val runner = runner(TransferLane.WHISTLE, lanes)
+        runner.run(setOf(TransferPhase.UPLOAD))
+
+        // Then - the account's object is not sent on
+        assertEquals(emptyList<Any>(), mailboxUploads.calls)
+        assertEquals(TransferState.UPLOADING.name, database.attachmentDao().getAttachment(ITEM_ID)!!.transferState)
+
+        // When - the pass that prepares comes too
+        runner.run(setOf(TransferPhase.PREPARE, TransferPhase.UPLOAD))
+
+        // Then - a new grant of the mailbox, the account's target never asked about, and an object under a new key
+        assertEquals(listOf(MESSAGE_ID), dispatched)
+        assertEquals(1, mailboxGrants.uploadRequests.size)
+        assertEquals(emptyList<Any>(), grants.uploadRequests)
+        assertEquals("one PUT, no status query", 1, mailboxUploads.calls.size)
+        val item = database.attachmentDao().getAttachment(ITEM_ID)!!
+        assertEquals(TransferState.UPLOADED.name, item.transferState)
+        assertFalse(copy.key.contentEquals(item.blobKey))
+        assertFalse(copy.digest.contentEquals(item.digest))
+        assertTrue(UploadSession.byMailbox(item.uploadUrl))
+    }
+
+    @Test
+    fun `should not name from a linked device's chat what the account was granted while it got its mailbox`() = runTest {
+        // Given - a chat that is on no mailbox when the main pass begins, and is on one by the end of its upload
+        var mailbox: String? = null
+        store = TransferStore(
+            database.attachmentDao(),
+            database.messageDao(),
+            database.transactionRunner(),
+            mailboxChats = { mailbox },
+            linked = object : LinkedAccount {
+                override suspend fun sharesNoteAttachments() = false
+
+                override suspend fun isLinkedDevice() = true
+            },
+        )
+        encryptedItem()
+        grants.grant()
+        uploads.putAnswers += BlobPutResult.Complete
+        uploads.onPut = { mailbox = "did:mailbox" }
+
+        // When
+        runner().run(setOf(TransferPhase.UPLOAD))
+
+        // Then - the object is up, and no descriptor of it leaves
+        assertEquals(1, uploads.calls.size)
+        assertEquals(emptyList<String>(), dispatched)
+    }
+
+    @Test
+    fun `should not send from a row read before the preparing pass made it again`() = runTest {
+        // Given - the preparing pass takes the account's object back between this pass's read of the queue and its check
+        database.attachmentDao().insertAttachments(
+            listOf(
+                testItem(ITEM_ID, MESSAGE_ID, TransferState.UPLOADING, paddedSize = PADDED, localFile = LOCAL_FILE, blobKey = ByteArray(32) { 1 }, digest = ByteArray(32) { 2 }, blobId = TEST_BLOB_ID, uploadUrl = UploadSession.encode(testRelayTarget())),
+            ),
+        )
+        ciphertextFile(File(noBackupDir, "attachments"), LOCAL_FILE, NyxBlob.ciphertextSize(PADDED))
+        store = TransferStore(
+            database.attachmentDao(),
+            database.messageDao(),
+            database.transactionRunner(),
+            mailboxChats = { "did:mailbox" },
+            linked = object : LinkedAccount {
+                override suspend fun sharesNoteAttachments() = false
+
+                override suspend fun isLinkedDevice(): Boolean {
+                    val item = database.attachmentDao().getAttachment(ITEM_ID)!!
+                    database.attachmentDao().updateAttachment(item.copy(transferState = TransferState.PREPARING.name, sourceUri = LOCAL_FILE, localFile = null, digest = null, blobId = null, uploadUrl = null))
+                    return true
+                }
+            },
+        )
+        val mailboxGrants = FakeBlobGrants()
+        val mailboxUploads = FakeBlobUploads()
+        val lanes = lanesOf(mapOf(TEST_CONVERSATION_ID to BlobLane(mailboxGrants, mailboxUploads, FakeBlobDownloads(), mailbox = true)))
+
+        // When
+        runner(TransferLane.WHISTLE, lanes).run(setOf(TransferPhase.UPLOAD))
+
+        // Then - nothing of the old upload is asked about
+        assertEquals(emptyList<Any>(), mailboxUploads.calls)
+        assertEquals(emptyList<Any>(), mailboxGrants.uploadRequests)
+    }
+
+    @Test
     fun `should still end a main pass at the first message that waits for the socket`() = runTest {
         // Given - two messages, and a grant that finds the socket not connected for the first
         encryptedItem()

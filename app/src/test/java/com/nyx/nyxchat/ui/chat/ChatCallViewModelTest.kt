@@ -4,6 +4,7 @@ import com.nyx.nyxchat.domain.call.CallController
 import com.nyx.nyxchat.domain.call.model.CallMedia
 import com.nyx.nyxchat.domain.call.usecase.ObserveConversationCallsUseCase
 import com.nyx.nyxchat.domain.conversation.usecase.SetConversationBlockedUseCase
+import com.nyx.nyxchat.domain.devices.DeviceReceiveDids
 import com.nyx.nyxchat.domain.pay.PaywallGate
 import com.nyx.nyxchat.domain.tor.FakeMediatorRouteRepository
 import com.nyx.nyxchat.domain.tor.usecase.ObserveTorForAllUseCase
@@ -35,13 +36,14 @@ class ChatCallViewModelTest {
     }
     private val mailboxDids: MailboxDids = mock()
 
-    private fun viewModel() = ChatCallViewModel(
+    private fun viewModel(deviceDids: DeviceReceiveDids = DeviceReceiveDids.None) = ChatCallViewModel(
         controller = dagger.Lazy { controller },
         observeTorForAll = ObserveTorForAllUseCase(FakeMediatorRouteRepository()),
         setBlocked = SetConversationBlockedUseCase(mock(), mock()),
         observeCalls = ObserveConversationCallsUseCase(mock()),
         mailboxDids = mailboxDids,
         paywall = PaywallGate.Open,
+        deviceDids = deviceDids,
     )
 
     @Test
@@ -72,6 +74,18 @@ class ChatCallViewModelTest {
         assertTrue(viewModel.isMailbox("did:peer:2.Ez6LSbox"))
         assertFalse(viewModel.isMailbox("did:peer:2.Ez6LSmain"))
         assertFalse(viewModel.isMailbox(null))
+    }
+
+    @Test
+    fun `on a linked device the registry is asked for the DID the device made under the chat's`() = runTest {
+        whenever(mailboxDids.isMailbox("did:peer:2.Ez6LSown")).thenReturn(true)
+        whenever(mailboxDids.isMailbox("did:peer:2.Ez6LSunmade")).thenReturn(false)
+        val linked = object : DeviceReceiveDids by DeviceReceiveDids.None {
+            override suspend fun speakingAs(dids: List<String>) = dids.mapNotNull { "did:peer:2.Ez6LSown".takeIf { _ -> it == "did:peer:2.Ez6LSroot" } }
+        }
+
+        assertTrue(viewModel(linked).isMailbox("did:peer:2.Ez6LSroot"))
+        assertFalse(viewModel(linked).isMailbox("did:peer:2.Ez6LSunmade"))
     }
 
     @Test

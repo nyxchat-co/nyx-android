@@ -102,6 +102,23 @@ class CallPeerResolverDevicesTest {
     }
 
     @Test
+    fun `a signal to a device's own DID is its call after the root of the chat moved`() = runTest {
+        val rungAs = CallPeer("c1", "did:peer:2.EzRootBefore", PEER, mailbox = true, deviceDid = PHONE)
+
+        assertEquals(rungAs, resolver().live(TABLET, PHONE, listOf(rungAs)))
+        assertNull(resolver().live(TABLET, "did:peer:2.EzAnotherPhone", listOf(rungAs)))
+    }
+
+    @Test
+    fun `no call is placed from a chat this device speaks as nothing in`() = runTest {
+        val unset = object : CallDevices by devices {
+            override suspend fun ownDevice(ourRoot: String): String? = null
+        }
+
+        assertNull(CallPeerResolver(dagger.Lazy { database.conversationDao() }, dagger.Lazy { NoMailboxDevices }, dagger.Lazy { unset }).outbound("c1"))
+    }
+
+    @Test
     fun `a chat whose new mailbox writes nothing yet neither rings nor starts a call here`() = runTest {
         var held = true
         val waits: NewMailboxWait = mock { onBlocking { holdsSealing(PHONE) } doAnswer { held } }

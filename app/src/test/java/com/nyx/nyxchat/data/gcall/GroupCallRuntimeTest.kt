@@ -49,7 +49,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.TestScope
@@ -94,6 +96,8 @@ class GroupCallRuntimeTest {
         const val MEMBER_DID = "did:peer:2.Ez6LSmember"
         const val MEMBER_DEVICE = "did:peer:2.Ez6LSmemberDesktop"
         const val OUR_DEVICE = "did:peer:2.Ez6LSourDesktop"
+        const val MOVED_GROUP_DID = "did:peer:2.Ez6LSourMovedGroup"
+        const val MOVED_MEMBER_DID = "did:peer:2.Ez6LSmemberMoved"
     }
 
     /** What the runtime asked of the control outbox, in order. */
@@ -203,6 +207,12 @@ class GroupCallRuntimeTest {
             sent += pid to payload
             return true
         }
+
+        /** The roots that the messages sent to [pid] name for us. */
+        fun rootsSentTo(pid: String, secret: ByteArray): Set<String> = sent.filter { it.first == pid }.mapNotNull { (_, packet) ->
+            val body = GroupCallEnvelope.open(GroupCallSecrets.dcKey(secret), ownPid!!, pid, packet)!!
+            if (body.isEmpty()) null else JSONObject(String(body)).optString("root").ifEmpty { null }
+        }.toSet()
 
         /** The kind of message each packet sent to [pid] holds, a cover being `cover`. */
         fun kindsSentTo(pid: String, secret: ByteArray): List<String> = sent.filter { it.first == pid }.map { (_, packet) ->
@@ -1259,6 +1269,78 @@ class GroupCallRuntimeTest {
                 assertEquals(mine, emptyList<String>(), call.outbox.asked)
             }
         }
+    }
+
+    @Test
+    fun `a linked device's call goes on under the group's new DID of the account when that moved during it`() = runTest {
+        val member = GroupMember("Member", MEMBER_DID)
+        val members = MutableSharedFlow<List<GroupMember>>(replay = 1).apply { tryEmit(listOf(member, GroupMember("Us", OUR_GROUP_DID))) }
+        whenever(groups.getGroupMembers(any())).thenReturn(members)
+        val call = Joined(this, Seats(own = OUR_DEVICE), main = false).join()
+
+        whenever(groups.getOurGroupDid(GROUP_ID)).thenReturn(MOVED_GROUP_DID)
+        members.emit(listOf(member, GroupMember("Us", MOVED_GROUP_DID)))
+        runCurrent()
+        val joiner = call.appears(MEMBER_DID, existing = false)
+        call.sends(joiner, type = "need")
+
+        assertEquals(GroupCallPhase.ACTIVE, call.runtime.state.value.phase)
+        assertEquals(setOf(MOVED_GROUP_DID), call.room.rootsSentTo(joiner, call.secret))
+        call.runtime.hangUp()
+        runCurrent()
+    }
+
+    @Test
+    fun `a seat a member's move left in no list for one step is shown again at the next, and proves itself anew`() = runTest {
+        val us = GroupMember("Us", OUR_GROUP_DID)
+        val members = MutableSharedFlow<List<GroupMember>>(replay = 1).apply { tryEmit(listOf(GroupMember("Member", MEMBER_DID), us)) }
+        whenever(groups.getGroupMembers(any())).thenReturn(members)
+        val seats = Seats().apply { devices.value = mapOf(MEMBER_DEVICE to MEMBER_DID) }
+        val call = Joined(this, seats).join()
+        val desktop = call.appears(MEMBER_DEVICE)
+        call.sends(desktop, root = MEMBER_DID)
+
+        // The member row first, the device rows after it
+        members.emit(listOf(GroupMember("Member", MOVED_MEMBER_DID), us))
+        runCurrent()
+        assertEquals(emptyList<String>(), call.runtime.state.value.participants.map { it.pid })
+        seats.devices.value = mapOf(MEMBER_DEVICE to MOVED_MEMBER_DID)
+        runCurrent()
+
+        assertEquals("not shown on what it proved before", emptyList<String>(), call.runtime.state.value.participants.map { it.pid })
+        assertFalse("nor heard", desktop in call.room.keys)
+        call.sends(desktop, root = MOVED_MEMBER_DID)
+        call.pass(1_000)
+        assertEquals(listOf(desktop), call.runtime.state.value.participants.map { it.pid })
+        assertTrue(desktop in call.room.keys)
+        call.runtime.hangUp()
+        runCurrent()
+    }
+
+    @Test
+    fun `a set read before our root moved again is waited out, and a removal still ends the call`() = runTest {
+        val member = GroupMember("Member", MEMBER_DID)
+        var stored = listOf(member, GroupMember("Us", OUR_GROUP_DID))
+        val updates = MutableSharedFlow<List<GroupMember>>()
+        whenever(groups.getGroupMembers(any())).thenAnswer {
+            flow {
+                emit(stored)
+                emitAll(updates)
+            }
+        }
+        val call = Joined(this, Seats(own = OUR_DEVICE), main = false).join()
+
+        // Two moves, the set of the first read when the second is already stored
+        stored = listOf(member, GroupMember("Us", MOVED_GROUP_DID))
+        whenever(groups.getOurGroupDid(GROUP_ID)).thenReturn(MOVED_GROUP_DID)
+        updates.emit(listOf(member, GroupMember("Us", "did:peer:2.Ez6LSourFirstMove")))
+        runCurrent()
+        assertEquals(GroupCallPhase.ACTIVE, call.runtime.state.value.phase)
+
+        stored = listOf(member)
+        updates.emit(stored)
+        runCurrent()
+        assertEquals(GroupCallPhase.ENDED, call.runtime.state.value.phase)
     }
 
     @Test

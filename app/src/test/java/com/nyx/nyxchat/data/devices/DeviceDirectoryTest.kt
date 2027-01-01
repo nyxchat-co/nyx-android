@@ -86,6 +86,18 @@ class DeviceDirectoryTest {
     }
 
     @Test
+    fun `a linked device speaks as nothing under a root it has no DID under`() = runTest {
+        assertEquals(OUR_ROOT, directory.speakingDid(OUR_ROOT))
+
+        database.deviceDao().putOwnDevice(OwnDeviceEntity("b", "Phone", "android", main = true, linkOurDid = "l3", linkPeerDid = "l4"))
+        assertNull(directory.speakingDid(OUR_ROOT))
+
+        device(OUR_DEVICE, OUR_ROOT, thisDevice = true)
+        assertEquals(OUR_DEVICE, directory.speakingDid(OUR_ROOT))
+        assertEquals(OUR_DEVICE, directory.speakingDid(OUR_DEVICE))
+    }
+
+    @Test
     fun `a device is the main one unless another device of the account holds the role`() = runTest {
         assertTrue(directory.isMain())
 

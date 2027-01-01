@@ -41,6 +41,7 @@ import com.nyx.nyxchat.domain.model.Participant
 import com.nyx.nyxchat.domain.model.ParticipantRole
 import com.nyx.nyxchat.domain.repository.GroupRepository
 import com.nyx.nyxchat.domain.repository.WebSocketRepository
+import com.nyx.nyxchat.domain.tor.model.PrivacyLevel
 import com.nyx.nyxchat.routed
 import com.nyx.nyxchat.utils.Base64Url
 import kotlinx.coroutines.CompletableDeferred
@@ -227,6 +228,8 @@ class MessageRepositoryImplAttachmentTest {
         clock = { now },
         visible = { true },
         connected = { true },
+        level = MutableStateFlow(PrivacyLevel.STANDARD),
+        linkedDevice = { false },
     )
 
     private suspend fun uploadedMessage(conversationId: String, status: MessageStatus = MessageStatus.SENDING, caption: String = "The second page") {

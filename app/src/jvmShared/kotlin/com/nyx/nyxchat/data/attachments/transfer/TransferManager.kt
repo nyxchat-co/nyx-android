@@ -17,6 +17,8 @@ import com.nyx.nyxchat.domain.auth.SessionUsableCheck
 import com.nyx.nyxchat.domain.message.AppVisibility
 import com.nyx.nyxchat.domain.model.MessageStatus
 import com.nyx.nyxchat.domain.repository.WebSocketRepository
+import com.nyx.nyxchat.domain.tor.model.PrivacyLevel
+import com.nyx.nyxchat.domain.tor.repository.MediatorRouteRepository
 import com.nyx.nyxchat.domain.websocket.model.NackCode
 import com.nyx.nyxchat.domain.whistle.MailboxReach
 import com.nyx.nyxchat.domain.whistle.SentByItself
@@ -28,6 +30,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
@@ -127,6 +130,8 @@ class TransferManager internal constructor(
     private val clock: () -> Long,
     private val visible: () -> Boolean,
     private val connected: () -> Boolean,
+    private val level: StateFlow<PrivacyLevel>,
+    private val linkedDevice: suspend () -> Boolean,
     private val whistleTransfers: Lazy<WhistleTransferDriver> = Lazy { NoWhistleTransfers },
     private val whistleLanes: Lazy<WhistleBlobLanes> = Lazy { NoWhistleBlobLanes },
 ) : OutgoingTransfers {
@@ -151,6 +156,8 @@ class TransferManager internal constructor(
         @WebSocketScope scope: CoroutineScope,
         whistleTransfers: Lazy<WhistleTransferDriver>,
         whistleLanes: Lazy<WhistleBlobLanes>,
+        routes: MediatorRouteRepository,
+        linked: LinkedAccount,
     ) : this(
         scheduler = scheduler,
         runner = runner,
@@ -172,6 +179,8 @@ class TransferManager internal constructor(
         clock = System::currentTimeMillis,
         visible = visibility::isVisible,
         connected = { webSocketRepository.isConnected.value },
+        level = routes.privacyLevel,
+        linkedDevice = linked::isLinkedDevice,
         whistleTransfers = whistleTransfers,
         whistleLanes = whistleLanes,
     )
@@ -193,10 +202,21 @@ class TransferManager internal constructor(
         scope.launch {
             triggers.collect {
                 restartWatchdog()
-                if (waiting.get() && session.checkSessionUsable()) {
+                if (!session.checkSessionUsable()) return@collect
+                // A chat a linked device at Maximum kept back is the main lane's once the main device names its DID, and nothing armed for it
+                if (waiting.get() || (level.value.maxAnonymity && linkedDevice())) {
                     waiting.set(false)
                     handToPlatform()
                 }
+            }
+        }
+        // A lowered level gives back to the main lane what such a chat kept back, and no other event says so
+        scope.launch {
+            level.map { it.maxAnonymity }.distinctUntilChanged().drop(1).filter { !it }.collect {
+                if (!session.checkSessionUsable()) return@collect
+                restartWatchdog()
+                autoDownloads.get().recheck()
+                handToPlatform()
             }
         }
         scope.launch { watchdog() }
@@ -239,7 +259,7 @@ class TransferManager internal constructor(
             store.get().markExpired(messageId)
             return OutboxReplay.EXPIRED
         }
-        val uploaded = items.all { item -> stepOf(item) == TransferState.UPLOADED }
+        val uploaded = items.all { item -> stepOf(item) == TransferState.UPLOADED } && !store.get().holdsAccountBlobs(messageId)
         return if (uploaded) OutboxReplay.SEND else OutboxReplay.TRANSFER
     }
 
@@ -269,7 +289,8 @@ class TransferManager internal constructor(
         }
 
         failures.clear(messageId)
-        val items = store.get().resumeItems(messageId)
+        val resumed = store.get().resumeItems(messageId)
+        val items = if (store.get().encryptAccountBlobsAgain(messageId)) store.get().items(messageId) else resumed
         if (items.isNotEmpty() && items.all { it.transferState == TransferState.UPLOADED.name }) return ResendStep.DISPATCH
         if (!visible()) {
             Logger.i(TAG, "Resend's transfer waits for the foreground")

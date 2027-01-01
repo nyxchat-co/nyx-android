@@ -146,7 +146,7 @@ class MessageDeletionRepositoryImplTest {
 
     private val deletedMailboxBlobs = mutableListOf<Pair<String, List<String>>>()
 
-    private fun repository(devices: PeerDevices = PeerDevices.None, mailboxChats: Set<String> = emptySet()) = MessageDeletionRepositoryImpl(
+    private fun repository(devices: PeerDevices = PeerDevices.None, mailboxChats: Set<String> = emptySet(), awaiting: Set<String> = emptySet()) = MessageDeletionRepositoryImpl(
         database.messageDao(),
         database.attachmentDao(),
         database.conversationDao(),
@@ -164,6 +164,7 @@ class MessageDeletionRepositoryImplTest {
         clearNotifications = { clearedKinds += it },
         mailboxDidOf = { if (it in mailboxChats) "did:mb:$it" else null },
         devices = devices,
+        awaitsMailbox = { it in awaiting },
     )
 
     private val repo by lazy { repository() }
@@ -802,6 +803,22 @@ class MessageDeletionRepositoryImplTest {
 
         assertTrue(deletedBlobs.isEmpty())
         assertEquals(listOf(DIRECT to listOf("blob-d1")), deletedWhistleBlobs)
+    }
+
+    @Test
+    fun `should delete nothing by the account in a chat that waits for its mailbox, there or gone`() = runTest {
+        store("d1")
+        item("d1")
+        val repo = repository(awaiting = setOf(DIRECT))
+
+        val leftovers = repo.leftoversOf(DIRECT)
+        repo.applyDelete(DIRECT, OUR, listOf("d1"))
+        database.openHelper.writableDatabase.execSQL("DELETE FROM conversations WHERE id = '$DIRECT'")
+        repo.clearLeftovers(DIRECT, leftovers)
+
+        assertTrue(deletedBlobs.isEmpty())
+        assertEquals(listOf(DIRECT to listOf("blob-d1")), deletedWhistleBlobs)
+        assertEquals(emptyList<Any>(), deletedMailboxBlobs)
     }
 
     @Test

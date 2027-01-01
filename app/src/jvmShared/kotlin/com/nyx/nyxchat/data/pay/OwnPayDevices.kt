@@ -21,7 +21,7 @@ class OwnPayDevices @Inject constructor(
 
     override suspend fun linked(): List<String> = dao.ownDevices().filter { !it.main }.map { it.id }
 
-    override suspend fun ourDid(root: String): String = directory.ourDeviceDid(root)
+    override suspend fun ourDid(root: String): String? = directory.speakingDid(root)
 
     override suspend fun send(deviceId: String, take: suspend () -> List<SyncItem.Other>) {
         transaction { outbox.get().queueQuietFor(deviceId, take()) }
