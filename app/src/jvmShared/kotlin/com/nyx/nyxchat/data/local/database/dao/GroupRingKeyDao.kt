@@ -85,6 +85,23 @@ interface GroupRingKeyDao {
     @Query("INSERT OR REPLACE INTO sync_revs (scope, rev) VALUES ('ring-key:' || :groupId, :due)")
     suspend fun setRaiseDue(groupId: String, due: Long)
 
+    /** Since when [groupId] has waited for a raise that went to another group, or null. */
+    @Query("SELECT rev FROM sync_revs WHERE scope = 'ring-key-wait:' || :groupId")
+    suspend fun raiseWaiting(groupId: String): Long?
+
+    @Query("INSERT OR REPLACE INTO sync_revs (scope, rev) VALUES ('ring-key-wait:' || :groupId, :since)")
+    suspend fun setRaiseWaiting(groupId: String, since: Long)
+
+    @Query("DELETE FROM sync_revs WHERE scope = 'ring-key-wait:' || :groupId")
+    suspend fun dropRaiseWaiting(groupId: String)
+
+    /** When the account last raised the `n` of a group's key, or null before the first raise. */
+    @Query("SELECT rev FROM sync_revs WHERE scope = 'ring-key-last'")
+    suspend fun lastRaise(): Long?
+
+    @Query("INSERT OR REPLACE INTO sync_revs (scope, rev) VALUES ('ring-key-last', :at)")
+    suspend fun setLastRaise(at: Long)
+
     /** [did] has a new session with us, so what it was sent before may never have been read. Returns how many groups owe it our key again. */
     @Query("UPDATE group_ring_keys SET sent_n = NULL WHERE did = :did AND sent_n IS NOT NULL")
     suspend fun clearSent(did: String): Int

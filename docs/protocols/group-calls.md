@@ -72,7 +72,10 @@ member that set Nyx up anew under the same DID is sent the key again over its ne
 room once the pair is released (see "Sessions made in the room"), the key marked unsent in the write that made the session. It forgets the key of a DID that leaves the roster; keys are never part of a
 backup. A refused key frame is owed again. Where a linked device was ever listed under its root, the main device keeps its key and
 raises the `n` to a day past the hour, so that a member which filed another device's key under that root takes the main device's
-again: first within five days of the first look, then five to nine days after the last, drawn for each group. A linked device owes
+again: first within five days of the first look, then five to nine days after the last, drawn for each group. The account raises at
+most one group in 24 hours, of those due the one that has waited longest, and the others draw a new time and keep their place. A
+new key made for a member or a device that left waits for none of this. The first key of a group on a phone is numbered
+`the start of the hour + 24 hours + 1 ms`, above what a member may hold from before a restore. A linked device owes
 the same key to a member again five to nine days after it queued it. These frames too go only behind another. A phone advertises its group DID as callable with `call_auth` = `SHA-256("navia/call-verifier/1" || token)` and `ring` beside the
 message wake while it has a key and the group has at most 8 members, is not muted (for good or for now) and not hidden. Else Android
 advertises `call: false`, and iOS leaves out `ring` alone. A ring with a key the DID has already replaced is `not_callable`, a missed ring

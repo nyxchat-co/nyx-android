@@ -46,6 +46,9 @@ class GroupRingKeysTest {
     private val done = mutableListOf<String>()
     private var renews = true
 
+    /** The groups each reconcile was told its pass is over. */
+    private val among = mutableSetOf<List<String>>()
+
     /** A pass waits for this inside its write, which a cancel does not stop. */
     private var writing: CompletableDeferred<Unit>? = null
 
@@ -71,8 +74,9 @@ class GroupRingKeysTest {
         },
         outbox = {
             mock<ControlOutboxRepository> {
-                onBlocking { reconcileGroupRingKey(any()) } doSuspendableAnswer {
+                onBlocking { reconcileGroupRingKey(any(), any()) } doSuspendableAnswer {
                     val group = it.getArgument<String>(0)
+                    among += it.getArgument<List<String>>(1)
                     withContext(NonCancellable) {
                         writing?.await()
                         done += "reconcile $group"
@@ -104,6 +108,7 @@ class GroupRingKeysTest {
         val keys = started()
         advanceTimeBy(SETTLED)
         assertEquals(listOf("reconcile g1", "advertise did of g1"), taken())
+        assertEquals("a raise goes to one of the groups the pass reconciles", setOf(listOf("g1")), among)
 
         renews = false
         rosters.value = listOf("g1 a", "g1 b")

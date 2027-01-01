@@ -6,7 +6,8 @@ package com.nyx.nyxchat.domain.gcall
  *
  * - A group of more than [GroupCallRules.RING_MAX_MEMBERS] members rings nobody, so nothing changes until it is small again.
  * - Without a key one is made. A new key's [n] is the hour it is made in, or one above the last, so that members of two of our
- *   groups learn nothing finer of when we made theirs.
+ *   groups learn nothing finer of when we made theirs. The first one here goes a day past the hour and one: a restore starts our
+ *   numbers anew, and members may hold a raised one.
  * - A DID that was sent our key and is no longer among the recipients of a `gcall-start` makes a new one with a higher [n], so
  *   the key it holds rings nobody: every recipient is owed the new one and our DID is advertised again. One that only moved to
  *   another DID is the same member, and the key stays.
@@ -48,6 +49,7 @@ class GroupRingKeyPlan private constructor(
             val renewed = if (!held || (gone - moved).any { sent[it] != null }) newKey() else null
             val hour = now - now % HOUR_MS
             val n = when {
+                renewed != null && ownN == 0L -> hour + GroupCallRules.RING_KEY_MAX_AHEAD_MS + 1
                 raise -> maxOf(ownN + 1, hour + GroupCallRules.RING_KEY_MAX_AHEAD_MS)
                 renewed != null -> maxOf(ownN + 1, hour)
                 else -> ownN

@@ -31,7 +31,7 @@ class GroupRingKeyPlanTest {
     fun `the key goes to whoever has not been sent it, and is made anew when one that holds it is gone`() {
         val seven = ('a'..'g').map { it.toString() }
         val cases = listOf(
-            Case("the first reconcile makes a key for every recipient", 0, emptyMap(), listOf("a", "b"), 3, HOUR, true, emptyList(), listOf("a", "b"), held = false),
+            Case("the first key here is numbered above any raised one of before", 0, emptyMap(), listOf("a", "b"), 3, A_DAY_ON + 1, true, emptyList(), listOf("a", "b"), held = false),
             Case("a key that was withdrawn is followed by a higher one", HOUR + 7, mapOf("a" to HOUR + 7), listOf("a"), 2, HOUR + 8, true, emptyList(), listOf("a"), held = false),
             Case("a newcomer is sent the same key, nobody else", 5, mapOf("a" to 5, "b" to 5), listOf("a", "b", "c"), 4, 5, false, emptyList(), listOf("c")),
             Case("a peer with a new session is sent it again", 5, mapOf("a" to 5, "b" to null), listOf("a", "b"), 3, 5, false, emptyList(), listOf("b")),

@@ -154,6 +154,9 @@ object GroupCallRules {
     /** How long after a raise the next one is, drawn anew. */
     val RING_KEY_RAISE_MS = 5L * 24 * 60 * 60 * 1000..9L * 24 * 60 * 60 * 1000
 
+    /** The account raises at most one group's `n` in this long, so that no two groups get their numbers together. */
+    const val RING_KEY_RAISE_GAP_MS = 24L * 60 * 60 * 1000
+
     /** How long after a linked device queued its ring key to a member it owes it again, drawn for each. */
     val RING_KEY_AGAIN_MS = 5L * 24 * 60 * 60 * 1000..9L * 24 * 60 * 60 * 1000
 
