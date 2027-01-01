@@ -183,6 +183,43 @@ class TransferStore @Inject constructor(
      */
     suspend fun update(item: AttachmentEntity, from: String, preview: AttachmentPreviewEntity? = null): Boolean = transaction { write(item, from, preview) }
 
+    /**
+     * Whether [messageId], one of ours, holds an object the account was granted in a chat this linked device has on a mailbox: queued
+     * before that chat's blobs went by the mailbox. The mailbox names neither its target nor its blob.
+     */
+    suspend fun holdsAccountBlobs(messageId: String): Boolean = accountBlobs(messageId).isNotEmpty()
+
+    /**
+     * Takes each such item back to `PREPARING` from this device's own copy, to be encrypted under a fresh key and uploaded by the mailbox,
+     * and leaves the old object to expire; true when one moved.
+     */
+    suspend fun encryptAccountBlobsAgain(messageId: String): Boolean {
+        val theirs = accountBlobs(messageId)
+        if (theirs.isEmpty()) return false
+        return transaction {
+            theirs.count { item ->
+                val again = item.copy(
+                    transferState = TransferState.PREPARING.name,
+                    sourceUri = item.localFile,
+                    localFile = null,
+                    digest = null,
+                    blobId = null,
+                    uploadUrl = null,
+                    uploadedAt = null,
+                    transferredBytes = 0,
+                )
+                write(again, from = item.transferState, preview = null)
+            } > 0
+        }
+    }
+
+    private suspend fun accountBlobs(messageId: String): List<AttachmentEntity> {
+        if (!linked.isLinkedDevice()) return emptyList()
+        val granted = attachmentDao.getAttachmentsForMessage(messageId).filter { it.blobId != null && !UploadSession.byMailbox(it.uploadUrl) }
+        val conversationId = granted.firstOrNull()?.conversationId ?: return emptyList()
+        return if (mailboxChats.isMailboxChat(conversationId)) granted else emptyList()
+    }
+
     private suspend fun write(item: AttachmentEntity, from: String, preview: AttachmentPreviewEntity?): Boolean {
         val row = attachmentDao.getAttachment(item.id) ?: return false
         if (row.transferState != from || messageDao.getMessageById(row.messageId)?.status !in WRITABLE_MESSAGE_STATES) return false

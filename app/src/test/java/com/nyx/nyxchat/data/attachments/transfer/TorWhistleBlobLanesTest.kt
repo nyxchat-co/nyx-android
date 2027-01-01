@@ -8,6 +8,7 @@ import com.nyx.nyxchat.data.local.database.mapper.ConversationMapper
 import com.nyx.nyxchat.data.tor.OnionFixtures
 import com.nyx.nyxchat.data.whistle.ControlReply
 import com.nyx.nyxchat.data.whistle.WhistleControl
+import com.nyx.nyxchat.domain.devices.DeviceReceiveDids
 import com.nyx.nyxchat.domain.model.Conversation
 import com.nyx.nyxchat.domain.model.ConversationStatus
 import com.nyx.nyxchat.domain.model.ConversationType
@@ -47,6 +48,8 @@ class TorWhistleBlobLanesTest {
         const val WHISTLE_ID = "whistle-1"
         const val OTHER_WHISTLE_ID = "whistle-2"
         const val DIRECT_ID = "direct-1"
+        const val LINKED_ID = "linked-chat"
+        const val ROOT_DID = "did:peer:2.EzRoot"
         const val MAILBOX_ID = "mailbox-1"
         const val MAILBOX_DID = "did:peer:2.EzMailboxOwn"
         const val MAILBOX_PEER_DID = "did:peer:2.EzMailboxPeer"
@@ -93,15 +96,26 @@ class TorWhistleBlobLanesTest {
         database.close()
     }
 
-    private fun lanes() = TorWhistleBlobLanes(
+    /** This device as a linked one: it speaks as [MAILBOX_DID] under [ROOT_DID], and as itself under anything else. */
+    private val linkedDids = object : DeviceReceiveDids {
+        override suspend fun linkDids() = emptyList<String>()
+
+        override suspend fun speakingAs(dids: List<String>) = dids.map { if (it == ROOT_DID) MAILBOX_DID else it }
+    }
+
+    private val mailboxDids = object : MailboxDids {
+        override suspend fun isMailbox(did: String) = did == MAILBOX_DID
+
+        override suspend fun withoutMailboxes(dids: List<String>) = dids.filter { it != MAILBOX_DID }
+
+        override suspend fun hasAny() = true
+    }
+
+    private fun lanes(ownDids: DeviceReceiveDids = DeviceReceiveDids.None, writesNothingYet: Boolean = false, linked: Boolean = false) = TorWhistleBlobLanes(
         conversations = database.conversationDao(),
         control = control,
         mailboxControl = mailboxControl,
-        mailboxDids = object : MailboxDids {
-            override suspend fun isMailbox(did: String) = did == MAILBOX_DID
-            override suspend fun withoutMailboxes(dids: List<String>) = dids.filter { it != MAILBOX_DID }
-            override suspend fun hasAny() = true
-        },
+        mailboxDids = mailboxDids,
         onionHosts = OnionFixtures.hosts,
         foreground = { true },
         newClient = { key ->
@@ -109,7 +123,62 @@ class TorWhistleBlobLanesTest {
             OkHttpClient()
         },
         holdMailbox = { did, _ -> held += did },
+        ownDids = ownDids,
+        writesNothingYet = { writesNothingYet && it == MAILBOX_DID },
+        linkedDevice = { linked },
     )
+
+    @Test
+    fun `should ask a linked device's chat blobs from the mailbox it speaks as under the DID the chat names`() = runTest {
+        // Given - the chat keeps the main device's DID, which is no mailbox here
+        database.conversationDao().insertConversation(conversation(LINKED_ID, ConversationType.DIRECT, ROOT_DID, MAILBOX_PEER_DID))
+        val lanes = lanes(ownDids = linkedDids, linked = true)
+
+        // When
+        val lane = lanes.laneOf(LINKED_ID)!!
+        lane.grants.requestUpload(CT_SIZE, listOf(BlobTransport.RELAY))
+        lane.grants.requestDownload(BLOB, CT_SIZE, listOf(BlobTransport.RELAY))
+
+        // Then - the lane, the account and the chat's place among the mailbox chats are all the device's own mailbox's
+        assertTrue(lane.mailbox)
+        assertEquals(MAILBOX_DID, lanes.accountOf(LINKED_ID)?.did)
+        assertEquals(listOf(MAILBOX_DID, MAILBOX_DID), mailboxControl.asked.map { it.first })
+        assertTrue(control.asked.isEmpty())
+        assertEquals(MAILBOX_DID, RoomMailboxChats(database.conversationDao(), mailboxDids, linkedDids).mailboxDidOf(LINKED_ID))
+    }
+
+    @Test
+    fun `should ask nothing of a mailbox that writes nothing yet, as of a link that is down`() = runTest {
+        // Given
+        val lanes = lanes(writesNothingYet = true)
+
+        // When
+        val grants = lanes.laneOf(MAILBOX_ID)!!.grants
+        val answers = listOf(
+            grants.requestUpload(CT_SIZE, listOf(BlobTransport.RELAY)),
+            grants.requestDownload(BLOB, CT_SIZE, listOf(BlobTransport.RELAY)),
+            grants.delete(BLOB),
+            lanes.laneOfMailbox(MAILBOX_DID).grants.delete(BLOB),
+        )
+
+        // Then - each waits for a link, and no frame was written
+        answers.forEach { assertEquals(BlobControlFailure.NotSent(ControlResult.NotSent.Reason.NOT_CONNECTED), (it as BlobControlResult.Failed).failure) }
+        assertTrue(mailboxControl.asked.isEmpty())
+    }
+
+    @Test
+    fun `should ask no delete from a linked device's mailbox, whose blob may be the account's or another device's`() = runTest {
+        // Given
+        val lanes = lanes(linked = true)
+
+        // When
+        lanes.laneOf(MAILBOX_ID)!!.grants.delete(BLOB)
+        lanes.laneOfMailbox(MAILBOX_DID).grants.delete(BLOB)
+
+        // Then
+        assertTrue(mailboxControl.asked.isEmpty())
+        assertTrue(control.asked.isEmpty())
+    }
 
     private fun conversation(id: String, type: ConversationType, ownDid: String, peerDid: String, status: ConversationStatus = ConversationStatus.ACTIVE) = ConversationMapper.toEntity(
         Conversation(

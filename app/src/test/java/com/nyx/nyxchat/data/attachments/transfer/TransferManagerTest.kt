@@ -860,6 +860,32 @@ class TransferManagerTest {
     }
 
     @Test
+    fun `should upload anew, never send as it stands, what the account was granted in a linked device's mailbox chat`() = runTest {
+        // Given - a failed message whose object the account uploaded before the chat's blobs went by its mailbox
+        failedUploaded(uploadedAt = NOW - DAY)
+        store = TransferStore(
+            database.attachmentDao(),
+            database.messageDao(),
+            database.transactionRunner(),
+            mailboxChats = { "did:mailbox" },
+            linked = object : LinkedAccount {
+                override suspend fun sharesNoteAttachments() = false
+
+                override suspend fun isLinkedDevice() = true
+            },
+        )
+        val manager = manager()
+
+        // When / Then - the outbox does not send its descriptor
+        assertEquals(OutboxReplay.TRANSFER, manager.replayOf(MESSAGE_ID))
+
+        // When / Then - nor does a resend: the item is prepared again
+        database.messageDao().transitionStatus(MESSAGE_ID, listOf(MessageStatus.FAILED.name), MessageStatus.SENDING.name)
+        assertEquals(ResendStep.TRANSFER, manager.resend(MESSAGE_ID))
+        assertEquals(TransferState.PREPARING.name, state("uploaded"))
+    }
+
+    @Test
     fun `should say what a replay needs, a text, an upload, or nothing beyond the descriptor`() = runTest {
         // Given - a text, a message with an item still to upload, and one with every item uploaded
         database.messageDao().insertMessage(testMessage("text", MessageStatus.FAILED))

@@ -239,7 +239,7 @@ class TransferManager internal constructor(
             store.get().markExpired(messageId)
             return OutboxReplay.EXPIRED
         }
-        val uploaded = items.all { item -> stepOf(item) == TransferState.UPLOADED }
+        val uploaded = items.all { item -> stepOf(item) == TransferState.UPLOADED } && !store.get().holdsAccountBlobs(messageId)
         return if (uploaded) OutboxReplay.SEND else OutboxReplay.TRANSFER
     }
 
@@ -269,7 +269,8 @@ class TransferManager internal constructor(
         }
 
         failures.clear(messageId)
-        val items = store.get().resumeItems(messageId)
+        val resumed = store.get().resumeItems(messageId)
+        val items = if (store.get().encryptAccountBlobsAgain(messageId)) store.get().items(messageId) else resumed
         if (items.isNotEmpty() && items.all { it.transferState == TransferState.UPLOADED.name }) return ResendStep.DISPATCH
         if (!visible()) {
             Logger.i(TAG, "Resend's transfer waits for the foreground")

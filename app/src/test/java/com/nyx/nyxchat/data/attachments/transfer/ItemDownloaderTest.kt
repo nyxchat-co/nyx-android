@@ -8,6 +8,7 @@ import com.nyx.nyxchat.data.local.database.TestAppDatabase
 import com.nyx.nyxchat.data.local.database.entity.AttachmentEntity
 import com.nyx.nyxchat.domain.attachment.model.TransferState
 import com.nyx.nyxchat.domain.model.ConversationType
+import com.nyx.nyxchat.domain.websocket.model.ControlResult
 import com.nyx.nyxchat.domain.websocket.model.NackCode
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -852,6 +853,24 @@ class ItemDownloaderTest {
     }
 
     // refusals
+
+    @Test
+    fun `should not count a grant request that was never written against the run`() = runTest {
+        // Given - thirteen attempts on a link that is down
+        downloading()
+        val downloader = downloader()
+        repeat(13) {
+            grants.failDownload(BlobControlFailure.NotSent(ControlResult.NotSent.Reason.NOT_CONNECTED))
+
+            // When
+            val outcome = downloader.download(ITEM_ID)
+
+            // Then - each waits, and none stops the run
+            assertEquals(DownloadOutcome.WaitForConnection, outcome)
+        }
+        assertEquals(13, grants.downloadRequests.size)
+        assertEquals(TransferState.DOWNLOADING.name, stored().transferState)
+    }
 
     @Test
     fun `should wait for the next connection while blob 1 is missing, whether or not for good`() = runTest {

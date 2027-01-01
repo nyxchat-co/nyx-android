@@ -570,6 +570,16 @@ class TransferRunner internal constructor(
     /** The work on one message, whose items were [before] as the pass reached it: its items in order, then its descriptor. */
     private suspend fun message(messageId: String, before: List<AttachmentEntity>, phases: Set<TransferPhase>, onPhase: suspend (TransferPhase) -> Unit, run: Run): MessageOutcome {
         val items = before.toMutableList()
+        if (lane == TransferLane.WHISTLE) {
+            // What the account was granted in a chat now on a mailbox is prepared again, by a pass that prepares; no other one sends it
+            if (store.get().holdsAccountBlobs(messageId)) {
+                if (TransferPhase.PREPARE !in phases) return MessageOutcome.PreparationPending
+                store.get().encryptAccountBlobsAgain(messageId)
+            }
+            // Read anew: a preparing pass may have made such an item again since the queue was read, and the old row is not to be sent
+            items.clear()
+            items.addAll(store.get().items(messageId))
+        }
         // A message with an item that left the pipeline (failed, or never one of ours) is not ours to send
         if (items.isEmpty() || items.any { it.transferState !in TransferStore.OUTGOING_STATES }) return MessageOutcome.Done
 

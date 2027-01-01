@@ -21,6 +21,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -197,6 +198,34 @@ class ItemUploaderTest {
         assertEquals(TransferState.UPLOADED.name, (outcome as UploadOutcome.Uploaded).item.transferState)
         assertEquals(emptyList<Any>(), grants.uploadRequests)
         assertEquals(emptyList<Any>(), uploads.calls)
+    }
+
+    @Test
+    fun `should mark what a mailbox was granted, through the upload and after it`() = runTest {
+        // Given - a mailbox chat's item, whose first bytes do not arrive
+        mailboxChatId = TEST_CONVERSATION_ID
+        whistleLane = BlobLane(whistleGrants, whistleUploads, FakeBlobDownloads(), mailbox = true)
+        val row = encrypted()
+        whistleGrants.grant()
+        whistleUploads.putAnswers += BlobPutResult.Failed(BlobHttpFailure.Network)
+
+        // When
+        uploader().upload(row)
+
+        // Then - the stored target says whose it is, and is still read as a target
+        val uploading = stored()
+        assertTrue(UploadSession.byMailbox(uploading.uploadUrl))
+        assertNotNull(UploadSession.decode(uploading.uploadUrl))
+
+        // When - the next attempt finds the object complete
+        whistleUploads.queryAnswers += BlobPutResult.Complete
+        uploader().upload(uploading)
+
+        // Then - the target is gone, and the mark stays
+        val done = stored()
+        assertEquals(TransferState.UPLOADED.name, done.transferState)
+        assertTrue(UploadSession.byMailbox(done.uploadUrl))
+        assertNull(UploadSession.decode(done.uploadUrl))
     }
 
     @Test

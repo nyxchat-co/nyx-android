@@ -73,6 +73,7 @@ class WhistleTransfersTest {
     private val dialled = mutableListOf<String>()
     private val down = mutableSetOf<String>()
     private val dropped = mutableListOf<String>()
+    private val writesNothing = mutableSetOf<String>()
     private var maximum = true
     private var mainSends = false
 
@@ -122,6 +123,7 @@ class WhistleTransfersTest {
                 },
                 giveUp = { dropped += it.did },
                 isUp = { it.did !in down },
+                writesNothingYet = { it.did in writesNothing },
             ),
             turns = DialTurns(spacing, drawn) { testScheduler.currentTime },
             mainSends = { mainSends },
@@ -187,6 +189,42 @@ class WhistleTransfersTest {
 
     /** The passes started with [phase]s, in order. */
     private fun passesOf(phase: Set<TransferPhase>, conversationId: String = ACCOUNT_A) = passes.filterIndexed { index, _ -> phases[index] == phase && conversations[index] == conversationId }
+
+    @Test
+    fun `should neither dial nor ask for a mailbox that writes nothing yet, tapped or in turn, and take it up when it may write`() = runTest {
+        // Given - two accounts, one of them a mailbox that writes nothing yet, whose link is down
+        accounts[ACCOUNT_A] = BlobAccount(DID_A, mailbox = true)
+        working += listOf(ACCOUNT_A, ACCOUNT_B)
+        writesNothing += DID_A
+        down += DID_A
+        val transfers = transfers()
+
+        // When - a tap there, and a send that waits its turn
+        transfers.kickDownload(ACCOUNT_A)
+        transfers.kick(ACCOUNT_A, asked = false)
+        transfers.kick(ACCOUNT_B, asked = false)
+        turn()
+        turn()
+
+        // Then - the other chat has its turn, and nothing is asked or dialled for the held one
+        assertEquals(listOf(DID_B), dialled)
+        assertTrue(passesOf(download).isEmpty())
+        assertTrue(passesOf(send).isEmpty())
+
+        // When - it may write
+        writesNothing -= DID_A
+        down -= DID_A
+        passes.toList().forEach { it.complete(TransferPassResult.Done) }
+        repeat(20) {
+            advanceTimeBy(60_000)
+            runCurrent()
+            passes.toList().forEach { it.complete(TransferPassResult.Done) }
+        }
+
+        // Then - it is taken up with nothing else happening
+        assertTrue(passesOf(download).isNotEmpty())
+        assertTrue(passesOf(send).isNotEmpty())
+    }
 
     @Test
     fun `should tell that an account is transferring only while a pass of it runs`() = runTest {

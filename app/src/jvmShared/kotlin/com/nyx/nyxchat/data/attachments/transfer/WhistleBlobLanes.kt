@@ -1,8 +1,10 @@
 package com.nyx.nyxchat.data.attachments.transfer
 
 import com.nyx.nyxchat.data.attachments.control.BlobFeatureJudge
+import com.nyx.nyxchat.data.attachments.control.BlobGrantCodec
 import com.nyx.nyxchat.data.attachments.control.BlobGrants
 import com.nyx.nyxchat.data.attachments.control.WhistleBlobControl
+import com.nyx.nyxchat.data.devices.NewMailboxWait
 import com.nyx.nyxchat.data.local.database.dao.ConversationDao
 import com.nyx.nyxchat.data.local.database.mapper.ConversationMapper
 import com.nyx.nyxchat.data.tor.OnionHosts
@@ -10,9 +12,11 @@ import com.nyx.nyxchat.data.tor.TorHttp
 import com.nyx.nyxchat.data.whistle.ControlReply
 import com.nyx.nyxchat.data.whistle.MailboxLinks
 import com.nyx.nyxchat.data.whistle.WhistleControl
+import com.nyx.nyxchat.domain.devices.DeviceReceiveDids
 import com.nyx.nyxchat.domain.message.AppVisibility
 import com.nyx.nyxchat.domain.model.ConversationStatus
 import com.nyx.nyxchat.domain.model.ConversationType
+import com.nyx.nyxchat.domain.websocket.model.ControlResult
 import com.nyx.nyxchat.domain.websocket.model.MediatorFeature
 import com.nyx.nyxchat.domain.whistle.MailboxDids
 import kotlinx.coroutines.delay
@@ -32,6 +36,8 @@ class BlobLane(
     val grants: BlobGrants,
     val uploads: BlobUploads,
     val downloads: BlobDownloads,
+    /** Whether the lane is a mailbox's. */
+    val mailbox: Boolean = false,
 )
 
 /** An account with a link of its own: [did] is ours in that chat, a mailbox DID when [mailbox], else a whistle DID. */
@@ -81,7 +87,9 @@ internal object NoWhistleBlobLanes : WhistleBlobLanes {
  *
  * A whistle's account is its DID, our own participant of the thread, and the `target` of every grant is the organisation's.
  * A mailbox chat's account is its own mailbox DID; its grants go on that mailbox's link with no target, and its bytes
- * on the isolation key `<DID>/blob`. What an account keeps beside its lane, across items and passes, is its two places
+ * on the isolation key `<DID>/blob`. On a linked device that DID is the one it speaks as under the DID the chat names.
+ * A mailbox that writes nothing yet is answered as a link that is down, with nothing asked, and a linked device asks no
+ * delete from a mailbox: the blob may be one the account was granted or another device uploaded. What an account keeps beside its lane, across items and passes, is its two places
  * for transfers, its onion host and its judgement of `blob/1`.
  *
  * A thread that is closed, or gone, has a lane whose grants and transfers refuse every call.
@@ -96,6 +104,9 @@ class TorWhistleBlobLanes internal constructor(
     private val foreground: () -> Boolean,
     private val newClient: suspend (String) -> OkHttpClient,
     private val holdMailbox: (String, Long) -> Unit = { _, _ -> },
+    private val ownDids: DeviceReceiveDids = DeviceReceiveDids.None,
+    private val writesNothingYet: suspend (String) -> Boolean = { false },
+    private val linkedDevice: suspend () -> Boolean = { false },
 ) : WhistleBlobLanes {
 
     @Inject
@@ -107,6 +118,9 @@ class TorWhistleBlobLanes internal constructor(
         torHttp: TorHttp,
         onionHosts: OnionHosts,
         visibility: AppVisibility,
+        ownDids: DeviceReceiveDids,
+        mailboxWait: NewMailboxWait,
+        linked: LinkedAccount,
     ) : this(
         conversations,
         control,
@@ -116,7 +130,22 @@ class TorWhistleBlobLanes internal constructor(
         visibility::isVisible,
         { key -> torHttp.builder(key).callTimeout(0, TimeUnit.MILLISECONDS).build() },
         { did, millis -> mailboxLinks.get().holdFor(did, millis) },
+        ownDids,
+        mailboxWait::holdsSealing,
+        linked::isLinkedDevice,
     )
+
+    /** [mailboxControl] for the requests that may go: one that may not is answered as one whose link is down. */
+    private val askedOfMailbox: WhistleControl = object : WhistleControl {
+        override suspend fun request(whistleDid: String, type: String, requires: Set<MediatorFeature>, members: JSONObject, timeoutMs: Long): ControlReply {
+            if (writesNothingYet(whistleDid) || (type == BlobGrantCodec.TYPE_DELETE && linkedDevice())) {
+                return ControlReply(ControlResult.NotSent(ControlResult.NotSent.Reason.NOT_CONNECTED), 0)
+            }
+            return mailboxControl.request(whistleDid, type, requires, members, timeoutMs)
+        }
+
+        override val authentications: SharedFlow<String> get() = mailboxControl.authentications
+    }
 
     private class Account {
         val places = Semaphore(TorBlobTransfers.PLACES)
@@ -146,14 +175,14 @@ class TorWhistleBlobLanes internal constructor(
             isOpen = isOpen,
         )
         val grants = if (account.mailbox) {
-            WhistleBlobControl(account.did, isOpen, { null }, mailboxControl, kept.judge, needsTarget = false)
+            WhistleBlobControl(account.did, isOpen, { null }, askedOfMailbox, kept.judge, needsTarget = false)
         } else {
             WhistleBlobControl(account.did, isOpen, organisation, control, kept.judge)
         }
         // A mailbox's link retires when it is idle, and its `/blob` port goes with it: a transfer holds the link for as long as it runs
         if (account.mailbox) {
             val held = HeldTransfers(account.did, holdMailbox, transfers, transfers)
-            return BlobLane(grants = grants, uploads = held, downloads = held)
+            return BlobLane(grants = grants, uploads = held, downloads = held, mailbox = true)
         }
         return BlobLane(grants = grants, uploads = transfers, downloads = transfers)
     }
@@ -178,7 +207,7 @@ class TorWhistleBlobLanes internal constructor(
         val isOpen = entity.status != ConversationStatus.CLOSED.name
         if (entity.type != ConversationType.WHISTLE.name) {
             if (entity.type != ConversationType.DIRECT.name && entity.type != ConversationType.GROUP.name) return null
-            val mailboxDid = ConversationMapper.currentUserIds(entity.participants).firstOrNull { it.isNotBlank() && mailboxDids.isMailbox(it) } ?: return null
+            val mailboxDid = ownMailboxOf(entity.participants, ownDids, mailboxDids) ?: return null
             return LaneAccount(mailboxDid, organisation = null, isOpen = isOpen, mailbox = true)
         }
         val participants = ConversationMapper.toDomainModel(entity).participants
