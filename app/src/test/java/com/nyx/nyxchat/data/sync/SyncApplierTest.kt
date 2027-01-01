@@ -220,6 +220,7 @@ class SyncApplierTest {
         pairWith(otherIsMain = false)
         val outbox = mainOutbox()
         outbox.settingsChanged(name = "Ana", level = "tor")
+        val applier = SyncApplier(database.deviceDao(), DeviceDirectory(database.deviceDao()), store, mainReplaced = guard, clock = { CLOCK }, renameQueued = outbox::renameQueuedSettings) { _, _ -> }
 
         applier.apply(PEER_LINK, OUR_LINK, body(settingsItem(CLOCK + 10, name = "Bea")))
         outbox.levelByItself("tor")

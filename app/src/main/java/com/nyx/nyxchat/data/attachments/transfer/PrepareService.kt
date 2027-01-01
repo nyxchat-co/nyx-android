@@ -58,9 +58,13 @@ class PrepareService : Service() {
     /** The passes started and not ended, touched on the main thread only. */
     private var passes = 0
 
+    /** The newest start this service has seen. Each stop of its own names it, which leaves a start that is already on its way. */
+    private var lastStartId = 0
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        lastStartId = startId
         try {
             startForegroundAsAnyDeclaredType()
         } catch (e: IllegalStateException) {
@@ -71,7 +75,7 @@ class PrepareService : Service() {
             // Nothing else asks again: the next connection or foregrounding must
             transferManager.get().rescheduleLater()
             starts.answered()
-            if (passes == 0) stopSelf()
+            if (passes == 0) stopSelf(startId)
             return START_NOT_STICKY
         }
         if (starts.answered()) {
@@ -91,7 +95,7 @@ class PrepareService : Service() {
             } finally {
                 withContext(NonCancellable + Dispatchers.Main) {
                     passes--
-                    if (passes == 0) stopSelf()
+                    if (passes == 0) stopSelf(lastStartId)
                 }
             }
         }

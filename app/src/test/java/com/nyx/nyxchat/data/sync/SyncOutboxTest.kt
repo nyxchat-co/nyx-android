@@ -28,6 +28,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -357,6 +358,32 @@ class SyncOutboxTest {
 
         val queued = database.deviceDao().syncItemsOf("d1").map { SyncWire.parseItem(it.item) as SyncItem.Settings }.single()
         assertEquals(Triple("Ana", "tor", later), Triple(queued.name, queued.level, queued.rev))
+    }
+
+    @Test
+    fun `a linked device's rename reaches a queued item that a change of ours is replacing`() = runTest {
+        pairWith(otherIsMain = false)
+        wire.result = WireResult.HELD
+        val gate = CompletableDeferred<Unit>()
+        val dao = spy(database.deviceDao())
+        doSuspendableAnswer {
+            gate.await()
+            database.deviceDao().removeSyncItem(it.getArgument(0))
+        }.whenever(dao).removeSyncItem(any())
+        val outbox = SyncOutbox(dao, DeviceDirectory(dao), store, wire) { now++ }
+        val applier = SyncApplier(dao, DeviceDirectory(dao), store, clock = { now }, renameQueued = outbox::renameQueuedSettings) { _, _ -> }
+        outbox.settingsChanged(name = "Ana")
+        val raising = launch { outbox.settingsChanged(level = "tor") }
+        runCurrent()
+
+        val rename = JSONObject().put("t", "settings").put("rev", now + 1_000).put("name", "Bo")
+        val renaming = launch { applier.apply(PEER_LINK, OUR_LINK, JSONObject().put("items", JSONArray(listOf(rename)))) }
+        runCurrent()
+        gate.complete(Unit)
+        joinAll(raising, renaming)
+
+        val queued = database.deviceDao().syncItemsOf("d1").map { SyncWire.parseItem(it.item) as SyncItem.Settings }.single()
+        assertEquals("Bo" to "tor", queued.name to queued.level)
     }
 
     @Test

@@ -136,7 +136,7 @@ class SyncOutbox internal constructor(
 
     /**
      * Held from the read of what an item under a rev says to the replacement of the queued one: of two changes made at once, the
-     * later one then has the higher rev and stays.
+     * later one then has the higher rev and stays. A rewrite of a queued item holds it too ([renameQueuedSettings]).
      */
     private val revLock = Mutex()
 
@@ -406,6 +406,19 @@ class SyncOutbox internal constructor(
         val perChat = routes.perConversation()
         val rows = if (!perChat) dao.syncItemsOf(ownDeviceId) else dao.syncItemsOfNoChat(ownDeviceId) + dao.syncItemsIn(ownDeviceId, Conversation.NOTE_TO_SELF_SYNC_ID)
         return rows.filterNot { isKeysReport(it) && (perChat || JSONObject(it.item).has(NOT_BEFORE)) }
+    }
+
+    /**
+     * A linked device renamed the account to [name]. A `settings` item still queued with another name would take that back, under
+     * the rev of an answer. A replacement under way is waited for, which would bring the old name with it.
+     */
+    suspend fun renameQueuedSettings(name: String) = revLock.withLock {
+        for (device in dao.ownDevices()) {
+            for (row in dao.syncItemsOf(device.id)) {
+                val queued = SyncWire.parseItem(row.item) as? SyncItem.Settings ?: continue
+                if (queued.name != null && queued.name != name) dao.rewriteSyncItem(row.id, SyncWire.encode(SyncItem.Settings(queued.rev, name, queued.level)).toString())
+            }
+        }
     }
 
     /** The account's name or level changed on this device; what a queued item of the account's settings still holds stays in the one that leaves. */
