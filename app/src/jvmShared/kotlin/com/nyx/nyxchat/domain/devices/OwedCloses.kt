@@ -65,7 +65,8 @@ fun interface DidCloser {
  * changes nothing of what is still held; what was presented in between stays presented. A closing whose mailbox of ours is closed,
  * as that of a deleted chat, can go on no link: it is neither dialled for nor waited for.
  * Below Maximum that of a link pair that is a mailbox goes on the main connection, as the pair never leaves its mailbox. The account DID goes after every other
- * owed DID of its device, and never alone. A closing the mediator answered with `ok` or `invalid` is kept and presented again about
+ * owed DID of its device, and never alone; at Maximum only where one of those goes on the main connection too, so a device whose
+ * DIDs are all on mailboxes keeps its account DID held. A closing the mediator answered with `ok` or `invalid` is kept and presented again about
  * a week later: a mediator restored from an older copy would have forgotten it, and `invalid` is also what a DID it could not
  * resolve gets.
  */
@@ -147,7 +148,8 @@ class OwedCloses internal constructor(
         // Every other owed DID of the device has been presented or goes ahead of it; one with no time is not waited for
         val last = accounts.filter { account ->
             val rest = held.filter { it.ownDeviceId == account.ownDeviceId && !it.account && it.dueAt != null && !(maximum && it.dueAt == HELD_BACK) }
-            rest.isNotEmpty() && rest.all { it.did in sending || !it.isDue(at, maximum) }
+            val beside = if (maximum) rest.any { it.mailbox(maximum) == null } else rest.isNotEmpty()
+            beside && rest.all { it.did in sending || !it.isDue(at, maximum) }
         }
         return others + last
     }

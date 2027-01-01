@@ -306,6 +306,33 @@ class OwedClosesTest {
         assertEquals(listOf(null to listOf("did:device", "did:account")), wire.frames)
     }
 
+    @Test
+    fun `at Maximum the account DID goes only where another DID of its device takes the main connection`() = runTest {
+        maximum = true
+        // Linked at Maximum: every DID but the account's is on a mailbox, the link pair's too
+        book.hold("did:account", account = true)
+        book.hold("did:device", via = "did:box:1")
+        book.hold("did:link", via = "did:box:link", link = true)
+        // Linked below it
+        book.hold("did:other-account", account = true, device = "d2")
+        book.hold("did:other-device", device = "d2")
+        book.hold("did:other-link", via = "did:our-link", device = "d2", link = true)
+
+        closes.owe("d1", atOnce = true)
+        closes.owe("d2", atOnce = true)
+        // The link pair's closing goes on the link itself, which is how the device learns that it was removed
+        for (up in listOf(null, "did:box:1", "did:box:link", null)) closes.run(up)
+
+        assertEquals(
+            listOf(
+                null to listOf("did:other-device", "did:other-link", "did:other-account"),
+                "did:box:1" to listOf("did:device"),
+                "did:box:link" to listOf("did:link"),
+            ),
+            wire.frames,
+        )
+    }
+
     private companion object {
         const val MAIN = "did:our-root"
         const val WEEK = 7L * 24 * 60 * 60 * 1000

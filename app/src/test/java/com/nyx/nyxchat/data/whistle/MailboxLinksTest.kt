@@ -17,8 +17,10 @@ import com.nyx.nyxchat.data.tor.TorEngineException
 import com.nyx.nyxchat.data.tor.TorHold
 import com.nyx.nyxchat.data.tor.TorStatus
 import com.nyx.nyxchat.domain.auth.LockDeadlineCheck
+import com.nyx.nyxchat.domain.devices.ClosedRefusal
 import com.nyx.nyxchat.domain.message.AppVisibility
 import com.nyx.nyxchat.domain.message.DeliveredReceiptQueue
+import com.nyx.nyxchat.domain.model.DidCommTypes
 import com.nyx.nyxchat.domain.model.RoutedFrame
 import com.nyx.nyxchat.domain.websocket.model.AckResult
 import com.nyx.nyxchat.domain.websocket.model.AdvertiseAttrs
@@ -187,6 +189,7 @@ class MailboxLinksTest {
         openSession: Boolean = true,
         maximum: suspend () -> Boolean = { false },
         random: Random = Random(7),
+        refusal: ClosedRefusal? = null,
     ): MailboxLinks {
         whenever(tor.status).thenReturn(torStatus)
         val none = DeliveredReceiptQueue.None
@@ -206,6 +209,7 @@ class MailboxLinksTest {
             clock = { testScheduler.currentTime },
             random = random,
             maximum = maximum,
+            closedRefusal = refusal?.let { dagger.Lazy { it } },
         ).also { if (openSession) it.onSessionOpen() }
     }
 
@@ -620,8 +624,8 @@ class MailboxLinksTest {
 
     private val sent = mutableListOf<JSONObject>()
 
-    /** Wakes [box]'s link, answers the hello and an AUTH ACK whose session lists `call/2`, and leaves it authenticated. */
-    private suspend fun TestScope.authenticate(links: MailboxLinks, box: String = BOX_A) {
+    /** Wakes [box]'s link and answers the hello, so that its AUTH is on the way. */
+    private suspend fun TestScope.greet(links: MailboxLinks, box: String = BOX_A): Pair<WebSocketListener, WebSocket> {
         dao.rows[box] = MailboxEntity(did = box, conversation = CONVERSATION, wakeKey = "k", state = "ACTIVE")
         whenever(navia.packWhistleDirectIfOpen(any(), eq(box), any())).thenAnswer {
             sent += JSONObject(it.getArgument<String>(0))
@@ -637,6 +641,12 @@ class MailboxLinksTest {
             .put("pow", JSONObject().put("alg", "sha256").put("bits_known", 8).put("bits_new", 20))
         listener.onMessage(socket, hello.toString())
         runCurrent()
+        return listener to socket
+    }
+
+    /** Wakes [box]'s link, answers the hello and an AUTH ACK whose session lists `call/2`, and leaves it authenticated. */
+    private suspend fun TestScope.authenticate(links: MailboxLinks, box: String = BOX_A) {
+        val (listener, socket) = greet(links, box)
         val body = JSONObject()
             .put("ids", JSONArray(listOf(sent.first().getString("id"))))
             .put("session", JSONObject().put("nonce", "nonce-1").put("features", JSONArray(listOf("call/2", "push/1"))))
@@ -683,6 +693,24 @@ class MailboxLinksTest {
         runCurrent()
 
         assertEquals(listOf(QuietMailbox(BOX_A, since)), quiet)
+    }
+
+    @Test
+    fun `a mailbox link refused as closed hands the closing on with its own DID`() = runTest {
+        val refused = mutableListOf<Pair<String, String>>()
+        val links = links(
+            refusal = object : ClosedRefusal {
+                override suspend fun take(did: String, closing: ByteArray) {
+                    refused += did to closing.decodeToString()
+                }
+            },
+        )
+        val (listener, socket) = greet(links)
+
+        listener.onMessage(socket, JSONObject().put("type", DidCommTypes.CLOSED).put("closing", Base64Url.encode("closing".encodeToByteArray())).toString())
+        runCurrent()
+
+        assertEquals(listOf(BOX_A to "closing"), refused)
     }
 
     @Test
