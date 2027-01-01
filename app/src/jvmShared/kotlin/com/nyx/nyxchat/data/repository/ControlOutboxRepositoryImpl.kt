@@ -675,6 +675,19 @@ class ControlOutboxRepositoryImpl internal constructor(
         flush()
     }
 
+    override suspend fun releaseDevicesOf(conversationId: String): Boolean {
+        suspend fun queued() = outboxDao.getAll().filter { it.kind == ControlOutboxKind.DEVICES.name && it.conversationId == conversationId }
+        // Waits for a pass that runs, which would leave the answer below to guess what it does
+        passLock.withLock {
+            val rows = queued()
+            rows.forEach { immediate += keyOf(it) }
+            runPass(clock(), rows, emptySet(), emptyList(), Turn())
+        }
+        // A request that found this pass running
+        drain()
+        return queued().isEmpty()
+    }
+
     /**
      * Runs the passes asked for. A request that finds a pass running is not lost: the pass works
      * from the rows it read at its start, so the request is left in [requested] or [releaseRequested]

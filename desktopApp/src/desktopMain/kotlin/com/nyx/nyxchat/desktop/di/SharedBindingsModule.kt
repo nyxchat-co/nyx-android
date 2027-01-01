@@ -40,6 +40,7 @@ import com.nyx.nyxchat.data.devices.ListsDeviceWithdrawal
 import com.nyx.nyxchat.data.devices.ContactRows
 import com.nyx.nyxchat.data.devices.DeviceDirectory
 import com.nyx.nyxchat.data.devices.DeviceLists
+import com.nyx.nyxchat.data.devices.Introductions
 import com.nyx.nyxchat.data.devices.LeaveAccount
 import com.nyx.nyxchat.data.devices.LinkFrameTaker
 import com.nyx.nyxchat.data.devices.LinkSyncItems
@@ -460,6 +461,8 @@ interface SharedBindingsModule {
     @Binds @IntoSet fun hiddenRevealIntoAppLockCleanup(impl: HiddenReveal): AppLockCleanup
 
     @Binds @IntoSet fun deliveredReceiptBatcherIntoAppLockCleanup(impl: DeliveredReceiptBatcher): AppLockCleanup
+
+    @Binds @IntoSet fun introductionsIntoAppLockCleanup(impl: Introductions): AppLockCleanup
 
     @Binds fun restoredHistory(impl: UserRestoredHistory): RestoredHistory
 

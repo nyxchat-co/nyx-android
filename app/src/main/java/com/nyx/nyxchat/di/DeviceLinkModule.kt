@@ -2,6 +2,7 @@ package com.nyx.nyxchat.di
 
 import com.nyx.nyxchat.data.devices.AccountDeleteSync
 import com.nyx.nyxchat.data.devices.DefaultNetworkChanges
+import com.nyx.nyxchat.data.devices.Introductions
 import com.nyx.nyxchat.data.devices.LeaveAccount
 import com.nyx.nyxchat.data.devices.LeftSync
 import com.nyx.nyxchat.data.devices.LinkFrameTaker
@@ -31,6 +32,7 @@ import com.nyx.nyxchat.data.sync.OtherSyncItems
 import com.nyx.nyxchat.data.sync.StaleListRelay
 import com.nyx.nyxchat.data.sync.SyncApplier
 import com.nyx.nyxchat.data.sync.SyncRoutes
+import com.nyx.nyxchat.domain.auth.AppLockCleanup
 import com.nyx.nyxchat.domain.devices.AccountDeleteNotice
 import com.nyx.nyxchat.domain.devices.AccountLinkEnvironment
 import com.nyx.nyxchat.domain.devices.AccountRootOps
@@ -74,6 +76,7 @@ import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
+import dagger.multibindings.IntoSet
 import javax.inject.Singleton
 
 /** Bindings of the linking of devices: the pair's wire, the lists, the items that belong to linking and the DIDs a device receives on. */
@@ -193,6 +196,10 @@ abstract class DeviceLinkModule {
 
     @Binds
     abstract fun bindMailboxWaits(impl: NewMailboxWait): MailboxWaits
+
+    @Binds
+    @IntoSet
+    abstract fun bindIntroductionsLockCleanup(impl: Introductions): AppLockCleanup
 
     @Binds
     @Singleton

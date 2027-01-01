@@ -170,7 +170,7 @@ class RoomRatchetPeerDirectory @Inject constructor(
     override suspend fun ownList(ourDid: String): ByteArray? = devices.announcedList(ourDid)
 
     /** The ACTIVE direct chat or group in which [ourDid] and the root [peerDid] talk, or null when there is none. */
-    private suspend fun conversationOf(ourDid: String, peerDid: String): String? {
+    suspend fun conversationOf(ourDid: String, peerDid: String): String? {
         val ourRoot = devices.rootOf(ourDid)
         val direct = conversationDao.findAnyConversationCandidates(peerDid).firstOrNull { entity ->
             if (entity.type != ConversationType.DIRECT.name || entity.status != ConversationStatus.ACTIVE.name) return@firstOrNull false

@@ -1,6 +1,7 @@
 package com.nyx.nyxchat.data.call
 
 import com.nyx.nyxchat.constants.AppConstants
+import com.nyx.nyxchat.data.devices.Introductions
 import com.nyx.nyxchat.data.devices.NewMailboxWait
 import com.nyx.nyxchat.data.gcall.GroupRingSender
 import com.nyx.nyxchat.data.navia.NaviaManager
@@ -67,7 +68,8 @@ sealed interface RelayOutcome {
  * token to fund it the call is refused.
  *
  * A signal is packed with no ratchet and so passes no seal: what keeps a new mailbox from writing is asked here
- * ([NewMailboxWait.holdsSealing]), and nothing of a call leaves from one meanwhile.
+ * ([NewMailboxWait.holdsSealing]), and nothing of a call leaves from one meanwhile. A linked device offers a call only to a
+ * contact that can know it ([Introductions]): to any other it asks the main device first, and the call fails if no answer comes.
  */
 @Singleton
 class CallSignalSender @Inject constructor(
@@ -80,6 +82,7 @@ class CallSignalSender @Inject constructor(
     private val devices: dagger.Lazy<CallDevices> = dagger.Lazy { CallDevices.None },
     private val routes: CallRoutes = CallRoutes(),
     private val waits: dagger.Lazy<NewMailboxWait>? = null,
+    private val introductions: dagger.Lazy<Introductions>? = null,
 ) {
     /**
      * Sends [signal] to the devices of the peer it is for (protocol 10.4): an offer, and whatever else is sent before a device has
@@ -94,6 +97,7 @@ class CallSignalSender @Inject constructor(
         if (signal is CallSignal.Offer) routes.placed(signal.callId)
         val from = peer.wireDid
         if (waits?.get()?.holdsSealing(from) == true) return RelayOutcome.Failed(CallFailure.UNAVAILABLE, mayHaveBeenQueued = false)
+        if (signal is CallSignal.Offer && !reaches(from, peer)) return RelayOutcome.Failed(CallFailure.UNAVAILABLE, mayHaveBeenQueued = false)
         val targets = targetsOf(peer, signal)
         if (targets.isEmpty()) return RelayOutcome.Acked
         if (CallConstants.relayRings(signal)) {
@@ -115,6 +119,11 @@ class CallSignalSender @Inject constructor(
             }.awaitAll()
         }
         return outcomes.firstOrNull { it == RelayOutcome.Acked } ?: outcomes.first()
+    }
+
+    private suspend fun reaches(from: String, peer: CallPeer): Boolean {
+        val known = introductions?.get() ?: return true
+        return known.known(from, peer.peerDid) || known.ensure(peer.conversationId, ANNOUNCE_WAIT_MS)
     }
 
     /**
@@ -351,6 +360,7 @@ class CallSignalSender @Inject constructor(
     private companion object {
         const val TAG = "CallSignalSender"
         const val DEADLINE_MS = 60_000L
+        const val ANNOUNCE_WAIT_MS = 3_000L
         const val RECONNECT_WAIT_MS = 10_000L
         const val RETRY_PAUSE_MS = 250L
         const val GROUP_CANCEL_TTL_S = 60L

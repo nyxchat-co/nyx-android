@@ -21,6 +21,7 @@ import org.json.JSONException
 import org.json.JSONObject
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.math.abs
 
 /**
  * Heals a sender whose view of our devices is stale (protocol 5.4). Every inner message carries `dl`,
@@ -29,6 +30,9 @@ import javax.inject.Singleton
  * (they deduplicate it with the copy the sender did send them) and owes the sender the list as a quiet
  * `devices` row, which rides behind the sender's next frame. A linked device relays nothing, and an
  * account that has no list has no one to relay to.
+ *
+ * A message the mediator received within the last [LIVE_MS] by our clock shows that its sender is connected: the
+ * row leaves right behind it, and wakes nobody. One with no time, or an older one, leaves the row quiet.
  *
  * A `gcall-start` with a stale tag is not relayed, but its sender may seat a removed device in the call it
  * started: the row it is owed leaves at once. At Maximum it waits as every other quiet row does, since a
@@ -47,7 +51,7 @@ class StaleListRelay @Inject constructor(
     private val outboxFlush: dagger.Lazy<ControlOutboxRepository>,
 ) : StaleListHandler {
 
-    /** The recipients and list tags a call start has already sent a list to, since the app started. */
+    /** The recipients and list tags a list has already been released to, since the app started. */
     private val released = java.util.concurrent.ConcurrentHashMap.newKeySet<Pair<String, String>>()
 
     override suspend fun handleMessage(message: String, newCall: Boolean, tookAway: Boolean) {
@@ -104,8 +108,9 @@ class StaleListRelay @Inject constructor(
                     ),
                 )
             }
-            // Only a call new here, and once for each recipient and list: a start sent again and again makes this phone answer once
-            if (callStart && newCall && !routes.perConversation() && released.add(to to missedTag)) {
+            // Only a call new here or a live message, and once for each recipient and list: what is sent again and again makes this phone answer once
+            val due = if (callStart) newCall else isLive(json)
+            if (due && !routes.perConversation() && released.add(to to missedTag)) {
                 outboxFlush.get().releaseDevices(resolved.conversation.id, to)
             }
         } catch (e: CancellationException) {
@@ -115,8 +120,11 @@ class StaleListRelay @Inject constructor(
         }
     }
 
+    private fun isLive(json: JSONObject) = InboundReceivedAt.of(json)?.let { abs(clock.nowMillis() - it) <= LIVE_MS } == true
+
     private companion object {
         const val TAG = "SYNC_FLOW"
+        const val LIVE_MS = 10_000L
         val RELAYED_TYPES = RoomSyncStore.RELAYED_TYPES
     }
 }

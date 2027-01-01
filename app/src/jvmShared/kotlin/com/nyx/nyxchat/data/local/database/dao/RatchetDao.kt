@@ -34,6 +34,10 @@ abstract class RatchetDao {
     @Query("SELECT COUNT(*) FROM ratchet_sessions WHERE our_did = :ourDid AND peer_did = :peerDid")
     abstract suspend fun sessionCount(ourDid: String, peerDid: String): Int
 
+    /** The sessions of a pair that have opened a frame of the peer: one only made to send has received nothing. */
+    @Query("SELECT COUNT(*) FROM ratchet_sessions WHERE our_did = :ourDid AND peer_did = :peerDid AND last_rx_at > 0")
+    abstract suspend fun heardCount(ourDid: String, peerDid: String): Int
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     abstract suspend fun putSession(session: RatchetSessionEntity)
 

@@ -51,10 +51,12 @@ class StaleListRelayTest {
         const val TAG = "tag-ours"
         const val DEVICE = "did:peer:device-of-ours"
         const val ID = "5f0b1c52-6a39-4f5e-9d0b-7c2d4a1e8b11"
+        const val NOW = 1_800_000_000_000L
     }
 
     private lateinit var database: TestAppDatabase
     private lateinit var relay: StaleListRelay
+    private lateinit var newRelay: () -> StaleListRelay
     private lateinit var outbox: SyncOutbox
     private val wire = RecordingWire()
     private val control: ControlOutboxRepository = mock()
@@ -85,7 +87,8 @@ class StaleListRelayTest {
         val sender: ControlFrameSender = mock()
         val directory = DeviceDirectory(database.deviceDao())
         outbox = SyncOutbox(database.deviceDao(), directory, RecordingStore(), wire) { 1L }
-        relay = StaleListRelay(directory, database.deviceDao(), outbox, sender, database.messageControlOutboxDao(), StorageClock { 5L }, routes) { control }
+        newRelay = { StaleListRelay(directory, database.deviceDao(), outbox, sender, database.messageControlOutboxDao(), StorageClock { NOW }, routes) { control } }
+        relay = newRelay()
         whenever(sender.resolve(PEER)).thenAnswer { ControlFrameSender.Resolved(conversation.copy(isHidden = hidden), OUR) }
     }
 
@@ -234,6 +237,51 @@ class StaleListRelayTest {
     }
 
     private data class Start(val case: String, val maximum: Boolean, val dl: String, val released: Int)
+
+    /** [message] as the mediator took it [agoMs] before our clock's now; null for one with no time. */
+    private fun received(agoMs: Long?, dl: String = "stale-tag") = JSONObject(message(dl)).apply { if (agoMs != null) put("received_at", NOW - agoMs) }.toString()
+
+    @Test
+    fun `a live message from a stale sender releases the list, and an old one, one with no time or any at Maximum does not`() = runTest {
+        asMain()
+        // Case, how long ago the mediator took it, at Maximum, whether the list leaves
+        for ((case, agoMs, level, released) in listOf(
+            Live("now", 0, false, 1),
+            Live("ten seconds old", 10_000, false, 1),
+            Live("ten seconds ahead of our clock", -10_000, false, 1),
+            Live("older", 10_001, false, 0),
+            Live("further ahead", -10_001, false, 0),
+            Live("no time", null, false, 0),
+            Live("at Maximum", 0, true, 0),
+        )) {
+            relay = newRelay()
+            maximum = level
+            clearInvocations(control)
+
+            check(received(agoMs))
+
+            verify(control, times(released)).releaseDevices("c1", PEER)
+            assertTrue(case, owedLists().isNotEmpty())
+            database.messageControlOutboxDao().removeAll(ControlOutboxKind.DEVICES.name, PEER)
+        }
+    }
+
+    private data class Live(val case: String, val agoMs: Long?, val maximum: Boolean, val released: Int)
+
+    @Test
+    fun `live messages release the list once for each recipient and list, and one with the current tag never`() = runTest {
+        asMain()
+        check(received(0, TAG))
+        verify(control, times(0)).releaseDevices("c1", PEER)
+
+        check(received(0))
+        check(received(0))
+        verify(control, times(1)).releaseDevices("c1", PEER)
+
+        database.deviceDao().putList(DeviceListEntity(OUR, own = true, version = 3, tag = "tag-next", blob = blob))
+        check(received(0))
+        verify(control, times(2)).releaseDevices("c1", PEER)
+    }
 
     @Test
     fun `a call start from a stale sender is relayed to the linked devices, which it did not reach`() = runTest {

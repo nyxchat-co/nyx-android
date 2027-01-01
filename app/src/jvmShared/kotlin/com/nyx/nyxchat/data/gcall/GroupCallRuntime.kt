@@ -4,6 +4,7 @@ import com.nyx.nyxchat.data.call.CallEngagement
 import com.nyx.nyxchat.data.call.CallSurface
 import com.nyx.nyxchat.data.call.CallSystem
 import com.nyx.nyxchat.data.call.GroupCallHooks
+import com.nyx.nyxchat.data.devices.Introductions
 import com.nyx.nyxchat.data.diag.DiagGroupJoin
 import com.nyx.nyxchat.data.diag.DiagLog
 import com.nyx.nyxchat.data.local.database.dao.ConversationDao
@@ -115,6 +116,7 @@ class GroupCallRuntime @Inject constructor(
     control: MediatorControlClient,
     @ApplicationScope private val scope: CoroutineScope,
     private val handled: dagger.Lazy<CallHandledSync> = dagger.Lazy { CallHandledSync.None },
+    private val introductions: dagger.Lazy<Introductions>? = null,
 ) : GroupCallController {
     private val manager = GroupCallManager(atPhone = { screenVisible && !auth.get().isLocked.value }, clock = monotonic::elapsedRealtimeMs)
     override val state: StateFlow<GroupCallState> = manager.state
@@ -322,7 +324,11 @@ class GroupCallRuntime @Inject constructor(
         begin(next, GroupCallEvent.Start(start, seat, rosterOf(next), replaces), goesOn = replaces != null).also { if (it == null) watch(next, before) }
     }
 
-    override suspend fun join(join: GroupCallJoin, warned: Boolean): GroupCallFailure? = join(join, warned, replaces = null)
+    override suspend fun join(join: GroupCallJoin, warned: Boolean): GroupCallFailure? {
+        // The members are to know a linked device before it takes a seat; the join goes on whatever came of it
+        introductions?.get()?.let { known -> calls.get(join.callId)?.let { known.ensure(it.groupId, ANNOUNCE_WAIT_MS) } }
+        return join(join, warned, replaces = null)
+    }
 
     /** @param goesOn a call that was joined moves to this one, which a lock does not stop. */
     private suspend fun join(join: GroupCallJoin, warned: Boolean, replaces: String?, goesOn: Boolean = replaces != null): GroupCallFailure? = lock.withLock {
@@ -926,6 +932,7 @@ class GroupCallRuntime @Inject constructor(
         const val LOWER_AGAIN_MS = 4_000L
 
         const val TAG = "GroupCallRuntime"
+        const val ANNOUNCE_WAIT_MS = 3_000L
         const val TICK_MS = 1_000L
 
         /** How long after its end a call may hold the session of a locked app. */

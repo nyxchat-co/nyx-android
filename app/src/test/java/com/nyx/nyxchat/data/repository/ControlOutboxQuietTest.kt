@@ -191,6 +191,24 @@ class ControlOutboxQuietTest {
     }
 
     @Test
+    fun `the devices rows of one chat leave when asked, with no row of another kind or chat, and one that stays is told`() = runTest {
+        oweQuiet(ControlOutboxKind.DEVICES, JSONObject().put("list", "mine").toString())
+        oweQuiet(ControlOutboxKind.SPARE, JSONObject().put("otk", "x").toString())
+        database.messageControlOutboxDao().enqueue(MessageControlOutboxEntity(ControlOutboxKind.DEVICES.name, OTHER, "", "", OTHER_PEER, now, JSONObject().put("list", "other").toString()))
+        repo.setDisplayName("Ana")
+
+        assertTrue(repo.releaseDevicesOf(DIRECT))
+
+        assertEquals(listOf(DeviceFrames.TYPE_DEVICES to PEER), sent)
+        assertTrue(owed().containsAll(listOf(ControlOutboxKind.SPARE to PEER, ControlOutboxKind.DEVICES to OTHER_PEER, ControlOutboxKind.PROFILE_NAME to PEER)))
+
+        result = WireResult.NO_SESSION
+        assertFalse(repo.releaseDevicesOf(OTHER))
+        assertTrue(ControlOutboxKind.DEVICES to OTHER_PEER in owed())
+        assertTrue("a chat with no list owed", repo.releaseDevicesOf(DIRECT))
+    }
+
+    @Test
     fun `releasing behind a DID sends its quiet rows and no other recipient's`() = runTest {
         repo.setDisplayName("Ana")
 

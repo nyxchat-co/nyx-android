@@ -1,6 +1,7 @@
 package com.nyx.nyxchat.data.call
 
 import com.nyx.nyxchat.CallTokenKat
+import com.nyx.nyxchat.data.devices.Introductions
 import com.nyx.nyxchat.data.devices.NewMailboxWait
 import com.nyx.nyxchat.data.gcall.GroupRingSender
 import com.nyx.nyxchat.data.navia.NaviaManager
@@ -15,6 +16,8 @@ import com.nyx.nyxchat.domain.call.model.CallId
 import com.nyx.nyxchat.domain.call.model.CallMedia
 import com.nyx.nyxchat.domain.call.model.CallPeer
 import com.nyx.nyxchat.domain.call.model.CallSignal
+import com.nyx.nyxchat.domain.devices.LinkItems
+import com.nyx.nyxchat.domain.devices.RootRequests
 import com.nyx.nyxchat.domain.pay.FakeUiState
 import com.nyx.nyxchat.domain.pay.FundResult
 import com.nyx.nyxchat.domain.pay.MarkKind
@@ -28,6 +31,7 @@ import com.nyx.nyxchat.domain.websocket.model.NackCode
 import com.nyx.nyxchat.utils.Base64Url
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -140,6 +144,41 @@ class CallSignalSenderTest {
             assertEquals(RelayOutcome.Failed(CallFailure.UNAVAILABLE, false), outcome)
             verifyNoInteractions(control, navia, pay)
         }
+    }
+
+    /** A linked device's sender, whose contact [silent] has not been heard from and whose phone does not answer. */
+    private fun introducing(silent: Boolean, control: MediatorControlClient, navia: NaviaManager, requests: RootRequests) = CallSignalSender(
+        control,
+        navia,
+        CallSignalCodec(),
+        PayFunding.None,
+        dagger.Lazy { links },
+        FakeUiState(),
+        introductions = dagger.Lazy { Introductions({ false }, { it }, { _, _ -> !silent }, { _, _ -> "c1" }, { requests }, { false }, TestScope()) },
+    )
+
+    @Test
+    fun `an offer to a contact that cannot know this device fails with a silent phone and relays nothing, and a heard one asks nobody`() = runTest {
+        whenever(links.owns(any())).thenReturn(false)
+        val silentControl: MediatorControlClient = mock()
+        val silentNavia: NaviaManager = mock()
+        val silentPhone: RootRequests = mock { onBlocking { askOnce(any(), any(), any(), any(), anyOrNull()) } doReturn RootRequests.Reply.TimedOut }
+
+        val refused = introducing(silent = true, silentControl, silentNavia, silentPhone).send(peer, offer)
+
+        assertEquals(RelayOutcome.Failed(CallFailure.UNAVAILABLE, false), refused)
+        verifyNoInteractions(silentControl, silentNavia)
+        verify(silentPhone).askOnce(eq(LinkItems.OP_ANNOUNCE), any(), eq(3_000L), any(), anyOrNull())
+
+        val control: MediatorControlClient = mock()
+        whenever(control.request(any(), any(), any(), any(), anyOrNull(), any())).thenReturn(ControlResult.Acked)
+        val navia: NaviaManager = mock()
+        whenever(navia.packDirectIfOpen(any(), any(), any())).thenReturn("""{"protected":"x"}""")
+        whenever(navia.callTokenIfOpen(any(), any())).thenReturn(CallTokenKat.aliceRingsBob.token)
+        val phone: RootRequests = mock()
+
+        assertEquals(RelayOutcome.Acked, introducing(silent = false, control, navia, phone).send(peer, offer))
+        verifyNoInteractions(phone)
     }
 
     @Test

@@ -10,6 +10,7 @@ import com.nyx.nyxchat.domain.invite.usecase.RequestWithCodeUseCase
 import com.nyx.nyxchat.domain.invite.usecase.RequestWithQrUseCase
 import com.nyx.nyxchat.domain.model.ConversationStatus
 import com.nyx.nyxchat.domain.model.ConversationType
+import com.nyx.nyxchat.domain.repository.ControlOutboxRepository
 import com.nyx.nyxchat.domain.repository.GroupRepository
 import com.nyx.nyxchat.domain.repository.MessageRepository
 import com.nyx.nyxchat.domain.repository.UserRepository
@@ -36,6 +37,7 @@ class AccountRootOps @Inject constructor(
     private val historyServer: HistoryServer,
     private val groups: GroupRepository,
     private val spacing: ChatSpacing,
+    private val control: ControlOutboxRepository,
 ) : RootOps {
 
     override suspend fun showCode(): String? {
@@ -94,6 +96,8 @@ class AccountRootOps @Inject constructor(
     }
 
     override suspend fun history(): String? = historyServer.open()
+
+    override suspend fun announce(conversationId: String): Boolean = control.releaseDevicesOf(conversationId)
 
     private companion object {
         const val TAG = "DEVICE_LINK"

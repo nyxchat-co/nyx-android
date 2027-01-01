@@ -143,6 +143,12 @@ object LinkItems {
     /** Not in the fixed table of protocol 7.7: the history transfer after a link, answered with the QR text of a LAN transfer in link mode. An older main device answers `unsupported`. */
     const val OP_HISTORY = "history"
 
+    /**
+     * `{conv}`: sends the peers of that chat the signed list they are still owed, so a linked device can write or call there. An older
+     * main device answers `unsupported`.
+     */
+    const val OP_ANNOUNCE = "announce"
+
     /** Bytes of the archive in one chunk: 32 KiB, which crosses three base64 layers and stays far from the onion limit (protocol 7.7). */
     const val CHUNK_BYTES = 32 * 1024
 

@@ -213,6 +213,12 @@ interface ControlOutboxRepository : PeerFrameFollower {
 
     /** The `devices` row owed to [recipient] in [conversationId] is sent at once, not behind the next frame to it. */
     suspend fun releaseDevices(conversationId: String, recipient: String)
+
+    /**
+     * [releaseDevices] for every `devices` row queued in [conversationId], and for no other row. False when one of them is still
+     * queued after the pass.
+     */
+    suspend fun releaseDevicesOf(conversationId: String): Boolean
 }
 
 /** Something the person did in one chat, whose frames may leave at once and dial that chat's link; no other held chat's do. */

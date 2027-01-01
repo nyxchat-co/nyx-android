@@ -52,6 +52,8 @@ class RootRequestsTest {
     private var shown = 0
     private var packed = 0
     private var making: CompletableDeferred<Unit>? = null
+    private val announced = mutableListOf<String>()
+    private var leaves = true
     private val accepted = mutableListOf<Triple<String, String?, String?>>()
     private var maximum = false
     private var elapsedMs = 0L
@@ -101,6 +103,11 @@ class RootRequestsTest {
             packed++
             return "transfer-qr"
         }
+
+        override suspend fun announce(conversationId: String): Boolean {
+            announced += conversationId
+            return leaves
+        }
     }
 
     private val arrival = FakeHistoryArrival()
@@ -138,6 +145,57 @@ class RootRequestsTest {
     private fun askOf(code: String, id: String = "a1") = Ask(id, LinkItems.OP_TAKE_CODE, JSONObject().put("code", code))
 
     private fun sentAnswer(): Answer = LinkItems.parseAnswer(wire.sent.last().items.single() as SyncItem.Other)!!
+
+    /** The two apps write and read the same `announce` ask and answers. */
+    private val announce = JSONObject(checkNotNull(javaClass.getResourceAsStream("/announce_v1.json")).use { String(it.readBytes(), Charsets.UTF_8) })
+
+    private fun plain(value: Any?): Any? = when (value) {
+        is JSONObject -> value.keys().asSequence().associateWith { plain(value.get(it)) }
+        is Number -> value.toLong()
+        else -> value
+    }
+
+    @Test
+    fun `a linked device writes the announce ask of the fixture`() = runTest {
+        asLinked()
+        val expected = announce.getJSONObject("ask")
+
+        requests.askOnce(LinkItems.OP_ANNOUNCE, JSONObject().put("conv", expected.getJSONObject("args").getString("conv")), timeoutMs = 100, nowMs = expected.getJSONObject("args").getLong("at"))
+
+        val written = JSONObject((wire.sent.single().items.single() as SyncItem.Other).json)
+        assertEquals(plain(expected), plain(written.put("id", expected.getString("id"))))
+    }
+
+    @Test
+    fun `announce sends the lists of the chat and answers done, later while one stays, and main-only at Maximum`() = runTest {
+        asMain()
+        val ask = announce.getJSONObject("ask")
+        val conversation = ask.getJSONObject("args").getString("conv")
+        // The answer of the fixture, whether the level is Maximum, whether the lists leave
+        for ((answer, level, leave) in listOf(Triple("done", false, true), Triple("later", false, false), Triple("main_only", true, true))) {
+            announced.clear()
+            maximum = level
+            leaves = leave
+
+            requests.take(linkedDevice.toDomain(), checkNotNull(LinkItems.parseAsk(SyncItem.Other("ask", ask.toString()))))
+
+            assertEquals(answer, plain(announce.getJSONObject(answer)), plain(JSONObject((wire.sent.last().items.single() as SyncItem.Other).json)))
+            assertEquals(answer, if (level) emptyList<String>() else listOf(conversation), announced)
+        }
+    }
+
+    @Test
+    fun `an answer that comes after the wait of an ask that is made once is still told`() = runTest {
+        asLinked()
+        val late = mutableListOf<RootRequests.Reply>()
+
+        assertEquals(RootRequests.Reply.TimedOut, requests.askOnce(LinkItems.OP_ANNOUNCE, JSONObject().put("conv", "c1"), timeoutMs = 100) { late += it })
+        assertTrue(late.isEmpty())
+        val ask = LinkItems.parseAsk(wire.sent.single().items.single() as SyncItem.Other)!!
+        requests.onAnswer(Answer(ask.id, true, JSONObject()))
+
+        assertTrue(late.single() is RootRequests.Reply.Done)
+    }
 
     @Test
     fun `an ask goes to the main device and its answer ends the wait`() = runTest {

@@ -43,6 +43,9 @@ interface RootOps {
 
     /** The QR text of a LAN transfer of the history, in link mode, or null when this device cannot listen. */
     suspend fun history(): String?
+
+    /** Sends the device lists still queued for the chat [conversationId]; false when one of them is still queued after. */
+    suspend fun announce(conversationId: String): Boolean
 }
 
 /**
@@ -120,14 +123,22 @@ class RootRequests @Inject constructor(
     /**
      * Like [ask], for what must not be done twice. The ask carries its time, `at`, and the main device can still serve it after
      * the wait here ran out: until it is too old for that, the same [op] and [args] wait for that ask and send no other.
+     * [later] runs with an answer that comes after the wait.
      */
-    suspend fun askOnce(op: String, args: JSONObject, timeoutMs: Long = TIMEOUT_MS, nowMs: Long = System.currentTimeMillis()): Reply {
+    @OptIn(ExperimentalCoroutinesApi::class)
+    suspend fun askOnce(op: String, args: JSONObject, timeoutMs: Long = TIMEOUT_MS, nowMs: Long = System.currentTimeMillis(), later: ((Reply) -> Unit)? = null): Reply {
         if (refusedHere(op)) return Reply.Failed(ERROR_MAIN_ONLY)
         val main = mainDevice() ?: return Reply.NoMainDevice
         unanswered.filterValues { nowMs - it.atMs > ASK_MAX_AGE_MS }.keys.forEach(::forget)
         val what = "$op $args"
         val sent = unanswered[what] ?: send(main, op, args.put("at", nowMs), nowMs).also { unanswered[what] = it }
-        return sent.reply(timeoutMs).also { if (it != Reply.TimedOut) forget(what) }
+        val reply = sent.reply(timeoutMs)
+        if (reply != Reply.TimedOut) {
+            forget(what)
+        } else if (later != null) {
+            sent.answer.invokeOnCompletion { failure -> if (failure == null) later(replyOf(sent.answer.getCompleted())) }
+        }
+        return reply
     }
 
     /**
@@ -306,6 +317,16 @@ class RootRequests @Inject constructor(
             if (id != null && ops.acceptGroup(id, ask.args.optString("group").takeIf { it.isNotBlank() }, ask.args.optString("inviter").takeIf { it.isNotBlank() })) done(ask.id, JSONObject()) else failed(ask.id, ERROR_FAILED)
         }
         LinkItems.OP_HISTORY -> ops.history()?.let { done(ask.id, JSONObject().put(FIELD_QR, it)) } ?: failed(ask.id, ERROR_FAILED)
+        LinkItems.OP_ANNOUNCE -> {
+            val conversation = ask.args.optString("conv").takeIf { it.isNotBlank() }
+            when {
+                // A frame to one chat alone would tell the mediator which pair it is: there a list waits for a frame of its chat
+                atMaximum() -> failed(ask.id, ERROR_MAIN_ONLY)
+                conversation == null -> failed(ask.id, ERROR_FAILED)
+                ops.announce(conversation) -> done(ask.id, JSONObject())
+                else -> failed(ask.id, ERROR_LATER)
+            }
+        }
         else -> failed(ask.id, ERROR_UNSUPPORTED)
     }
 
@@ -330,6 +351,9 @@ class RootRequests @Inject constructor(
 
         /** The request was made too long ago by the clock of the main device, or ahead of it. */
         const val ERROR_STALE = "stale"
+
+        /** A list the ask was for could not leave yet: no session, a held link or no payment. */
+        const val ERROR_LATER = "later"
         private val MAKES_SOMETHING = setOf(LinkItems.OP_TAKE_CODE, LinkItems.OP_CREATE_GROUP, LinkItems.OP_ACCEPT_GROUP, LinkItems.OP_INVITE_GROUP)
         private val MAKES_UNDER_A_ROOT = setOf(LinkItems.OP_SHOW_CODE, LinkItems.OP_TAKE_CODE, LinkItems.OP_CREATE_GROUP, LinkItems.OP_ACCEPT_GROUP, LinkItems.OP_INVITE_GROUP)
 
