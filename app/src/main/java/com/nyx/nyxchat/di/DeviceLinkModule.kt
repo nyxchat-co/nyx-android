@@ -202,6 +202,10 @@ abstract class DeviceLinkModule {
     abstract fun bindIntroductionsLockCleanup(impl: Introductions): AppLockCleanup
 
     @Binds
+    @IntoSet
+    abstract fun bindStaleListRelayLockCleanup(impl: StaleListRelay): AppLockCleanup
+
+    @Binds
     @Singleton
     abstract fun bindSyncQueue(impl: OutboxSyncQueue): SyncQueue
 

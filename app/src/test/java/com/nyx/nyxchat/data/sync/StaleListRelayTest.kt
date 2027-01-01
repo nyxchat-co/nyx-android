@@ -281,6 +281,11 @@ class StaleListRelayTest {
         database.deviceDao().putList(DeviceListEntity(OUR, own = true, version = 3, tag = "tag-next", blob = blob))
         check(received(0))
         verify(control, times(2)).releaseDevices("c1", PEER)
+
+        // Who was served is not kept over a lock
+        relay.onLocked()
+        check(received(0))
+        verify(control, times(3)).releaseDevices("c1", PEER)
     }
 
     @Test

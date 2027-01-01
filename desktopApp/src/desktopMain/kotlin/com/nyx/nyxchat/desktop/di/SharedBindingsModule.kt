@@ -464,6 +464,8 @@ interface SharedBindingsModule {
 
     @Binds @IntoSet fun introductionsIntoAppLockCleanup(impl: Introductions): AppLockCleanup
 
+    @Binds @IntoSet fun staleListRelayIntoAppLockCleanup(impl: StaleListRelay): AppLockCleanup
+
     @Binds fun restoredHistory(impl: UserRestoredHistory): RestoredHistory
 
     @Binds fun directoryTransport(impl: TorDirectoryTransport): DirectoryTransport

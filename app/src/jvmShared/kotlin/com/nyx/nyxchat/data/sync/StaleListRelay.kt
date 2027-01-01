@@ -6,6 +6,7 @@ import com.nyx.nyxchat.data.local.database.dao.DeviceDao
 import com.nyx.nyxchat.data.local.database.dao.MessageControlOutboxDao
 import com.nyx.nyxchat.data.local.database.entity.ControlOutboxKind
 import com.nyx.nyxchat.data.local.database.entity.MessageControlOutboxEntity
+import com.nyx.nyxchat.domain.auth.AppLockCleanup
 import com.nyx.nyxchat.domain.control.ControlFrameSender
 import com.nyx.nyxchat.domain.devices.DeviceFrames
 import com.nyx.nyxchat.domain.devices.DevicesFrame
@@ -49,9 +50,10 @@ class StaleListRelay @Inject constructor(
     private val clock: StorageClock,
     private val routes: SyncRoutes,
     private val outboxFlush: dagger.Lazy<ControlOutboxRepository>,
-) : StaleListHandler {
+) : StaleListHandler,
+    AppLockCleanup {
 
-    /** The recipients and list tags a list has already been released to, since the app started. */
+    /** The recipients and list tags a list has already been released to, since the app started or was locked. */
     private val released = java.util.concurrent.ConcurrentHashMap.newKeySet<Pair<String, String>>()
 
     override suspend fun handleMessage(message: String, newCall: Boolean, tookAway: Boolean) {
@@ -119,6 +121,8 @@ class StaleListRelay @Inject constructor(
             Logger.d(TAG, "Unreadable message ignored by the list relay")
         }
     }
+
+    override suspend fun onLocked() = released.clear()
 
     private fun isLive(json: JSONObject) = InboundReceivedAt.of(json)?.let { abs(clock.nowMillis() - it) <= LIVE_MS } == true
 
