@@ -12,11 +12,13 @@ import com.nyx.nyxchat.data.whistle.MailboxLinks
 import com.nyx.nyxchat.di.ApplicationScope
 import com.nyx.nyxchat.domain.auth.AuthenticationStateManager
 import com.nyx.nyxchat.domain.call.CallClock
+import com.nyx.nyxchat.domain.call.CallConstants
 import com.nyx.nyxchat.domain.call.CallController
 import com.nyx.nyxchat.domain.call.CallControls
 import com.nyx.nyxchat.domain.call.CallEffect
 import com.nyx.nyxchat.domain.call.CallEnvironment
 import com.nyx.nyxchat.domain.call.CallEvent
+import com.nyx.nyxchat.domain.call.CallHandledSync
 import com.nyx.nyxchat.domain.call.CallManager
 import com.nyx.nyxchat.domain.call.CallQuality
 import com.nyx.nyxchat.domain.call.CallRoute
@@ -53,6 +55,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 import uniffi.navia_core.DiagCode
 import uniffi.navia_core.DiagKey
 import java.util.concurrent.ConcurrentHashMap
@@ -92,6 +95,7 @@ class CallRuntime @Inject constructor(
     private val videoPictures: dagger.Lazy<com.nyx.nyxchat.domain.call.CallVideo>,
     private val deviceSignals: CallDeviceSignals,
     private val announcer: dagger.Lazy<GroupCallAnnouncer>,
+    private val handled: dagger.Lazy<CallHandledSync>,
     @ApplicationScope private val scope: CoroutineScope,
 ) : GenericRingPort,
     CallController {
@@ -330,7 +334,21 @@ class CallRuntime @Inject constructor(
                 if (navia.isInitialized()) guarded { log.drop(effect.callId) }
                 handle(CallEvent.EffectFinished())
             }
-            CallEffect.NotifyMissedCall -> surface.get().postMissedCall()
+            // One collector posts and withdraws, so a withdrawal never passes the post it is for
+            is CallEffect.NotifyMissedCall -> surface.get().postMissedCall(effect.callId)
+            is CallEffect.WithdrawMissedCall -> surface.get().withdrawMissedCall(effect.callId)
+            is CallEffect.TellDeclined -> {
+                // The session is held for the word and the device is free: taken ahead of the log write that ends the call
+                engagement.wordLeaving()
+                val telling = scope.launch { handled.get().declined(effect.peer, effect.callId, effect.ageMs) }
+                scope.launch {
+                    try {
+                        withTimeoutOrNull(CallConstants.WORD_HOLD_MAX_MS) { telling.join() }
+                    } finally {
+                        engagement.wordGone()
+                    }
+                }
+            }
             CallEffect.ClearMissedCall -> surface.get().takeBackMissedCall()
             CallEffect.MissGroupRings -> announcer.get().missRinging()
             CallEffect.FetchCallLane -> {

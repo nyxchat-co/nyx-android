@@ -17,6 +17,7 @@ import com.nyx.nyxchat.TestNyxChatApplication
 import com.nyx.nyxchat.domain.call.CallConstants
 import com.nyx.nyxchat.domain.call.CallIds
 import com.nyx.nyxchat.domain.call.model.CallDirection
+import com.nyx.nyxchat.domain.call.model.CallId
 import com.nyx.nyxchat.domain.call.model.CallPhase
 import com.nyx.nyxchat.domain.call.model.CallPresentation
 import com.nyx.nyxchat.domain.call.model.CallState
@@ -47,6 +48,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowBuild
 import org.robolectric.shadows.ShadowPowerManager
 import org.robolectric.shadows.ShadowSettings
+import org.robolectric.shadows.ShadowSystemClock
 import java.time.Duration
 
 /**
@@ -65,7 +67,7 @@ class CallSurfaceFollowTest {
             calls += "raiseRing(aloud=$aloud)"
         }
 
-        override fun postMissedCall() {
+        override fun postMissedCall(callId: CallId?) {
             calls += "postMissedCall"
         }
 
@@ -437,6 +439,56 @@ class CallSurfaceFollowTest {
 
             assertEquals("posted $posted", left, background.manager.activeNotifications.map { it.id })
         }
+    }
+
+    @Test
+    fun `should withdraw the missed call once every call it stands for was handled elsewhere, and keep one that stands for more`() {
+        val one = CallId.random()
+        val two = CallId.random()
+        class Case(val name: String, val posted: List<CallId?>, val handled: List<CallId>, val stays: Boolean)
+        val cases = listOf(
+            Case("the one call", listOf(one), listOf(one), stays = false),
+            Case("one of two", listOf(one, two), listOf(one), stays = true),
+            Case("both", listOf(one, two), listOf(two, one), stays = false),
+            Case("another call", listOf(one), listOf(two), stays = true),
+            Case("a call never read beside it", listOf(null, one), listOf(one), stays = true),
+        )
+
+        for (case in cases) {
+            val background = BackgroundRing()
+            case.posted.forEach { background.surface.postMissedCall(it) }
+
+            case.handled.forEach { background.surface.withdrawMissedCall(it) }
+
+            assertEquals(case.name, if (case.stays) listOf(CallNotifications.MISSED_ID) else emptyList(), background.manager.activeNotifications.map { it.id })
+            background.surface.clearMissedCall()
+        }
+    }
+
+    @Test
+    fun `should count a missed call that is gone no more, but one handed over a moment ago, and one from before this run for good`() {
+        val one = CallId.random()
+        val two = CallId.random()
+        fun left(before: (BackgroundRing) -> Unit): List<Int> {
+            val background = BackgroundRing()
+            before(background)
+            background.surface.postMissedCall(two)
+            background.surface.withdrawMissedCall(two)
+            val left = background.manager.activeNotifications.map { it.id }
+            background.surface.clearMissedCall()
+            return left
+        }
+        val dismissed = { after: Long ->
+            left { background ->
+                background.surface.postMissedCall(one)
+                background.manager.cancel(CallNotifications.MISSED_ID)
+                ShadowSystemClock.advanceBy(Duration.ofMillis(after))
+            }
+        }
+
+        assertEquals("dismissed long ago", emptyList<Int>(), dismissed(2_001))
+        assertEquals("handed over a moment ago", listOf(CallNotifications.MISSED_ID), dismissed(1_000))
+        assertEquals("posted by the run before", listOf(CallNotifications.MISSED_ID), left { BackgroundRing().surface.postMissedCall(one) })
     }
 
     @Test

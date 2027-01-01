@@ -10,6 +10,8 @@ import com.nyx.nyxchat.data.websocket.control.MediatorControlClient
 import com.nyx.nyxchat.data.whistle.MailboxLinks
 import com.nyx.nyxchat.domain.auth.AuthenticationStateManager
 import com.nyx.nyxchat.domain.auth.SessionUsableCheck
+import com.nyx.nyxchat.domain.call.CallHandledHow
+import com.nyx.nyxchat.domain.call.CallHandledSync
 import com.nyx.nyxchat.domain.devices.rootAccess
 import com.nyx.nyxchat.domain.gcall.GroupCall
 import com.nyx.nyxchat.domain.gcall.GroupCallFailure
@@ -273,6 +275,7 @@ class GroupCallRuntimeTest {
         mailbox: String? = null,
         /** A DID of ours that cannot be told from a mailbox. */
         unknown: String? = null,
+        handled: CallHandledSync = CallHandledSync.None,
     ): GroupCallRuntime {
         val auth: AuthenticationStateManager = mock { on { isLocked } doReturn MutableStateFlow(locked) }
         val mailboxes: MailboxLinks = mock {
@@ -305,6 +308,7 @@ class GroupCallRuntimeTest {
             rings = { rings },
             control = control,
             scope = backgroundScope,
+            handled = { handled },
         ).also { runCurrent() }
     }
 
@@ -747,6 +751,28 @@ class GroupCallRuntimeTest {
         assertEquals(GroupCallPhase.ACTIVE, runtime.state.value.phase)
         assertTrue(room.isOpen)
         assertEquals("the first call gave its room back", 1, gate.held)
+    }
+
+    @Test
+    fun `joining a call another member started is told to the other devices, the first time alone`() {
+        listOf(null to 1, 1L to 0).forEach { (joinedAtMs, expected) ->
+            runTest(UnconfinedTestDispatcher()) {
+                val call = with(liveCall("call", ageMs = 3_000)) { GroupCall(callId, groupId, starterDid, media, status, secret, startedAtMs, receivedAtMs, endedAtMs, ownStart = false, joinedAtMs = joinedAtMs) }
+                whenever(calls.get(call.callId)).thenReturn(call)
+                val told = mutableListOf<Triple<String, CallHandledHow, Boolean>>()
+                val handled = object : CallHandledSync by CallHandledSync.None {
+                    override suspend fun group(groupId: String, callId: String, how: CallHandledHow, ageMs: Long) {
+                        told += Triple(callId, how, ageMs >= 3_000)
+                    }
+                }
+                val runtime = runtime(RecordingOutbox(), Gate(grant), Room(), handled = handled)
+
+                assertNull(runtime.join(GroupCallJoin(call.callId, GroupCallOrigin.RING), warned = true))
+                runCurrent()
+
+                assertEquals("joined before: $joinedAtMs", List(expected) { Triple("call", CallHandledHow.JOINED, true) }, told)
+            }
+        }
     }
 
     @Test

@@ -122,7 +122,7 @@ class CallManagerPushRingTest {
             // Then
             assertEquals("transit $transit", CallPhase.PENDING_UNLOCK, stillRinging)
             assertEquals("transit $transit", CallEnded(CallOutcome.MISSED, null, null), device.state.ended)
-            assertEquals("transit $transit", listOf<CallEffect>(CallEffect.NotifyMissedCall), device.take())
+            assertEquals("transit $transit", listOf<CallEffect>(CallEffect.NotifyMissedCall()), device.take())
         }
     }
 
@@ -319,7 +319,7 @@ class CallManagerPushRingTest {
 
         // Then
         assertEquals(CallPhase.FETCHING, stillFetching)
-        assertEquals("the screen says Call ended, and a notice stays for who did not look", listOf<CallEffect>(CallEffect.NotifyMissedCall), endedEffects)
+        assertEquals("the screen says Call ended, and a notice stays for who did not look", listOf<CallEffect>(CallEffect.NotifyMissedCall()), endedEffects)
         assertEquals(CallPhase.ENDED, device.state.phase)
         assertEquals(
             listOf<CallEffect>(CallEffect.LogCall(CallLogEntry(callId, "conv-bob", CallDirection.INCOMING, CallMedia.AUDIO, CallOutcome.MISSED, connected = false))),
@@ -415,7 +415,7 @@ class CallManagerPushRingTest {
         assertTrue(taken)
         assertEquals(CallPhase.ENDED, device.state.phase)
         assertEquals(CallEnded(CallOutcome.MISSED, null, null), device.state.ended)
-        assertEquals(listOf<CallEffect>(CallEffect.NotifyMissedCall), effects)
+        assertEquals(listOf<CallEffect>(CallEffect.NotifyMissedCall()), effects)
         assertEquals(listOf(missedLog()), device.take())
     }
 
@@ -463,7 +463,7 @@ class CallManagerPushRingTest {
         // Then
         assertEquals(CallPhase.PENDING_UNLOCK, afterFirst)
         assertEquals(CallPhase.ENDED, device.state.phase)
-        assertEquals(listOf<CallEffect>(CallEffect.NotifyMissedCall), device.take())
+        assertEquals(listOf<CallEffect>(CallEffect.NotifyMissedCall()), device.take())
     }
 
     @Test
@@ -844,7 +844,7 @@ class CallManagerPushRingTest {
 
             assertEquals(row.case, row.phase, device.state.phase)
             assertEquals(row.case, row.filed, device.effects.filterIsInstance<CallEffect.LogCall>().map { it.entry.outcome }.filter { it != CallOutcome.IN_PROGRESS })
-            assertEquals(row.case, row.notices, device.effects.count { it == CallEffect.NotifyMissedCall })
+            assertEquals(row.case, row.notices, device.effects.count { it is CallEffect.NotifyMissedCall })
         }
     }
 
@@ -956,7 +956,7 @@ class CallManagerPushRingTest {
 
         // Then
         assertEquals(CallPhase.ENDED, device.state.phase)
-        assertTrue(CallEffect.NotifyMissedCall in device.take())
+        assertTrue(device.take().any { it is CallEffect.NotifyMissedCall })
 
         // A frame read before its wake
         val early = CallHarness(this)
@@ -1467,7 +1467,7 @@ class CallManagerPushRingTest {
             assertEquals(case, CallPhase.PENDING_UNLOCK, device.state.phase)
             device.advance(1)
             assertEquals(case, CallPhase.ENDED, device.state.phase)
-            assertEquals(case, 1, device.take().count { it == CallEffect.NotifyMissedCall })
+            assertEquals(case, 1, device.take().count { it is CallEffect.NotifyMissedCall })
         }
     }
 
@@ -1514,7 +1514,7 @@ class CallManagerPushRingTest {
         // Then the person who answered is told, and the other caller rings, unanswered, until their own deadline
         assertEquals(CallPhase.PENDING_UNLOCK, device.state.phase)
         assertTrue(device.state.ringsAloud)
-        assertEquals(1, device.take().count { it == CallEffect.NotifyMissedCall })
+        assertEquals(1, device.take().count { it is CallEffect.NotifyMissedCall })
         assertEquals("a late group call of the caller given up takes nothing of it", GenericRing.TAKEN, device.manager.look(checkNotNull(device.manager.claim(5))))
         assertEquals(GenericRing.WAITING, device.manager.look(checkNotNull(device.manager.claim(6))))
         device.advance(CallConstants.RING_WAKE_MAX_MS - (CallConstants.FETCH_WAIT_MS - 5_000) - 1)
@@ -1542,7 +1542,7 @@ class CallManagerPushRingTest {
 
             // Then
             assertEquals(row.case, CallPhase.ENDED, device.state.phase)
-            assertEquals(row.case, row.notices, device.take().count { it == CallEffect.NotifyMissedCall })
+            assertEquals(row.case, row.notices, device.take().count { it is CallEffect.NotifyMissedCall })
         }
     }
 
@@ -1566,7 +1566,7 @@ class CallManagerPushRingTest {
             val case = "fetching: $fetching"
             assertEquals(case, CallPhase.PENDING_UNLOCK, device.state.phase)
             assertTrue(case, device.state.ringsAloud)
-            assertEquals(case, 0, device.take().count { it == CallEffect.NotifyMissedCall })
+            assertEquals(case, 0, device.take().count { it is CallEffect.NotifyMissedCall })
             assertEquals(case, GenericRing.OVER, device.manager.look(checkNotNull(device.manager.claim(5))))
 
             // And the declined call stays declined after the other ran out
@@ -1616,7 +1616,7 @@ class CallManagerPushRingTest {
         assertFalse(device.state.phase == CallPhase.RINGING)
         val effects = device.take()
         assertEquals(listOf(CallOutcome.MISSED), effects.filterIsInstance<CallEffect.LogCall>().map { it.entry.outcome })
-        assertEquals(0, effects.count { it == CallEffect.NotifyMissedCall })
+        assertEquals(0, effects.count { it is CallEffect.NotifyMissedCall })
     }
 
     // a group call's ring wake
@@ -1787,7 +1787,7 @@ class CallManagerPushRingTest {
         val device = CallHarness(this)
         device.handle(wake(transitMs = 0))
         device.handle(CallEvent.RingCancelled(1))
-        assertEquals(listOf<CallEffect>(CallEffect.NotifyMissedCall), device.take())
+        assertEquals(listOf<CallEffect>(CallEffect.NotifyMissedCall()), device.take())
         val ring = checkNotNull(device.manager.claim(1))
 
         assertTrue(device.handle(CallEvent.GroupRingSettled(ring, GenericRing.MISSED, over = false)))
@@ -1813,8 +1813,8 @@ class CallManagerPushRingTest {
 
             // Then
             assertFalse(settledLast)
-            val notices = device.take().filter { it == CallEffect.NotifyMissedCall || it == CallEffect.ClearMissedCall }
-            val expected = if (settledFirst) listOf(CallEffect.NotifyMissedCall, CallEffect.ClearMissedCall, CallEffect.NotifyMissedCall) else listOf(CallEffect.NotifyMissedCall)
+            val notices = device.take().filter { it is CallEffect.NotifyMissedCall || it == CallEffect.ClearMissedCall }
+            val expected = if (settledFirst) listOf(CallEffect.NotifyMissedCall(), CallEffect.ClearMissedCall, CallEffect.NotifyMissedCall(callId)) else listOf(CallEffect.NotifyMissedCall())
             assertEquals("settled first: $settledFirst", expected, notices)
         }
     }

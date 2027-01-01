@@ -120,6 +120,7 @@ Neither holds up the lane it came on.
 | Answered | Not started by the member that rang, or no start in time | "The group call is not available right now"; a start that still comes has its own rule |
 | Any | Another call is on, or it is older than 45 s and was not answered | The plain notification |
 | Any | Ours, or joined or declined here | Nothing more |
+| Any, not answered here | Joined or declined on another device of ours ([calls](calls.md), "Handled on another device") | Nothing more, and no missed call |
 | Rings | Rings here already from its start | The generic ring ends |
 | None | Its `gcall-ring` was read | The start's own rule; the wake with that `ring_id` does not ring, and the next call of the group, with its own id, does |
 | Ended less than 60 s ago, unexplained | Only the start was read | The plain notification |
@@ -292,7 +293,7 @@ after its room was opened, so the room of a ring is not late, it is gone. Any ot
 another body, 429, 503, a mediator without the route), leaves it ringing, and an unknown one with a `Retry-After` waits at least that
 long. On Android no peek goes out while this device is in a group call; the ring is peeked again once the call is left. The 45 s cap stays as the fallback. A start that is already 2 s old when it would ring is peeked once first, for at most 1.5 s: an
 empty room or one `not_found` gives the plain new-message notification and no ring; an unknown or late answer rings. The
-watch ends with the ring: when the person joins, when the app locks, when a push-woken ring is answered (as missed) and when the call's end is seen. The server keeps a count for 10 s, so a ring stops 5 to 16 s after
+watch ends with the ring: when the person joins here or on another device of theirs, when the app locks, when a push-woken ring is answered (as missed) and when the call's end is seen. The server keeps a count for 10 s, so a ring stops 5 to 16 s after
 the last participant left. Decline silences the ring, and its watch goes on as for a ring nobody answered; it posts nothing when
 it ends.
 

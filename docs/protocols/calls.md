@@ -196,11 +196,47 @@ the next at once; those after it wait as always.
   place, a lock or a closed session drops them, and nothing is kept of a decline made on a locked app. `end{declined}` is still read, for a peer that sends it. A call that fails after "Answer"
   was tapped and before the relay has taken the answer is filed as failed here, and the caller is told nothing either; only a
   hang-up of the person sends its `end` then. No candidate follows an answer the relay has not acknowledged. A decline is
-  not told to the caller or to a group. The server that carries the connection may still infer it from when the phone goes
-  offline.
+  not told to the caller or to a group; the person's own other devices may be told (see "Handled on another device"). The
+  server that carries the connection may still infer it from when the phone goes offline.
 - **Video.** The camera never turns on because of a remote message. Turning it off or on is `track.setEnabled`;
   upgrading an audio call is a `renegotiate{media}` and the other side answers `recvonly` until its own user
   turns the camera on.
+
+### Handled on another device
+
+A ring that the person declines, or a group call they join, on one device of theirs stops ringing on the others. The word goes
+between their own devices only, as a `sync` item `{t: "sent", conv, inner}` over the link pair (`docs/protocols/sync.md`):
+`conv` is the group id, or the id of the direct chat, and `inner` is `{id, type, body, created_time}` with type
+`https://didcomm.org/navia/1.0/gcall-handled`, a new id per word, and `body` a JSON string. A group call's body is
+`{"group_id", "call_id", "how": "joined" | "declined"}`, a 1:1 call's `{"call_id", "how": "declined"}`: a 1:1 call that is
+answered stops the other devices by its caller's `end{elsewhere}`. A reader takes `body` as a string or an object, needs a
+`call_id` and one of the two `how`, and drops a word with an empty `group_id`. An app of 1.0 drops a `sent` item of a type it
+does not know.
+
+- **Who tells.** A 1:1 call: "Decline" on a named or generic ring and on the waiting card, "Answer" to a waiting call over one
+  that still rings, a hang-up or a refusal from a car or a headset after "Answer" while the answer is still being made, and a
+  "Decline" of a ring with no offer yet, told once that offer is read, the app open. Nothing else:
+  no answer, hang-up of a connected call, timeout, busy, erase or end by the system. A group call: "Decline" of either ring
+  (the generic one's once its `gcall-ring` is read) and the first time the device joins a call it did not start.
+- **When nothing is told.** The word is queued only while the app is unlocked, the level is Standard as the person chose it
+  with no change of it under way, neither our DID of the chat nor this device's own DID under it is a mailbox (a DID that
+  cannot be told is one), and the call began at most 45 s ago. At Tor and Maximum no frame of its own follows a ring, so the
+  other devices ring on. While Tor is in use every pass of the outbox drops a
+  queued word before it sends anything, and a pass whose drop fails sends nothing.
+- **The main device** applies a linked device's word and queues it, as it came, for every other linked device, never for the
+  sender, under the same level and mailbox rules and with no age limit.
+- **The receiver** takes it from the link pair of a device of its own only, for a chat it holds: with a `group_id` a group
+  chat of that id, without one a direct chat. It sends nothing to the caller and tells nothing back. A 1:1 ring here ends as
+  declined with no notice, a waiting call is filed as declined, and a call that was answered or is being answered here, or is
+  in another chat, goes on. Heard before the offer is read, the offer rings nothing and is filed as declined, unless the
+  person answered its ring here or is calling that peer, where glare decides. The declined offer and the caller's candidates
+  are kept as after a decline here. A word holds for the call of its id in its chat or group only. Where an Answer here is on
+  its way, the word waits, and holds if that Answer is taken back. A group call rings and is noticed no more, whether the word comes before or after its
+  start and `gcall-ring`; a ring the person answered here goes on.
+- **The missed-call notice** of a 1:1 call is taken back once every call it was posted for was handled elsewhere. It stays
+  where it is also for a call that was never read, and where it stood before this run of the app. On the desktop, what was
+  posted before the window came to the front is counted no more. A group call's notice is its
+  own and goes with the word.
 
 ## Media
 
