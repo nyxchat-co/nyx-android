@@ -106,7 +106,8 @@ class HubRelayTest {
         applier.fromD1(*items.toTypedArray())
         applier.fromD1(*items.toTypedArray())
 
-        assertEquals(wired(items), wired(owed("d2")))
+        // The settings item says what every one of a main device says to a linked one
+        assertEquals(wired(items.dropLast(1) + SyncItem.Settings(NOW, "Ana", null, holdsUnmoved = true)), wired(owed("d2")))
         assertTrue(owed("d1").isEmpty())
         assertTrue("nothing leaves for it here", wire.sent.isEmpty())
     }
@@ -126,7 +127,7 @@ class HubRelayTest {
         applier.fromD1(SyncItem.Settings(NOW + 2, "Ana", "tor", nameRev = hours))
 
         assertEquals("Ana" to hours, store.name to store.nameRev)
-        assertEquals(wired(listOf(SyncItem.Settings(NOW, "Ana", null, nameRev = hours))), wired(owed("d2")))
+        assertEquals(wired(listOf(SyncItem.Settings(NOW, "Ana", null, nameRev = hours, holdsUnmoved = true))), wired(owed("d2")))
     }
 
     @Test
