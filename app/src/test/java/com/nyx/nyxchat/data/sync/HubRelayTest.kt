@@ -17,7 +17,6 @@ import com.nyx.nyxchat.domain.sync.SyncItem
 import com.nyx.nyxchat.domain.sync.SyncWire
 import com.nyx.nyxchat.domain.whistle.MailboxHold
 import com.nyx.nyxchat.domain.whistle.MailboxReach
-import java.util.concurrent.Executor
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -30,6 +29,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import java.util.concurrent.Executor
 
 /** The main device between two linked ones: d1, whose items arrive, and d2, which hears of them. */
 @RunWith(RobolectricTestRunner::class)

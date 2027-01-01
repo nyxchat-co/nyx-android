@@ -45,6 +45,7 @@ import com.nyx.nyxchat.domain.devices.DeviceWithdrawal
 import com.nyx.nyxchat.domain.devices.HistoryArrival
 import com.nyx.nyxchat.domain.devices.HistoryDebt
 import com.nyx.nyxchat.domain.devices.JoinMarker
+import com.nyx.nyxchat.domain.devices.LateAnnouncements
 import com.nyx.nyxchat.domain.devices.LeftNotice
 import com.nyx.nyxchat.domain.devices.LinkClock
 import com.nyx.nyxchat.domain.devices.LinkDevice
@@ -201,6 +202,9 @@ abstract class DeviceLinkModule {
     @Binds
     @IntoSet
     abstract fun bindIntroductionsLockCleanup(impl: Introductions): AppLockCleanup
+
+    @Binds
+    abstract fun bindLateAnnouncements(impl: Introductions): LateAnnouncements
 
     @Binds
     @IntoSet

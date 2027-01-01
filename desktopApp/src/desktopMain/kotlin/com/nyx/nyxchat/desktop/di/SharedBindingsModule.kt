@@ -196,6 +196,7 @@ import com.nyx.nyxchat.domain.devices.LinkTransport
 import com.nyx.nyxchat.domain.devices.LinkedDevices
 import com.nyx.nyxchat.domain.devices.HistoryArrival
 import com.nyx.nyxchat.domain.devices.HistoryDebt
+import com.nyx.nyxchat.domain.devices.LateAnnouncements
 import com.nyx.nyxchat.domain.devices.MainDeviceLevel
 import com.nyx.nyxchat.domain.devices.NetworkChanges
 import com.nyx.nyxchat.domain.devices.OwedHistory
@@ -324,6 +325,8 @@ interface SharedBindingsModule {
     @Binds fun syncRoutes(impl: MailboxSyncRoutes): SyncRoutes
 
     @Binds fun syncStore(impl: RoomSyncStore): SyncStore
+
+    @Binds fun lateAnnouncements(impl: Introductions): LateAnnouncements
 
     @Binds fun inboundDeliveries(impl: WebSocketManager): InboundDeliveries
 

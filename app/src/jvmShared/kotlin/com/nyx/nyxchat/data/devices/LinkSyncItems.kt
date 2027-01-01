@@ -50,7 +50,7 @@ class LinkSyncItems @Inject constructor(
                 pay.get().giveToDevices()
             }
             LinkItems.ASK -> LinkItems.parseAsk(item)?.let { requests.get().take(from.toDomain(), it) }
-            LinkItems.ANSWER -> LinkItems.parseAnswer(item)?.let { requests.get().onAnswer(it) }
+            LinkItems.ANSWER -> LinkItems.parseAnswer(item)?.let { requests.get().onAnswer(it, from.main) }
             LinkItems.TOKENS -> TokenItems.parse(item.json)?.let { pay.get().take(it) }
             LinkItems.RING -> LinkItems.parseRing(item)?.let { ring.get().take(it) }
             LinkItems.UNLINK -> if (!join.get().resetBeforeDone()) leaver.get().leave(notice = null)

@@ -65,6 +65,8 @@ class IntroductionsTest {
     private val reread = mutableListOf<String>()
     private val ran = mutableListOf<String>()
     private var elapsed = 0L
+    private var open = true
+    private lateinit var made: Introductions
 
     @Before
     fun setUp() = runTest {
@@ -86,8 +88,8 @@ class IntroductionsTest {
 
     private fun TestScope.introductions(asking: RootRequests? = null): Introductions {
         val queue = OutboxSyncQueue(SyncOutbox(database.deviceDao(), DeviceDirectory(database.deviceDao()), RecordingStore(), wire) { 1L })
-        requests = RootRequests(RoomDeviceBook(database.deviceDao(), InlineTransactionRunner), queue, mock(), maximumMode { false }, mock(), FakeHistoryArrival(), backgroundScope) { elapsed }
-        return Introductions(
+        requests = RootRequests(RoomDeviceBook(database.deviceDao(), InlineTransactionRunner), queue, mock(), maximumMode { false }, mock(), FakeHistoryArrival(), backgroundScope, late = dagger.Lazy { made }) { elapsed }
+        made = Introductions(
             { main },
             { did ->
                 if (did == OURS) {
@@ -105,7 +107,9 @@ class IntroductionsTest {
             { maximum },
             { reread += it },
             backgroundScope,
+            { open },
         )
+        return made
     }
 
     private fun asks(): List<Ask> = wire.sent.flatMap { it.items }.filterIsInstance<SyncItem.Other>().mapNotNull(LinkItems::parseAsk)
@@ -314,6 +318,37 @@ class IntroductionsTest {
         runCurrent()
 
         assertEquals(listOf(PEER), ran)
+    }
+
+    @Test
+    fun `an answer that names its chat counts after a lock, in an open session and from the main device alone`() = runTest {
+        val introductions = introductions()
+        introductions.waitFor(PEER)
+        runCurrent()
+        val ask = asks().single()
+        introductions.onLocked()
+        requests.onLocked()
+        val done = Answer(ask.id, true, JSONObject().put("announced", CHAT).put("owed", JSONArray().put(OTHER_PEER)))
+
+        requests.onAnswer(done, fromMain = false)
+        runCurrent()
+        assertFalse("from a device that is not the main one", introductions.known(OURS, PEER))
+
+        open = false
+        requests.onAnswer(done, fromMain = true)
+        runCurrent()
+        assertFalse("with no open session", introductions.known(OURS, PEER))
+
+        open = true
+        requests.onAnswer(Answer(ask.id, true, JSONObject()), fromMain = true)
+        runCurrent()
+        assertFalse("one that names no chat", introductions.known(OURS, PEER))
+
+        requests.onAnswer(done, fromMain = true)
+        runCurrent()
+        assertTrue(introductions.known(OURS, PEER))
+        assertFalse(introductions.known(OURS, OTHER_PEER))
+        assertEquals(1, asks().size)
     }
 
     @Test

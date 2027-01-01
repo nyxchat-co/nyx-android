@@ -24,6 +24,7 @@ import com.nyx.nyxchat.domain.model.DidCommTypes
 import com.nyx.nyxchat.domain.model.Participant
 import com.nyx.nyxchat.domain.model.ParticipantRole
 import com.nyx.nyxchat.domain.repository.ControlFlushSummary
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
@@ -203,6 +204,29 @@ class ControlOutboxQuietTest {
 
         assertEquals(listOf(DeviceFrames.TYPE_DEVICES to PEER), sent)
         assertTrue(owed().containsAll(listOf(ControlOutboxKind.SPARE to PEER, ControlOutboxKind.DEVICES to OTHER_PEER, ControlOutboxKind.PROFILE_NAME to PEER)))
+    }
+
+    @Test
+    fun `asking for the devices rows of a chat leaves the mark of a removal, and no mark of its own when it is cancelled`() = runTest {
+        oweQuiet(ControlOutboxKind.DEVICES, JSONObject().put("list", "removed").toString())
+        result = WireResult.HELD
+        repo.releaseDevices(DIRECT, PEER)
+        repo.releaseDevicesOf(DIRECT)
+
+        sent.clear()
+        result = WireResult.ACKED
+        repo.flush()
+        assertEquals("the removal is still owed at once", listOf(DeviceFrames.TYPE_DEVICES to PEER), sent)
+
+        oweQuiet(ControlOutboxKind.DEVICES, JSONObject().put("list", "announced").toString())
+        duringSend = { throw CancellationException() }
+        assertTrue(runCatching { repo.releaseDevicesOf(DIRECT) }.exceptionOrNull() is CancellationException)
+
+        duringSend = {}
+        sent.clear()
+        repo.flush()
+        assertTrue("nobody waits for it, so it does not leave alone", sent.isEmpty())
+        assertEquals(listOf(ControlOutboxKind.DEVICES to PEER), owed())
     }
 
     @Test

@@ -343,12 +343,16 @@ the pid and the pair session are the seat's. A member can be in the call on two 
   contact it has not heard from, by a frame or an `init`, no `init` and no call until the chat is announced: it asks when a message
   waits for a session, when it places a call and before it joins a group call, and a call waits 3 s for the answer. What waits is
   found in the stored messages, at each connect, so a closed or locked device loses none, and a message that waits looks unsent.
-  The answer is `{}`, or `{"owed": [did, …]}` naming the recipients whose list cannot leave yet. A contact is owed only where its
+  The answer is `{"announced": …}`, naming the asked chat, with `"owed": [did, …]` for the recipients whose list cannot leave yet.
+  The asking device takes an answer with `announced` also when it no longer waits for the ask, as after a lock, in an open session
+  and from its main device alone; one without `announced`, as from a main device before this, only while it waits. A device removed
+  while its ask waited its turn is served nothing. A contact is owed only where its
   own DID is named, as its other devices learn the list from it; the others go on. What is owed, or gets no answer, is asked for
   again after a pause that grows from 30 s to 15 min, and at the next connect. The main device does not pack a list for a
   recipient it has no session with, which would ask for one. It sends nothing for an ask whose `at` is more than ten minutes from
-  its clock and answers `stale` with its time in `now`, by which the next ask writes `at`: at once when the ask so answered had
-  lain over ten minutes, else after the pause. It answers `main-only` at Maximum; a main device up to 1.0.2 answers `unsupported`,
+  its clock and answers `stale` with its time in `now`. An ask answered so within ten minutes of being made gives the time by
+  which the next writes `at`, and that one goes after the pause; one that had lain longer tells nothing of the clocks and is
+  asked again at once. It answers `main-only` at Maximum; a main device up to 1.0.2 answers `unsupported`,
   which counts as announced, as it sends the list at linking. A linked device asks a waiting contact for a session again no sooner
   than a day later while the chat is a day old or less, and a week later after that, and asks nothing for a pair of no chat. A main
   device that removes a device sends the new list at once below Maximum.

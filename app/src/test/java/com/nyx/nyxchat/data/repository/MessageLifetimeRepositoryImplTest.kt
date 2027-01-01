@@ -192,8 +192,7 @@ class MessageLifetimeRepositoryImplTest {
     fun `should start the clock a copy of our own message was filed without, from its send, and of no other row`() = runTest {
         database.conversationDao().insertConversation(conversation("note", ConversationType.NOTE_TO_SELF))
         val sent = 1_000_000L
-        suspend fun ofOurs(id: String, status: MessageStatus, conversation: String = DIRECT, timestamp: Long = sent) =
-            store(id, conversation, received = false, status = status, ttlSecs = 3_600, timestamp = timestamp)
+        suspend fun ofOurs(id: String, status: MessageStatus, conversation: String = DIRECT, timestamp: Long = sent) = store(id, conversation, received = false, status = status, ttlSecs = 3_600, timestamp = timestamp)
         // An attachment filed by an earlier version does not say it came from another device: it is SENT all the same
         ofOurs("copy", MessageStatus.SENT)
         store("receipted", status = MessageStatus.READ, ttlSecs = 3_600, timestamp = sent)

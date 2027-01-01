@@ -55,6 +55,16 @@ interface RootOps {
     suspend fun announce(conversationId: String): List<String>
 }
 
+/** An `announce` the main device has done, answered when no ask waited for it any more, as after a lock. */
+fun interface LateAnnouncements {
+    /** [result] is that of the answer for the chat [conversationId]. */
+    fun announcedLate(conversationId: String, result: JSONObject)
+
+    companion object {
+        val None = LateAnnouncements { _, _ -> }
+    }
+}
+
 /**
  * How a linked device gets a new contact or group: it holds no root key and so cannot make a root, so it asks
  * the main device ([ask]) and the main device answers ([take]) with its existing use case. The screen says
@@ -69,6 +79,7 @@ class RootRequests @Inject constructor(
     private val mainLevel: MainDeviceLevel,
     private val arrival: HistoryArrival,
     @ApplicationScope private val scope: CoroutineScope,
+    private val late: dagger.Lazy<LateAnnouncements> = dagger.Lazy { LateAnnouncements.None },
     private val clock: LinkClock,
 ) : AppLockCleanup {
 
@@ -95,7 +106,7 @@ class RootRequests @Inject constructor(
 
     private class Kept(val answer: Answer, val atMs: Long)
 
-    private val waiting = ConcurrentHashMap<String, CompletableDeferred<Answer>>()
+    private val waiting = ConcurrentHashMap<String, Sent>()
 
     /**
      * The asks served in this run of the app, by device and id: null while one is worked on, then how it ended, for one that
@@ -227,7 +238,7 @@ class RootRequests @Inject constructor(
 
     private suspend fun send(main: OwnDevice, op: String, args: JSONObject, nowMs: Long = 0): Sent {
         val sent = Sent(UUID.randomUUID().toString(), nowMs, clock.elapsedMs(), CompletableDeferred())
-        waiting[sent.id] = sent.answer
+        waiting[sent.id] = sent
         try {
             outbox.queueForPerson(main.id, listOf(LinkItems.ask(Ask(sent.id, op, args))))
         } catch (e: Throwable) {
@@ -251,14 +262,17 @@ class RootRequests @Inject constructor(
         unanswered.remove(what)?.let { waiting.remove(it.id) }
     }
 
-    /** The main device answered. */
-    fun onAnswer(answer: Answer) {
-        if (!answer.ok && answer.result.optString("error") == ERROR_STALE && answer.result.has(FIELD_NOW)) {
-            mainAheadMs = answer.result.optLong(FIELD_NOW) - System.currentTimeMillis()
-        }
+    /** A device of ours answered, the main one when [fromMain]. */
+    fun onAnswer(answer: Answer, fromMain: Boolean = false) {
         val asked = waiting[answer.id]
         if (asked != null) {
-            asked.complete(answer)
+            // The time of the main device is learnt from an ask of now alone: an old one answered late says nothing of the clocks
+            if (!answer.ok && answer.result.optString("error") == ERROR_STALE && answer.result.has(FIELD_NOW) && clock.elapsedMs() - asked.madeMs <= ASK_MAX_AGE_MS) {
+                mainAheadMs = answer.result.optLong(FIELD_NOW) - System.currentTimeMillis()
+            }
+            asked.answer.complete(answer)
+        } else if (fromMain && answer.ok && answer.result.optString(FIELD_ANNOUNCED).isNotBlank()) {
+            late.get().announcedLate(answer.result.optString(FIELD_ANNOUNCED), answer.result)
         } else if (answer.id == leaving || answer.id == arrival.ask?.id || (answer.ok && answer.result.has(FIELD_QR))) {
             // It lies only in memory: were the ask to stand and the app to end before a try reads it, no other would go for hours
             if (answer.ok && answer.id == arrival.ask?.id) arrival.ask = null
@@ -296,6 +310,8 @@ class RootRequests @Inject constructor(
             val job = scope.launch(start = CoroutineStart.LAZY) {
                 before?.join()
                 try {
+                    // One that waited behind another of its chat can be of a device removed since
+                    if (devices.ownDeviceById(from.id) == null) return@launch
                     outbox.queueForPerson(from.id, listOf(LinkItems.answer(serve("${from.id} ${ask.id}", ask, nowMs))))
                 } catch (e: CancellationException) {
                     throw e
@@ -381,7 +397,7 @@ class RootRequests @Inject constructor(
                 // One asked long ago: the device that asked may be closed, and the list would leave for nothing and wake its contacts
                 isStale(ask, nowMs) -> stale(ask.id, nowMs)
                 conversation == null -> failed(ask.id, ERROR_FAILED)
-                else -> done(ask.id, owedOf(ops.announce(conversation)))
+                else -> done(ask.id, owedOf(ops.announce(conversation)).put(FIELD_ANNOUNCED, conversation))
             }
         }
         else -> failed(ask.id, ERROR_UNSUPPORTED)
@@ -419,6 +435,9 @@ class RootRequests @Inject constructor(
 
         /** In the answer to `announce`: the recipients whose list is still queued here. */
         const val FIELD_OWED = "owed"
+
+        /** In the answer to `announce`, and in no other: the chat it was asked for. */
+        const val FIELD_ANNOUNCED = "announced"
         private const val ANNOUNCE_KEY = "${LinkItems.OP_ANNOUNCE} "
         private val MAKES_SOMETHING = setOf(LinkItems.OP_TAKE_CODE, LinkItems.OP_CREATE_GROUP, LinkItems.OP_ACCEPT_GROUP, LinkItems.OP_INVITE_GROUP)
         private val MAKES_UNDER_A_ROOT = setOf(LinkItems.OP_SHOW_CODE, LinkItems.OP_TAKE_CODE, LinkItems.OP_CREATE_GROUP, LinkItems.OP_ACCEPT_GROUP, LinkItems.OP_INVITE_GROUP)

@@ -5,7 +5,10 @@ import com.nyx.nyxchat.data.local.database.dao.RatchetDao
 import com.nyx.nyxchat.data.ratchet.RoomRatchetPeerDirectory
 import com.nyx.nyxchat.di.ApplicationScope
 import com.nyx.nyxchat.domain.auth.AppLockCleanup
+import com.nyx.nyxchat.domain.auth.SessionUsableCheck
 import com.nyx.nyxchat.domain.auth.isLockRefusal
+import com.nyx.nyxchat.domain.auth.usableOrFalse
+import com.nyx.nyxchat.domain.devices.LateAnnouncements
 import com.nyx.nyxchat.domain.devices.LinkItems
 import com.nyx.nyxchat.domain.devices.MainDeviceLevel
 import com.nyx.nyxchat.domain.devices.RootRequests
@@ -42,7 +45,10 @@ class Introductions internal constructor(
     /** Has what waits in a chat read again: its pairs are known now. */
     private val changed: suspend (conversationId: String) -> Unit,
     private val scope: CoroutineScope,
-) : AppLockCleanup {
+    /** Whether the session is open. */
+    private val open: () -> Boolean = { true },
+) : AppLockCleanup,
+    LateAnnouncements {
 
     @Inject
     constructor(
@@ -54,6 +60,7 @@ class Introductions internal constructor(
         mode: MaxAnonymityMode,
         mainLevel: MainDeviceLevel,
         @ApplicationScope scope: CoroutineScope,
+        usable: SessionUsableCheck,
     ) : this(
         directory::isMain,
         directory::rootOf,
@@ -64,6 +71,7 @@ class Introductions internal constructor(
         { (mode.isLevelChosen && mode.isOn()) || mainLevel.level == PrivacyLevel.MAXIMUM },
         { conversationId -> messages.get().touchSending(conversationId) },
         scope,
+        { usable.usableOrFalse() },
     )
 
     private val guard = Any()
@@ -123,6 +131,11 @@ class Introductions internal constructor(
             if (!e.isLockRefusal()) Logger.w(TAG, "A chat was not announced: ${e.javaClass.simpleName}")
             return false
         }
+    }
+
+    override fun announcedLate(conversationId: String, result: JSONObject) {
+        val asked = synchronized(guard) { generation }
+        later { if (open() && !isMain()) take(conversationId, RootRequests.Reply.Done(result), asked) }
     }
 
     /** Runs [then] once [peerDid] can know our [ourDeviceDid], and asks for its chat, one ask for all its pairs. */
