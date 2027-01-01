@@ -32,6 +32,7 @@ class HubRelayTest {
 
     private companion object {
         const val NOW = 1_800_000_000_000L
+        const val DAY = 24 * 60 * 60 * 1000L
         const val D1_IN_CHAT = "did:peer:d1-in-c1"
     }
 
@@ -45,6 +46,7 @@ class HubRelayTest {
     private lateinit var database: TestAppDatabase
     private val wire = RecordingWire()
     private val store = RecordingStore()
+    private var now = NOW
 
     @Before
     fun setUp() = runTest {
@@ -69,11 +71,13 @@ class HubRelayTest {
         wire,
         routes,
         mailboxes = MailboxHold(mailbox = { it.startsWith("did:mb:") }) { it.startsWith("did:mb:") },
-    ) { NOW }
+    ) { now }
 
-    private fun applier(outbox: SyncOutbox, routes: SyncRoutes = SyncRoutes.LinkPair, syncStore: SyncStore = store) = SyncApplier(database.deviceDao(), DeviceDirectory(database.deviceDao()), syncStore, routes, clock = { NOW }, takeName = outbox::takeName, passOn = outbox::passOn) { _, _ -> }
+    private fun applier(outbox: SyncOutbox, routes: SyncRoutes = SyncRoutes.LinkPair, syncStore: SyncStore = store) = SyncApplier(database.deviceDao(), DeviceDirectory(database.deviceDao()), syncStore, routes, clock = { now }, takeName = outbox::takeName, passOn = outbox::passOn) { _, _ -> }
 
     private suspend fun SyncApplier.fromD1(vararg items: SyncItem) = apply("did:peer:link-d1", "did:peer:ours-d1", SyncWire.body(items.toList()))
+
+    private suspend fun chatExists() = database.conversationDao().insertConversation(ConversationEntity(id = "c1", displayName = "n", participants = "[]", timestamp = 0, type = "DIRECT"))
 
     private fun sent(id: String, type: String = DidCommTypes.CHAT_MESSAGE, conv: String = "c1", body: String = "hi") = SyncItem.Sent(conv, JSONObject().put("id", id).put("type", type).put("body", body).put("created_time", NOW).toString())
 
@@ -138,12 +142,43 @@ class HubRelayTest {
     @Test
     fun `a message deleted here meanwhile is not passed on`() = runTest {
         store.ourDids["c1"] = "did:peer:us"
-        database.conversationDao().insertConversation(ConversationEntity(id = "c1", displayName = "n", participants = "[]", timestamp = 0, type = "DIRECT"))
+        chatExists()
         database.messageDao().insertTombstone(MessageTombstoneEntity("did:peer:us", "m1", "c1", createdAt = NOW, purgeAt = null))
 
         applier(outbox()).fromD1(sent("m1"), sent("m2"))
 
         assertEquals(listOf("m2"), owed("d2").map { JSONObject((it as SyncItem.Sent).inner).getString("id") })
+    }
+
+    @Test
+    fun `nothing passed on waits longer than thirty days`() = runTest {
+        val outbox = outbox()
+        wire.held += "did:peer:link-d2"
+        // A chat that is here, or its state goes after the same wait anyway
+        chatExists()
+        applier(outbox).fromD1(sent("m1"), SyncItem.Read("c1", 5), conv(NOW), SyncItem.LocalDelete("c1", listOf("w2")), SyncItem.Settings(NOW, "Ana", null))
+        outbox.queueQuietFor("d2", listOf(conv(NOW + 1, pinned = false)))
+
+        now = NOW + 30 * DAY
+        outbox.flush()
+        assertEquals(6, owed("d2").size)
+        now++
+        outbox.flush()
+
+        assertEquals("ours stays owed", wired(listOf(conv(NOW + 1, pinned = false))), wired(owed("d2")))
+    }
+
+    @Test
+    fun `a passed on message whose timer ran out is not sent`() = runTest {
+        val outbox = outbox()
+        val timed = JSONObject().put("text", "gone soon").put("timer", JSONObject().put("secs", 30).put("rev", 1)).toString()
+        applier(outbox).fromD1(sent("m1", body = timed), sent("m2"))
+
+        now = NOW + 30_000
+        outbox.flush()
+
+        assertEquals(listOf("m2"), wire.sent.single().items.map { JSONObject((it as SyncItem.Sent).inner).getString("id") })
+        assertTrue("the marks kept here do not leave", "relayed" !in wire.sent.single().envelope)
     }
 
     @Test

@@ -9,6 +9,7 @@ import androidx.room.Transaction
 import androidx.room.Upsert
 import com.nyx.nyxchat.constants.AppConstants
 import com.nyx.nyxchat.data.local.database.SYNC_RELAYED_DELETE
+import com.nyx.nyxchat.data.local.database.SYNC_RELAYED_STATE
 import com.nyx.nyxchat.data.local.database.entity.AttachmentEntity
 import com.nyx.nyxchat.data.local.database.entity.LinkPreviewThumbEntity
 import com.nyx.nyxchat.data.local.database.entity.MessageEntity
@@ -425,6 +426,10 @@ interface MessageDao :
     /** A peer's deletes waiting to be relayed to a linked device go with their chat, as its copies do ([deleteSyncCopiesIn]). */
     @Query("DELETE FROM sync_outbox WHERE $SYNC_RELAYED_DELETE AND json_extract(item, '$.conv') = :conversationId")
     suspend fun deleteRelayedDeletesIn(conversationId: String): Int
+
+    /** What was passed on from a linked device about [conversationId] goes with it too ([SYNC_RELAYED_STATE]). */
+    @Query("DELETE FROM sync_outbox WHERE $SYNC_RELAYED_STATE AND json_extract(item, '$.conv') = :conversationId")
+    suspend fun deleteRelayedStateIn(conversationId: String): Int
 
     /**
      * Refiles the items of every message of [fromConversationId] under [toConversationId], the

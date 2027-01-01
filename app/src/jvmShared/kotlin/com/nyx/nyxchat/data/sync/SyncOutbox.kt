@@ -8,6 +8,7 @@ import com.nyx.nyxchat.data.local.database.entity.SyncRevEntity
 import com.nyx.nyxchat.data.tor.MediatorRouteStore
 import com.nyx.nyxchat.di.ApplicationScope
 import com.nyx.nyxchat.domain.control.ChatDeleteCodec
+import com.nyx.nyxchat.domain.control.ChatTimerCodec
 import com.nyx.nyxchat.domain.control.ControlWire
 import com.nyx.nyxchat.domain.control.MessageDeleteCodec
 import com.nyx.nyxchat.domain.control.MessageEditCodec
@@ -628,6 +629,8 @@ class SyncOutbox internal constructor(
                 // No word of a ring leaves while Tor is in use. Where the drop fails, nothing does
                 if (torInUse()) dao.removeCallWords()
                 dao.removeSyncCopiesBefore(clock() - COPY_MAX_AGE_MS)
+                dao.removeRelayedStateBefore(clock() - COPY_MAX_AGE_MS)
+                removeRunOutRelayed()
                 dao.removeSyncStateOfGoneChatsBefore(clock() - COPY_MAX_AGE_MS)
                 dao.removeMarksOfGoneChats()
                 dao.removeMovedRootsOfGoneChats()
@@ -966,16 +969,18 @@ class SyncOutbox internal constructor(
             val waiting = waitingLike(device.id, item)
             val next = when {
                 waiting == null -> item
-                item is SyncItem.Read -> joined(waiting.second as SyncItem.Read, item) ?: continue
-                item is SyncItem.Settings -> joined(waiting.second as SyncItem.Settings, item)
+                item is SyncItem.Read -> joined(waiting.item as SyncItem.Read, item) ?: continue
+                item is SyncItem.Settings -> joined(waiting.item as SyncItem.Settings, item)
                 else -> item
             }
             val json = SyncWire.encode(next).also { encoded ->
                 via[device.id]?.let { encoded.put(VIA, org.json.JSONArray(listOf(it.ours, it.theirs, it.mailbox))) }
                 if (tookAway) encoded.put(HELD, 1)
+                // A row that holds something of ours too stays owed as ours
+                if (relayed && waiting?.relayed != false) encoded.put(RELAYED, 1)
             }.toString()
             if (waiting == null && dao.countSyncItem(device.id, json) > 0) continue
-            waiting?.let { dao.removeSyncItem(it.first) }
+            waiting?.let { dao.removeSyncItem(it.row) }
             if (insert(device.id, next, json, relayed)) queued = true
         }
         return queued
@@ -994,14 +999,34 @@ class SyncOutbox internal constructor(
         return SyncWire.read(next.conv, later.until, earlier.ids.orEmpty() + later.ids.orEmpty())
     }
 
-    /** The row, and its item, that [item] replaces in the queue of [ownDeviceId]: the `read` of the same chat or the `settings`; null for any other item. */
-    private suspend fun waitingLike(ownDeviceId: String, item: SyncItem): Pair<Long, SyncItem>? {
+    private class Replaced(val row: Long, val item: SyncItem, val relayed: Boolean)
+
+    /** The row that [item] replaces in the queue of [ownDeviceId]: the `read` of the same chat or the `settings`; null for any other item. */
+    private suspend fun waitingLike(ownDeviceId: String, item: SyncItem): Replaced? {
         val row = when (item) {
             is SyncItem.Read -> dao.waitingSyncItem(ownDeviceId, item.t, item.conv)
             is SyncItem.Settings -> dao.waitingSyncItem(ownDeviceId, item.t, "")
             else -> null
         } ?: return null
-        return SyncWire.parseItem(row.item)?.let { row.id to it }
+        return SyncWire.parseItem(row.item)?.let { Replaced(row.id, it, JSONObject(row.item).has(RELAYED)) }
+    }
+
+    /**
+     * Drops a passed on message whose disappearing timer ran out while it waited. The chat here keeps no timer on a copy of
+     * our own message, so it is read from the message itself.
+     */
+    private suspend fun removeRunOutRelayed() {
+        val now = clock()
+        for (row in dao.relayedSentItems()) {
+            val inner = (SyncWire.parseItem(row.item) as? SyncItem.Sent)?.let { JSONObject(it.inner) } ?: continue
+            val body = try {
+                JSONObject(inner.optString("body"))
+            } catch (e: JSONException) {
+                continue
+            }
+            val secs = ChatTimerCodec.ofMessage(body.opt(ChatTimerCodec.FIELD_TIMER))?.secs ?: 0
+            if (secs > 0 && inner.optLong("created_time") + secs * 1000L <= now) dao.removeSyncItem(row.id)
+        }
     }
 
     /** A rev above the one this device last took or sent for [scope], and above the clock, so a change made later wins on every device. */
@@ -1041,10 +1066,13 @@ class SyncOutbox internal constructor(
         /** Kept with a queued row and never sent: the mailboxes it leaves between, once its chat is gone. */
         private const val VIA = "via"
 
+        /** Kept with a row passed on from a linked device and never sent: it does not outlive its chat, its timer or thirty days. */
+        private const val RELAYED = "relayed"
+
         /** Kept with a relayed delete that removed something here, and never sent: the cap drops it last. */
         private const val HELD = "held"
 
-        private val LOCAL_KEYS = listOf(VIA, HELD, NOT_BEFORE, LATE_AFTER)
+        private val LOCAL_KEYS = listOf(VIA, HELD, NOT_BEFORE, LATE_AFTER, RELAYED)
 
         /** What the main device does not pass on as a linked device sent it: it has a path of its own, or none is allowed. */
         private val OWN_PATHS = setOf(DidCommTypes.GROUP_REMOVE, DidCommTypes.GROUP_LEAVE, DidCommTypes.GROUP_MEMBERS, DidCommTypes.GCALL_HANDLED)

@@ -124,6 +124,23 @@ class SyncCopyPurgeTest {
     }
 
     @Test
+    fun `a deleted chat takes what was passed on about it, and not what is ours`() = runTest {
+        suspend fun passedOn(name: String, item: SyncItem) {
+            names[database.deviceDao().enqueueSync(SyncOutboxEntity(ownDeviceId = "d1", item = SyncWire.encode(item).put("relayed", 1).toString(), queuedAt = NOW))] = name
+        }
+        passedOn("conv", SyncItem.Conv("c1", 1, 0, false, false, false, "Ana"))
+        passedOn("read", SyncItem.Read("c1", 5))
+        passedOn("local delete", SyncItem.LocalDelete("c1", listOf("w1")))
+        passedOn("chat delete", SyncItem.Sent("c1", inner("x2", ChatDeleteCodec.TYPE_CHAT_DELETE)))
+        passedOn("other chat", SyncItem.Read("c2", 5))
+        queue("our read", SyncItem.Read("c1", 6))
+
+        database.messageDao().deleteRelayedStateIn("c1")
+
+        assertEquals(listOf("chat delete", "other chat", "our read"), owed())
+    }
+
+    @Test
     fun `an edit leaves the old text in no queued copy of its message`() = runTest {
         database.conversationDao().insertConversation(ConversationEntity(id = "c1", displayName = null, participants = "[]", timestamp = 0, type = ConversationType.DIRECT.name, status = ConversationStatus.ACTIVE.name))
         val row = MessageEntity(id = "w1", wireId = "w1", conversationId = "c1", senderId = "did:peer:me", content = "before", timestamp = NOW, status = MessageStatus.SENT.name, type = MessageType.TEXT.name, wireSenderId = "did:peer:me")

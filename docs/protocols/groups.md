@@ -195,6 +195,9 @@ with the id and time it came with; a linked device passes nothing on.
   beyond that counts as none, so the next change replaces it.
 - A `sent` or `recv` item waiting for another device goes when its message or its chat is deleted here or has expired, and
   after 30 days. One that asks for a delete or says we left stays until it is taken.
+- The rest of what was passed on from a linked device goes the same way, with its chat and after 30 days. A `sent` message
+  passed on goes also once its disappearing timer ran out, counted from its `created_time`: the main device runs no timer
+  on a copy of the person's own message.
 - A group that was left and joined again goes to the others as a new `contact` item. They take it when we joined later
   than in the membership they hold, whether or not the leave has reached them, so a late item of the old membership
   brings nothing back.

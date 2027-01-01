@@ -97,6 +97,7 @@ internal suspend fun MessageRepositoryImpl.eraseConversation(conversationId: Str
         messageDao.deleteMessagesForConversation(conversationId)
         messageDao.deleteSyncCopiesIn(conversationId)
         messageDao.deleteRelayedDeletesIn(conversationId)
+        messageDao.deleteRelayedStateIn(conversationId)
 
         // The contact is a projection of this conversation and is filed under its id.
         // Leaving it behind puts a row in the Contacts tab that opens a chat that is gone.

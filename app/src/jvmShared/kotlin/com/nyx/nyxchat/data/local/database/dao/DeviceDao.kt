@@ -10,6 +10,7 @@ import com.nyx.nyxchat.data.local.database.KIND_RELAYED_DELETE
 import com.nyx.nyxchat.data.local.database.SYNC_COPY
 import com.nyx.nyxchat.data.local.database.SYNC_PASSING
 import com.nyx.nyxchat.data.local.database.SYNC_RELAYED_DELETE
+import com.nyx.nyxchat.data.local.database.SYNC_RELAYED_STATE
 import com.nyx.nyxchat.data.local.database.entity.DeviceEntity
 import com.nyx.nyxchat.data.local.database.entity.DeviceListEntity
 import com.nyx.nyxchat.data.local.database.entity.OwnDeviceEntity
@@ -207,6 +208,14 @@ abstract class DeviceDao {
     /** A copy, or a relayed delete, that has waited since before [before] is not kept any longer ([SYNC_PASSING]). */
     @Query("DELETE FROM sync_outbox WHERE queued_at < :before AND $SYNC_PASSING")
     abstract suspend fun removeSyncCopiesBefore(before: Long): Int
+
+    /** What was passed on from a linked device and has waited since before [before] is not kept either ([SYNC_RELAYED_STATE]). */
+    @Query("DELETE FROM sync_outbox WHERE queued_at < :before AND $SYNC_RELAYED_STATE")
+    abstract suspend fun removeRelayedStateBefore(before: Long): Int
+
+    /** The `sent` items passed on from a linked device: no message here runs their timers. */
+    @Query("SELECT * FROM sync_outbox WHERE json_extract(item, '$.relayed') IS NOT NULL AND json_extract(item, '$.t') = 'sent'")
+    abstract suspend fun relayedSentItems(): List<SyncOutboxEntity>
 
     /** The state of a chat that is gone here is given up as a copy is, after the same wait. */
     @Query(
