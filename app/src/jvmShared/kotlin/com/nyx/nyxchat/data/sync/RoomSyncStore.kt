@@ -8,6 +8,7 @@ import com.nyx.nyxchat.data.local.database.dao.ConversationDao
 import com.nyx.nyxchat.data.local.database.dao.GroupMemberDao
 import com.nyx.nyxchat.data.local.database.dao.MessageDao
 import com.nyx.nyxchat.data.local.database.mapper.ConversationMapper
+import com.nyx.nyxchat.data.local.database.transaction.DatabaseTransactionRunner
 import com.nyx.nyxchat.data.websocket.InboundMessageJson
 import com.nyx.nyxchat.domain.attachment.handler.IncomingAttachmentMessageHandler
 import com.nyx.nyxchat.domain.chat.handler.IncomingChatMessageHandler
@@ -69,6 +70,7 @@ class RoomSyncStore @Inject constructor(
     private val avatarDao: AvatarDao,
     private val contactPictureDao: ContactPictureDao,
     private val avatarMaker: AvatarMaker,
+    private val transaction: DatabaseTransactionRunner,
 ) : SyncStore {
 
     /** When each chat was last told of its late messages. Memory only. */
@@ -158,13 +160,25 @@ class RoomSyncStore @Inject constructor(
         else -> null
     }
 
-    override suspend fun applyPicture(item: SyncItem.Picture): SyncItem.Picture? {
+    override suspend fun applyPicture(item: SyncItem.Picture, claim: suspend () -> Boolean, keptHere: () -> Unit, written: suspend (SyncItem.Picture) -> Unit): SyncItem.Picture? {
         if (item.conv != null && !isDirect(item.conv)) return null
+        val before = pictureHere(item.conv)
         // Decoded and encoded again: nothing a device sent is stored or passed on as it came
         val jpeg = item.jpeg?.let { avatarMaker.make(it.inputStream(), it.size.toLong()) ?: return null }
-        if (item.conv == null) controlOutbox.get().takeAvatar(jpeg, item.rev) else contacts.setPicture(item.conv, jpeg)
-        return SyncItem.Picture(item.conv, item.rev, jpeg)
+        // Read where it is written: one saved or removed here while this one was made is the newer one
+        return transaction {
+            if (!claim()) return@transaction null
+            if (pictureHere(item.conv) != before) {
+                keptHere()
+                return@transaction null
+            }
+            if (item.conv == null) controlOutbox.get().takeAvatar(jpeg, item.rev) else contacts.setPicture(item.conv, jpeg)
+            SyncItem.Picture(item.conv, item.rev, jpeg).also { written(it) }
+        }
     }
+
+    /** The picture that is here, by its bytes: a revision of it also moves where it does not, as when ours is no longer shared with a contact. */
+    private suspend fun pictureHere(conversationId: String?) = (if (conversationId == null) avatarDao.own() else contactPictureDao.of(conversationId))?.asList()
 
     private suspend fun isDirect(conversationId: String) = conversationDao.getConversationById(conversationId)?.type == ConversationType.DIRECT.name
 

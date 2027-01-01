@@ -130,13 +130,27 @@ class RecordingStore : SyncStore {
     /** A picture that cannot be made anew is refused. */
     var unreadablePictures = false
 
+    /** What happens here while a picture is made anew. */
+    var duringPicture: suspend () -> Unit = {}
+
+    /** What happens here once it is stored, before it goes on. */
+    var afterPicture: suspend () -> Unit = {}
+
     override suspend fun pictureOf(conversationId: String?) = if (conversationId in unknownChats) null else SyncItem.Picture(conversationId, if (conversationId == null) avatarRev else 0, pictures[conversationId])
 
-    override suspend fun applyPicture(item: SyncItem.Picture): SyncItem.Picture? {
+    override suspend fun applyPicture(item: SyncItem.Picture, claim: suspend () -> Boolean, keptHere: () -> Unit, written: suspend (SyncItem.Picture) -> Unit): SyncItem.Picture? {
         if (item.conv in unknownChats || item.jpeg != null && unreadablePictures) return null
+        val before = pictures[item.conv]
+        duringPicture()
+        if (!claim()) return null
+        if (pictures[item.conv] !== before) {
+            keptHere()
+            return null
+        }
         val jpeg = item.jpeg?.let { it + ANEW }
         pictures[item.conv] = jpeg
-        return SyncItem.Picture(item.conv, item.rev, jpeg)
+        afterPicture()
+        return SyncItem.Picture(item.conv, item.rev, jpeg).also { written(it) }
     }
 
     override fun levelInForce() = level

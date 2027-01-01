@@ -1015,7 +1015,13 @@ class SyncOutbox internal constructor(
             val next = when {
                 waiting == null -> item
                 item is SyncItem.Read -> joined(waiting.item as SyncItem.Read, item) ?: continue
-                item is SyncItem.Settings -> joined(waiting.item as SyncItem.Settings, item)
+                item is SyncItem.Settings -> {
+                    val queued = waiting.item as SyncItem.Settings
+                    val own = listOfNotNull(queued.takeUnless { waiting.relayed }, item.takeUnless { relayed }).singleOrNull()
+                    joined(queued, item, own?.let { revBeside(it, passed = if (it === queued) item else queued) })
+                }
+                // One saved here since the passed on one was applied already waits under a higher rev
+                item is SyncItem.Picture && relayed && (waiting.item as SyncItem.Picture).rev > item.rev -> continue
                 else -> item
             }
             val json = SyncWire.encode(next).also { encoded ->
@@ -1033,13 +1039,25 @@ class SyncOutbox internal constructor(
         return queued
     }
 
-    /** One item for [waiting] and [next]: what the later of the two says, and from the other what that one does not. */
-    private fun joined(waiting: SyncItem.Settings, next: SyncItem.Settings): SyncItem.Settings {
+    /**
+     * The rev of the item that joins the waiting level of our [own] with [passed], a name passed on, which carries no level.
+     * Null leaves the later of the two.
+     */
+    private fun revBeside(own: SyncItem.Settings, passed: SyncItem.Settings): Long? = when {
+        own.level == null -> null
+        // The name is ordered by its name_rev alone, so the level keeps its own rev
+        passed.nameRev != null -> own.rev
+        // The name is ordered by the item's rev: the later one counts, that of the other device no later than our clock
+        else -> maxOf(own.rev, minOf(passed.rev, clock()))
+    }
+
+    /** One item for [waiting] and [next]: what the later of the two says, and from the other what that one does not, under [rev] where one is given. */
+    private fun joined(waiting: SyncItem.Settings, next: SyncItem.Settings, rev: Long?): SyncItem.Settings {
         val (earlier, later) = listOf(waiting, next).sortedBy { it.rev }
         // The name chosen last, where both say when; else that of the later item
         val both = listOf(later, earlier).filter { it.name != null }
         val named = if (both.all { it.nameRev != null }) both.maxByOrNull { checkNotNull(it.nameRev) } ?: later else both.first()
-        return SyncItem.Settings(later.rev, named.name, later.level ?: earlier.level, named.nameRev)
+        return SyncItem.Settings(rev ?: later.rev, named.name, later.level ?: earlier.level, named.nameRev)
     }
 
     /** One read for [waiting] and [next]; null when [next] says nothing [waiting] does not. */
