@@ -20,6 +20,9 @@ class CallEngagement @Inject constructor() : EngagedCallHook {
     /** A group call began, and what its end leaves to do is not done yet. */
     private var groupUnfinished = false
 
+    /** Words of a ring that are on their way to our other devices. */
+    private var words = 0
+
     /** A group call holds the device; a 1:1 call neither rings nor starts meanwhile. */
     val groupEngaged: Boolean get() = group.value
 
@@ -52,8 +55,21 @@ class CallEngagement @Inject constructor() : EngagedCallHook {
         publish()
     }
 
+    /** A word of a ring is leaving: the session is held until [wordGone], and the device counts as free. */
+    @Synchronized
+    fun wordLeaving() {
+        words++
+        publish()
+    }
+
+    @Synchronized
+    fun wordGone() {
+        words--
+        publish()
+    }
+
     private fun publish() {
-        holding.value = oneToOne.value || group.value || groupUnfinished
+        holding.value = oneToOne.value || group.value || groupUnfinished || words > 0
         engaged.value = oneToOne.value || group.value
     }
 }

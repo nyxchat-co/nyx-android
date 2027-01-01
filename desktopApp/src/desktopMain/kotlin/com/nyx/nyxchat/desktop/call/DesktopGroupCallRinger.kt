@@ -20,6 +20,7 @@ import com.nyx.nyxchat.ui.inapp.NoticeText
 import com.nyx.nyxchat.ui.inapp.NoticeTone
 import com.nyx.nyxchat.ui.inapp.NyxNotice
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -49,6 +50,13 @@ class DesktopGroupCallRinger internal constructor(
 
     private val ring = RingNotification(sink, systemFocus)
 
+    /** The banners of the calls that rang, so that one handled on another device of ours can be taken down. */
+    private val banners = ConcurrentHashMap<String, NyxNotice>()
+
+    /** The call the system's notification rings for now. */
+    @Volatile
+    private var rungFor: String? = null
+
     override fun ring(call: GroupCall) {
         val path = ring.path()
         if (path == RingPath.NONE) return
@@ -56,11 +64,22 @@ class DesktopGroupCallRinger internal constructor(
             ring.end(RING_ID)
             GroupCallJoins.request(GroupCallJoin(call.callId, GroupCallOrigin.RING))
         }
-        notifier.show(NyxNotice(NoticeTone.Info, NoticeText(R.string.gcall_ring_title), action = join, returns = true))
+        val banner = NyxNotice(NoticeTone.Info, NoticeText(R.string.gcall_ring_title), action = join, returns = true)
+        banners[call.callId] = banner
+        notifier.show(banner)
         if (inForeground() && path == RingPath.IN_APP) return
+        rungFor = call.callId
         ring.begin(RING_ID, AndroidResources.string(R.string.gcall_ring_title, locale()), repeat = path == RingPath.SYSTEM, forMs = RING_MS)
         if (!inForeground()) raiseWindow()
     }
+
+    override fun stop(callId: String) {
+        banners.remove(callId)?.let(notifier::withdraw)
+        if (rungFor == callId) ring.end(RING_ID)
+    }
+
+    /** The banner of a call nobody answered stays, with its Join, until the person or a later notice puts it away. */
+    override fun missed(callId: String) = Unit
 
     private companion object {
         const val RING_ID = 2003

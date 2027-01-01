@@ -16,6 +16,8 @@ import com.nyx.nyxchat.domain.auth.AuthenticationStateManager
 import com.nyx.nyxchat.domain.auth.SessionUsableCheck
 import com.nyx.nyxchat.domain.auth.firstOrRefusal
 import com.nyx.nyxchat.domain.call.CallClock
+import com.nyx.nyxchat.domain.call.CallHandledHow
+import com.nyx.nyxchat.domain.call.CallHandledSync
 import com.nyx.nyxchat.domain.call.CallRoute
 import com.nyx.nyxchat.domain.devices.RootAccess
 import com.nyx.nyxchat.domain.gcall.GroupCall
@@ -112,6 +114,7 @@ class GroupCallRuntime @Inject constructor(
     private val seats: dagger.Lazy<GroupCallSeats>,
     control: MediatorControlClient,
     @ApplicationScope private val scope: CoroutineScope,
+    private val handled: dagger.Lazy<CallHandledSync> = dagger.Lazy { CallHandledSync.None },
 ) : GroupCallController {
     private val manager = GroupCallManager(atPhone = { screenVisible && !auth.get().isLocked.value }, clock = monotonic::elapsedRealtimeMs)
     override val state: StateFlow<GroupCallState> = manager.state
@@ -475,7 +478,7 @@ class GroupCallRuntime @Inject constructor(
             is GroupCallEffect.SetCamera -> media.setCamera(effect.enabled)
             GroupCallEffect.FlipCamera -> media.flipCamera()
             is GroupCallEffect.SetScreenShare -> screenShares.request(effect.sourceId)
-            is GroupCallEffect.MarkJoined -> calls.markJoined(effect.callId, now())
+            is GroupCallEffect.MarkJoined -> markJoined(effect.callId)
             is GroupCallEffect.Hide -> sightings.hide(effect.callId)
             is GroupCallEffect.JoinLower -> {
                 // Nobody confirmed the sheet for this other call: where it is needed, the person joins from the banner
@@ -886,6 +889,15 @@ class GroupCallRuntime @Inject constructor(
         current.keys = null
         current.sends = null
         live = null
+    }
+
+    /** The first time this device is in a call another device or member started, its other devices stop ringing for it. */
+    private suspend fun markJoined(callId: String) {
+        val before = calls.get(callId)
+        calls.markJoined(callId, now())
+        if (before == null || before.ownStart || before.joinedAtMs != null) return
+        // Beside the effects of the call, which do not wait for a frame to our own devices
+        scope.launch { handled.get().group(before.groupId, callId, CallHandledHow.JOINED, now() - before.startedAtMs) }
     }
 
     private fun now(): Long = System.currentTimeMillis()

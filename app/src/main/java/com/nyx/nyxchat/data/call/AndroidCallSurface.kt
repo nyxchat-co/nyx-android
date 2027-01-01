@@ -2,6 +2,7 @@ package com.nyx.nyxchat.data.call
 
 import android.app.NotificationManager
 import android.content.Context
+import android.os.SystemClock
 import com.nyx.nyxchat.data.websocket.WebSocketManager
 import com.nyx.nyxchat.domain.call.LockScreenCallsPrompt
 import com.nyx.nyxchat.domain.call.model.CallId
@@ -31,6 +32,12 @@ class AndroidCallSurface @Inject constructor(
     /** The last missed call was posted over one that still stood: the two share [CallNotifications.MISSED_ID]. */
     @Volatile
     private var missedBefore = false
+
+    private val missedCover = MissedCallCover()
+
+    /** When the last missed call was posted: the system lists a notification a moment after it was handed over. */
+    @Volatile
+    private var missedPostedAt: Long? = null
 
     /** The platform refused the last [hostCall]: the call has no service until a call screen is visible. */
     @Volatile
@@ -76,13 +83,25 @@ class AndroidCallSurface @Inject constructor(
         if (visible) retryHost()
     }
 
-    override fun postMissedCall() {
+    override fun postMissedCall(callId: CallId?) {
         missedBefore = context.getSystemService(NotificationManager::class.java)?.activeNotifications.orEmpty().any { it.id == CallNotifications.MISSED_ID }
+        val now = SystemClock.elapsedRealtime()
+        // Calls read off a queue together are posted faster than the system lists them
+        missedCover.posted(callId, standing = missedBefore || missedPostedAt?.let { now - it < LISTED_WITHIN_MS } == true)
+        missedPostedAt = now
         context.postCallNotification(CallNotifications.MISSED_ID, notifications.get().missed())
         lockScreenOffer.onMissedCall()
     }
 
-    override fun clearMissedCall() = context.cancelCallNotification(CallNotifications.MISSED_ID)
+    override fun withdrawMissedCall(callId: CallId) {
+        if (missedCover.handled(callId)) clearMissedCall()
+    }
+
+    override fun clearMissedCall() {
+        missedCover.cleared()
+        missedPostedAt = null
+        context.cancelCallNotification(CallNotifications.MISSED_ID)
+    }
 
     override fun takeBackMissedCall() {
         if (!missedBefore) clearMissedCall()
@@ -98,6 +117,7 @@ class AndroidCallSurface @Inject constructor(
     }
 
     private companion object {
+        const val LISTED_WITHIN_MS = 2_000L
         const val TAG = "CallSurface"
     }
 }

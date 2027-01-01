@@ -12,6 +12,9 @@ object CallConstants {
     /** The caller's ring timer in `OFFERED`. */
     const val CALLER_RING_TIMEOUT_MS = 60_000L
 
+    /** The longest the session is held for a word of a ring on its way to our other devices. */
+    const val WORD_HOLD_MAX_MS = 90_000L
+
     /** An offer rings only while `age_ms` is below this; the callee rings until `receipt + (this − age_ms)`. */
     const val ANSWERABLE_OFFER_AGE_MS = 50_000L
 
