@@ -28,5 +28,6 @@
     <string name="tor_for_all_turn_off">إيقاف</string>
     <string name="max_anonymity_relink_devices">سيُلغى ربط الأجهزة المربوطة قبل مستوى «أقصى» ويجب ربطها من جديد: %1$s. ستُفقد المحادثات التي عليها والرسائل التي لم تُرسل منها بعد.</string>
     <string name="max_anonymity_relink_this">رُبط هذا الجهاز قبل مستوى «أقصى». لاستخدامه بهذا المستوى، ألغِ ربطه واربطه من جديد من هاتفك. ستُفقد المحادثات التي عليه والرسائل التي لم تُرسل منه بعد.</string>
-    <string name="max_anonymity_relink_row">رُبط قبل مستوى «أقصى». أزله واربطه من جديد.</string>
+    <string name="max_anonymity_relink_keep">إذا أبقيتها، تتوقف كل محادثة عن العمل عليها بمجرد نقلها.</string>
+    <string name="max_anonymity_relink_row">رُبط قبل مستوى «أقصى»: تتوقف المحادثات عن العمل عليه مع نقلها. أزله واربطه من جديد.</string>
 </resources>

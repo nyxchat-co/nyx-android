@@ -36,6 +36,8 @@ import com.nyx.nyxchat.domain.tor.usecase.SetPrivacyLevelUseCase
 import com.nyx.nyxchat.domain.tor.usecase.StartTorUseCase
 import com.nyx.nyxchat.domain.wake.FakeStayConnectedRepository
 import com.nyx.nyxchat.domain.wake.usecase.SetStayConnectedUseCase
+import com.nyx.nyxchat.ui.security.PinStepUpTestKit
+import com.nyx.nyxchat.ui.security.typePin
 import com.nyx.nyxchat.util.MainDispatcherRule
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -102,6 +104,7 @@ class TorSettingsViewModelTest {
         override suspend fun finish() = Unit
     }
     private val relink: RelinkAtMaximum = mock { onBlocking { need() } doReturn RelinkNeed() }
+    private val pin = PinStepUpTestKit()
 
     private fun viewModel(scope: CoroutineScope = appScope) = TorSettingsViewModel(
         observeState = ObserveTorStateUseCase(repository),
@@ -115,6 +118,7 @@ class TorSettingsViewModelTest {
         isTorForAllAvailable = IsTorForAllAvailableUseCase(routes),
         setPrivacyLevel = SetPrivacyLevelUseCase(routes, push, SetStayConnectedUseCase(stayConnected), devices = { linkedDevices }, mainLevel = { mainLevel }, relink = { relinkOnRaise }),
         relinkAtMaximum = relink,
+        pinStepUp = pin.pinStepUp,
         getRebindProgress = GetRebindProgressUseCase(progress),
         getBackgroundDelivery = GetBackgroundDeliverySettingUseCase(deliveryChoice),
         observeDistributorInstalled = ObserveDistributorInstalledUseCase(deliveryChoice),
@@ -566,7 +570,7 @@ class TorSettingsViewModelTest {
     }
 
     @Test
-    fun `the confirmation of Maximum names the devices to be unlinked, and only confirming unlinks them`() = runTest {
+    fun `the confirmation of Maximum names the devices to be unlinked, and only confirming with the PIN unlinks them`() = runTest {
         val need = RelinkNeed(listOf(OwnDevice("d1", "Tablet", "android", false, "did:peer:l1", "did:peer:l2")))
         whenever(relink.need()).thenReturn(need)
         routes.startAt(PrivacyLevel.STANDARD)
@@ -584,6 +588,15 @@ class TorSettingsViewModelTest {
         viewModel.onPrivacyLevelSelected(PrivacyLevel.MAXIMUM)
         advanceUntilIdle()
         viewModel.onLevelConfirmed()
+        viewModel.stepUp.dismiss()
+        advanceUntilIdle()
+        // Closed without the PIN: nothing changed and the question is still there
+        assertEquals(emptyList<String>(), unlinked)
+        assertEquals(PrivacyLevel.STANDARD, routes.privacyLevel.value)
+        assertEquals(PrivacyLevel.MAXIMUM, viewModel.uiState.value.pendingLevel)
+
+        viewModel.onLevelConfirmed()
+        viewModel.stepUp.typePin()
         advanceUntilIdle()
 
         assertEquals(listOf("d1"), unlinked)

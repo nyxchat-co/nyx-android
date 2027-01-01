@@ -41,6 +41,7 @@ import com.nyx.nyxchat.ui.components.glassRing
 import com.nyx.nyxchat.ui.navigation.NavigationHandler
 import com.nyx.nyxchat.ui.platform.openBatterySettings
 import com.nyx.nyxchat.ui.privacylevel.descriptionRes
+import com.nyx.nyxchat.ui.security.PinStepUpHost
 import com.nyx.nyxchat.ui.settings.components.ChoiceRow
 import com.nyx.nyxchat.ui.settings.components.SettingsCard
 import com.nyx.nyxchat.ui.settings.components.SettingsDefaults
@@ -79,6 +80,7 @@ fun TorSettingsScreen(
 /** What the level screen does while it is up, whatever draws it. */
 @Composable
 internal fun TorSettingsEffects(state: TorSettingsUiState, viewModel: TorSettingsViewModel) {
+    PinStepUpHost(viewModel.stepUp)
     val context = rememberPlatformContext()
 
     LaunchedEffect(state.batteryPromptPending) {

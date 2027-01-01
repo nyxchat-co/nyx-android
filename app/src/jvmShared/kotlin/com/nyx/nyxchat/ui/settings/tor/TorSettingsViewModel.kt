@@ -27,6 +27,8 @@ import com.nyx.nyxchat.domain.tor.usecase.ReleaseTorUseCase
 import com.nyx.nyxchat.domain.tor.usecase.ResetTorUseCase
 import com.nyx.nyxchat.domain.tor.usecase.SetPrivacyLevelUseCase
 import com.nyx.nyxchat.domain.tor.usecase.StartTorUseCase
+import com.nyx.nyxchat.ui.security.PinStepUp
+import com.nyx.nyxchat.ui.security.PinStepUpPrompt
 import com.nyx.nyxchat.utils.logging.Logger
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CoroutineScope
@@ -147,6 +149,7 @@ class TorSettingsViewModel @Inject constructor(
     isTorForAllAvailable: IsTorForAllAvailableUseCase,
     private val setPrivacyLevel: SetPrivacyLevelUseCase,
     private val relinkAtMaximum: RelinkAtMaximum,
+    pinStepUp: PinStepUp,
     private val getRebindProgress: GetRebindProgressUseCase,
     private val getBackgroundDelivery: GetBackgroundDeliverySettingUseCase,
     observeDistributorInstalled: ObserveDistributorInstalledUseCase,
@@ -163,6 +166,9 @@ class TorSettingsViewModel @Inject constructor(
         },
     )
     val uiState: StateFlow<TorSettingsUiState> = _uiState.asStateFlow()
+
+    /** Asks for the PIN in front of a raise that unlinks a device, as removing one does. */
+    val stepUp: PinStepUpPrompt = pinStepUp.prompt(viewModelScope)
 
     /** The Tor calls of this screen, one at a time and in the order they were asked. */
     private val torCalls = Mutex()
@@ -341,6 +347,11 @@ class TorSettingsViewModel @Inject constructor(
     fun onLevelConfirmed() {
         val level = _uiState.value.pendingLevel ?: return
         val unlink = _uiState.value.relink.devices.map { it.id }
+        // Closed without the PIN, the sheet stays and the level is as it was
+        if (unlink.isEmpty()) confirmed(level, unlink) else stepUp.require { confirmed(level, unlink) }
+    }
+
+    private fun confirmed(level: PrivacyLevel, unlink: List<String>) {
         _uiState.update { it.copy(pendingLevel = null) }
         if (_uiState.value.isSwitchingRoute || level == _uiState.value.privacyLevel) return
         applyLevel(level, unlink)

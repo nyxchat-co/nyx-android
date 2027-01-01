@@ -200,6 +200,7 @@ import com.nyx.nyxchat.domain.devices.HistoryDebt
 import com.nyx.nyxchat.domain.devices.LateAnnouncements
 import com.nyx.nyxchat.domain.devices.MainDeviceLevel
 import com.nyx.nyxchat.domain.devices.RelinkAtMaximum
+import com.nyx.nyxchat.domain.devices.RelinkHold
 import com.nyx.nyxchat.domain.devices.RelinkMarks
 import com.nyx.nyxchat.domain.devices.RelinkOnRaise
 import com.nyx.nyxchat.domain.devices.NetworkChanges
@@ -413,6 +414,8 @@ interface SharedBindingsModule {
     @Binds fun relinkMarks(impl: RoomRelinkMarks): RelinkMarks
 
     @Binds fun relinkOnRaise(impl: RelinkAtMaximum): RelinkOnRaise
+
+    @Binds fun relinkHold(impl: RelinkAtMaximum): RelinkHold
 
     @Binds fun rootOps(impl: AccountRootOps): RootOps
 

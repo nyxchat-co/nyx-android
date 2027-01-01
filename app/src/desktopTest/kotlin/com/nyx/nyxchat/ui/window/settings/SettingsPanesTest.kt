@@ -151,6 +151,7 @@ class SettingsPanesTest {
     fun `a level card asks for its level`() {
         val tor = mock<TorSettingsViewModel> {
             on { uiState } doReturn MutableStateFlow(TorSettingsUiState(torForAllAvailable = true))
+            on { stepUp } doReturn PinStepUp(mock()).prompt(CoroutineScope(Dispatchers.Main))
         }
         val viewModel = settings()
 
@@ -190,6 +191,7 @@ class SettingsPanesTest {
     fun `the levels are there when the profile cannot be read, the choices that come with it are not`() {
         val tor = mock<TorSettingsViewModel> {
             on { uiState } doReturn MutableStateFlow(TorSettingsUiState(torForAllAvailable = true))
+            on { stepUp } doReturn PinStepUp(mock()).prompt(CoroutineScope(Dispatchers.Main))
         }
 
         window({ PrivacyPage(SettingsUiState(isLoading = false, loadFailed = true), settings(), tor, onAdvanced = {}, back = null) }) {

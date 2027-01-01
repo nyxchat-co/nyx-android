@@ -65,6 +65,7 @@ import com.nyx.nyxchat.domain.devices.NewContactRings
 import com.nyx.nyxchat.domain.devices.OwedHistory
 import com.nyx.nyxchat.domain.devices.PendingLinkStore
 import com.nyx.nyxchat.domain.devices.RelinkAtMaximum
+import com.nyx.nyxchat.domain.devices.RelinkHold
 import com.nyx.nyxchat.domain.devices.RelinkMarks
 import com.nyx.nyxchat.domain.devices.RelinkOnRaise
 import com.nyx.nyxchat.domain.devices.RootChats
@@ -157,6 +158,9 @@ abstract class DeviceLinkModule {
 
     @Binds
     abstract fun bindRelinkOnRaise(impl: RelinkAtMaximum): RelinkOnRaise
+
+    @Binds
+    abstract fun bindRelinkHold(impl: RelinkAtMaximum): RelinkHold
 
     @Binds
     @Singleton

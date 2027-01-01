@@ -2,8 +2,10 @@ package com.nyx.nyxchat.domain.devices
 
 import com.nyx.nyxchat.domain.tor.repository.MediatorRouteRepository
 import com.nyx.nyxchat.domain.whistle.MailboxHold
+import com.nyx.nyxchat.utils.logging.Logger
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.coroutines.cancellation.CancellationException
 
 /** What the Maximum level asks of what was linked below it: [devices] this main device unlinks, or [thisDevice] on a linked one. */
 data class RelinkNeed(val devices: List<OwnDevice> = emptyList(), val thisDevice: Boolean = false)
@@ -57,12 +59,18 @@ interface RelinkOnRaise {
     }
 }
 
+/** Whether the chats stay where they are: a device is still on the way out, or the person has yet to say. */
+fun interface RelinkHold {
+    suspend fun holdsMoves(): Boolean
+}
+
 /**
  * The devices whose pair to the main one is no mailbox, which is what a device linked below Maximum has ([MainPair]): at Maximum
  * they make no mailbox, and work there only once they are linked again.
  *
  * The main device unlinks them only after the person said yes, and only while Maximum is in force, where a removal tells no
- * contact at once. The yes is noted before the level changes, so a run that ended in between is finished by the next.
+ * contact at once. The yes is noted before the level changes, so a run that ended in between is finished by the next. No chat
+ * moves while one is to be unlinked or not yet asked about ([holdsMoves]).
  */
 @Singleton
 class RelinkAtMaximum @Inject constructor(
@@ -72,7 +80,8 @@ class RelinkAtMaximum @Inject constructor(
     private val marks: dagger.Lazy<RelinkMarks>,
     private val routes: MediatorRouteRepository,
     private val unlink: dagger.Lazy<UnlinkDeviceUseCase>,
-) : RelinkOnRaise {
+) : RelinkOnRaise,
+    RelinkHold {
 
     /** What a raise to Maximum asks, at whatever level this device is. */
     suspend fun need(): RelinkNeed = if (devices.get().isMain()) {
@@ -92,6 +101,8 @@ class RelinkAtMaximum @Inject constructor(
         return stale.filterNot { it.id in asked }
     }
 
+    override suspend fun holdsMoves() = marks.get().owed().isNotEmpty() || unasked().isNotEmpty()
+
     /** The person keeps these as they are: they are not asked about again. */
     suspend fun keep(ownDeviceIds: List<String>) = marks.get().keep(ownDeviceIds)
 
@@ -102,11 +113,26 @@ class RelinkAtMaximum @Inject constructor(
         // A guessed level reads as Maximum and may not be it: nothing is removed or forgotten on it
         if (owed.isEmpty() || routes.isLevelGuessed) return
         if (!inForce()) return marks.get().dropOwed()
-        owed.forEach {
-            unlink.get()(it)
-            marks.get().settle(it)
+        // A raise that is not stored may be gone at the next start
+        if (!routes.storeRaise()) return
+        owed.forEach { unlinkOwed(it) }
+    }
+
+    /** One that cannot be unlinked now stays noted and does not hold up the others. */
+    private suspend fun unlinkOwed(ownDeviceId: String) {
+        try {
+            unlink.get()(ownDeviceId)
+            marks.get().settle(ownDeviceId)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Logger.w(TAG, "A device was not unlinked (${e.javaClass.simpleName})")
         }
     }
 
     private fun inForce() = routes.isLevelChosen && !routes.isLevelGuessed && routes.privacyLevel.value.maxAnonymity
+
+    private companion object {
+        const val TAG = "DEVICE_LINK"
+    }
 }

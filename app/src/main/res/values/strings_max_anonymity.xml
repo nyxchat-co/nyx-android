@@ -28,5 +28,6 @@
     <string name="tor_for_all_turn_off">Turn off</string>
     <string name="max_anonymity_relink_devices">Devices linked before Maximum will be unlinked and have to be linked again: %1$s. Chats on them and messages not sent yet from them are lost.</string>
     <string name="max_anonymity_relink_this">This device was linked before Maximum. To use it at Maximum, unlink it and link it again from your phone. Chats on it and messages not sent yet from it are lost.</string>
-    <string name="max_anonymity_relink_row">Linked before Maximum. Remove it and link it again.</string>
+    <string name="max_anonymity_relink_keep">If you keep them, each chat stops working on them once it has moved.</string>
+    <string name="max_anonymity_relink_row">Linked before Maximum: chats stop working on it as they move. Remove it and link it again.</string>
 </resources>

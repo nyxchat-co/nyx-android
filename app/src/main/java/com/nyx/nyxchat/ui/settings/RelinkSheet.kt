@@ -13,6 +13,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
 import com.nyx.nyxchat.R
 import com.nyx.nyxchat.di.ApplicationScope
 import com.nyx.nyxchat.domain.auth.AuthenticationStateManager
@@ -25,6 +26,9 @@ import com.nyx.nyxchat.domain.tor.usecase.SetPrivacyLevelUseCase
 import com.nyx.nyxchat.ui.components.BottomSheetModal
 import com.nyx.nyxchat.ui.components.FlatButton
 import com.nyx.nyxchat.ui.components.GlassButton
+import com.nyx.nyxchat.ui.security.PinStepUp
+import com.nyx.nyxchat.ui.security.PinStepUpHost
+import com.nyx.nyxchat.ui.security.PinStepUpPrompt
 import com.nyx.nyxchat.ui.settings.components.SettingsDefaults
 import com.nyx.nyxchat.ui.theme.ButtonSize
 import com.nyx.nyxchat.ui.theme.Dimensions
@@ -54,8 +58,12 @@ class RelinkViewModel @Inject constructor(
     private val setPrivacyLevel: SetPrivacyLevelUseCase,
     auth: AuthenticationStateManager,
     calls: CallController,
+    pinStepUp: PinStepUp,
     @ApplicationScope private val appScope: CoroutineScope,
 ) : ViewModel() {
+
+    /** Asks for the PIN in front of unlinking, as removing a device does. */
+    val stepUp: PinStepUpPrompt = pinStepUp.prompt(viewModelScope)
 
     /** What was answered here, which the stored answer follows. */
     private val answered = MutableStateFlow(emptySet<String>())
@@ -76,8 +84,10 @@ class RelinkViewModel @Inject constructor(
         .catch { Logger.w(TAG, "The linked devices were not read (${it.javaClass.simpleName})") }
         .distinctUntilChanged()
 
-    fun onUnlink(devices: List<OwnDevice>) = answer(devices) { setPrivacyLevel.unlinkAtMaximum(it) }
+    /** Closed without the PIN, the question stays open. */
+    fun onUnlink(devices: List<OwnDevice>) = stepUp.require { answer(devices) { setPrivacyLevel.unlinkAtMaximum(it) } }
 
+    /** "Not now", and the sheet swiped away. */
     fun onKeep(devices: List<OwnDevice>) = answer(devices) { relink.keep(it) }
 
     private fun answer(devices: List<OwnDevice>, act: suspend (List<String>) -> Unit) {
@@ -103,7 +113,9 @@ class RelinkViewModel @Inject constructor(
 @Composable
 fun RelinkSheet(viewModel: RelinkViewModel = hiltViewModel()) {
     val devices by viewModel.asked.collectAsStateWithLifecycle(initialValue = emptyList())
+    // Gone with the sheet while the app is locked or a call rings: a dialog would be drawn over both
     if (devices.isEmpty()) return
+    PinStepUpHost(viewModel.stepUp)
     BottomSheetModal(title = stringResource(R.string.max_anonymity_title), onDismiss = { viewModel.onKeep(devices) }) {
         Column(
             modifier = Modifier
@@ -113,6 +125,11 @@ fun RelinkSheet(viewModel: RelinkViewModel = hiltViewModel()) {
         ) {
             Text(
                 text = stringResource(R.string.max_anonymity_relink_devices, devices.joinToString { it.name }),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = SettingsDefaults.SECONDARY_ALPHA),
+            )
+            Text(
+                text = stringResource(R.string.max_anonymity_relink_keep),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = SettingsDefaults.SECONDARY_ALPHA),
                 modifier = Modifier.padding(bottom = Dimensions.sectionGap - Dimensions.spacingMedium),

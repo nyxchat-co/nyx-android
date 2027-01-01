@@ -101,10 +101,7 @@ class DidRebindSenderTest {
     private var peerDevices = emptyList<String>()
     private var linkDids = emptyList<String>()
     private var backupMarks = 0
-    private var unlinksOwed = emptySet<String>()
-    private val relinkMarks = object : com.nyx.nyxchat.domain.devices.RelinkMarks by com.nyx.nyxchat.domain.devices.RelinkMarks.None {
-        override suspend fun owed() = unlinksOwed
-    }
+    private var movesHeld = false
 
     private var sender = newSender()
 
@@ -131,7 +128,7 @@ class DidRebindSenderTest {
             override suspend fun <R> invoke(block: suspend () -> R): R = block()
         },
         RosterLock(),
-        relink = { relinkMarks },
+        relink = { com.nyx.nyxchat.domain.devices.RelinkHold { movesHeld } },
         devices = object : com.nyx.nyxchat.domain.devices.PeerDevices {
             override suspend fun fanOut(roots: List<String>) = roots.associateWith { it }
 
@@ -365,12 +362,12 @@ class DidRebindSenderTest {
     }
 
     @Test
-    fun `no chat moves while a device the person unlinked is still there`() = runTest {
+    fun `no chat moves while a linked device waits to be unlinked or asked about`() = runTest {
         givenUnmovedChat()
-        unlinksOwed = setOf("d1")
+        movesHeld = true
         assertFalse(sender.moveNext())
 
-        unlinksOwed = emptySet()
+        movesHeld = false
         assertTrue(sender.moveNext())
     }
 

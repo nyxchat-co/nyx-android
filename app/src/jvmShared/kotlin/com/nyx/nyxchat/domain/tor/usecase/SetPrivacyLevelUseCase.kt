@@ -133,8 +133,7 @@ class SetPrivacyLevelUseCase @Inject constructor(
         // Noted before the change: a process that ends between the two leaves the unlink to the next settle
         if (main && target.maxAnonymity && unlink.isNotEmpty()) relink.get().owe(unlink)
         val result = change(target)
-        // An unsaved raise may be gone at the next start: what it was to unlink waits for the settle that finds it in force
-        if (main && result != PrivacyLevelResult.NOT_SAVED) finishRelink()
+        if (main) finishRelink()
         val inForce = result == PrivacyLevelResult.APPLIED || result == PrivacyLevelResult.NOT_SAVED
         // A linked device's lowering is its own matter: the main device takes raises only
         if (inForce && (if (main) from != target else raise)) tell(target, main)

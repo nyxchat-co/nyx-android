@@ -5,8 +5,10 @@ one person. The link pair to a device of the account is a mailbox too when it wa
 this document applies.
 
 A device linked below Maximum has no such pair and gets one only by being linked again. The main device asks the person
-before a move to Maximum, or once if it is at Maximum already, and unlinks such a device on a yes, only while Maximum is in
-force. No chat moves while such an unlink is still to be done. With no yes the device stays, and Linked devices says so.
+before a move to Maximum, or once if it is at Maximum already, and unlinks such a device on a yes and the PIN, only while
+Maximum is in force and stored. No chat moves until the person has answered, or while such an unlink is still to be done.
+With no yes the device stays, and Linked devices says so. The list of a move from a root that is no mailbox to a mailbox
+names no linked device, so a device that stayed has no DID in a chat once it has moved.
 
 ## Nothing on two mailboxes at once
 

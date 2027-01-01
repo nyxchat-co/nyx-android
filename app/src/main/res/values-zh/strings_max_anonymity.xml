@@ -28,5 +28,6 @@
     <string name="tor_for_all_turn_off">关闭</string>
     <string name="max_anonymity_relink_devices">在“最高”级别之前关联的设备将被取消关联，需要重新关联：%1$s。这些设备上的聊天和尚未从这些设备发出的消息将会丢失。</string>
     <string name="max_anonymity_relink_this">此设备是在“最高”级别之前关联的。要在该级别使用它，请取消关联，再用手机重新关联。此设备上的聊天和尚未从此设备发出的消息将会丢失。</string>
-    <string name="max_anonymity_relink_row">在“最高”级别之前关联。请移除后重新关联。</string>
+    <string name="max_anonymity_relink_keep">如果保留这些设备，每个聊天迁移后将无法再在其上使用。</string>
+    <string name="max_anonymity_relink_row">在“最高”级别之前关联：聊天迁移后将无法在此设备上使用。请移除后重新关联。</string>
 </resources>

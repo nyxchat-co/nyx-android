@@ -28,5 +28,6 @@
     <string name="tor_for_all_turn_off">Ausschalten</string>
     <string name="max_anonymity_relink_devices">Vor der Stufe „Maximum“ verknüpfte Geräte werden getrennt und müssen neu verknüpft werden: %1$s. Chats darauf und noch nicht gesendete Nachrichten von ihnen gehen verloren.</string>
     <string name="max_anonymity_relink_this">Dieses Gerät wurde vor der Stufe „Maximum“ verknüpft. Um es auf dieser Stufe zu nutzen, trenne es und verknüpfe es neu von deinem Telefon aus. Chats darauf und noch nicht gesendete Nachrichten von ihm gehen verloren.</string>
-    <string name="max_anonymity_relink_row">Vor „Maximum“ verknüpft. Entferne es und verknüpfe es neu.</string>
+    <string name="max_anonymity_relink_keep">Wenn du sie behältst, funktioniert jeder Chat darauf nicht mehr, sobald er umgezogen ist.</string>
+    <string name="max_anonymity_relink_row">Vor „Maximum“ verknüpft: Chats funktionieren darauf nicht mehr, sobald sie umziehen. Entferne es und verknüpfe es neu.</string>
 </resources>

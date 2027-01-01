@@ -111,17 +111,15 @@ class SetPrivacyLevelUseCaseTest {
 
     @Test
     fun `a yes to unlinking is noted before the raise and acted on once the level is in force`() = runTest {
-        data class Case(val unsaved: Boolean, val failing: Boolean, val expected: List<String>)
+        data class Case(val failing: Boolean, val expected: List<String>)
         listOf(
-            Case(unsaved = false, failing = false, expected = listOf("owe [d1] at STANDARD", "finish at MAXIMUM")),
+            Case(failing = false, expected = listOf("owe [d1] at STANDARD", "finish at MAXIMUM")),
             // Gone back to the level it left, where finishing forgets the yes
-            Case(unsaved = false, failing = true, expected = listOf("owe [d1] at STANDARD", "finish at STANDARD")),
-            Case(unsaved = true, failing = false, expected = listOf("owe [d1] at STANDARD")),
+            Case(failing = true, expected = listOf("owe [d1] at STANDARD", "finish at STANDARD")),
         ).forEach { case ->
             org.mockito.kotlin.reset(push)
             if (case.failing) whenever(push.selectTransport()).thenThrow(IllegalStateException("no transport"))
             routes.startAt(PrivacyLevel.STANDARD)
-            routes.raiseUnstored = case.unsaved
             relinkSteps.clear()
 
             relinkingUseCase()(PrivacyLevel.MAXIMUM, unlink = listOf("d1"))
