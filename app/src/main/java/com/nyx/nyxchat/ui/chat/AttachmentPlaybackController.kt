@@ -64,7 +64,7 @@ internal class AttachmentPlaybackController(
      * one the user chose in an earlier session; a value this build has no step for (a stale or
      * damaged setting) falls back to the first.
      */
-    private var speed = storedSpeed?.takeIf { it in PLAYBACK_SPEEDS } ?: PLAYBACK_SPEEDS.first()
+    private var speed = PlaybackSpeeds.startingAt(storedSpeed)
     private var progressJob: Job? = null
 
     private val listener = object : Player.Listener {
@@ -149,7 +149,7 @@ internal class AttachmentPlaybackController(
 
     /** Steps the speed 1x, 1.5x, 2x and back, on the open player and on every one opened after it, and reports it to be remembered. */
     override fun cycleSpeed() {
-        speed = PLAYBACK_SPEEDS[(PLAYBACK_SPEEDS.indexOf(speed) + 1) % PLAYBACK_SPEEDS.size]
+        speed = PlaybackSpeeds.after(speed)
         player?.setPlaybackSpeed(speed)
         onSpeedChosen(speed)
         publish()
@@ -244,7 +244,5 @@ internal class AttachmentPlaybackController(
 
         /** How often the position moves on screen while something plays. */
         const val PROGRESS_INTERVAL_MS = 250L
-
-        val PLAYBACK_SPEEDS = listOf(1f, 1.5f, 2f)
     }
 }

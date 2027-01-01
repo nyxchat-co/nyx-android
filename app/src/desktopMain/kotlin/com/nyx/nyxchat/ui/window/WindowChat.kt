@@ -126,7 +126,7 @@ fun WindowChatLook(alone: Boolean, windowButtons: Dp = 0.dp, content: @Composabl
             liveGroupStrip = { WindowGroupStrip(it) },
             sendWindow = { WindowSendPanel(it) },
             dropHint = { WindowDropHint(it) },
-            lockedRecording = { elapsed, levels, onDiscard -> WindowRecording(elapsed, levels, onDiscard) },
+            recording = { WindowRecording(it) },
         )
     }
     CompositionLocalProvider(

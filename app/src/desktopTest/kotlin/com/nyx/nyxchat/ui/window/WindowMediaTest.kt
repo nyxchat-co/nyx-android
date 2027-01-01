@@ -429,6 +429,35 @@ class WindowMediaTest {
         assertEquals(listOf("discard", "send"), done)
     }
 
+    @Test
+    fun `while the mic is held the composer shows the same strip, with the cue that a slide cancels`() = window({
+        WindowChatLook(alone = false) {
+            MessageInputSection(
+                fieldState = TextFieldState(),
+                onImagesReceived = null,
+                onSendMessage = {},
+                onEditLast = {},
+                onScheduleClick = null,
+                canSendDraft = false,
+                characterLimit = null,
+                isOverLimit = false,
+                showTooLong = false,
+                onFooterHeightChange = {},
+                showsVoiceRecorder = true,
+                voiceRecordingMs = 12_000,
+                voiceCapture = VoiceCapture.HELD,
+                voiceLevels = listOf(40, 200),
+            )
+        }
+    }) {
+        mainClock.advanceTimeBy(1_000)
+
+        onNodeWithText("0:12").assertExists()
+        onNodeWithContentDescription("Cancel recording").assertExists()
+        onNodeWithText("Slide to cancel").assertExists()
+        onNodeWithText("Type your message").assertDoesNotExist()
+    }
+
     private fun link(id: String, month: Int) = LinkEntry(
         id = id, messageId = id, url = "https://example.org/$id", shown = "https://example.org/$id", host = "example.org", title = "Page $id",
         description = null, hasThumb = false,

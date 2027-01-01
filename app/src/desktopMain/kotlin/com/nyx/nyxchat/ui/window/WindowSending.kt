@@ -47,8 +47,10 @@ import com.nyx.nyxchat.ui.chat.ChatVoice
 import com.nyx.nyxchat.ui.chat.LocalDragOver
 import com.nyx.nyxchat.ui.chat.LocalMediaPaste
 import com.nyx.nyxchat.ui.chat.PendingAttachment
+import com.nyx.nyxchat.ui.chat.RecordingUi
 import com.nyx.nyxchat.ui.chat.SendUi
 import com.nyx.nyxchat.ui.chat.components.MentionSuggestions
+import com.nyx.nyxchat.ui.chat.components.SlideToCancelCue
 import com.nyx.nyxchat.ui.chat.components.WaveformBars
 import com.nyx.nyxchat.ui.chat.components.icon
 import com.nyx.nyxchat.ui.chat.components.label
@@ -284,19 +286,20 @@ internal fun WindowDropHint(chat: String) {
     }
 }
 
-/** A hands-free recording in the composer: delete it, its length, and how loud it has been. */
+/** A recording in the composer: delete it, its length, how loud it has been and, while the mic is held, the cue that a slide cancels it. */
 @Composable
-fun RowScope.WindowRecording(elapsedMs: Long, levels: List<Int>, onDiscard: () -> Unit) {
+internal fun RowScope.WindowRecording(recording: RecordingUi) {
     val colors = NyxTheme.colors
-    WindowIconButton(NyxIcons.Trash, stringResource(R.string.attachment_voice_record_cancel), onDiscard, iconSize = 20.dp, corner = 22.dp)
+    WindowIconButton(NyxIcons.Trash, stringResource(R.string.attachment_voice_record_cancel), recording.onDiscard, iconSize = 20.dp, corner = 22.dp)
     Box(Modifier.size(10.dp).clip(CircleShape).background(colors.errorText))
     // Said as the phone's locked bar says it: the recording goes on by itself
-    val locked = stringResource(R.string.attachment_voice_locked)
-    Text(formatPlaybackTime(elapsedMs), Modifier.semantics { stateDescription = locked }, style = TimerText, color = colors.content)
+    val lockedState = stringResource(R.string.attachment_voice_locked)
+    Text(formatPlaybackTime(recording.elapsedMs), Modifier.semantics { if (recording.locked) stateDescription = lockedState }, style = TimerText, color = colors.content)
     BoxWithConstraints(Modifier.weight(1f).padding(vertical = 10.dp)) {
         // As many bars as fit, the newest of the recording; what is still to come stands faded, so they fill as it goes
         val bars = (maxWidth / BarPitch).toInt().coerceIn(1, ChatVoice.VOICE_LEVEL_BARS)
-        val shown = levels.takeLast(bars)
+        val shown = recording.levels.takeLast(bars)
         WaveformBars(levels = shown + List(bars - shown.size) { 0 }, progress = shown.size.toFloat() / bars, onBubble = colors.content)
     }
+    if (!recording.locked) SlideToCancelCue(recording.slide)
 }

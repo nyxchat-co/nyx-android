@@ -84,26 +84,32 @@ fun VoiceRecordingIndicator(
                 modifier = Modifier.weight(1f),
                 contentAlignment = Alignment.CenterEnd,
             ) {
-                Row(
-                    modifier = Modifier.graphicsLayer { alpha = 1f - slideProgress.coerceIn(0f, 1f) },
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    NyxIcon(
-                        glyph = NyxIcons.ChevronLeft,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onBackground.copy(alpha = AttachmentDefaults.SUPPORTING_ALPHA),
-                        modifier = Modifier.size(Dimensions.iconSizeSmall),
-                    )
-                    Text(
-                        text = stringResource(R.string.attachment_voice_slide_to_cancel),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onBackground.copy(alpha = AttachmentDefaults.SUPPORTING_ALPHA),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
+                SlideToCancelCue(slideProgress)
             }
         }
+    }
+}
+
+/** The cue that a slide towards the start edge cancels the recording, fading as the slide goes on ([slideProgress], 0 to 1). */
+@Composable
+internal fun SlideToCancelCue(slideProgress: Float) {
+    Row(
+        modifier = Modifier.graphicsLayer { alpha = 1f - slideProgress.coerceIn(0f, 1f) },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        NyxIcon(
+            glyph = NyxIcons.ChevronLeft,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onBackground.copy(alpha = AttachmentDefaults.SUPPORTING_ALPHA),
+            modifier = Modifier.size(Dimensions.iconSizeSmall),
+        )
+        Text(
+            text = stringResource(R.string.attachment_voice_slide_to_cancel),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onBackground.copy(alpha = AttachmentDefaults.SUPPORTING_ALPHA),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
