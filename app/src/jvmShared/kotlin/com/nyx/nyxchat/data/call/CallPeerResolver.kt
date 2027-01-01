@@ -31,7 +31,7 @@ class CallPeerResolver @Inject constructor(
     suspend fun inbound(fromDid: String, toDid: String): CallPeer? {
         val (entity, ourRoot, peerRoot) = chatOf(fromDid, toDid) ?: return null
         if (entity.blocked || held(toDid)) return null
-        return CallPeer(entity.id, ourDid = ourRoot, peerDid = peerRoot, hidden = entity.isHidden, mailbox = mailboxes.get().isMailboxOrUnknown(toDid), muted = ConversationMapper.toDomainModel(entity).isMutedAt(System.currentTimeMillis()))
+        return CallPeer(entity.id, ourDid = ourRoot, peerDid = peerRoot, hidden = entity.isHidden, mailbox = mailboxes.get().isMailboxOrUnknown(toDid), muted = ConversationMapper.toDomainModel(entity).isMutedAt(System.currentTimeMillis()), deviceDid = toDid.takeIf { it != ourRoot })
     }
 
     /** The chat the pair belongs to is one the person blocked. */
@@ -62,8 +62,9 @@ class CallPeerResolver @Inject constructor(
         if (entity.type != DIRECT || entity.status != ACTIVE || entity.blocked) return refused("chat not callable")
         val ours = ConversationMapper.currentUserIds(entity.participants).singleOrNull() ?: return refused("participants without exactly one own DID")
         val peer = ConversationMapper.participantIds(entity.participants).singleOrNull { it != ours } ?: return refused("participants without exactly one peer DID")
-        if (held(devices.get().ownDevice(ours))) return refused("chat not set up yet")
-        return CallPeer(entity.id, ourDid = ours, peerDid = peer, hidden = entity.isHidden, mailbox = mailboxes.get().isMailboxOrUnknown(ours))
+        val wire = devices.get().ownDevice(ours)
+        if (held(wire)) return refused("chat not set up yet")
+        return CallPeer(entity.id, ourDid = ours, peerDid = peer, hidden = entity.isHidden, mailbox = mailboxes.get().isMailboxOrUnknown(wire), deviceDid = wire.takeIf { it != ours })
     }
 
     private suspend fun held(ourWireDid: String): Boolean = waits?.get()?.holdsSealing(ourWireDid) == true

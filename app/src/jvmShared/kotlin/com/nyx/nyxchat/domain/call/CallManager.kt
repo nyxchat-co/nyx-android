@@ -1382,7 +1382,7 @@ class CallManager(
     private fun completeRestart(record: CallRecord) {
         record.awaitingRestartConnected = false
         emit(CallEffect.VerifyRelayOnly(record.callId))
-        record.retiredUsernames.forEach { emit(CallEffect.ReleaseIceServers(it, record.peer.ourDid)) }
+        record.retiredUsernames.forEach { emit(CallEffect.ReleaseIceServers(it, record.peer.wireDid)) }
         record.mintedUsernames -= record.retiredUsernames
         record.retiredUsernames.clear()
     }
@@ -1391,7 +1391,7 @@ class CallManager(
     private fun requestGrant(record: CallRecord) {
         val token = ++lastToken
         record.grantToken = token
-        emit(if (record.peer.mailbox) CallEffect.CheckPack(token, record.peer) else CallEffect.RequestIceServers(token, record.peer.ourDid))
+        emit(if (record.peer.mailbox) CallEffect.CheckPack(token, record.peer) else CallEffect.RequestIceServers(token, record.peer.wireDid))
     }
 
     private suspend fun packChecked(token: Long, packed: Boolean): Boolean {
@@ -1400,7 +1400,7 @@ class CallManager(
             record.grantToken = null
             return failCall(record, CallFailure.UNAVAILABLE)
         }
-        emit(CallEffect.RequestIceServers(token, record.peer.ourDid))
+        emit(CallEffect.RequestIceServers(token, record.peer.wireDid))
         return true
     }
 
@@ -1409,7 +1409,7 @@ class CallManager(
         record.refreshDue = false
         val token = ++lastToken
         record.refreshToken = token
-        emit(CallEffect.RequestIceServers(token, record.peer.ourDid))
+        emit(CallEffect.RequestIceServers(token, record.peer.wireDid))
     }
 
     private fun takeGrant(record: CallRecord, grant: IceServersGrant) {
@@ -1454,7 +1454,7 @@ class CallManager(
             (record.answerSeq == null || (phase == CallPhase.ACCEPTING && send == CallEndReason.FAILED))
         if (send != null && !untold) send(record, CallSignal.End(record.callId, record.nextSeq(), send))
         if (record.mediaStarted) emit(CallEffect.CloseMedia(record.callId))
-        record.mintedUsernames.forEach { emit(CallEffect.ReleaseIceServers(it, record.peer.ourDid)) }
+        record.mintedUsernames.forEach { emit(CallEffect.ReleaseIceServers(it, record.peer.wireDid)) }
         record.mintedUsernames.clear()
         record.retiredUsernames.clear()
         markSeen(record.callId, ended = true)
@@ -1742,7 +1742,7 @@ class CallManager(
             asksAddress = consentInPlay()?.intent == AnswerIntent.AWAITING_ADDRESS,
             waitingIntent = waiting?.consent?.intent ?: AnswerIntent.NONE,
             finishing = owedEffects > 0,
-            linkHolds = LinkHolds(((listOfNotNull(current, waiting) + lingering).map { it.peer } + filedOffers.values.map { it.peer }).filter { it.mailbox }.mapTo(HashSet()) { it.ourDid }),
+            linkHolds = LinkHolds(((listOfNotNull(current, waiting) + lingering).map { it.peer } + filedOffers.values.map { it.peer }).filter { it.mailbox }.mapTo(HashSet()) { it.wireDid }),
             livePeers = LivePeers(listOfNotNull(current, waiting).map { it.peer }),
             handOver = handOver,
         )

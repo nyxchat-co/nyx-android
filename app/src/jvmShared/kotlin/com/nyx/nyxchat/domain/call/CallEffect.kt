@@ -24,7 +24,7 @@ import com.nyx.nyxchat.domain.call.model.RenegotiationReason
 sealed interface CallEffect {
 
     /**
-     * Relay [signal] to [peer]: packed with `packNoForward` from `peer.ourDid` to
+     * Relay [signal] to [peer]: packed with `packNoForward` from `peer.wireDid` to
      * `peer.peerDid`, with the `ttl_s` of `CallConstants.relayTtlSeconds` and, on an offer only,
      * `wake: {"kind": "ring"}`. The result comes back as `RelayAcked` or `RelayFailed`. Only
      * produced while the keys are open.
@@ -34,17 +34,17 @@ sealed interface CallEffect {
     data class SendSignal(val peer: CallPeer, val signal: CallSignal, val answersRing: Boolean = false, val connected: Boolean = false) : CallEffect
 
     /**
-     * Check, by reading only, that a signal from `peer.ourDid` can be packed and sent on its mailbox link, for a call on a mailbox: the answer comes back as
+     * Check, by reading only, that a signal from `peer.wireDid` can be packed and sent on its mailbox link, for a call on a mailbox: the answer comes back as
      * `PackChecked` with [token], and only a successful pack lets the `ice-servers-request` go out, so no TURN credential is minted for a call
      * whose signals cannot be packed.
      */
     data class CheckPack(val token: Long, val peer: CallPeer) : CallEffect
 
     /** Send an `ice-servers-request` with a fresh id; reply as `IceServersGranted` or `IceServersRefused` with [token]. */
-    data class RequestIceServers(val token: Long, val ourDid: String?) : CallEffect
+    data class RequestIceServers(val token: Long, val wireDid: String?) : CallEffect
 
     /** Send an `ice-servers-release` for [username]; best effort, no reply is awaited. */
-    data class ReleaseIceServers(val username: String, val ourDid: String?) : CallEffect {
+    data class ReleaseIceServers(val username: String, val wireDid: String?) : CallEffect {
         override fun toString(): String = "ReleaseIceServers(…)"
     }
 

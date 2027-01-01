@@ -57,8 +57,8 @@ sealed interface RelayOutcome {
 /**
  * Sends one call signal as a `call-relay` (`docs/protocols/calls.md`, "Mediator control plane"), with `auth`, the ring token the
  * peer's DID is advertised under, derived once per send; no `sender` goes. The inner message is packed
- * from our pairwise DID to the peer's with no forward and no ratchet, on an open Navia only, and
- * travels inside the relay; the mediator puts it on the peer's call lane.
+ * from the DID this device speaks as ([CallPeer.wireDid]) to the peer's with no forward and no ratchet, on an open Navia only, and
+ * travels inside the relay; the mediator puts it on the peer's call lane. Where that DID is a mailbox, its own link carries the relay.
  *
  * A relay that times out, or finds no connection, is sent again with the same id once the socket
  * is back, until [DEADLINE_MS] has passed; a `replayed` NACK means the first attempt went through.
@@ -92,14 +92,7 @@ class CallSignalSender @Inject constructor(
     suspend fun send(peer: CallPeer, signal: CallSignal, mayBeOut: (Boolean) -> Unit = {}): RelayOutcome {
         val encoded = codec.encode(signal) as? CallSignalEncodeResult.Encoded ?: return RelayOutcome.Failed(CallFailure.MEDIA, mayHaveBeenQueued = false)
         if (signal is CallSignal.Offer) routes.placed(signal.callId)
-        val from = try {
-            if (mailboxes.get().owns(peer.ourDid)) peer.ourDid else devices.get().ownDevice(peer.ourDid)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Logger.w(TAG, "Own call device not found (${e.javaClass.simpleName})")
-            return RelayOutcome.Failed(CallFailure.UNAVAILABLE, mayHaveBeenQueued = false)
-        }
+        val from = peer.wireDid
         if (waits?.get()?.holdsSealing(from) == true) return RelayOutcome.Failed(CallFailure.UNAVAILABLE, mayHaveBeenQueued = false)
         val targets = targetsOf(peer, signal)
         if (targets.isEmpty()) return RelayOutcome.Acked
@@ -219,7 +212,7 @@ class CallSignalSender @Inject constructor(
         mayBeOut: (Boolean) -> Unit,
     ): RelayOutcome {
         val inner = JSONObject().put("id", UUID.randomUUID().toString()).put("type", encoded.type).put("body", encoded.body)
-        val mailbox = mailboxes.get().takeIf { it.owns(peer.ourDid) }
+        val mailbox = mailboxes.get().takeIf { it.owns(from) }
         val jwe = try {
             // A mailbox DID is off the main socket: its pack is the one only its own link accepts
             JSONObject(
@@ -267,9 +260,9 @@ class CallSignalSender @Inject constructor(
             while (true) {
                 // A call from a mailbox DID signals on that mailbox's own link: its main socket is never asked
                 val result = if (mailbox != null) {
-                    mailbox.dial(peer.ourDid)
+                    mailbox.dial(from)
                     mayBeOut(true)
-                    mailbox.request(peer.ourDid, CallControlTypes.CALL_RELAY, setOf(MediatorFeature.CALL), members(), AppConstants.Mediator.CONTROL_REPLY_TIMEOUT_MS).result
+                    mailbox.request(from, CallControlTypes.CALL_RELAY, setOf(MediatorFeature.CALL), members(), AppConstants.Mediator.CONTROL_REPLY_TIMEOUT_MS).result
                 } else {
                     mayBeOut(true)
                     control.request(CallControlTypes.CALL_RELAY, setOf(MediatorFeature.CALL), members(), id = id)
@@ -288,7 +281,7 @@ class CallSignalSender @Inject constructor(
                         }
                         NackCode.PAYMENT_REQUIRED -> {
                             if (paid) return@withTimeoutOrNull RelayOutcome.Failed(CallFailure.REFUSED, mayHaveBeenQueued)
-                            val funded = pay.fund(listOf(target), MarkKind.RING, ownDid = peer.ourDid.takeIf { mailbox != null }, group = false)
+                            val funded = pay.fund(listOf(target), MarkKind.RING, ownDid = from.takeIf { mailbox != null }, group = false)
                             if (target !in funded.funded) {
                                 val failure = if (target in funded.noToken) CallFailure.NEEDS_SUBSCRIPTION else CallFailure.REFUSED
                                 return@withTimeoutOrNull RelayOutcome.Failed(failure, mayHaveBeenQueued)
@@ -330,11 +323,11 @@ class CallSignalSender @Inject constructor(
     }
 
     /**
-     * Whether a signal from [peer]'s DID can go out on a mailbox link: our DID is a mailbox DID on the open Navia and has a row for its link.
+     * Whether a signal of [peer] can go out on a mailbox link: [CallPeer.wireDid] is a mailbox DID on the open Navia and has a row for its link.
      * It reads only, so no pack runs and nothing that a pack could advance is touched.
      */
     suspend fun canPack(peer: CallPeer): Boolean = try {
-        navia.isMailboxDidIfOpen(peer.ourDid) && mailboxes.get().owns(peer.ourDid)
+        navia.isMailboxDidIfOpen(peer.wireDid) && mailboxes.get().owns(peer.wireDid)
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
@@ -370,7 +363,7 @@ class IceServersClient @Inject constructor(
     private val control: MediatorControlClient,
     private val mailboxes: dagger.Lazy<MailboxLinks>,
 ) {
-    /** [via] is our DID in the call: a mailbox DID asks on its own link, anything else on the main socket. */
+    /** [via] is the DID this device speaks as in the call: a mailbox DID asks on its own link, anything else on the main socket. */
     suspend fun request(via: String? = null): GrantResult {
         val result = ask(via, CallControlTypes.ICE_SERVERS_REQUEST, JSONObject())
         return when (result) {

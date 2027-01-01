@@ -8,6 +8,7 @@ import com.nyx.nyxchat.domain.call.CallEvent
 import com.nyx.nyxchat.domain.call.model.CallMedia
 import com.nyx.nyxchat.domain.call.usecase.ObserveConversationCallsUseCase
 import com.nyx.nyxchat.domain.conversation.usecase.SetConversationBlockedUseCase
+import com.nyx.nyxchat.domain.devices.DeviceReceiveDids
 import com.nyx.nyxchat.domain.pay.PaywallGate
 import com.nyx.nyxchat.domain.pay.PaywallReason
 import com.nyx.nyxchat.domain.tor.usecase.ObserveTorForAllUseCase
@@ -47,6 +48,7 @@ class ChatCallViewModel @Inject constructor(
     private val observeCalls: ObserveConversationCallsUseCase,
     private val mailboxDids: MailboxDids,
     private val paywall: PaywallGate,
+    private val deviceDids: DeviceReceiveDids = DeviceReceiveDids.None,
 ) : ViewModel() {
     private val torForAll: StateFlow<Boolean> = observeTorForAll().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
@@ -54,8 +56,8 @@ class ChatCallViewModel @Inject constructor(
 
     val tor: StateFlow<Boolean> get() = torForAll
 
-    /** Whether [did], our DID in a chat, is a mailbox: its calls ride the mailbox's own socket and ask first. */
-    suspend fun isMailbox(did: String?): Boolean = did != null && unlessLocked(false) { mailboxDids.isMailbox(did) }
+    /** Whether the DID this device speaks as for [did], our DID in a chat, is a mailbox: its calls ride the mailbox's own socket and ask first. */
+    suspend fun isMailbox(did: String?): Boolean = did != null && unlessLocked(false) { mailboxDids.isMailbox(deviceDids.speakingAs(listOf(did)).firstOrNull() ?: did) }
 
     fun entry(callable: Boolean, listed: Boolean, tor: Boolean, mailbox: Boolean = false): ChatCallEntry = when {
         !callable -> ChatCallEntry.Hidden
