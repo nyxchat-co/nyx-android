@@ -8,10 +8,10 @@ import android.content.pm.ServiceInfo
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
-import androidx.core.content.ContextCompat
 import com.nyx.nyxchat.R
 import com.nyx.nyxchat.ui.notification.AppLanguageStrings
 import com.nyx.nyxchat.ui.notification.NotificationChannelSpec
+import com.nyx.nyxchat.utils.ForegroundStarts
 import com.nyx.nyxchat.utils.logging.Logger
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
@@ -54,6 +54,7 @@ class TransferService : Service() {
             Logger.w(TAG, "Transfer refused a foreground start: ${e.javaClass.simpleName}")
             stopSelf()
         }
+        if (starts.answered()) stopSelf(startId)
         return START_NOT_STICKY
     }
 
@@ -85,16 +86,11 @@ class TransferService : Service() {
 
         fun intent(context: Context, kind: Kind): Intent = Intent(context, TransferService::class.java).putExtra(EXTRA_KIND, kind.name)
 
-        /** Starts the service; false when the platform refused because the app is not in the foreground. */
-        fun start(context: Context, kind: Kind): Boolean = try {
-            ContextCompat.startForegroundService(context, intent(context, kind))
-            true
-        } catch (e: IllegalStateException) {
-            false
-        }
+        internal val starts = ForegroundStarts(TransferService::class.java)
 
-        fun stop(context: Context) {
-            context.stopService(Intent(context, TransferService::class.java))
-        }
+        /** Starts the service; false when the platform refused because the app is not in the foreground. */
+        fun start(context: Context, kind: Kind): Boolean = starts.start(context, intent(context, kind))
+
+        fun stop(context: Context) = starts.stop(context)
     }
 }

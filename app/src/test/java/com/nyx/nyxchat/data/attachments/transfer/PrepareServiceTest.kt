@@ -41,7 +41,7 @@ class PrepareServiceTest {
         PrepareService.stop(context)
 
         assertTrue("stopping it now would end the app", stopped.isEmpty())
-        assertTrue("the answer is the one that stops it", PrepareService.startAnswered())
+        assertTrue("the answer is the one that stops it", PrepareService.starts.answered())
 
         // With nothing unanswered a stop goes at once
         PrepareService.stop(context)
