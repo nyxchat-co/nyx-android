@@ -212,11 +212,14 @@ class NaviaManager internal constructor(
         private const val FIELD_ESTABLISHED = "established"
 
         /**
-         * The storage key of the registry entry of [did]: its SHA-256 as lowercase hex, 64 characters.
+         * The storage key of what is kept under [did]: its SHA-256 as lowercase hex, 64 characters.
          * Navia accepts a storage key of at most 255 characters made of letters, digits, `-` and `_`
          * only, and a DID is neither (it holds `:` and a did:peer:2 is longer than 255).
          */
-        fun whistleAccountKey(did: String): String = java.security.MessageDigest.getInstance("SHA-256").digest(did.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
+        fun storageKey(did: String): String = java.security.MessageDigest.getInstance("SHA-256").digest(did.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
+
+        /** The [storageKey] of the registry entry of [did]. */
+        fun whistleAccountKey(did: String): String = storageKey(did)
     }
 
     // Written under initMutex, but read without it by every operation. The operations run on a

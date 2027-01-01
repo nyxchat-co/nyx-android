@@ -19,16 +19,16 @@ interface RingTokenStore {
     suspend fun put(callee: String, token: ByteArray)
 }
 
-/** The ring tokens kept in the encrypted Navia store, one per callee device DID. */
+/** The ring tokens kept in the encrypted Navia store, one per callee device DID under its [NaviaManager.storageKey]. */
 @Singleton
 class NaviaRingTokenStore @Inject constructor(private val navia: NaviaManager) : RingTokenStore {
 
-    override suspend fun get(callee: String): ByteArray? = Base64Url.decode(navia.getIfOpen(CATEGORY, callee), RingToken.BYTES)
+    override suspend fun get(callee: String): ByteArray? = Base64Url.decode(navia.getIfOpen(CATEGORY, NaviaManager.storageKey(callee)), RingToken.BYTES)
 
     override suspend fun put(callee: String, token: ByteArray) {
-        val value = Base64Url.encode(token)
+        val key = NaviaManager.storageKey(callee)
         try {
-            navia.removeIfOpen(CATEGORY, callee)
+            navia.removeIfOpen(CATEGORY, key)
         } catch (e: NaviaClosedException) {
             throw e
         } catch (e: CancellationException) {
@@ -36,7 +36,7 @@ class NaviaRingTokenStore @Inject constructor(private val navia: NaviaManager) :
         } catch (e: Exception) {
             // Nothing stored under that DID yet
         }
-        navia.insertIfOpen(CATEGORY, callee, value)
+        navia.insertIfOpen(CATEGORY, key, Base64Url.encode(token))
     }
 
     private companion object {
