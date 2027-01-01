@@ -256,6 +256,41 @@ class OwedClosesTest {
         assertEquals(setOf("did:box:2"), closes.dueMailboxes())
     }
 
+    @Test
+    fun `a level lowered and raised again changes nothing of what is still held`() = runTest {
+        maximum = true
+        book.hold("did:device-1", via = "did:box:1")
+        book.hold("did:device-2", via = "did:box:2")
+        closes.owe("d1")
+
+        // Below Maximum for a moment, with one mailbox's link up
+        maximum = false
+        closes.run("did:box:1")
+        maximum = true
+        closes.run("did:box:2")
+
+        assertEquals(listOf("did:box:1" to listOf("did:device-1")), wire.frames)
+        assertEquals(emptySet<String>(), closes.dueMailboxes())
+    }
+
+    @Test
+    fun `a held closing that was in no frame stays held when the mediator asks to wait`() = runTest {
+        maximum = true
+        repeat(LinkItems.MAX_CLOSINGS + 1) { book.hold("did:device-$it", via = "did:box:1") }
+        closes.owe("d1")
+
+        maximum = false
+        wire.answer = { CloseAnswer.RateLimited(20) }
+        closes.run("did:box:1")
+        maximum = true
+        now += 20_000
+        wire.answer = ::taken
+        wire.frames.clear()
+        closes.run("did:box:1")
+
+        assertEquals(LinkItems.MAX_CLOSINGS, wire.frames.sumOf { it.second.size })
+    }
+
     private companion object {
         const val MAIN = "did:our-root"
         const val WEEK = 7L * 24 * 60 * 60 * 1000
