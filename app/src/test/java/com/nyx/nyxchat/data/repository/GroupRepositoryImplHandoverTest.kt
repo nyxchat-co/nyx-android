@@ -16,6 +16,7 @@ import com.nyx.nyxchat.domain.model.Conversation
 import com.nyx.nyxchat.domain.model.ConversationStatus
 import com.nyx.nyxchat.domain.model.ConversationType
 import com.nyx.nyxchat.domain.model.InboundChannel
+import com.nyx.nyxchat.domain.model.InboundReceivedAt
 import com.nyx.nyxchat.domain.model.Participant
 import com.nyx.nyxchat.domain.model.ParticipantRole
 import com.nyx.nyxchat.domain.repository.WebSocketRepository
@@ -218,6 +219,51 @@ class GroupRepositoryImplHandoverTest {
         assertNull(row(DAVE)?.leftAt)
     }
 
+    @Test
+    fun `should tell every member we are gone when the removal arrives live, and only those we invited when it comes late`() = runTest {
+        // Nothing goes out, so the queues show what is owed
+        whenever(webSocketRepository.isConnected).thenReturn(MutableStateFlow(false))
+        class Case(val what: String, val delivered: Long?, val told: Set<String>)
+
+        val now = System.currentTimeMillis()
+        val cases = listOf(
+            Case("as it arrives", now, setOf(BOB, CAROL, DAVE, MALLORY)),
+            Case("our clock a little behind the mediator's", now + 5_000, setOf(BOB, CAROL, DAVE, MALLORY)),
+            Case("out of the mediator's queue", now - 60_000, setOf(MALLORY)),
+            Case("our clock far behind", now + 60_000, setOf(MALLORY)),
+            Case("a mediator that sends no time", null, setOf(MALLORY)),
+        )
+        for (case in cases) {
+            database.clearAllTables()
+            givenGroup(admin = BOB)
+            // Mallory joined through our invite
+            database.groupMemberDao().insertMember(GroupMemberEntity(groupId = GROUP_ID, groupDid = MALLORY, displayName = "Mal", isSelf = false, addedAt = 3_000, addedByDid = US))
+
+            receive("group-remove", BOB, JSONObject().put("did", US), delivered = case.delivered)
+
+            assertEquals(case.what, case.told, database.groupLeaveOutboxDao().getQueued(GROUP_ID).map { it.recipientDid }.toSet())
+        }
+    }
+
+    @Test
+    fun `should queue earlier removals for a new member only while nobody handed us the group`() = runTest {
+        // Nothing goes out, so the queues show what is owed
+        whenever(webSocketRepository.isConnected).thenReturn(MutableStateFlow(false))
+        // We created it: a roster that adds Mallory owes them the removal of Dave
+        givenGroup(admin = US)
+        database.groupMemberDao().markLeft(GROUP_ID, DAVE, leftAt = 3_000, reason = "REMOVED")
+        roster(from = CAROL, members = listOf(US, CAROL, MALLORY), admin = US)
+        assertEquals(listOf(MALLORY), database.groupRemoveOutboxDao().getAllQueued().map { it.recipientDid })
+
+        // Bob handed it to us: Mallory has not said that they know, so nothing is sent to them on our own
+        database.clearAllTables()
+        givenGroup(admin = BOB)
+        database.groupMemberDao().markLeft(GROUP_ID, DAVE, leftAt = 3_000, reason = "REMOVED")
+        leave(BOB, names = US)
+        roster(from = CAROL, members = listOf(US, CAROL, MALLORY), admin = US)
+        assertEquals(emptyList<String>(), database.groupRemoveOutboxDao().getAllQueued().map { it.recipientDid })
+    }
+
     private suspend fun givenGroup(admin: String?, addedBy: String = BOB) {
         val members = database.groupMemberDao()
         members.insertMember(GroupMemberEntity(groupId = GROUP_ID, groupDid = US, displayName = "Alice", isSelf = true, addedAt = 1_000, addedByDid = addedBy, adminDid = admin))
@@ -237,11 +283,12 @@ class GroupRepositoryImplHandoverTest {
         )
     }
 
-    private suspend fun receive(type: String, from: String, body: JSONObject, via: String? = null, channel: String = InboundChannel.RATCHET) {
+    private suspend fun receive(type: String, from: String, body: JSONObject, via: String? = null, channel: String = InboundChannel.RATCHET, delivered: Long? = null) {
         val message = JSONObject().put("id", "frame-${frame++}").put("type", "https://didcomm.org/navia/1.0/$type").put("from", from)
             .put("body", body.put("group_id", GROUP_ID))
             .put(InboundChannel.FIELD_CHANNEL, channel)
         if (via != null) message.put("via", via)
+        if (delivered != null) message.put(InboundReceivedAt.FIELD_RECEIVED_AT, delivered)
         handler.handleMessage(message.toString())
     }
 

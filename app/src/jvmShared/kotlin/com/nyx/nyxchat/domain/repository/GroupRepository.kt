@@ -453,9 +453,11 @@ interface GroupRepository {
      *   `REMOVED`, so a roster that still lists it does not add it, unless this device holds the
      *   DID elsewhere.
      * - [removedGroupDid] is our own group DID there: the group closes on this device as our own
-     *   leave closes it ([leaveGroup]), with its history kept and sending off, but the leave is
-     *   owed only to the members who joined through our invites; the membership is recorded as
-     *   ended by a removal, and the closing advertise of the DID and that leave follow the commit.
+     *   leave closes it ([leaveGroup]), with its history kept and sending off. The leave is owed to
+     *   every current member when [deliveredAt], the mediator's time of the removal, is our clock's
+     *   time or close to it, and otherwise only to the members who joined through our invites. The
+     *   membership is recorded as ended by a removal, and the closing advertise of the DID and that
+     *   leave follow the commit.
      *
      * With [left] the creator tells us of a member who left while we were away: the same checks and
      * writes, with reason `LEFT`. On a device that was not away it is a removal like any other.
@@ -468,6 +470,7 @@ interface GroupRepository {
         removedGroupDid: String,
         receivedAt: Long = System.currentTimeMillis(),
         left: Boolean = false,
+        deliveredAt: Long? = null,
     ): Result<GroupRemoveOutcome>
 
     /**

@@ -27,7 +27,7 @@ import kotlin.random.Random
  * The mediator keeps a frame for 30 days, so a member away for longer has lost the rosters, leaves and
  * removals of the meantime. The first frame a session opens after such a silence is the sign, and what is
  * owed is queued in the transaction that opens it: the roster when somebody joined, and from the group's
- * creator a removal for each member who is gone. Every member may see the same frame, so few of a large
+ * admin a removal for each member who is gone ([takeOurRemovals]). Every member may see the same frame, so few of a large
  * group answer with the roster, each at a random moment.
  *
  * A member who only reads sends nothing, receipts included, so its silence looks the same as an absence and
@@ -89,12 +89,13 @@ class GroupCatchUp @Inject constructor(
         val rosterOwed = (moved.isNotEmpty() || current.any { it.addedAt in missed }) &&
             (creator || random.nextDouble() * current.size < AppConstants.Group.CATCH_UP_HELPERS)
         if (rosterOwed) rosterOutbox.enqueueIfAbsent(GroupRosterOutboxEntity(groupId = groupId, recipientDid = memberDid, queuedAt = at))
-        if (creator) {
+        val tellsRemovals = creator && gone.isNotEmpty() && members.takeOurRemovals(groupId, ours.groupDid, listOf(memberDid)).isNotEmpty()
+        if (tellsRemovals) {
             removeOutbox.enqueue(
                 gone.map { (did, _) -> GroupRemoveOutboxEntity(groupId = groupId, removedDid = did, recipientDid = memberDid, ourGroupDid = ours.groupDid, queuedAt = at) },
             )
         }
-        if (!rosterOwed && !(creator && gone.isNotEmpty())) return
+        if (!rosterOwed && !tellsRemovals) return
         queued.tryEmit(at)
         Logger.i(GROUP_FLOW_TAG, "A group member is back after a long absence; what it may have missed is queued")
     }

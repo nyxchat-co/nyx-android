@@ -107,6 +107,21 @@ class GroupCatchUpTest {
     }
 
     @Test
+    fun `an admin who was handed the group sends the removals only to a member who said they know`() = runTest {
+        givenGroup(creator = OURS)
+        // The member who left named us, which is how we became the admin
+        database.groupMemberDao().nameSuccessor(GROUP, LEFT, OURS)
+
+        catchUp().heard(OURS, BACK, LAST_HEARD)
+        assertEquals(listOf(BACK), rosters())
+        assertTrue(removals().isEmpty())
+
+        database.groupMemberDao().markKnowsUsAdmin(OURS, BACK)
+        catchUp().heard(OURS, BACK, LAST_HEARD)
+        assertEquals(setOf(REMOVED, LEFT), removals().map { it.removedDid }.toSet())
+    }
+
+    @Test
     fun `about ten members of a large group answer, with the roster alone`() = runTest {
         givenGroup(creator = BACK, ourAddedAt = NOW - 5 * DAY)
         repeat(38) { member("did:key:zOther$it") }

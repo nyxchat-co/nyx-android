@@ -22,6 +22,7 @@ import com.nyx.nyxchat.data.local.database.transaction.DatabaseTransactionRunner
 import com.nyx.nyxchat.data.navia.MediatorAuthAdvertiser
 import com.nyx.nyxchat.data.navia.NaviaManager
 import com.nyx.nyxchat.domain.control.SystemLine
+import com.nyx.nyxchat.constants.AppConstants
 import com.nyx.nyxchat.domain.devices.LinkedDevices
 import com.nyx.nyxchat.domain.devices.PeerDevices
 import com.nyx.nyxchat.domain.group.GroupCatchUpSchedule
@@ -64,6 +65,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
+import kotlin.math.abs
 import javax.inject.Singleton
 
 /**
@@ -402,13 +404,16 @@ class GroupRepositoryImpl @Inject constructor(
         removedGroupDid: String,
         receivedAt: Long,
         left: Boolean,
+        deliveredAt: Long?,
     ): Result<GroupRemoveOutcome> = try {
         val removedAt = System.currentTimeMillis()
+        // Taken as it arrived, not out of the mediator's queue: either clock may be a little ahead of the other
+        val live = deliveredAt != null && abs(removedAt - deliveredAt) <= AppConstants.Group.LIVE_REMOVAL_WINDOW_MS
         // Only a device that was away can have missed a leave: anywhere else the creator would be passing off a removal as one
         val missedLeave = left && catchUps.isJustBack()
         // The checks share the transaction with the writes they guard, as a leave's do
         val applied = rosterLock.withLock {
-            transaction { applyMemberRemoval(groupId, senderGroupDid, removedGroupDid, removedAt, receivedAt, missedLeave) }
+            transaction { applyMemberRemoval(groupId, senderGroupDid, removedGroupDid, removedAt, receivedAt, missedLeave, live) }
         }
         // Nothing receives on the DID we were removed from any more: its one closing advertise,
         // as after our own leave, then the leave owed to the members who joined through us
@@ -514,7 +519,8 @@ class GroupRepositoryImpl @Inject constructor(
      * somebody else afterwards got that member's roster, which still lists whoever its sender has
      * not seen removed yet, and nobody else would ever tell them. Every tombstone with reason
      * `REMOVED` in a group we created is a removal of ours: a removal is taken only from the
-     * creator, and never from one of our own DIDs.
+     * creator, and never from one of our own DIDs. An admin who was handed the group queues them only for members who take
+     * them ([takeOurRemovals]).
      *
      * @return how many rows were queued
      */
@@ -523,8 +529,9 @@ class GroupRepositoryImpl @Inject constructor(
         val removedDids = groupMemberDao.getRemovedMemberDids(groupId)
         if (removedDids.isEmpty()) return 0
 
+        val recipients = groupMemberDao.takeOurRemovals(groupId, ourRow.groupDid, newMemberDids)
         val rows = removedDids.flatMap { removedDid ->
-            newMemberDids.map { recipientDid ->
+            recipients.map { recipientDid ->
                 GroupRemoveOutboxEntity(
                     groupId = groupId,
                     removedDid = removedDid,
@@ -535,7 +542,7 @@ class GroupRepositoryImpl @Inject constructor(
             }
         }
         groupRemoveOutboxDao.enqueue(rows)
-        Logger.i(GROUP_FLOW_TAG, "Queued ${removedDids.size} earlier removal(s) for ${newMemberDids.size} member(s) a roster added")
+        Logger.i(GROUP_FLOW_TAG, "Queued ${removedDids.size} earlier removal(s) for ${recipients.size} member(s) a roster added")
         return rows.size
     }
 

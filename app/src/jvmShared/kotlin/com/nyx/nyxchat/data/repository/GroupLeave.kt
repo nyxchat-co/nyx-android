@@ -1,6 +1,7 @@
 package com.nyx.nyxchat.data.repository
 
 import com.nyx.nyxchat.constants.AppConstants
+import com.nyx.nyxchat.data.local.database.dao.GroupMemberDao
 import com.nyx.nyxchat.data.local.database.entity.EndedGroupMembershipEntity
 import com.nyx.nyxchat.data.local.database.entity.GroupLeaveOutboxEntity
 import com.nyx.nyxchat.data.local.database.entity.GroupMemberEntity
@@ -270,10 +271,28 @@ internal suspend fun GroupRepositoryImpl.administersWithOthers(groupId: String):
 
 /**
  * Whether [member] can take over [groupId] from us, who speak in it as [ourGroupDid]: they are in it, and a frame of theirs has
- * said that they know us as its admin, which only an app that takes a handover says. Our own move to a new DID is followed.
+ * said that they know us as its admin, which only an app that takes a handover says.
  */
-internal suspend fun GroupRepositoryImpl.canTakeOver(groupId: String, ourGroupDid: String, member: GroupMemberEntity): Boolean =
-    !member.isSelf && member.leftAt == null && member.adminDid?.let { groupMemberDao.currentDidOf(groupId, it) } == ourGroupDid
+internal suspend fun GroupMemberDao.canTakeOver(groupId: String, ourGroupDid: String, member: GroupMemberEntity): Boolean =
+    !member.isSelf && member.leftAt == null && namesAsAdmin(groupId, member, ourGroupDid)
+
+/** Whether [row] names [ourGroupDid] as the admin, or a DID of ours before it. */
+private suspend fun GroupMemberDao.namesAsAdmin(groupId: String, row: GroupMemberEntity, ourGroupDid: String): Boolean =
+    row.adminDid?.let { currentDidOf(groupId, it) } == ourGroupDid
+
+/** Whether [groupId] was handed to us, who speak in it as [ourGroupDid]: a member who left named us to take over. */
+internal suspend fun GroupMemberDao.wasHandedTo(groupId: String, ourGroupDid: String): Boolean = getAllRowsForGroup(groupId)
+    .any { !it.isSelf && it.leftReason == GroupMemberLeftReason.LEFT.name && namesAsAdmin(groupId, it, ourGroupDid) }
+
+/**
+ * Those of [dids] who are sent a removal of ours again, as the admin of [groupId]: everybody while we are the one who created
+ * it. Once it was handed to us, only those who have said that they know us as its admin: an app that takes no handover drops
+ * such a frame and shows its owner an empty message, and nothing here is the person's own act.
+ */
+internal suspend fun GroupMemberDao.takeOurRemovals(groupId: String, ourGroupDid: String, dids: List<String>): List<String> {
+    if (!wasHandedTo(groupId, ourGroupDid)) return dids
+    return dids.filter { did -> getMember(groupId, did)?.let { canTakeOver(groupId, ourGroupDid, it) } == true }
+}
 
 /** Whether our own leave of [groupId] may name [successor]: the person's own, on the main device, by the admin, naming a member who can take over. */
 private suspend fun GroupRepositoryImpl.canHandTo(groupId: String, successor: String, heard: HeardAction?): Boolean {
@@ -281,7 +300,7 @@ private suspend fun GroupRepositoryImpl.canHandTo(groupId: String, successor: St
     val us = groupMemberDao.getSelfMember(groupId) ?: return false
     if (us.adminDid != us.groupDid) return false
     val member = groupMemberDao.getMember(groupId, successor) ?: return false
-    return canTakeOver(groupId, us.groupDid, member)
+    return groupMemberDao.canTakeOver(groupId, us.groupDid, member)
 }
 
 /** What [applyOwnLeave] committed: the group DID we left from and how many members are owed the leave. */

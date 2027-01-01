@@ -33,6 +33,7 @@ internal suspend fun GroupRepositoryImpl.applyMemberRemoval(
     removedAt: Long,
     lineAt: Long = removedAt,
     left: Boolean = false,
+    live: Boolean = false,
 ): RemovalApplied {
     val removedGroupDid = groupMemberDao.currentDidOf(groupId, removedDid)
     val ourRow = groupMemberDao.getSelfMember(groupId) ?: return RemovalApplied(GroupRemoveOutcome.NOT_OUR_GROUP)
@@ -47,7 +48,7 @@ internal suspend fun GroupRepositoryImpl.applyMemberRemoval(
         }
         return RemovalApplied(keepUntilCreatorKnown(groupId, ourRow, ourGroupDids, senderGroupDid, removedGroupDid, removedAt))
     }
-    return applyCreatorRemoval(groupId, ourRow, ourGroupDids, creatorDid, removedGroupDid, removedAt, lineAt, left)
+    return applyCreatorRemoval(groupId, ourRow, ourGroupDids, creatorDid, removedGroupDid, removedAt, lineAt, left, live)
 }
 
 /**
@@ -168,6 +169,7 @@ internal suspend fun GroupRepositoryImpl.applyCreatorRemoval(
     removedAt: Long,
     lineAt: Long = removedAt,
     left: Boolean = false,
+    live: Boolean = false,
 ): RemovalApplied {
     val reason = if (left) GroupMemberLeftReason.LEFT else GroupMemberLeftReason.REMOVED
     val removedGroupDid = groupMemberDao.currentDidOf(groupId, removedDid)
@@ -176,7 +178,7 @@ internal suspend fun GroupRepositoryImpl.applyCreatorRemoval(
     if (removedGroupDid == creatorDid) return RemovalApplied(GroupRemoveOutcome.NAMES_CREATOR)
 
     if (removedGroupDid == ourRow.groupDid) {
-        val leaveOwed = closeGroupWeWereRemovedFrom(groupId, ourRow.groupDid, removedAt)
+        val leaveOwed = closeGroupWeWereRemovedFrom(groupId, ourRow.groupDid, removedAt, tellEveryone = live)
         return RemovalApplied(GroupRemoveOutcome.REMOVED_US, closedGroupDid = ourRow.groupDid, leaveOwed = leaveOwed)
     }
     // Our own DID in another group is not a member of this one
@@ -217,10 +219,11 @@ internal suspend fun GroupRepositoryImpl.buryUnknown(groupId: String, did: Strin
 }
 
 /**
- * Closes a group whose creator removed us, inside the transaction of that removal
- * ([applyCreatorRemoval]): what our
- * own leave writes ([applyOwnLeave]), except that the `group-leave` is owed only to the current
- * members who joined through our invites. The creator told every member it knew, and a member
+ * Closes a group whose admin removed us, inside the transaction of that removal
+ * ([applyCreatorRemoval]): what our own leave writes ([applyOwnLeave]). With [tellEveryone], a removal
+ * taken as it arrived, the `group-leave` is owed to every current member: one whose app takes no removal
+ * from an admin the group was handed to learns from it that we are gone. Taken late, it is owed only to
+ * the current members who joined through our invites. The admin told every member it knew, and a member
  * who joined through us may not be one of them yet: telling the group about them was our
  * roster's job, and that queue goes with the group. A member who already applied the removal
  * changes nothing on our leave.
@@ -236,13 +239,14 @@ internal suspend fun GroupRepositoryImpl.closeGroupWeWereRemovedFrom(
     ourGroupDid: String,
     removedAt: Long,
     reason: GroupMemberLeftReason = GroupMemberLeftReason.REMOVED,
+    tellEveryone: Boolean = false,
 ): Boolean {
-    val invitees = groupMemberDao.getOtherMemberDidsAddedBy(groupId, ourGroupDid)
+    val recipients = if (tellEveryone) groupMemberDao.getOtherMemberDids(groupId) else groupMemberDao.getOtherMemberDidsAddedBy(groupId, ourGroupDid)
     // As in [applyOwnLeave]: a refusal still queued from this DID is not one of the leaves owed now
     groupLeaveOutboxDao.dropQueuedBefore(ourGroupDid, Long.MAX_VALUE)
-    if (invitees.isNotEmpty()) {
+    if (recipients.isNotEmpty()) {
         groupLeaveOutboxDao.enqueue(
-            invitees.map { recipientDid ->
+            recipients.map { recipientDid ->
                 GroupLeaveOutboxEntity(
                     groupId = groupId,
                     recipientDid = recipientDid,
@@ -261,7 +265,7 @@ internal suspend fun GroupRepositoryImpl.closeGroupWeWereRemovedFrom(
     groupInviteDao.cancelPendingInvitesForGroup(groupId)
     groupMemberDao.deleteCurrentMembersForGroup(groupId)
     conversationDao.updateStatus(groupId, ConversationStatus.CLOSED.name)
-    return invitees.isNotEmpty()
+    return recipients.isNotEmpty()
 }
 
 internal suspend fun GroupRepositoryImpl.recordEndedMembership(groupId: String, ourGroupDid: String, reason: GroupMemberLeftReason, endedAt: Long) {

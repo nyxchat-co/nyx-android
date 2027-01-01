@@ -835,6 +835,9 @@ object AppConstants {
          */
         const val LINKED_ADMIN_LEAVE_HOLD_MS = 10L * 60 * 1000
 
+        /** How far the mediator's time of a removal of us may be from our clock, either way, for it to count as taken as it arrived. */
+        const val LIVE_REMOVAL_WINDOW_MS = 10L * 1000
+
         /**
          * The most chat and attachment frames one group keeps for senders its roster does not name
          * yet. A frame past the bound pushes out the oldest one of the sender who holds the most
