@@ -71,7 +71,7 @@
     <string name="linked_chat_not_set_up">This chat is not set up on this device. To write, use your main device.</string>
     <string name="linked_chat_being_set_up">This chat is being set up on this device. It usually takes one to three days. Until then, use your main device.</string>
     <string name="linked_chat_use_here">Use on this device</string>
-    <string name="linked_chat_use_here_cost">This chat will work here in about a minute, if Nyx is open on your phone. The server will be able to tell that it and the other chats you sped up belong to one person, and probably the chats this device set up by itself. It cannot read them.</string>
+    <string name="linked_chat_use_here_cost">This chat usually works here in about a minute, if Nyx is open on your phone. If your phone has just raised the level, it can take a few days. The server will be able to tell that it and the other chats you sped up belong to one person, and probably the chats this device set up by itself. It cannot read them.</string>
     <string name="linked_chat_use_here_by_itself">It also gets ready by itself in one to three days.</string>
     <string name="linked_chat_yes">Yes</string>
     <string name="linked_chat_no">No</string>

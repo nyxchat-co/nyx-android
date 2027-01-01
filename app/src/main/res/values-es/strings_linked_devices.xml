@@ -70,7 +70,7 @@
     <string name="linked_chat_not_set_up">Este chat no está preparado en este dispositivo. Para escribir, usa tu dispositivo principal.</string>
     <string name="linked_chat_being_set_up">Este chat se está preparando en este dispositivo. Suele tardar de uno a tres días. Mientras tanto, usa tu dispositivo principal.</string>
     <string name="linked_chat_use_here">Usar en este dispositivo</string>
-    <string name="linked_chat_use_here_cost">Este chat funcionará aquí en aproximadamente un minuto, si Nyx está abierto en tu teléfono. El servidor podrá saber que este y los demás chats que aceleraste son de una misma persona, y probablemente también los chats que este dispositivo preparó por sí solo. No puede leerlos.</string>
+    <string name="linked_chat_use_here_cost">Este chat suele funcionar aquí en aproximadamente un minuto, si Nyx está abierto en tu teléfono. Si acabas de subir el nivel en el teléfono, puede tardar unos días. El servidor podrá saber que este y los demás chats que aceleraste son de una misma persona, y probablemente también los chats que este dispositivo preparó por sí solo. No puede leerlos.</string>
     <string name="linked_chat_use_here_by_itself">También se prepara solo en uno a tres días.</string>
     <string name="linked_chat_yes">Sí</string>
     <string name="linked_chat_no">No</string>
