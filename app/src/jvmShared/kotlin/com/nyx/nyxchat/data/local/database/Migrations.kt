@@ -14,9 +14,16 @@ val MIGRATION_35_36 = object : Migration(35, 36) {
     }
 }
 
+/** A queued leave keeps the next admin it names; one queued before names none. */
+val MIGRATION_36_37 = object : Migration(36, 37) {
+    override fun migrate(connection: SQLiteConnection) {
+        connection.execSQL("ALTER TABLE `group_leave_outbox` ADD COLUMN `successor_did` TEXT")
+    }
+}
+
 /**
  * Every migration of [AppDatabase] from version 35, the first public release's. The phone and the desktop both open the database
  * with this list. A step is `val MIGRATION_35_36 = object : Migration(35, 36)`, above the list and named in it;
  * `scripts/ci-hygiene.sh schema` looks for each by that name.
  */
-val MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_35_36)
+val MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_35_36, MIGRATION_36_37)
