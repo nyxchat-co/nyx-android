@@ -104,6 +104,8 @@ private class BackdropBlurNode(var state: HazeState) :
                 if (content != null && at.isSpecified) translate(at.x - source.left, at.y - source.top) { drawLayer(content) }
             }
         }
+        // Without an outline of its own a layer stays clipped to the size it was first drawn with (Compose 1.10.3)
+        blurred.setRectOutline(size = pixels.toSize())
         blurred.clip = true
         blurred.renderEffect = BlurEffect(radius, radius, TileMode.Clamp)
         clipRect { translate(source.left - bounds.left, source.top - bounds.top) { drawLayer(blurred) } }

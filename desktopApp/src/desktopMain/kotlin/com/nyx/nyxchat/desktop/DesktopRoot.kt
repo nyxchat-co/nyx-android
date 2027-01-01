@@ -14,7 +14,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
@@ -101,7 +100,6 @@ import com.nyx.nyxchat.ui.devices.MainReplacedViewModel
 import com.nyx.nyxchat.ui.groupmembers.GroupMembersScreen
 import com.nyx.nyxchat.ui.hiddenChatsDestination
 import com.nyx.nyxchat.ui.inapp.LocalInAppNotifier
-import com.nyx.nyxchat.ui.inapp.NyxNotificationHost
 import com.nyx.nyxchat.ui.inapp.rememberNoticeController
 import com.nyx.nyxchat.ui.login.LockWindow
 import com.nyx.nyxchat.ui.modal.GlobalModalsOver
@@ -124,10 +122,10 @@ import com.nyx.nyxchat.ui.setup.WelcomeWindow
 import com.nyx.nyxchat.ui.theme.LocalMessageTextSize
 import com.nyx.nyxchat.ui.theme.MyApplicationTheme
 import com.nyx.nyxchat.ui.theme.NyxTheme
-import com.nyx.nyxchat.ui.window.AboveModals
 import com.nyx.nyxchat.ui.window.CallInfoPane
 import com.nyx.nyxchat.ui.window.NothingOpen
 import com.nyx.nyxchat.ui.window.WindowModals
+import com.nyx.nyxchat.ui.window.WindowNotices
 import com.nyx.nyxchat.ui.window.WindowStrips
 import com.nyx.nyxchat.ui.window.settings.SettingsBack
 import com.nyx.nyxchat.ui.window.settings.SettingsFrontPage
@@ -210,7 +208,7 @@ fun DesktopRoot(
                         if (!signedIn || isSuperseded || isReplaced || callPlace.covers == UnderCall.WINDOW) {
                             Column(Modifier.insetTopWhenShown(topInset)) { WindowStrips(content = strips) }
                         }
-                        Box(Modifier.weight(1f)) {
+                        WindowNotices(component.inApp, Modifier.weight(1f), rememberNoticeController(component.authState.isLocked)) {
                             CallOverlay(component.calls, component.groupCalls) {
                                 GlobalModalsOver(modals, signedIn) { modalHaze ->
                                     when {
@@ -228,8 +226,6 @@ fun DesktopRoot(
                             }
                             PaywallNotice(component.paywallRequests)
                             VideoCodecNotice(component.video::recheck)
-                            val notices = rememberNoticeController(component.authState.isLocked)
-                            AboveModals { NyxNotificationHost(component.inApp, Modifier.align(Alignment.TopCenter), notices) }
                         }
                     }
                 }

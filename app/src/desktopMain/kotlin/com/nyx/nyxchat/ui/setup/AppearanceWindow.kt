@@ -17,7 +17,7 @@ import com.nyx.nyxchat.ui.appearance.AppearanceViewModel
 import com.nyx.nyxchat.ui.appearance.ThemeChoiceCards
 import com.nyx.nyxchat.ui.navigation.NavigationHandler
 
-/** Setup on a computer: how Nyx looks. A tap on a card applies it on the spot, and Continue alone keeps the dark one. */
+/** Setup on a computer: how Nyx looks. A tap on a card applies it on the spot, and Continue stores the one shown, so that linking leaves it. */
 @Composable
 fun AppearanceWindow(navigationHandler: NavigationHandler, viewModel: AppearanceViewModel = hiltViewModel()) {
     val mode by viewModel.mode.collectAsStateWithLifecycle()
@@ -26,6 +26,7 @@ fun AppearanceWindow(navigationHandler: NavigationHandler, viewModel: Appearance
             SetupContinue(
                 text = stringResource(R.string.appearance_setup_continue),
                 onClick = {
+                    viewModel.select(mode)
                     navigationHandler.navigate(Destinations.LINK_JOIN) { popUpTo(Destinations.APPEARANCE_SETUP) { inclusive = true } }
                 },
             )
