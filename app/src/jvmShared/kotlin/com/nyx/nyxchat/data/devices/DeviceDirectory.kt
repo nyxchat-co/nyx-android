@@ -72,8 +72,17 @@ class DeviceDirectory @Inject constructor(
     /** Whether [did] was a device of its root that a newer list dropped, or one the mediator answered as closed. */
     suspend fun isRetired(did: String): Boolean = dao.getDevice(did)?.retiredAt != null || isClosed(did)
 
-    /** The tag of the list we hold for the peer [root], the `dl` of a message to it, or null when we hold none. */
-    suspend fun listTag(root: String): String? = dao.getList(root)?.takeIf { !it.own }?.tag
+    /**
+     * The tag of the list we hold for the peer [root], the `dl` of a message to it, or null when we hold none. Null too while
+     * a device of it stands as closed: a message with no tag makes its root send the list again, which says whether it is.
+     */
+    suspend fun listTag(root: String): String? {
+        val tag = dao.getList(root)?.takeIf { !it.own }?.tag ?: return null
+        return tag.takeUnless { anyClosed(root) }
+    }
+
+    /** Whether the mediator has called a device of [root] closed and no list of the root has said otherwise since. */
+    suspend fun anyClosed(root: String): Boolean = dao.linkedDevicesOf(root).any { isClosed(it.deviceDid) }
 
     /** The signed list this account holds for our own [root], or null when it has none. */
     suspend fun ownList(root: String): ByteArray? = dao.getList(root)?.takeIf { it.own }?.blob

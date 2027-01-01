@@ -197,6 +197,7 @@ class RatchetSealerTest {
         val tag = Base64Url.encode(ByteArray(8) { 6 })
         whenever(dao.getDevice("did:b-linked")).thenReturn(DeviceEntity("did:b-linked", "did:b", ByteArray(32)))
         whenever(dao.getList("did:b")).thenReturn(DeviceListEntity("did:b", own = false, version = 3, tag = tag, blob = ByteArray(1)))
+        whenever(dao.linkedDevicesOf("did:b")).thenReturn(emptyList())
         whenever(service.encrypt(any(), any(), any())).thenReturn("ciphertext".toByteArray())
         val type = "https://example.org/protocols/basic/1.0/message"
 

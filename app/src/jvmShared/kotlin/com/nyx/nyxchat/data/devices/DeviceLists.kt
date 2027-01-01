@@ -153,7 +153,11 @@ class DeviceLists internal constructor(
             return null
         }
         val stored = dao.getList(root)
-        if (!generation && stored != null && verifiedList.version.toLong() <= stored.version) return null
+        if (!generation && stored != null) {
+            // The list we hold, sent again by its root itself, is taken when a device of it stands as closed
+            val again = vouchedBy == null && verifiedList.version.toLong() == stored.version && devices.anyClosed(root)
+            if (verifiedList.version.toLong() <= stored.version && !again) return null
+        }
         val retired = dao.retiredOf(root).map { it.deviceDid }.toSet()
         val list = if (generation) verifiedList.copy(devices = verifiedList.devices.filter { it.did !in retired }) else verifiedList
         if (list.devices.any { it.did == root || it.did in retired || usedLocally(it.did) || claimedByAnother(it.did, root, vouchedBy) }) {

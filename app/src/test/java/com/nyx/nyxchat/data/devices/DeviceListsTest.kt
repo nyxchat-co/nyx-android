@@ -150,6 +150,20 @@ class DeviceListsTest {
     }
 
     @Test
+    fun `while a device stands as closed no tag is sent, and the list held, sent again by its root, takes it back`() = runTest {
+        assertTrue(applied(list(3, ROOT, D1, D2)))
+        directory.closed(D1)
+        assertNull(directory.listTag(ROOT))
+        assertFalse(applied(list(2, ROOT, D1, D2)))
+
+        assertTrue(applied(list(3, ROOT, D1, D2)))
+
+        assertEquals(listOf(D1, D2), linked())
+        assertEquals("tag-3", directory.listTag(ROOT))
+        assertFalse(applied(list(3, ROOT, D1, D2)))
+    }
+
+    @Test
     fun `a newer list adds its devices, pins their keys and is stored with its tag`() = runTest {
         assertTrue(applied(list(3, ROOT, D1, D2)))
 
