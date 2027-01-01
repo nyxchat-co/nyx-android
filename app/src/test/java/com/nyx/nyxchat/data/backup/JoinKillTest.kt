@@ -194,6 +194,8 @@ class JoinKillTest(private val kill: Kill, private val found: Found) {
                 return "did:peer:mine-${minted++}"
             }
 
+            override fun deviceDidsKept(dids: List<String>) = Unit
+
             override suspend fun mintBundle(ourDid: String) = bundle()
 
             override suspend fun startSession(ourDid: String, peerDid: String, keys: InviteKeys) = true
