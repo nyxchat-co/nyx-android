@@ -103,7 +103,7 @@ internal fun PrivacyPage(
 
     level.pendingLevel?.let { pending ->
         BottomSheetModal(title = stringResource(R.string.max_anonymity_title), onDismiss = tor::onLevelDismissed) {
-            MaxAnonymityOptions(entering = pending.maxAnonymity, onConfirm = tor::onLevelConfirmed, onCancel = tor::onLevelDismissed)
+            MaxAnonymityOptions(entering = pending.maxAnonymity, onConfirm = tor::onLevelConfirmed, onCancel = tor::onLevelDismissed, relink = level.relink)
         }
     }
 

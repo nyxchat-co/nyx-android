@@ -57,6 +57,7 @@ import com.nyx.nyxchat.data.devices.RoomDeviceBook
 import com.nyx.nyxchat.data.devices.RoomDeviceReceiveDids
 import com.nyx.nyxchat.data.devices.RoomChatSetups
 import com.nyx.nyxchat.data.devices.RoomLinkedDevices
+import com.nyx.nyxchat.data.devices.RoomRelinkMarks
 import com.nyx.nyxchat.data.devices.DefaultNetworkChanges
 import com.nyx.nyxchat.data.devices.StoredHistoryArrival
 import com.nyx.nyxchat.data.devices.StoredMainDeviceLevel
@@ -198,6 +199,9 @@ import com.nyx.nyxchat.domain.devices.HistoryArrival
 import com.nyx.nyxchat.domain.devices.HistoryDebt
 import com.nyx.nyxchat.domain.devices.LateAnnouncements
 import com.nyx.nyxchat.domain.devices.MainDeviceLevel
+import com.nyx.nyxchat.domain.devices.RelinkAtMaximum
+import com.nyx.nyxchat.domain.devices.RelinkMarks
+import com.nyx.nyxchat.domain.devices.RelinkOnRaise
 import com.nyx.nyxchat.domain.devices.NetworkChanges
 import com.nyx.nyxchat.domain.devices.OwedHistory
 import com.nyx.nyxchat.domain.devices.LinkedRootMover
@@ -405,6 +409,10 @@ interface SharedBindingsModule {
     @Binds fun networkChanges(impl: DefaultNetworkChanges): NetworkChanges
 
     @Binds fun mainDeviceLevel(impl: StoredMainDeviceLevel): MainDeviceLevel
+
+    @Binds fun relinkMarks(impl: RoomRelinkMarks): RelinkMarks
+
+    @Binds fun relinkOnRaise(impl: RelinkAtMaximum): RelinkOnRaise
 
     @Binds fun rootOps(impl: AccountRootOps): RootOps
 

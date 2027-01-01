@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nyx.nyxchat.di.ApplicationScope
 import com.nyx.nyxchat.domain.auth.isLockRefusal
+import com.nyx.nyxchat.domain.devices.RelinkAtMaximum
+import com.nyx.nyxchat.domain.devices.RelinkNeed
 import com.nyx.nyxchat.domain.push.model.GooglePush
 import com.nyx.nyxchat.domain.push.usecase.GetBackgroundDeliverySettingUseCase
 import com.nyx.nyxchat.domain.push.usecase.ObserveDistributorInstalledUseCase
@@ -90,6 +92,8 @@ data class TorSettingsUiState(
     val isSwitchingRoute: Boolean = false,
     /** The level waiting for a confirmation: only a move into or out of maximum asks. */
     val pendingLevel: PrivacyLevel? = null,
+    /** What the move to Maximum that waits asks of the devices linked below it. */
+    val relink: RelinkNeed = RelinkNeed(),
     /** A linked device picked a level below its main device's: the screen says where to lower it first. */
     val showLowerOnMain: Boolean = false,
     /** The Maximum level was entered and the system may freeze the app: the screen sends the person to the app's settings once. */
@@ -142,6 +146,7 @@ class TorSettingsViewModel @Inject constructor(
     private val observePrivacyLevel: ObservePrivacyLevelUseCase,
     isTorForAllAvailable: IsTorForAllAvailableUseCase,
     private val setPrivacyLevel: SetPrivacyLevelUseCase,
+    private val relinkAtMaximum: RelinkAtMaximum,
     private val getRebindProgress: GetRebindProgressUseCase,
     private val getBackgroundDelivery: GetBackgroundDeliverySettingUseCase,
     observeDistributorInstalled: ObserveDistributorInstalledUseCase,
@@ -312,7 +317,9 @@ class TorSettingsViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 val belowMain = setPrivacyLevel.isBelowMain(level)
-                _uiState.update { it.copy(pendingLevel = level.takeUnless { belowMain }, showLowerOnMain = belowMain, notice = null) }
+                // Named before the level changes: what a move into Maximum unlinks
+                val relink = if (level.maxAnonymity) relinkAtMaximum.need() else RelinkNeed()
+                _uiState.update { it.copy(pendingLevel = level.takeUnless { belowMain }, relink = relink, showLowerOnMain = belowMain, notice = null) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -333,17 +340,18 @@ class TorSettingsViewModel @Inject constructor(
 
     fun onLevelConfirmed() {
         val level = _uiState.value.pendingLevel ?: return
+        val unlink = _uiState.value.relink.devices.map { it.id }
         _uiState.update { it.copy(pendingLevel = null) }
         if (_uiState.value.isSwitchingRoute || level == _uiState.value.privacyLevel) return
-        applyLevel(level)
+        applyLevel(level, unlink)
     }
 
     /** The change runs in the application scope, so leaving the screen does not cut it short. */
-    private fun applyLevel(level: PrivacyLevel) {
+    private fun applyLevel(level: PrivacyLevel, unlink: List<String> = emptyList()) {
         _uiState.update { it.copy(notice = null) }
         appScope.launch {
             try {
-                val result = setPrivacyLevel(level)
+                val result = setPrivacyLevel(level, unlink)
                 val notice = when (result) {
                     PrivacyLevelResult.APPLIED, PrivacyLevelResult.BELOW_MAIN -> null
                     PrivacyLevelResult.NOT_SAVED -> TorSettingsNotice.ROUTE_NOT_SAVED

@@ -6,6 +6,10 @@ import com.nyx.nyxchat.data.local.preferences.UserPreferences
 import com.nyx.nyxchat.data.tor.FakeKeyValueStore
 import com.nyx.nyxchat.domain.devices.AccountDevice
 import com.nyx.nyxchat.domain.devices.LinkedDevices
+import com.nyx.nyxchat.domain.devices.OwnDevice
+import com.nyx.nyxchat.domain.devices.RelinkAtMaximum
+import com.nyx.nyxchat.domain.devices.RelinkNeed
+import com.nyx.nyxchat.domain.devices.RelinkOnRaise
 import com.nyx.nyxchat.domain.push.FakeBackgroundDeliverySettingRepository
 import com.nyx.nyxchat.domain.push.model.GooglePush
 import com.nyx.nyxchat.domain.push.repository.PushRegistrationRepository
@@ -50,7 +54,9 @@ import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.whenever
 
 /**
  * [TorSettingsViewModel]: what the Tor screen shows for every state of the client, the bridge
@@ -87,6 +93,16 @@ class TorSettingsViewModelTest {
         override suspend fun isMain() = isMainDevice
     }
 
+    private val unlinked = mutableListOf<String>()
+    private val relinkOnRaise = object : RelinkOnRaise {
+        override suspend fun owe(ownDeviceIds: List<String>) {
+            unlinked += ownDeviceIds
+        }
+
+        override suspend fun finish() = Unit
+    }
+    private val relink: RelinkAtMaximum = mock { onBlocking { need() } doReturn RelinkNeed() }
+
     private fun viewModel(scope: CoroutineScope = appScope) = TorSettingsViewModel(
         observeState = ObserveTorStateUseCase(repository),
         observeRoute = ObserveTorRouteUseCase(repository),
@@ -97,7 +113,8 @@ class TorSettingsViewModelTest {
         resetTor = ResetTorUseCase(repository),
         observePrivacyLevel = ObservePrivacyLevelUseCase(routes),
         isTorForAllAvailable = IsTorForAllAvailableUseCase(routes),
-        setPrivacyLevel = SetPrivacyLevelUseCase(routes, push, SetStayConnectedUseCase(stayConnected), devices = { linkedDevices }, mainLevel = { mainLevel }),
+        setPrivacyLevel = SetPrivacyLevelUseCase(routes, push, SetStayConnectedUseCase(stayConnected), devices = { linkedDevices }, mainLevel = { mainLevel }, relink = { relinkOnRaise }),
+        relinkAtMaximum = relink,
         getRebindProgress = GetRebindProgressUseCase(progress),
         getBackgroundDelivery = GetBackgroundDeliverySettingUseCase(deliveryChoice),
         observeDistributorInstalled = ObserveDistributorInstalledUseCase(deliveryChoice),
@@ -546,6 +563,31 @@ class TorSettingsViewModelTest {
         viewModel.onPrivacyLevelSelected(PrivacyLevel.MAXIMUM)
 
         assertEquals(emptyList<PrivacyLevel>(), routes.calls)
+    }
+
+    @Test
+    fun `the confirmation of Maximum names the devices to be unlinked, and only confirming unlinks them`() = runTest {
+        val need = RelinkNeed(listOf(OwnDevice("d1", "Tablet", "android", false, "did:peer:l1", "did:peer:l2")))
+        whenever(relink.need()).thenReturn(need)
+        routes.startAt(PrivacyLevel.STANDARD)
+        val viewModel = viewModel()
+
+        viewModel.onPrivacyLevelSelected(PrivacyLevel.MAXIMUM)
+        advanceUntilIdle()
+        assertEquals(need, viewModel.uiState.value.relink)
+        viewModel.onLevelDismissed()
+        viewModel.onLevelConfirmed()
+        advanceUntilIdle()
+        assertEquals(emptyList<String>(), unlinked)
+        assertEquals(PrivacyLevel.STANDARD, routes.privacyLevel.value)
+
+        viewModel.onPrivacyLevelSelected(PrivacyLevel.MAXIMUM)
+        advanceUntilIdle()
+        viewModel.onLevelConfirmed()
+        advanceUntilIdle()
+
+        assertEquals(listOf("d1"), unlinked)
+        assertEquals(PrivacyLevel.MAXIMUM, routes.privacyLevel.value)
     }
 
     @Test

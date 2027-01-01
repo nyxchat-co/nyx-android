@@ -26,4 +26,7 @@
     <string name="max_anonymity_cancel">Annuler</string>
     <string name="max_anonymity_off_note">Les nouveaux contacts utiliseront le mode normal. Vos conversations reviennent sur votre compte principal une par une tant que Nyx est ouvert, et retrouvent les notifications et les appels en arrière-plan. Les serveurs de Nyx pourront de nouveau voir que ces contacts appartiennent à un même compte. Les Whistles restent tels quels.</string>
     <string name="tor_for_all_turn_off">Désactiver</string>
+    <string name="max_anonymity_relink_devices">Les appareils associés avant le niveau Maximum seront dissociés et devront être associés de nouveau : %1$s. Les conversations qu\'ils contiennent et les messages pas encore envoyés depuis ceux-ci seront perdus.</string>
+    <string name="max_anonymity_relink_this">Cet appareil a été associé avant le niveau Maximum. Pour l\'utiliser à ce niveau, dissociez-le puis associez-le de nouveau depuis votre téléphone. Ses conversations et les messages pas encore envoyés depuis celui-ci seront perdus.</string>
+    <string name="max_anonymity_relink_row">Associé avant le niveau Maximum. Retirez-le et associez-le de nouveau.</string>
 </resources>

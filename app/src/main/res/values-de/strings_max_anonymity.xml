@@ -26,4 +26,7 @@
     <string name="max_anonymity_cancel">Abbrechen</string>
     <string name="max_anonymity_off_note">Neue Kontakte nutzen den normalen Modus. Ihre Chats ziehen nacheinander auf Ihr Hauptkonto zurück, solange Nyx geöffnet ist, und erhalten wieder Benachrichtigungen und Anrufe im Hintergrund. Die Nyx-Server können dann wieder sehen, dass diese Kontakte zu einem Konto gehören. Whistles bleiben, wie sie sind.</string>
     <string name="tor_for_all_turn_off">Ausschalten</string>
+    <string name="max_anonymity_relink_devices">Vor der Stufe „Maximum“ verknüpfte Geräte werden getrennt und müssen neu verknüpft werden: %1$s. Chats darauf und noch nicht gesendete Nachrichten von ihnen gehen verloren.</string>
+    <string name="max_anonymity_relink_this">Dieses Gerät wurde vor der Stufe „Maximum“ verknüpft. Um es auf dieser Stufe zu nutzen, trenne es und verknüpfe es neu von deinem Telefon aus. Chats darauf und noch nicht gesendete Nachrichten von ihm gehen verloren.</string>
+    <string name="max_anonymity_relink_row">Vor „Maximum“ verknüpft. Entferne es und verknüpfe es neu.</string>
 </resources>

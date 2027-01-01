@@ -3,6 +3,7 @@ package com.nyx.nyxchat.domain.tor.usecase
 import com.nyx.nyxchat.domain.devices.AccountDevice
 import com.nyx.nyxchat.domain.devices.LinkedDevices
 import com.nyx.nyxchat.domain.devices.MainDeviceLevel
+import com.nyx.nyxchat.domain.devices.RelinkOnRaise
 import com.nyx.nyxchat.domain.push.repository.PushRegistrationRepository
 import com.nyx.nyxchat.domain.sync.PrivacyLevelFollower
 import com.nyx.nyxchat.domain.sync.SentSync
@@ -64,6 +65,9 @@ enum class PrivacyLevelResult {
  * A linked device goes no lower than its main device, as far as that one has told ([MainDeviceLevel]); below it, or while it has
  * told nothing, the answer is [PrivacyLevelResult.BELOW_MAIN]. Its raise is sent to the main device, its lowering to nobody.
  *
+ * A main device that moves to Maximum with the person's yes also unlinks the devices that were linked below it ([RelinkOnRaise]): the
+ * yes is noted before the change, the devices go only once the level is in force, and a change that failed unlinks nothing.
+ *
  * A call never goes through here: it neither reads nor writes the level, and never moves the push.
  */
 @Singleton
@@ -74,6 +78,7 @@ class SetPrivacyLevelUseCase @Inject constructor(
     private val sync: dagger.Lazy<SentSync> = dagger.Lazy { SentSync.None },
     private val devices: dagger.Lazy<LinkedDevices> = dagger.Lazy { MainDevice },
     private val mainLevel: dagger.Lazy<MainDeviceLevel> = dagger.Lazy { NothingTold },
+    private val relink: dagger.Lazy<RelinkOnRaise> = dagger.Lazy { RelinkOnRaise.None },
 ) : PrivacyLevelFollower,
     LevelChange {
     private val lock = Mutex()
@@ -88,14 +93,23 @@ class SetPrivacyLevelUseCase @Inject constructor(
     /** [switching] as it is now. */
     override val isSwitching: Boolean get() = waiting.value > 0
 
-    /** The person's own change of the level, from Settings. The account's other devices are told of it, but not of a linked device's lowering. */
-    suspend operator fun invoke(target: PrivacyLevel): PrivacyLevelResult = checkNotNull(changeByThePerson(level, target))
+    /**
+     * The person's own change of the level, from Settings. The account's other devices are told of it, but not of a linked device's
+     * lowering. [unlink] are the devices the person agreed to unlink with a move to Maximum.
+     */
+    suspend operator fun invoke(target: PrivacyLevel, unlink: List<String> = emptyList()): PrivacyLevelResult = checkNotNull(changeByThePerson(level, target, unlink))
+
+    /** The person's yes, given once Maximum is in force, to unlinking [ownDeviceIds]. */
+    suspend fun unlinkAtMaximum(ownDeviceIds: List<String>) = serialized {
+        relink.get().owe(ownDeviceIds)
+        finishRelink()
+    }
 
     /**
      * As [invoke], for a tap that was offered at [expected]: the level is compared once no other change can
      * land, so one that did in between stands. Null when it did.
      */
-    suspend fun ifStill(expected: PrivacyLevel, target: PrivacyLevel): PrivacyLevelResult? = changeByThePerson(expected, target) { level == expected }
+    suspend fun ifStill(expected: PrivacyLevel, target: PrivacyLevel): PrivacyLevelResult? = changeByThePerson(expected, target, stands = { level == expected })
 
     /** Whether this is a linked device for which [target] is lower than both its level and what it may go down to. */
     suspend fun isBelowMain(target: PrivacyLevel): Boolean = target < level && !devices.get().isMain() && !mainAllows(target)
@@ -103,7 +117,12 @@ class SetPrivacyLevelUseCase @Inject constructor(
     private fun mainAllows(target: PrivacyLevel): Boolean = mainLevel.get().level?.let { target >= it } == true
 
     /** Null when the change no longer [stands] once no other one can land. */
-    private suspend fun changeByThePerson(from: PrivacyLevel, target: PrivacyLevel, stands: () -> Boolean = { true }): PrivacyLevelResult? = serialized {
+    private suspend fun changeByThePerson(
+        from: PrivacyLevel,
+        target: PrivacyLevel,
+        unlink: List<String> = emptyList(),
+        stands: () -> Boolean = { true },
+    ): PrivacyLevelResult? = serialized {
         val main = devices.get().isMain()
         if (!main && target < level && !mainAllows(target)) return@serialized PrivacyLevelResult.BELOW_MAIN
         if (!stands()) return@serialized null
@@ -111,7 +130,11 @@ class SetPrivacyLevelUseCase @Inject constructor(
         // The person's choice on the main device is the later word than a raise still owed to a linked device. Let go before the change:
         // a process that ends while it is carried along must not leave the raise to the next settle
         if (main && from != target) mainLevel.get().untaken = null
+        // Noted before the change: a process that ends between the two leaves the unlink to the next settle
+        if (main && target.maxAnonymity && unlink.isNotEmpty()) relink.get().owe(unlink)
         val result = change(target)
+        // An unsaved raise may be gone at the next start: what it was to unlink waits for the settle that finds it in force
+        if (main && result != PrivacyLevelResult.NOT_SAVED) finishRelink()
         val inForce = result == PrivacyLevelResult.APPLIED || result == PrivacyLevelResult.NOT_SAVED
         // A linked device's lowering is its own matter: the main device takes raises only
         if (inForce && (if (main) from != target else raise)) tell(target, main)
@@ -135,9 +158,21 @@ class SetPrivacyLevelUseCase @Inject constructor(
             if (devices.get().isMain()) {
                 mainLevel.get().untaken?.let { taken(it) }
                 if (sync.get().toldLevel() != nameOf(level)) tellByItself()
+                finishRelink()
             } else {
                 mainLevel.get().level?.takeIf { it > level }?.let { change(it) }
             }
+        }
+    }
+
+    /** What could not be unlinked stays noted for the next settle, and the change of the level it came with stands. */
+    private suspend fun finishRelink() {
+        try {
+            relink.get().finish()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Logger.w(TAG, "A device was not unlinked (${e.javaClass.simpleName})")
         }
     }
 

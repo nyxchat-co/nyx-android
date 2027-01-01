@@ -180,6 +180,17 @@ class OwnDeviceListsTest {
     }
 
     @Test
+    fun `a removal run again signs the device off the list that an unfinished run left naming it`() = runTest {
+        lists.takeKeys(linkedRow, keys())
+        // Where the earlier run ended: the row retired, the list not signed anew
+        database.deviceDao().retireDevice(DEVICE, 1)
+
+        lists.withdraw("d1")
+
+        assertEquals(emptyList<String>(), DeviceListBlob.devicesOf(database.deviceDao().getList(ROOT)!!.blob))
+    }
+
+    @Test
     fun `a report that could not be stored whole leaves nothing, so its next run gives the device its list and tokens`() = runTest {
         ringTokensFail = true
         assertTrue(runCatching { lists.takeKeys(linkedRow, keys()) }.isFailure)

@@ -5,6 +5,7 @@ import com.nyx.nyxchat.data.local.preferences.UserPreferences
 import com.nyx.nyxchat.data.tor.FakeKeyValueStore
 import com.nyx.nyxchat.domain.devices.AccountDevice
 import com.nyx.nyxchat.domain.devices.LinkedDevices
+import com.nyx.nyxchat.domain.devices.RelinkOnRaise
 import com.nyx.nyxchat.domain.push.repository.PushRegistrationRepository
 import com.nyx.nyxchat.domain.sync.SentSync
 import com.nyx.nyxchat.domain.tor.model.PrivacyLevel
@@ -93,6 +94,52 @@ class SetPrivacyLevelUseCaseTest {
         },
         mainLevel = { mainLevel },
     )
+
+    /** Each step of an unlink that came with a raise, with the level in force as it was taken. */
+    private val relinkSteps = mutableListOf<String>()
+    private val relink = object : RelinkOnRaise {
+        override suspend fun owe(ownDeviceIds: List<String>) {
+            relinkSteps += "owe $ownDeviceIds at ${routes.privacyLevel.value}"
+        }
+
+        override suspend fun finish() {
+            relinkSteps += "finish at ${routes.privacyLevel.value}"
+        }
+    }
+
+    private fun relinkingUseCase() = SetPrivacyLevelUseCase(routes, push, SetStayConnectedUseCase(stayConnected), sync = { sync }, relink = { relink })
+
+    @Test
+    fun `a yes to unlinking is noted before the raise and acted on once the level is in force`() = runTest {
+        data class Case(val unsaved: Boolean, val failing: Boolean, val expected: List<String>)
+        listOf(
+            Case(unsaved = false, failing = false, expected = listOf("owe [d1] at STANDARD", "finish at MAXIMUM")),
+            // Gone back to the level it left, where finishing forgets the yes
+            Case(unsaved = false, failing = true, expected = listOf("owe [d1] at STANDARD", "finish at STANDARD")),
+            Case(unsaved = true, failing = false, expected = listOf("owe [d1] at STANDARD")),
+        ).forEach { case ->
+            org.mockito.kotlin.reset(push)
+            if (case.failing) whenever(push.selectTransport()).thenThrow(IllegalStateException("no transport"))
+            routes.startAt(PrivacyLevel.STANDARD)
+            routes.raiseUnstored = case.unsaved
+            relinkSteps.clear()
+
+            relinkingUseCase()(PrivacyLevel.MAXIMUM, unlink = listOf("d1"))
+
+            assertEquals("$case", case.expected, relinkSteps)
+        }
+    }
+
+    @Test
+    fun `what an earlier run left noted is finished at the next settle, and a yes given at Maximum at once`() = runTest {
+        routes.startAt(PrivacyLevel.MAXIMUM)
+        val useCase = relinkingUseCase()
+
+        useCase.settle()
+        useCase.unlinkAtMaximum(listOf("d1"))
+
+        assertEquals(listOf("finish at MAXIMUM", "owe [d1] at MAXIMUM", "finish at MAXIMUM"), relinkSteps)
+    }
 
     @Test
     fun `a linked device goes down to the level of its main device and no lower, and tells nobody`() = runTest {

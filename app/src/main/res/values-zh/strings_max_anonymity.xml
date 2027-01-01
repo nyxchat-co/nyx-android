@@ -26,4 +26,7 @@
     <string name="max_anonymity_cancel">取消</string>
     <string name="max_anonymity_off_note">新联系人将使用普通模式。你的聊天会在 Nyx 保持打开时逐个移回主账户，并重新获得通知和后台通话。Nyx 服务器将再次能够看到这些联系人属于同一个账户。Whistle 保持不变。</string>
     <string name="tor_for_all_turn_off">关闭</string>
+    <string name="max_anonymity_relink_devices">在“最高”级别之前关联的设备将被取消关联，需要重新关联：%1$s。这些设备上的聊天和尚未从这些设备发出的消息将会丢失。</string>
+    <string name="max_anonymity_relink_this">此设备是在“最高”级别之前关联的。要在该级别使用它，请取消关联，再用手机重新关联。此设备上的聊天和尚未从此设备发出的消息将会丢失。</string>
+    <string name="max_anonymity_relink_row">在“最高”级别之前关联。请移除后重新关联。</string>
 </resources>

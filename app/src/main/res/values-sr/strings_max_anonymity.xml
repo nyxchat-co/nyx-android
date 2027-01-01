@@ -26,4 +26,7 @@
     <string name="max_anonymity_cancel">Otkaži</string>
     <string name="max_anonymity_off_note">Novi kontakti koristiće običan režim. Vaši razgovori se vraćaju na glavni nalog jedan po jedan dok je Nyx otvoren i ponovo dobijaju obaveštenja i pozive u pozadini. Nyx serveri će ponovo moći da vide da ovi kontakti pripadaju jednom nalogu. Whistle ostaju kakvi jesu.</string>
     <string name="tor_for_all_turn_off">Isključi</string>
+    <string name="max_anonymity_relink_devices">Uređaji povezani pre nivoa „Maksimalni“ biće odvezani i moraju se ponovo povezati: %1$s. Razgovori na njima i još neposlate poruke sa njih biće izgubljeni.</string>
+    <string name="max_anonymity_relink_this">Ovaj uređaj je povezan pre nivoa „Maksimalni“. Da biste ga koristili na tom nivou, odvežite ga i ponovo povežite sa telefona. Razgovori na njemu i još neposlate poruke sa njega biće izgubljeni.</string>
+    <string name="max_anonymity_relink_row">Povezan pre nivoa „Maksimalni“. Uklonite ga i povežite ponovo.</string>
 </resources>

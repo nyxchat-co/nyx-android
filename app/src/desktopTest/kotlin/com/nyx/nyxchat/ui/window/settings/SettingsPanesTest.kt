@@ -225,6 +225,8 @@ class SettingsPanesTest {
         left = LeftNotice.None,
         pinStepUp = PinStepUp(mock { onBlocking { invoke(any()) } doReturn ValidatePinUseCase.Result.Success }),
         appScope = CoroutineScope(Dispatchers.Main),
+        relink = mock(),
+        level = mock { on { invoke() } doReturn MutableStateFlow(PrivacyLevel.STANDARD) },
     )
 
     private fun history(at: HistoryState) = HistoryBannerViewModel(mock<OwedHistory> { on { state } doReturn MutableStateFlow(at) })

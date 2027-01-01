@@ -2,12 +2,14 @@ package com.nyx.nyxchat.ui.settings
 
 import androidx.lifecycle.viewModelScope
 import com.nyx.nyxchat.domain.devices.DeviceLeaver
+import com.nyx.nyxchat.domain.tor.model.PrivacyLevel
 import com.nyx.nyxchat.ui.security.PinStepUpTestKit
 import com.nyx.nyxchat.ui.security.typePin
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -19,6 +21,8 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Test
+import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.mock
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class UnlinkDeviceViewModelTest {
@@ -44,6 +48,8 @@ class UnlinkDeviceViewModelTest {
         },
         PinStepUpTestKit().pinStepUp,
         this,
+        mock(),
+        mock { on { invoke() } doReturn MutableStateFlow(PrivacyLevel.MAXIMUM) },
     )
 
     @Test

@@ -160,7 +160,8 @@ class OwnDeviceLists internal constructor(
      * The roots that changed are returned.
      */
     suspend fun withdraw(ownDeviceId: String): List<String> {
-        val gone = dao.devicesOfOwn(ownDeviceId)
+        // Retired rows too: a removal that ended part way left them out of the table's list but maybe not out of the signed one
+        val gone = dao.everyDeviceOfOwn(ownDeviceId)
         val changed = ArrayList<String>()
         for (row in gone) {
             // One write: a frame of the device is opened before it, and what that stored goes here, or after it, and finds the row retired

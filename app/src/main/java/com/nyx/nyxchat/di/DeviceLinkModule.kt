@@ -24,6 +24,7 @@ import com.nyx.nyxchat.data.devices.RoomChatSetups
 import com.nyx.nyxchat.data.devices.RoomDeviceBook
 import com.nyx.nyxchat.data.devices.RoomDeviceReceiveDids
 import com.nyx.nyxchat.data.devices.RoomLinkedDevices
+import com.nyx.nyxchat.data.devices.RoomRelinkMarks
 import com.nyx.nyxchat.data.devices.StoredHistoryArrival
 import com.nyx.nyxchat.data.devices.StoredMainDeviceLevel
 import com.nyx.nyxchat.data.devices.UserMainReplacedGuard
@@ -63,6 +64,9 @@ import com.nyx.nyxchat.domain.devices.NetworkChanges
 import com.nyx.nyxchat.domain.devices.NewContactRings
 import com.nyx.nyxchat.domain.devices.OwedHistory
 import com.nyx.nyxchat.domain.devices.PendingLinkStore
+import com.nyx.nyxchat.domain.devices.RelinkAtMaximum
+import com.nyx.nyxchat.domain.devices.RelinkMarks
+import com.nyx.nyxchat.domain.devices.RelinkOnRaise
 import com.nyx.nyxchat.domain.devices.RootChats
 import com.nyx.nyxchat.domain.devices.RootOps
 import com.nyx.nyxchat.domain.devices.RootRequests
@@ -147,6 +151,12 @@ abstract class DeviceLinkModule {
     @Binds
     @Singleton
     abstract fun bindMainDeviceLevel(impl: StoredMainDeviceLevel): MainDeviceLevel
+
+    @Binds
+    abstract fun bindRelinkMarks(impl: RoomRelinkMarks): RelinkMarks
+
+    @Binds
+    abstract fun bindRelinkOnRaise(impl: RelinkAtMaximum): RelinkOnRaise
 
     @Binds
     @Singleton
