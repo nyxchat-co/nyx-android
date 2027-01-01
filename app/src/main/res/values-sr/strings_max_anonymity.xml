@@ -28,6 +28,6 @@
     <string name="tor_for_all_turn_off">Isključi</string>
     <string name="max_anonymity_relink_devices">Uređaji povezani pre nivoa „Maksimalni“ biće odvezani i moraju se ponovo povezati: %1$s. Razgovori na njima i još neposlate poruke sa njih biće izgubljeni.</string>
     <string name="max_anonymity_relink_this">Ovaj uređaj je povezan pre nivoa „Maksimalni“. Da biste ga koristili na tom nivou, odvežite ga i ponovo povežite sa telefona. Razgovori na njemu i još neposlate poruke sa njega biće izgubljeni.</string>
-    <string name="max_anonymity_relink_keep">Ako ih zadržite, svaki razgovor prestaje da radi na njima kada se premesti.</string>
-    <string name="max_anonymity_relink_row">Povezan pre nivoa „Maksimalni“: razgovori na njemu prestaju da rade kako se premeštaju. Uklonite ga i povežite ponovo.</string>
+    <string name="max_anonymity_relink_keep">Ako ih zadržite, svaki razgovor će prestati da radi na njima čim pređe na nivo „Maksimalni“.</string>
+    <string name="max_anonymity_relink_row">Povezan pre nivoa „Maksimalni“. Razgovori na njemu prestaju da rade kako prelaze na taj nivo. Uklonite ga i povežite ponovo.</string>
 </resources>

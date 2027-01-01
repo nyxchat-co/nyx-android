@@ -28,6 +28,6 @@
     <string name="tor_for_all_turn_off">オフにする</string>
     <string name="max_anonymity_relink_devices">「最大」より前にリンクしたデバイスはリンクが解除され、もう一度リンクする必要があります: %1$s。それらのデバイスのチャットと、そこから未送信のメッセージは失われます。</string>
     <string name="max_anonymity_relink_this">このデバイスは「最大」より前にリンクされました。「最大」で使うには、リンクを解除してスマートフォンからもう一度リンクしてください。このデバイスのチャットと、ここから未送信のメッセージは失われます。</string>
-    <string name="max_anonymity_relink_keep">そのまま残すと、チャットは移行されたものからそれらのデバイスで使えなくなります。</string>
-    <string name="max_anonymity_relink_row">「最大」より前にリンクされています。チャットは移行されるとこのデバイスで使えなくなります。削除してもう一度リンクしてください。</string>
+    <string name="max_anonymity_relink_keep">そのまま残すと、チャットは「最大」に移行されたものからそれらのデバイスで使えなくなります。</string>
+    <string name="max_anonymity_relink_row">「最大」より前にリンクされています。チャットは「最大」に移行されるとこのデバイスで使えなくなります。削除してもう一度リンクしてください。</string>
 </resources>
