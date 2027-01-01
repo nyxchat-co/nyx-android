@@ -65,6 +65,19 @@ class RecordingStore : SyncStore {
     val ourDids = mutableMapOf<String, String>()
     val mainLevels = mutableListOf<Pair<String, Long>>()
 
+    val whistles = mutableSetOf<String>()
+
+    override suspend fun isWhistle(conversationId: String) = conversationId in whistles
+
+    /** The chats our picture was switched off for, apart from the rest of their state. */
+    val stoppedSharing = mutableListOf<String>()
+
+    override suspend fun stopSharingAvatar(conversationId: String): Boolean {
+        if (conversationId in unknownChats) return false
+        stoppedSharing += conversationId
+        return true
+    }
+
     override suspend fun isNote(conversationId: String) = conversationId in notes
 
     override suspend fun conversationState(conversationId: String) = convs[conversationId]

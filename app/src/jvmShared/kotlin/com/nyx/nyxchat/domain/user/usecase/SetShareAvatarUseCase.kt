@@ -19,8 +19,9 @@ class SetShareAvatarUseCase @Inject constructor(
     suspend operator fun invoke(conversationId: String, share: Boolean): Boolean {
         if (!controlOutbox.setShareAvatar(conversationId, share)) return false
         scope.launch {
-            flush(FlushCause.Chat(conversationId))
+            // Queued first, as the flush waits on the contact; it then leaves behind the contact's frame too
             if (!share) sync.conversationsChanged(listOf(conversationId), shareAvatar = false)
+            flush(FlushCause.Chat(conversationId))
         }
         return true
     }

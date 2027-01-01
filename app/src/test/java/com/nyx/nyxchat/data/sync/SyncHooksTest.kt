@@ -33,11 +33,13 @@ import com.nyx.nyxchat.domain.wake.FakeStayConnectedRepository
 import com.nyx.nyxchat.domain.wake.usecase.SetStayConnectedUseCase
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
@@ -91,7 +93,8 @@ class SyncHooksTest {
         whenever(outbox.displayName()).thenReturn("Old")
         whenever(outbox.setDisplayName("Ana")).thenReturn(true)
         whenever(outbox.setDisplayName("Old")).thenReturn(true)
-        val useCase = UpdateDisplayNameUseCase(outbox, FlushControlOutboxUseCase(mock()), CoroutineScope(Dispatchers.Unconfined), dagger.Lazy { sync })
+        whenever(outbox.flush(anyOrNull())).doSuspendableAnswer { awaitCancellation() }
+        val useCase = UpdateDisplayNameUseCase(outbox, FlushControlOutboxUseCase(outbox), CoroutineScope(Dispatchers.Unconfined), dagger.Lazy { sync })
 
         useCase(UpdateDisplayNameUseCase.Params("Ana"))
         useCase(UpdateDisplayNameUseCase.Params(" "))
@@ -156,10 +159,14 @@ class SyncHooksTest {
     fun `a picture set here, ours or a contact's, is reported to our other devices`() = runTest {
         val jpeg = byteArrayOf(1)
         val pictures: ProfilePictureRepository = mock { onBlocking { makeFrom("uri") } doReturn jpeg }
-        val repository: ControlOutboxRepository = mock { onBlocking { setAvatar(jpeg) } doReturn true }
+        // The contacts' frames take for ever: our own devices are told first
+        val repository: ControlOutboxRepository = mock {
+            onBlocking { setAvatar(jpeg) } doReturn true
+            onBlocking { flush(anyOrNull()) } doSuspendableAnswer { awaitCancellation() }
+        }
         val scope = CoroutineScope(Dispatchers.Unconfined)
 
-        SetProfilePictureUseCase(pictures, repository, mock(), scope, sync)("uri")
+        SetProfilePictureUseCase(pictures, repository, FlushControlOutboxUseCase(repository), scope, sync)("uri")
         SetContactPictureUseCase(pictures, mock(), scope, sync)("c1", "uri")
 
         verify(sync).pictureChanged(null)
@@ -168,8 +175,11 @@ class SyncHooksTest {
 
     @Test
     fun `a chat marked unread and a picture switched off for a contact are reported as such, and switching on is not`() = runTest {
-        val repository: ControlOutboxRepository = mock { onBlocking { setShareAvatar(any(), any()) } doReturn true }
-        val share = SetShareAvatarUseCase(repository, mock(), CoroutineScope(Dispatchers.Unconfined), sync)
+        val repository: ControlOutboxRepository = mock {
+            onBlocking { setShareAvatar(any(), any()) } doReturn true
+            onBlocking { flush(anyOrNull()) } doSuspendableAnswer { awaitCancellation() }
+        }
+        val share = SetShareAvatarUseCase(repository, FlushControlOutboxUseCase(repository), CoroutineScope(Dispatchers.Unconfined), sync)
 
         ChangeConversationsUseCase(mock(), sync).markUnread(listOf("c1"), true)
         share("c1", false)

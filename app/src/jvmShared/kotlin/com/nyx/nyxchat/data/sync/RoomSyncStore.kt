@@ -91,9 +91,16 @@ class RoomSyncStore @Inject constructor(
         if (item.pinned != conversationDao.getConversationById(chat)?.isPinned) messages.setConversationsPinned(ids, item.pinned)
         if (item.nickname.orEmpty() != conversationDao.nicknameOf(chat).orEmpty()) contacts.setNickname(chat, item.nickname.orEmpty())
         if (item.unread != null && item.unread != row.markedUnread) messages.setConversationsMarkedUnread(ids, item.unread)
-        // Off only: a device that has not heard of the switch, or one taken from us, must not switch it back on. The flag
-        // alone is written, so the contact is sent nothing from here
-        if (item.shareAvatar == false && row.shareAvatar && isDirect(chat)) conversationDao.setShareAvatar(chat, false)
+        // Off only: a device that has not heard of the switch, or one taken from us, must not switch it back on
+        if (item.shareAvatar == false) stopSharingAvatar(chat)
+        return true
+    }
+
+    override suspend fun stopSharingAvatar(conversationId: String): Boolean {
+        val chat = localChat(conversationId)
+        if (!isDirect(chat)) return false
+        // The flag alone is written, so the contact is sent nothing from here
+        conversationDao.setShareAvatar(chat, false)
         return true
     }
 
@@ -129,6 +136,8 @@ class RoomSyncStore @Inject constructor(
     override suspend fun ourDid(conversationId: String): String? = conversationDao.getConversationById(localChat(conversationId))?.let { ourDidIn(ConversationMapper.toDomainModel(it)) }
 
     override suspend fun isNote(conversationId: String): Boolean = conversationDao.getConversationById(conversationId)?.type == ConversationType.NOTE_TO_SELF.name
+
+    override suspend fun isWhistle(conversationId: String): Boolean = conversationDao.getConversationById(conversationId)?.type == ConversationType.WHISTLE.name
 
     /** The chat of this device that [conversationId], as an item names it, is: the one note-to-self conversation for the note's sync id. */
     private suspend fun localChat(conversationId: String): String = if (conversationId == Conversation.NOTE_TO_SELF_SYNC_ID) messages.getOrCreateNoteToSelf().id else conversationId

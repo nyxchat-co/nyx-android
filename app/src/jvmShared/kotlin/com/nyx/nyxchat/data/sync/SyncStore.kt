@@ -15,6 +15,9 @@ interface SyncStore {
     /** Takes the mute, pin, archive, block and nickname of [item] over, with the effects the local change has. False when there is no such chat. */
     suspend fun applyConv(item: SyncItem.Conv): Boolean
 
+    /** Stops our picture going to the contact of [conversationId], with no frame to them. False when it is no direct chat here. */
+    suspend fun stopSharingAvatar(conversationId: String): Boolean
+
     /**
      * Clears the by-hand unread mark of the chat and marks what others sent up to [until] read, and the messages [wireIds] whatever
      * their time, with the disappearing timers started at [until]. [wireIds] is null from an app that does not name them.
@@ -34,14 +37,16 @@ interface SyncStore {
     /** Whether [conversationId] is the note-to-self conversation of this device. */
     suspend fun isNote(conversationId: String): Boolean
 
+    /** Whether [conversationId] is a whistle thread, which no other device is told of. */
+    suspend fun isWhistle(conversationId: String): Boolean
+
     /** The account's name as it is stored here, or null when there is none. */
     suspend fun displayName(): String?
 
-    /** Stores [name], which another device gave the account, without owing it to a peer. */
     /** The profile revision of [displayName], null while it has none. */
     suspend fun nameRev(): Long?
 
-    /** Takes the name another device set, with no frame to anyone. False when the one held here is newer. */
+    /** Stores the [name] another device gave the account, with no frame to anyone. False when the one held here is newer. */
     suspend fun setDisplayName(name: String, rev: Long?): Boolean
 
     /**

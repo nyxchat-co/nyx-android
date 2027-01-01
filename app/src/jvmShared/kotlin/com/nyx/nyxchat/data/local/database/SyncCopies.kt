@@ -21,8 +21,8 @@ internal const val SYNC_PASSING = "(($SYNC_COPY) OR json_extract(item, '$.t') = 
 internal const val SYNC_RELAYED_DELETE = "json_extract(item, '$.t') = 'recv' AND json_extract(item, '$.inner.type') = '${MessageDeleteCodec.TYPE_MESSAGE_DELETE}'"
 
 /**
- * A row the main device passed on from a linked device, other than a `sent` item, which [SYNC_PASSING] takes: what a chat
- * that goes, or thirty days, takes too.
+ * A row the main device passed on from a linked device, other than a `sent` item: what a chat that goes takes too. A `sent`
+ * one goes by [SYNC_COPY], which leaves a delete owed.
  */
 internal const val SYNC_RELAYED_STATE = "json_extract(item, '$.relayed') IS NOT NULL AND json_extract(item, '$.t') <> 'sent'"
 

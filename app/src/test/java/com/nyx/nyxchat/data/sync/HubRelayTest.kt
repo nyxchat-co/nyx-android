@@ -8,13 +8,18 @@ import com.nyx.nyxchat.data.local.database.entity.DeviceEntity
 import com.nyx.nyxchat.data.local.database.entity.MessageTombstoneEntity
 import com.nyx.nyxchat.data.local.database.entity.OwnDeviceEntity
 import com.nyx.nyxchat.domain.control.ChatDeleteCodec
+import com.nyx.nyxchat.domain.control.ChatTimerCodec
+import com.nyx.nyxchat.domain.control.MessageDeleteCodec
 import com.nyx.nyxchat.domain.control.ProfileCodec
 import com.nyx.nyxchat.domain.control.Revisions
 import com.nyx.nyxchat.domain.model.DidCommTypes
 import com.nyx.nyxchat.domain.sync.SyncItem
 import com.nyx.nyxchat.domain.sync.SyncWire
 import com.nyx.nyxchat.domain.whistle.MailboxHold
+import com.nyx.nyxchat.domain.whistle.MailboxReach
+import java.util.concurrent.Executor
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -25,7 +30,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
-import java.util.concurrent.Executor
 
 /** The main device between two linked ones: d1, whose items arrive, and d2, which hears of them. */
 @RunWith(RobolectricTestRunner::class)
@@ -202,6 +206,86 @@ class HubRelayTest {
     }
 
     @Test
+    fun `a picture switched off is taken and passed on whatever came since, the rest of the item is not`() = runTest {
+        val applier = applier(outbox())
+        applier.fromD1(conv(NOW))
+        database.deviceDao().syncItemsOf("d2").forEach { database.deviceDao().removeSyncItem(it.id) }
+        val old = SyncItem.Conv("c1", NOW - 1, 0, false, false, false, null, shareAvatar = false)
+
+        applier.fromD1(old)
+
+        assertEquals(listOf("c1"), store.stoppedSharing)
+        assertEquals("the older pin and name changed nothing", 1, store.appliedConvs.size)
+        assertEquals(wired(listOf(old)), wired(owed("d2")))
+    }
+
+    @Test
+    fun `a name is ordered by its own revision, whatever settings came since and whether the level is taken`() = runTest {
+        val applier = applier(outbox())
+        applier.fromD1(SyncItem.Settings(NOW + 10, "First", null, nameRev = 5))
+        applier.fromD1(SyncItem.Settings(NOW + 1, "Second", null, nameRev = 6))
+        assertEquals("Second" to 6L, store.name to store.nameRev)
+        assertEquals(listOf("Second" to 6L), owed("d2").map { (it as SyncItem.Settings).name to it.nameRev })
+
+        val untaken = object : SyncStore by store {
+            override suspend fun applySettings(item: SyncItem.Settings) = throw IllegalStateException("the level is not taken")
+        }
+        runCatching { applier(outbox(), syncStore = untaken).fromD1(SyncItem.Settings(NOW + 20, "Third", "maximum", nameRev = 7)) }
+        assertEquals("Third" to 7L, store.name to store.nameRev)
+    }
+
+    @Test
+    fun `a chat a linked device deleted is queued for the others before it is erased`() = runTest {
+        chatExists()
+        store.ourDids["c1"] = "did:peer:us"
+        val killed = object : SyncStore by store {
+            override suspend fun storeSent(conversationId: String, inner: JSONObject): Boolean = throw IllegalStateException("killed after the erase")
+        }
+
+        runCatching { applier(outbox(), syncStore = killed).fromD1(sent("m1", type = ChatDeleteCodec.TYPE_CHAT_DELETE, body = "{}")) }
+
+        assertEquals(1, owed("d2").size)
+    }
+
+    @Test
+    fun `nothing of a whistle is told to another device`() = runTest {
+        val outbox = outbox()
+        wire.held += listOf("did:peer:link-d1", "did:peer:link-d2")
+        store.whistles += "w1"
+        store.convs["w1"] = SyncItem.Conv("w1", 0, 5, false, true, false, null)
+
+        outbox.conversationsChanged(listOf("w1"))
+        outbox.read("w1", 5, listOf("x"))
+        outbox.localDelete("w1", listOf("x"))
+        outbox.sent("w1", """{"id":"own","type":"${DidCommTypes.CHAT_MESSAGE}","body":"x"}""", NOW)
+
+        assertTrue(owed("d1").isEmpty() && owed("d2").isEmpty() && wire.sent.isEmpty())
+    }
+
+    @Test
+    fun `only so much passed on from linked devices waits for one device, the newest`() = runTest {
+        val applier = applier(outbox())
+        val more = SyncOutbox.MAX_RELAYED_ITEMS + 1
+
+        (1..more).chunked(100).forEach { ids -> applier.fromD1(*ids.map { SyncItem.LocalDelete("c1", listOf("w$it")) }.toTypedArray()) }
+
+        val waiting = owed("d2").map { (it as SyncItem.LocalDelete).ids.single() }
+        assertEquals(listOf(SyncOutbox.MAX_RELAYED_ITEMS, "w2", "w$more"), listOf(waiting.size, waiting.first(), waiting.last()))
+    }
+
+    @Test
+    fun `behind a frame that arrived on a held pair below Maximum nothing passed on leaves`() = runTest {
+        val outbox = outbox()
+        applier(outbox).fromD1(sent("m1"))
+
+        withContext(MailboxReach("did:peer:ours-d1")) { outbox.linkPairHeard() }
+        assertTrue(wire.sent.isEmpty())
+        outbox.flush()
+
+        assertEquals(listOf("did:peer:link-d2"), wire.sent.map { it.to })
+    }
+
+    @Test
     fun `it leaves at a connection, on the other device's pair alone`() = runTest {
         val outbox = outbox()
         applier(outbox).fromD1(sent("m1"))
@@ -258,11 +342,13 @@ class HubRelayTest {
         // A chat that is here, or its state goes after the same wait anyway
         chatExists()
         applier(outbox).fromD1(sent("m1"), SyncItem.Read("c1", 5), conv(NOW), SyncItem.LocalDelete("c1", listOf("w2")), SyncItem.Settings(NOW, "Ana", null))
+        // A delete passed on ages too: it would take a chat or a message away weeks later
+        applier(outbox).fromD1(sent("d1", type = MessageDeleteCodec.TYPE_MESSAGE_DELETE, body = "{}"), sent("d2", type = ChatDeleteCodec.TYPE_CHAT_DELETE, body = "{}", conv = "c2"))
         outbox.queueQuietFor("d2", listOf(conv(NOW + 1, pinned = false)))
 
         now = NOW + 30 * DAY
         outbox.flush()
-        assertEquals(6, owed("d2").size)
+        assertEquals(8, owed("d2").size)
         now++
         outbox.flush()
 
@@ -273,7 +359,13 @@ class HubRelayTest {
     fun `a passed on message whose timer ran out is not sent`() = runTest {
         val outbox = outbox()
         val timed = JSONObject().put("text", "gone soon").put("timer", JSONObject().put("secs", 30).put("rev", 1)).toString()
-        applier(outbox).fromD1(sent("m1", body = timed), sent("m2"))
+        // The sender's clock is behind ours: the timer counts from when the message was queued here
+        val behind = SyncItem.Sent("c1", JSONObject().put("id", "m1").put("type", DidCommTypes.CHAT_MESSAGE).put("body", timed).put("created_time", NOW - 3_600_000).toString())
+        applier(outbox).fromD1(behind, sent("m2"))
+        outbox.queueQuietFor("d1", emptyList())
+        database.deviceDao().syncItemsOf("d2").let { assertEquals(2, it.size) }
+        database.deviceDao().removeRunOutRelayed(NOW + 29_999, ChatTimerCodec.MIN_SECS)
+        assertEquals(2, owed("d2").size)
 
         now = NOW + 30_000
         outbox.flush()
@@ -315,8 +407,22 @@ class HubRelayTest {
     }
 
     @Test
+    fun `at Maximum a picture and a switched off one sent over a chat's mailbox are taken`() = runTest {
+        val routes = Routes(mutableMapOf("c1" to "did:mb:c1-root"))
+        database.deviceDao().putDevice(DeviceEntity(D1_IN_CHAT, "did:mb:c1-root", ik = null, ownerDeviceId = "d1"))
+        val items = listOf(SyncItem.Picture("c1", NOW, jpeg()), SyncItem.Conv("c1", NOW, 0, false, false, false, null, shareAvatar = false, unread = true))
+
+        applier(outbox(routes), routes).apply("did:mb:c1-root", "did:mb:c1-root", SyncWire.body(items), via = D1_IN_CHAT)
+
+        assertTrue(store.pictures["c1"] != null)
+        assertEquals(listOf(false to true), store.appliedConvs.map { it.shareAvatar to it.unread })
+        assertEquals(wired(listOf(SyncItem.Picture("c1", NOW, jpeg() + ANEW), items[1])), wired(owed("d2")))
+    }
+
+    @Test
     fun `at Maximum a chat a linked device deleted takes its mailboxes along to the other`() = runTest {
         val routes = Routes(mutableMapOf("c1" to "did:mb:c1-root"))
+        store.ourDids["c1"] = "did:peer:us"
         val deleting = object : SyncStore by store {
             override suspend fun storeSent(conversationId: String, inner: JSONObject): Boolean {
                 routes.pairs.remove(conversationId)

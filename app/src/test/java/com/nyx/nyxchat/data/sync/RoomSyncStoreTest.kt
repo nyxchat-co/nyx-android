@@ -494,6 +494,13 @@ class RoomSyncStoreTest {
     }
 
     @Test
+    fun `a whistle thread is told apart from a chat`() = runTest {
+        database.conversationDao().insertConversation(database.conversationDao().getConversationById("c1")!!.copy(id = "w1", type = "WHISTLE"))
+
+        assertEquals(listOf(true, false, false), listOf("w1", "c1", "gone").map { store.isWhistle(it) })
+    }
+
+    @Test
     fun `a delete for me removes the messages the wire ids name`() = runTest {
         received("m1", NOW - 20)
         whenever(deletions.deleteForMe(any(), any())).thenReturn(DeleteForMeResult(1, 0))

@@ -133,6 +133,8 @@ class SyncApplier internal constructor(
                 is SyncItem.Read -> item.conv
                 is SyncItem.Conv -> item.conv
                 is SyncItem.LocalDelete -> item.conv
+                // The one the person chose for a contact travels on that contact's mailbox; our own has no chat
+                is SyncItem.Picture -> item.conv
                 else -> null
             }
             if (conv != conversation || !SyncRules.mayTravel(item.t, senderIsMain = !receiverIsMain, receiverIsMain = receiverIsMain)) {
@@ -164,13 +166,26 @@ class SyncApplier internal constructor(
                 }
             }
             is SyncItem.Read -> passing(linked, item) { item.takeIf { store.markRead(item.conv, item.until, item.ids) } }
-            is SyncItem.Conv -> applyNewer("${SyncOutbox.CONV_SCOPE}${item.conv}", item.rev) { passing(linked, item) { item.takeIf { store.applyConv(item) } } }
+            is SyncItem.Conv -> takeConv(item, linked)
             is SyncItem.LocalDelete -> passing(linked, item) { item.takeIf { store.deleteLocal(item.conv, item.ids) } }
             is SyncItem.Settings -> takeSettings(device, item, linked)
             is SyncItem.Picture -> applyNewer("${SyncOutbox.PICTURE_SCOPE}${item.conv.orEmpty()}", item.rev) { passing(linked, item) { store.applyPicture(item) } }
             is SyncItem.Other -> device?.let { others(it, item) }
         }
         return null
+    }
+
+    /**
+     * The state of a chat is ordered by its rev, but a picture switched off holds whatever came since: a sync never switches it
+     * back on, so no other change can have overtaken it. It is then applied and passed on alone, the rest staying as it is.
+     */
+    private suspend fun takeConv(item: SyncItem.Conv, linked: String?) {
+        var ordered = false
+        applyNewer("${SyncOutbox.CONV_SCOPE}${item.conv}", item.rev) {
+            ordered = true
+            passing(linked, item) { item.takeIf { store.applyConv(item) } }
+        }
+        if (!ordered && item.shareAvatar == false) passing(linked, item) { item.takeIf { store.stopSharingAvatar(item.conv) } }
     }
 
     private suspend fun passing(linked: String?, item: SyncItem, apply: suspend () -> SyncItem?) {
@@ -180,6 +195,12 @@ class SyncApplier internal constructor(
     private suspend fun takeSettings(device: OwnDeviceEntity?, item: SyncItem.Settings, linked: String?) {
         val fromMain = device?.main == true
         var untaken: LevelNotTaken? = null
+        // A name whose revision is far past our clock would outrank every later rename, here and at the contacts
+        val name = item.name?.takeIf { it.isNotBlank() && Revisions.isSound(item.nameRev ?: 0, clock()) }
+        // One that says when it was chosen is ordered by that alone, in the one step of [takeName], whatever the rest of the settings is ordered by
+        if (name != null && item.nameRev != null) {
+            passing(linked, item) { SyncItem.Settings(item.rev, name, null, item.nameRev).takeIf { takeName(name, item.nameRev) } }
+        }
         // The main device's level is taken as it comes, lowered too, and ordered apart from the rest: a change made here must not hide it
         if (fromMain) {
             try {
@@ -191,12 +212,11 @@ class SyncApplier internal constructor(
         applyNewer(SyncOutbox.SETTINGS_SCOPE, item.rev) {
             passing(linked, item) {
                 // The name goes under the outbox's lock and the level outside it: taking a level over waits for a change that may queue
-                // A name whose revision is far past our clock would outrank every later rename, here and at the contacts
-                val name = item.name?.takeIf { it.isNotBlank() && Revisions.isSound(item.nameRev ?: 0, clock()) }
-                val taken = name != null && takeName(name, item.nameRev)
+                // A device of 1.0 names no rev for a name
+                val taken = name != null && item.nameRev == null && takeName(name, null)
                 store.applySettings(SyncItem.Settings(item.rev, null, item.level.takeUnless { fromMain }))
                 // The name alone: the level a linked device hears is the main one's, which tells it itself
-                SyncItem.Settings(item.rev, name, null, item.nameRev).takeIf { taken }
+                SyncItem.Settings(item.rev, name, null).takeIf { taken }
             }
         }
         untaken?.let { throw it }

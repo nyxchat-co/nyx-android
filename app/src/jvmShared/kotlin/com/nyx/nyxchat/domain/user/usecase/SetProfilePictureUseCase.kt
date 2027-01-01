@@ -28,8 +28,9 @@ class SetProfilePictureUseCase @Inject constructor(
         val jpeg = if (uri == null) null else pictures.makeFrom(uri) ?: return Result.UNREADABLE
         if (!controlOutbox.setAvatar(jpeg)) return Result.FAILED
         scope.launch {
-            flush()
+            // Queued first: the flush waits on contacts, and an older picture of another device would be taken meanwhile
             sync.pictureChanged(null)
+            flush()
         }
         return Result.SET
     }
