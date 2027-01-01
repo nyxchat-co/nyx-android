@@ -280,6 +280,13 @@ abstract class DeviceDao {
     )
     abstract suspend fun removeMarksOfGoneChats()
 
+    /** The times kept for a group's ring key ([GroupRingKeyDao]) go with its chat. */
+    @Query(
+        "DELETE FROM sync_revs WHERE (scope >= 'ring-key:' AND scope < 'ring-key;' AND substr(scope, length('ring-key:') + 1) NOT IN (SELECT id FROM conversations)) " +
+            "OR (scope >= 'ring-key-wait:' AND scope < 'ring-key-wait;' AND substr(scope, length('ring-key-wait:') + 1) NOT IN (SELECT id FROM conversations))",
+    )
+    abstract suspend fun removeRingKeyTimesOfGoneChats()
+
     /** Drops the queued `contact` items that tell of the chat [conversationId], each of which tells of one. */
     @Query("DELETE FROM sync_outbox WHERE json_extract(item, '$.t') = 'contact' AND json_extract(item, '$.rows[0].conv') = :conversationId")
     abstract suspend fun removeContactItemOf(conversationId: String): Int
