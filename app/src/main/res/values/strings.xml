@@ -651,6 +651,7 @@
     <string name="redeem_unknown">Could not reach the server. The activation code is kept and will be tried again.</string>
     <string name="redeem_already_issued">This activation code was already used for this month. It stays saved for the next one.</string>
     <string name="subscription_month_used_up">This month\'s activations are used up. Starting chats, making groups and calling work again from %1$s.</string>
+    <string name="subscription_lifetime_still_renews">You have lifetime access. Your subscription still renews: cancel it in Google Play.</string>
     <string name="redeem_not_yet">Not ready yet. Nyx will try this activation code again on its own.</string>
     <string name="subscription_section">Subscription</string>
     <string name="subscription_failed">The purchase did not go through. Try again.</string>

@@ -5,10 +5,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -30,8 +28,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -43,17 +39,14 @@ import com.nyx.nyxchat.R
 import com.nyx.nyxchat.domain.attachment.model.AttachmentKind
 import com.nyx.nyxchat.domain.attachment.usecase.SendAttachmentsUseCase
 import com.nyx.nyxchat.domain.chat.MentionDraft
-import com.nyx.nyxchat.ui.chat.ChatVoice
 import com.nyx.nyxchat.ui.chat.LocalDragOver
 import com.nyx.nyxchat.ui.chat.LocalMediaPaste
 import com.nyx.nyxchat.ui.chat.PendingAttachment
 import com.nyx.nyxchat.ui.chat.SendUi
 import com.nyx.nyxchat.ui.chat.components.MentionSuggestions
-import com.nyx.nyxchat.ui.chat.components.WaveformBars
 import com.nyx.nyxchat.ui.chat.components.icon
 import com.nyx.nyxchat.ui.chat.components.label
 import com.nyx.nyxchat.ui.chat.composerKeys
-import com.nyx.nyxchat.ui.chat.formatPlaybackTime
 import com.nyx.nyxchat.ui.chat.isCaptionTooLong
 import com.nyx.nyxchat.ui.chat.sharedContentOf
 import com.nyx.nyxchat.ui.components.FlatButton
@@ -79,7 +72,6 @@ import com.nyx.nyxchat.ui.theme.tracked
 import com.nyx.nyxchat.utils.rememberPlatformContext
 
 private val PanelWidth = 528.dp
-private val BarPitch = 6.dp
 private val TileShape = RoundedCornerShape(8.dp)
 private const val TILE_ALPHA = 0.08f
 private const val REMOVE_ALPHA = 0.55f
@@ -87,7 +79,6 @@ private const val OFF_ALPHA = 0.5f
 private val TileText = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Normal, fontSize = 11.sp, lineHeight = 15.sp)
 private val DropTitle = TextStyle(fontFamily = BricolageGrotesque, fontWeight = FontWeight.Normal, fontSize = 24.sp, lineHeight = 30.sp)
 private val DropText = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Normal, fontSize = 13.sp, lineHeight = 20.sp)
-private val TimerText = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Normal, fontSize = 14.sp, lineHeight = 20.sp, fontFeatureSettings = "tnum")
 
 /**
  * What waits to be sent, before it is: the items, the caption and the choices, over the window. Nothing leaves until Send,
@@ -281,22 +272,5 @@ internal fun WindowDropHint(chat: String) {
                 Text(stringResource(R.string.desktop_drop_note), style = DropText, color = colors.contentSecondary, textAlign = TextAlign.Center)
             }
         }
-    }
-}
-
-/** A hands-free recording in the composer: delete it, its length, and how loud it has been. */
-@Composable
-fun RowScope.WindowRecording(elapsedMs: Long, levels: List<Int>, onDiscard: () -> Unit) {
-    val colors = NyxTheme.colors
-    WindowIconButton(NyxIcons.Trash, stringResource(R.string.attachment_voice_record_cancel), onDiscard, iconSize = 20.dp, corner = 22.dp)
-    Box(Modifier.size(10.dp).clip(CircleShape).background(colors.errorText))
-    // Said as the phone's locked bar says it: the recording goes on by itself
-    val locked = stringResource(R.string.attachment_voice_locked)
-    Text(formatPlaybackTime(elapsedMs), Modifier.semantics { stateDescription = locked }, style = TimerText, color = colors.content)
-    BoxWithConstraints(Modifier.weight(1f).padding(vertical = 10.dp)) {
-        // As many bars as fit, the newest of the recording; what is still to come stands faded, so they fill as it goes
-        val bars = (maxWidth / BarPitch).toInt().coerceIn(1, ChatVoice.VOICE_LEVEL_BARS)
-        val shown = levels.takeLast(bars)
-        WaveformBars(levels = shown + List(bars - shown.size) { 0 }, progress = shown.size.toFloat() / bars, onBubble = colors.content)
     }
 }

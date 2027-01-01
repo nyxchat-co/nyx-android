@@ -227,6 +227,19 @@ class SubscriptionStatusTest {
     }
 
     @Test
+    fun `a lifetime code beside a Play subscription is told of only while that one renews`() {
+        val renewing = listOf(held("nyx"))
+        fun told(holdings: List<PlayHolding>, lifetime: Boolean = true, lapsed: Boolean = false, linked: Boolean = false) = subscriptionStatus(enforced = true, lapsed = lapsed, hasBatch = true, tokensLeft = 5, holdings = holdings, hasCode = true, hasLifetime = lifetime, lastBought = Plan.SOLO, hadSubscription = true, isLinked = linked).lifetimeBeside
+
+        assertTrue("renewing", told(renewing))
+        assertFalse("cancelled", told(listOf(held("nyx", renewing = false))))
+        assertFalse("nothing bought in Play", told(emptyList()))
+        assertFalse("a code that ends", told(renewing, lifetime = false))
+        assertFalse("the issuer found nobody entitled", told(renewing, lapsed = true))
+        assertFalse("a linked device", told(renewing, linked = true))
+    }
+
+    @Test
     fun `the free note of the code screen shows only for an account known to be free`() {
         fun status(
             tier: Tier = Tier.FREE,

@@ -613,6 +613,7 @@
     <string name="redeem_unknown">No se pudo contactar con el servidor. El código de activación se conserva y se volverá a intentar.</string>
     <string name="redeem_already_issued">Este código de activación ya se usó este mes. Queda guardado para el siguiente.</string>
     <string name="subscription_month_used_up">Se han agotado las activaciones de este mes. Iniciar chats, crear grupos y llamar vuelve a funcionar a partir del %1$s.</string>
+    <string name="subscription_lifetime_still_renews">Tienes acceso de por vida. Tu suscripción sigue renovándose: cancélala en Google Play.</string>
     <string name="redeem_not_yet">Aún no está listo. Nyx volverá a probar este código de activación por su cuenta.</string>
     <string name="subscription_section">Suscripción</string>
     <string name="subscription_failed">La compra no se completó. Inténtalo de nuevo.</string>
