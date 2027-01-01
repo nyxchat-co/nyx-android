@@ -1,8 +1,9 @@
 package com.nyx.nyxchat.domain.sync
 
 /** Takes the body of a `navia/1.0/sync` frame (protocol 7.7) that came from [fromDid] to our link DID [toDid]. */
-fun interface SyncFrameApplier {
-    suspend fun apply(fromDid: String, toDid: String, body: Any?)
+interface SyncFrameApplier {
+    /** [via] is the DID of the device the frame came through, when that is not [fromDid] itself. */
+    suspend fun apply(fromDid: String, toDid: String, body: Any?, via: String? = null)
 }
 
 /**

@@ -54,22 +54,36 @@ class RecordingStore : SyncStore {
     val sentStored = mutableListOf<Pair<String, String>>()
     val received = mutableListOf<Triple<String, String, String>>()
     val notes = mutableSetOf<String>()
+
+    /** The chats this device does not have: an item of one changes nothing. */
+    val unknownChats = mutableSetOf<String>()
+
+    /** The chats whose own DID is known, for the check of a message that is gone. */
+    val ourDids = mutableMapOf<String, String>()
     val mainLevels = mutableListOf<Pair<String, Long>>()
 
     override suspend fun isNote(conversationId: String) = conversationId in notes
 
     override suspend fun conversationState(conversationId: String) = convs[conversationId]
-    override suspend fun applyConv(item: SyncItem.Conv) {
+    override suspend fun applyConv(item: SyncItem.Conv): Boolean {
+        if (item.conv in unknownChats) return false
         appliedConvs += item
+        return true
     }
 
-    override suspend fun markRead(conversationId: String, until: Long, wireIds: List<String>?) {
+    override suspend fun markRead(conversationId: String, until: Long, wireIds: List<String>?): Boolean {
+        if (conversationId in unknownChats) return false
         reads += conversationId to until
+        return true
     }
 
-    override suspend fun deleteLocal(conversationId: String, wireIds: List<String>) {
+    override suspend fun deleteLocal(conversationId: String, wireIds: List<String>): Boolean {
+        if (conversationId in unknownChats) return false
         deletes += conversationId to wireIds
+        return true
     }
+
+    override suspend fun ourDid(conversationId: String) = ourDids[conversationId]
 
     override suspend fun wireIdsOf(conversationId: String, messageIds: List<String>) = messageIds.map { "wire-$it" }
     override suspend fun applySettings(item: SyncItem.Settings) {
@@ -98,6 +112,7 @@ class RecordingStore : SyncStore {
     }
 
     override suspend fun storeSent(conversationId: String, inner: JSONObject): Boolean {
+        if (conversationId in unknownChats) return false
         sentStored += conversationId to inner.getString("id")
         return true
     }

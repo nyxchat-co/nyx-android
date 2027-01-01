@@ -7,6 +7,7 @@ import org.json.JSONObject
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.any
+import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
@@ -32,7 +33,14 @@ class IncomingSyncHandlerTest {
     fun `a sync frame goes to the applier with the DID it came from and the one it came to`() = runTest {
         handler.handleMessage(frame(SyncWire.TYPE, "did:peer:link"))
 
-        verify(applier).apply(org.mockito.kotlin.eq("did:peer:link"), org.mockito.kotlin.eq("did:peer:ours"), any())
+        verify(applier).apply(org.mockito.kotlin.eq("did:peer:link"), org.mockito.kotlin.eq("did:peer:ours"), any(), org.mockito.kotlin.isNull())
+    }
+
+    @Test
+    fun `the device a frame came through is named to the applier`() = runTest {
+        handler.handleMessage(JSONObject(frame(SyncWire.TYPE, "did:peer:ours")).put("via", "did:peer:device").toString())
+
+        verify(applier).apply(org.mockito.kotlin.eq("did:peer:ours"), org.mockito.kotlin.eq("did:peer:ours"), any(), org.mockito.kotlin.eq("did:peer:device"))
     }
 
     @Test
@@ -41,6 +49,6 @@ class IncomingSyncHandlerTest {
         handler.handleMessage(frame(SyncWire.TYPE, null))
         handler.handleMessage("not json")
 
-        verify(applier, never()).apply(any(), any(), any())
+        verify(applier, never()).apply(any(), any(), any(), anyOrNull())
     }
 }

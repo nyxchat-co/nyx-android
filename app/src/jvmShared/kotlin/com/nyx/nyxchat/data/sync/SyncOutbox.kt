@@ -284,6 +284,35 @@ class SyncOutbox internal constructor(
         if (enqueue(SyncItem.Recv(conversationId, from, receivedAt, inner), targets = to, tookAway = tookAway)) flushSoon()
     }
 
+    /**
+     * The main device is the hub of an account with several linked devices, which have no pair with each other. [item], which
+     * the linked device [from] sent, is applied by [apply], and what that returns is queued for the other linked ones, with
+     * nothing for [from]. Nothing is sent for it here, so no frame answers the one that brought it: it leaves behind a frame of
+     * ours or at a connection, as anything owed does. Removals, leaves and the words of a ring have paths of their own.
+     * Fails when it cannot be queued, and the frame then runs again.
+     */
+    suspend fun passOn(from: String, item: SyncItem, apply: suspend () -> SyncItem?) {
+        val others = dao.ownDevices().filter { it.id != from }
+        if (others.isEmpty()) {
+            apply()
+            return
+        }
+        // Read before the delete takes the chat: nothing names its mailboxes afterwards
+        val via = if (item is SyncItem.Sent && routes.perConversation() && SyncWire.typeOf(item) == ChatDeleteCodec.TYPE_CHAT_DELETE) viaFor(item.conv) else emptyMap()
+        val applied = apply() ?: return
+        if (SyncWire.typeOf(applied) in OWN_PATHS) return
+        chatOf(applied)?.takeIf { it != Conversation.NOTE_TO_SELF_SYNC_ID }?.let { announceContacts(it) }
+        enqueue(applied, via, targets = others, relayed = true)
+    }
+
+    private fun chatOf(item: SyncItem): String? = when (item) {
+        is SyncItem.Sent -> item.conv
+        is SyncItem.Read -> item.conv
+        is SyncItem.Conv -> item.conv
+        is SyncItem.LocalDelete -> item.conv
+        else -> null
+    }
+
     /** The chat was read up to [until]; a read still queued for it becomes one with this. Waits for a frame to leave behind. */
     override suspend fun read(conversationId: String, until: Long, wireIds: List<String>) = guarded {
         if (enqueue(SyncWire.read(syncIdOf(conversationId), until, wireIds))) flushSoon()
@@ -869,12 +898,12 @@ class SyncOutbox internal constructor(
      * Whether the message [item] relays, or the one it says something about, is gone here: deleted, expired, or looked at once.
      * No purge would take a copy queued after that. What asks for a delete is no copy.
      */
-    private suspend fun isOfGoneMessage(item: SyncItem.Recv): Boolean {
-        val inner = JSONObject(item.inner)
+    private suspend fun isOfGoneMessage(conv: String, from: String, message: String): Boolean {
+        val inner = JSONObject(message)
         val type = inner.optString("type")
         if (type == MessageDeleteCodec.TYPE_MESSAGE_DELETE) return false
         // An id is its sender's choice, so a message is the sender's and the id together
-        val targets = mutableListOf(item.from to inner.optString("id"))
+        val targets = mutableListOf(from to inner.optString("id"))
         if (type == ReactionCodec.TYPE_REACTION || type == PinCodec.TYPE_PIN || type == MessageEditCodec.TYPE_MESSAGE_EDIT) {
             val body = try {
                 JSONObject(inner.optString("body"))
@@ -882,18 +911,25 @@ class SyncOutbox internal constructor(
                 null
             }
             // An edit is of a message of its own sender; a reaction and a pin name the sender
-            if (body != null) targets += (if (type == MessageEditCodec.TYPE_MESSAGE_EDIT) item.from else body.optString("from").ifBlank { item.from }) to body.optString("id")
+            if (body != null) targets += (if (type == MessageEditCodec.TYPE_MESSAGE_EDIT) from else body.optString("from").ifBlank { from }) to body.optString("id")
         }
-        return targets.any { (sender, id) -> dao.isGoneMessage(item.conv, sender, id, clock()) }
+        return targets.any { (sender, id) -> dao.isGoneMessage(conv, sender, id, clock()) }
+    }
+
+    /** [isOfGoneMessage] for a copy: a `recv`, or a `sent` of a linked device, which may name what was deleted here meanwhile. */
+    private suspend fun isGoneCopy(item: SyncItem, relayed: Boolean): Boolean = when {
+        item is SyncItem.Recv -> isOfGoneMessage(item.conv, item.from, item.inner)
+        relayed && item is SyncItem.Sent -> store.ourDid(item.conv)?.let { isOfGoneMessage(item.conv, it, item.inner) } == true
+        else -> false
     }
 
     /** Writes the row of [item] for one device, at Maximum with the chat's queue capped; false for the copy of a message that is gone here. */
-    private suspend fun insert(ownDeviceId: String, item: SyncItem, json: String): Boolean {
+    private suspend fun insert(ownDeviceId: String, item: SyncItem, json: String, relayed: Boolean = false): Boolean {
         val queuedAt = clock()
         val kept = if (keepsRules(item)) stamped(JSONObject(json), releaseFor(queuedAt)).toString() else json
         val row = SyncOutboxEntity(ownDeviceId = ownDeviceId, item = kept, queuedAt = queuedAt)
         val capped = conversationOf(item)?.takeIf { routes.perConversation() }
-        return dao.enqueueSyncUnless(row, capped, MAX_CHAT_ITEMS, MAX_CHAT_BYTES) { (item is SyncItem.Recv && isOfGoneMessage(item)) || isOfGoneChat(item) }
+        return dao.enqueueSyncUnless(row, capped, MAX_CHAT_ITEMS, MAX_CHAT_BYTES) { isGoneCopy(item, relayed) || isOfGoneChat(item) }
     }
 
     /**
@@ -917,9 +953,10 @@ class SyncOutbox internal constructor(
     /**
      * Queues [item] for every device of [targets] that may take it from us; true when a row was written. A `read` takes the
      * place of the one still queued for its chat and names the messages of both, and a `settings` item takes the place of the
-     * queued one with the name or level it does not carry itself.
+     * queued one with the name or level it does not carry itself. A [relayed] row, one of a linked device's item, is marked:
+     * it does not outlive its chat, its timer or thirty days.
      */
-    private suspend fun enqueue(item: SyncItem, via: Map<String, Via> = emptyMap(), targets: List<OwnDeviceEntity>? = null, tookAway: Boolean = false): Boolean {
+    private suspend fun enqueue(item: SyncItem, via: Map<String, Via> = emptyMap(), targets: List<OwnDeviceEntity>? = null, tookAway: Boolean = false, relayed: Boolean = false): Boolean {
         val devices = targets ?: dao.ownDevices()
         if (devices.isEmpty()) return false
         val main = directory.isMain()
@@ -930,7 +967,7 @@ class SyncOutbox internal constructor(
             val next = when {
                 waiting == null -> item
                 item is SyncItem.Read -> joined(waiting.second as SyncItem.Read, item) ?: continue
-                item is SyncItem.Settings -> (waiting.second as SyncItem.Settings).let { before -> SyncItem.Settings(item.rev, item.name ?: before.name, item.level ?: before.level) }
+                item is SyncItem.Settings -> joined(waiting.second as SyncItem.Settings, item)
                 else -> item
             }
             val json = SyncWire.encode(next).also { encoded ->
@@ -939,9 +976,15 @@ class SyncOutbox internal constructor(
             }.toString()
             if (waiting == null && dao.countSyncItem(device.id, json) > 0) continue
             waiting?.let { dao.removeSyncItem(it.first) }
-            if (insert(device.id, next, json)) queued = true
+            if (insert(device.id, next, json, relayed)) queued = true
         }
         return queued
+    }
+
+    /** One item for [waiting] and [next]: what the later of the two says, and from the other what that one does not. */
+    private fun joined(waiting: SyncItem.Settings, next: SyncItem.Settings): SyncItem.Settings {
+        val (earlier, later) = listOf(waiting, next).sortedBy { it.rev }
+        return SyncItem.Settings(later.rev, later.name ?: earlier.name, later.level ?: earlier.level)
     }
 
     /** One read for [waiting] and [next]; null when [next] says nothing [waiting] does not. */
@@ -1002,6 +1045,9 @@ class SyncOutbox internal constructor(
         private const val HELD = "held"
 
         private val LOCAL_KEYS = listOf(VIA, HELD, NOT_BEFORE, LATE_AFTER)
+
+        /** What the main device does not pass on as a linked device sent it: it has a path of its own, or none is allowed. */
+        private val OWN_PATHS = setOf(DidCommTypes.GROUP_REMOVE, DidCommTypes.GROUP_LEAVE, DidCommTypes.GROUP_MEMBERS, DidCommTypes.GCALL_HANDLED)
 
         /** At Maximum, how many items of one chat wait for one device, and how many bytes of them. */
         const val MAX_CHAT_ITEMS = 1_000

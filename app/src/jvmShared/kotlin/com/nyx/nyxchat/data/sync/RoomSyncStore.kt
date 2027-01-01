@@ -70,9 +70,9 @@ class RoomSyncStore @Inject constructor(
         return SyncItem.Conv(conversationId, 0, row.mutedUntil ?: 0L, row.isPinned, row.isArchived, row.blocked, conversationDao.nicknameOf(conversationId))
     }
 
-    override suspend fun applyConv(item: SyncItem.Conv) {
+    override suspend fun applyConv(item: SyncItem.Conv): Boolean {
         val chat = localChat(item.conv)
-        val row = conversationDao.getConversationById(chat) ?: return
+        val row = conversationDao.getConversationById(chat) ?: return false
         val ids = listOf(chat)
         val muted = item.muteUntil.takeIf { it > 0 }
         if (muted != row.mutedUntil) messages.setConversationMuted(chat, muted)
@@ -81,12 +81,13 @@ class RoomSyncStore @Inject constructor(
         if (item.archived != row.isArchived) messages.setConversationsArchived(ids, item.archived)
         if (item.pinned != conversationDao.getConversationById(chat)?.isPinned) messages.setConversationsPinned(ids, item.pinned)
         if (item.nickname.orEmpty() != conversationDao.nicknameOf(chat).orEmpty()) contacts.setNickname(chat, item.nickname.orEmpty())
+        return true
     }
 
-    override suspend fun markRead(conversationId: String, until: Long, wireIds: List<String>?) {
+    override suspend fun markRead(conversationId: String, until: Long, wireIds: List<String>?): Boolean {
         val chat = localChat(conversationId)
-        val entity = conversationDao.getConversationById(chat) ?: return
-        val own = ConversationMapper.toDomainModel(entity).participants.firstOrNull { it.isCurrentUser }?.userId ?: return
+        val entity = conversationDao.getConversationById(chat) ?: return false
+        val own = ConversationMapper.toDomainModel(entity).participants.firstOrNull { it.isCurrentUser }?.userId ?: return true
         conversationDao.setMarkedUnread(listOf(chat), false)
         val named = if (wireIds == null) listOfNotNull(messageDao.nearestIncoming(chat, own, until, COPY_SPREAD_MS)) else receivedAs(chat, own, wireIds)
         messageDao.markIncomingAsReadUntil(chat, own, until, named)
@@ -94,6 +95,7 @@ class RoomSyncStore @Inject constructor(
         if (entity.unreadCount > 0 && conversationDao.countUnreadNotifying(false) == 0) {
             notifications.clearIncoming(setOf(NotificationKind.CHAT, NotificationKind.MESSAGE))
         }
+        return true
     }
 
     /** The messages from others that [wireIds] name. An id two of them carry names none: a member of a group can reuse the id of another member's message. */
@@ -103,11 +105,15 @@ class RoomSyncStore @Inject constructor(
         .groupBy { it.wireId }
         .values.mapNotNull { it.singleOrNull()?.id }
 
-    override suspend fun deleteLocal(conversationId: String, wireIds: List<String>) {
+    override suspend fun deleteLocal(conversationId: String, wireIds: List<String>): Boolean {
         val chat = localChat(conversationId)
+        if (conversationDao.getConversationById(chat) == null) return false
         val ids = wireIds.chunked(CHUNK).flatMap { messageDao.resolveWireIds(chat, it) }.map { it.id }
         if (ids.isNotEmpty()) deletions.deleteForMe(chat, ids)
+        return true
     }
+
+    override suspend fun ourDid(conversationId: String): String? = conversationDao.getConversationById(localChat(conversationId))?.let { ourDidIn(ConversationMapper.toDomainModel(it)) }
 
     override suspend fun isNote(conversationId: String): Boolean = conversationDao.getConversationById(conversationId)?.type == ConversationType.NOTE_TO_SELF.name
 

@@ -32,6 +32,9 @@ fun interface OtherSyncItems {
  * While the main device is replaced and unconfirmed ([MainReplacedGuard]), every item of the link pair is dropped, `unlink` and `account-delete` included.
  *
  * The items of linking, calls and payments reach [others] ([OtherSyncItems]) and are not applied here.
+ *
+ * On the main device, what it took of a linked device's item goes on to the other linked ones ([SyncOutbox.passOn]):
+ * an item that was refused or changed nothing does not.
  */
 @Singleton
 class SyncApplier internal constructor(
@@ -43,6 +46,7 @@ class SyncApplier internal constructor(
     private val clock: () -> Long = System::currentTimeMillis,
     private val callWord: suspend (OwnDeviceEntity, SyncItem.Sent) -> Unit = { _, _ -> },
     private val takeName: suspend (String) -> Unit = { store.setDisplayName(it) },
+    private val passOn: suspend (String, SyncItem, suspend () -> SyncItem?) -> Unit = { _, _, apply -> apply() },
     private val others: suspend (OwnDeviceEntity, SyncItem.Other) -> Unit,
 ) : SyncFrameApplier {
 
@@ -64,18 +68,19 @@ class SyncApplier internal constructor(
         mainReplaced,
         callWord = { device, item -> words.get().take(device, item) },
         takeName = { outbox.get().takeName(it) },
+        passOn = { from, item, apply -> outbox.get().passOn(from, item, apply) },
         others = { device, item -> others.get().take(device, item) },
     )
 
     /** Applies the items of [body] that [fromDid], the far end of a link pair, sent to [toDid], our end of it. */
-    override suspend fun apply(fromDid: String, toDid: String, body: Any?) {
+    override suspend fun apply(fromDid: String, toDid: String, body: Any?, via: String?) {
         val device = dao.ownDeviceByPeerLink(fromDid)?.takeIf { it.linkOurDid == toDid }
         if (device == null) {
             val conversation = routes.conversationOf(fromDid, toDid)
             when {
                 conversation == null -> Logger.d(TAG, "Sync frame that did not arrive on a link pair dropped")
                 mainReplaced.isReplaced.value -> Logger.w(TAG, "Sync frame dropped: the main device was replaced and the user has not confirmed")
-                else -> applyInConversation(conversation, body)
+                else -> applyInConversation(conversation, body, via)
             }
             return
         }
@@ -101,7 +106,7 @@ class SyncApplier internal constructor(
                 continue
             }
             try {
-                take(device, item)?.let(late::add)
+                take(device, item, device.id.takeUnless { device.main })?.let(late::add)
             } catch (e: LevelNotTaken) {
                 untaken = e
             }
@@ -115,9 +120,11 @@ class SyncApplier internal constructor(
      * A frame between our two devices on the mailboxes of [conversation] (Maximum). It carries items of that chat only: a
      * linking item or a setting, and an item of any other chat, is dropped, so a chat's mailbox never does what the link pair does.
      * Only a device in the list of this chat's root resolves to [conversation], so a group removal needs no check of its own here.
+     * [via] names that device: an item of one we do not know is taken and passed on to nobody, since it could go back to it.
      */
-    private suspend fun applyInConversation(conversation: String, body: Any?) {
+    private suspend fun applyInConversation(conversation: String, body: Any?, via: String?) {
         val receiverIsMain = directory.isMain()
+        val sender = via?.takeIf { receiverIsMain }?.let { dao.getDevice(it)?.ownerDeviceId }
         val late = LinkedHashSet<String>()
         for (item in SyncWire.parse(body)) {
             val conv = when (item) {
@@ -136,30 +143,40 @@ class SyncApplier internal constructor(
                 Logger.w(TAG, "Sync item dropped: a member list from a linked device")
                 continue
             }
-            take(null, item)?.let(late::add)
+            take(null, item, sender)?.let(late::add)
         }
         if (late.isNotEmpty()) store.tellOfLate(late)
     }
 
-    /** Applies [item]; returns the chat that got a message late with it ([SyncStore.deliverReceived]). */
-    private suspend fun take(device: OwnDeviceEntity?, item: SyncItem): String? {
+    /**
+     * Applies [item]; returns the chat that got a message late with it ([SyncStore.deliverReceived]). [linked] is the linked
+     * device whose item this main device takes, which is then passed on to the others; null for any other.
+     */
+    private suspend fun take(device: OwnDeviceEntity?, item: SyncItem, linked: String?): String? {
         when (item) {
             is SyncItem.Recv -> return store.deliverReceived(item.conv, item.from, item.receivedAt, JSONObject(item.inner))
-            is SyncItem.Sent -> when {
-                // A word of a ring is filed nowhere, and only the link pair of a device of ours brings one
-                SyncWire.typeOf(item) == DidCommTypes.GCALL_HANDLED -> device?.let { callWord(it, item) }
-                !store.storeSent(item.conv, JSONObject(item.inner)) -> Logger.d(TAG, "A sent item of a type no handler takes dropped")
+            // A word of a ring is filed nowhere, and only the link pair of a device of ours brings one
+            is SyncItem.Sent -> if (SyncWire.typeOf(item) == DidCommTypes.GCALL_HANDLED) {
+                device?.let { callWord(it, item) }
+            } else {
+                passing(linked, item) {
+                    item.takeIf { store.storeSent(item.conv, JSONObject(item.inner)) }.also { if (it == null) Logger.d(TAG, "A sent item of a type no handler takes dropped") }
+                }
             }
-            is SyncItem.Read -> store.markRead(item.conv, item.until, item.ids)
-            is SyncItem.Conv -> applyNewer("${SyncOutbox.CONV_SCOPE}${item.conv}", item.rev) { store.applyConv(item) }
-            is SyncItem.LocalDelete -> store.deleteLocal(item.conv, item.ids)
-            is SyncItem.Settings -> takeSettings(device, item)
+            is SyncItem.Read -> passing(linked, item) { item.takeIf { store.markRead(item.conv, item.until, item.ids) } }
+            is SyncItem.Conv -> applyNewer("${SyncOutbox.CONV_SCOPE}${item.conv}", item.rev) { passing(linked, item) { item.takeIf { store.applyConv(item) } } }
+            is SyncItem.LocalDelete -> passing(linked, item) { item.takeIf { store.deleteLocal(item.conv, item.ids) } }
+            is SyncItem.Settings -> takeSettings(device, item, linked)
             is SyncItem.Other -> device?.let { others(it, item) }
         }
         return null
     }
 
-    private suspend fun takeSettings(device: OwnDeviceEntity?, item: SyncItem.Settings) {
+    private suspend fun passing(linked: String?, item: SyncItem, apply: suspend () -> SyncItem?) {
+        if (linked == null) apply() else passOn(linked, item, apply)
+    }
+
+    private suspend fun takeSettings(device: OwnDeviceEntity?, item: SyncItem.Settings, linked: String?) {
         val fromMain = device?.main == true
         var untaken: LevelNotTaken? = null
         // The main device's level is taken as it comes, lowered too, and ordered apart from the rest: a change made here must not hide it
@@ -171,9 +188,14 @@ class SyncApplier internal constructor(
             }
         }
         applyNewer(SyncOutbox.SETTINGS_SCOPE, item.rev) {
-            // The name goes under the outbox's lock and the level outside it: taking a level over waits for a change that may queue
-            item.name?.takeIf { it.isNotBlank() }?.let { takeName(it) }
-            store.applySettings(SyncItem.Settings(item.rev, null, item.level.takeUnless { fromMain }))
+            passing(linked, item) {
+                // The name goes under the outbox's lock and the level outside it: taking a level over waits for a change that may queue
+                val name = item.name?.takeIf { it.isNotBlank() }
+                name?.let { takeName(it) }
+                store.applySettings(SyncItem.Settings(item.rev, null, item.level.takeUnless { fromMain }))
+                // The name alone: the level a linked device hears is the main one's, which tells it itself
+                name?.let { SyncItem.Settings(item.rev, it, null) }
+            }
         }
         untaken?.let { throw it }
         // A linked device does not know what became of its raise, and the other linked ones did not hear of it. Only a main device answers

@@ -130,6 +130,12 @@ gets. Each device carries it out as its own: it changes its rows and tells the m
 second copy. Linked devices have a pair with the main one only, so the main device passes on what it carried out,
 with the id and time it came with; a linked device passes nothing on.
 
+- The same holds for the rest of what a linked device does. The `sent`, `read`, `conv` and `local-delete` items the main
+  device took from one, and the name in its `settings` item, are queued for the other linked devices with the ids and
+  revisions they came with. An item it refused, or one that changed nothing there, is not; nor are the words of a ring.
+  Nothing is sent in answer to the frame that brought it: the items leave as anything else owed does, and at Maximum
+  those of a chat only as any item of that chat. The level a linked device hears comes from the main device alone.
+
 - An invite names the root's group DID, and only the main device can open an answer to it. A linked device therefore
   asks the main one to send the invite (`ask`, op `invite-group`, `{group_id, members, at}`). The main device answers `stale` when `at` is
   more than 10 minutes from its own clock, either way, and one on an older app answers `unsupported`; the person is
@@ -265,7 +271,7 @@ leave.
   redirect that DID's traffic into A. Closing this needs a `group_id` in group message frames.
 - A leave made offline at Maximum stays on the device it was made on: the person leaves the group on the others by hand.
 - An invite sent for a linked device is not marked as sent there, and a new name or picture given before anyone joined
-  stays on its device until somebody does. One given on a linked device reaches the main device and no other linked one.
+  stays on its device until somebody does.
 - An invite a linked device on the first release sent itself cannot be repaired by inviting again: an invitee who took it
   answers a second invite from the session they have. They have to leave and be invited anew, or be listed by another member.
 - Nothing repairs an item that was lost on the way to another device. Linked devices cannot take part in group calls.

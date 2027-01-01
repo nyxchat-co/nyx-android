@@ -12,20 +12,24 @@ interface SyncStore {
     /** The chat state of [conversationId] as an item with rev 0, or null when there is no such chat. */
     suspend fun conversationState(conversationId: String): SyncItem.Conv?
 
-    /** Takes the mute, pin, archive, block and nickname of [item] over, with the effects the local change has. */
-    suspend fun applyConv(item: SyncItem.Conv)
+    /** Takes the mute, pin, archive, block and nickname of [item] over, with the effects the local change has. False when there is no such chat. */
+    suspend fun applyConv(item: SyncItem.Conv): Boolean
 
     /**
      * Clears the by-hand unread mark of the chat and marks what others sent up to [until] read, and the messages [wireIds] whatever
      * their time, with the disappearing timers started at [until]. [wireIds] is null from an app that does not name them.
+     * False when there is no such chat.
      */
-    suspend fun markRead(conversationId: String, until: Long, wireIds: List<String>?)
+    suspend fun markRead(conversationId: String, until: Long, wireIds: List<String>?): Boolean
 
-    /** Removes the messages [wireIds] of [conversationId] from this device only. */
-    suspend fun deleteLocal(conversationId: String, wireIds: List<String>)
+    /** Removes the messages [wireIds] of [conversationId] from this device only. False when there is no such chat. */
+    suspend fun deleteLocal(conversationId: String, wireIds: List<String>): Boolean
 
     /** The wire ids of the messages [messageIds] of [conversationId]: what another device knows them by. */
     suspend fun wireIdsOf(conversationId: String, messageIds: List<String>): List<String>
+
+    /** The DID this device speaks as in [conversationId], which its own messages are filed under; null when there is no such chat. */
+    suspend fun ourDid(conversationId: String): String?
 
     /** Whether [conversationId] is the note-to-self conversation of this device. */
     suspend fun isNote(conversationId: String): Boolean

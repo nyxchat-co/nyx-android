@@ -27,7 +27,7 @@ class IncomingSyncHandler @Inject constructor(
             val from = json.optString("from", "")
             if (from.isBlank()) return
             when (type) {
-                SyncWire.TYPE -> applier.apply(from, json.optJSONArray("to")?.optString(0).orEmpty(), json.opt("body"))
+                SyncWire.TYPE -> applier.apply(from, json.optJSONArray("to")?.optString(0).orEmpty(), json.opt("body"), json.optString("via", "").ifBlank { null })
                 // The first frames of a link pair arrive on the pair the items do
                 LinkFrames.TYPE_LINK, LinkFrames.TYPE_ACCEPT, LinkFrames.TYPE_REFUSED -> links.take(type, from, json.optJSONArray("to")?.optString(0).orEmpty(), json.optJSONObject("body"))
                 else -> return
