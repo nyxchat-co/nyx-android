@@ -4,6 +4,7 @@ import com.nyx.nyxchat.di.ApplicationScope
 import com.nyx.nyxchat.domain.control.usecase.FlushControlOutboxUseCase
 import com.nyx.nyxchat.domain.conversation.DeleteReach
 import com.nyx.nyxchat.domain.devices.ChatSetups
+import com.nyx.nyxchat.domain.group.GroupFailure
 import com.nyx.nyxchat.domain.model.Conversation
 import com.nyx.nyxchat.domain.model.ConversationStatus
 import com.nyx.nyxchat.domain.model.ConversationType
@@ -74,6 +75,9 @@ class DeleteConversationUseCase @Inject constructor(
 
         /** A delete for everyone of a whistle that its organisation could not be asked about: nothing was deleted. */
         data object Unreachable : Result()
+
+        /** A linked device, a group the account administers: only the main device leaves it, so nothing was sent or deleted. */
+        data object AdminOnMainDevice : Result()
     }
 
     /** A delete of an act on several chats, stored: [send] has what it still has to tell leave, at the chat's turn, and says what came of it. */
@@ -128,7 +132,7 @@ class DeleteConversationUseCase @Inject constructor(
                 // A leave that failed may still have committed before its delivery failed; only a
                 // group we are still in keeps its history
                 if (left.isFailure && isActiveGroupOfOurs(conversationId)) {
-                    return Result.Error(left.exceptionOrNull()?.javaClass?.simpleName ?: LEAVE_GROUP_FAILED)
+                    return notLeft(left.exceptionOrNull())
                 }
                 later?.add { sendLeave(conversationId) }
             }
@@ -139,6 +143,12 @@ class DeleteConversationUseCase @Inject constructor(
         } catch (e: Exception) {
             Result.Error(e.javaClass.simpleName)
         }
+    }
+
+    /** What a delete comes to when the leave it starts with failed, and we are still in the group. */
+    private fun notLeft(cause: Throwable?): Result = when (cause) {
+        is GroupFailure.AdminOnMainDevice -> Result.AdminOnMainDevice
+        else -> Result.Error(cause?.javaClass?.simpleName ?: LEAVE_GROUP_FAILED)
     }
 
     /** The leave a delete stored, and what our other devices are told of it. */
@@ -166,9 +176,7 @@ class DeleteConversationUseCase @Inject constructor(
                 if (isActiveGroupOfOurs(id)) {
                     flushBeforeLeaving(id)
                     val left = groupRepository.leaveGroup(id, eraseMine = true)
-                    if (left.isFailure && isActiveGroupOfOurs(id)) {
-                        return Result.Error(left.exceptionOrNull()?.javaClass?.simpleName ?: LEAVE_GROUP_FAILED)
-                    }
+                    if (left.isFailure && isActiveGroupOfOurs(id)) return notLeft(left.exceptionOrNull())
                 }
                 messageRepository.deleteConversation(id)
                 // The person does not wait on the mediator for the blobs

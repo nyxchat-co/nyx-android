@@ -8,6 +8,7 @@ import com.nyx.nyxchat.di.ApplicationScope
 import com.nyx.nyxchat.domain.chats.usecase.GetConversationsUseCase
 import com.nyx.nyxchat.domain.group.GroupFailure
 import com.nyx.nyxchat.domain.group.usecase.GetGroupInviteStandingUseCase
+import com.nyx.nyxchat.domain.group.usecase.GetGroupMembersUseCase
 import com.nyx.nyxchat.domain.group.usecase.SendGroupInviteUseCase
 import com.nyx.nyxchat.domain.model.AppError
 import com.nyx.nyxchat.domain.model.GroupInviteStanding
@@ -27,6 +28,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -44,6 +46,7 @@ class GroupMembersViewModel @Inject constructor(
     private val getConversationsUseCase: GetConversationsUseCase,
     private val getGroupInviteStandingUseCase: GetGroupInviteStandingUseCase,
     private val sendGroupInviteUseCase: SendGroupInviteUseCase,
+    private val getGroupMembersUseCase: GetGroupMembersUseCase,
     private val navigationHandler: NavigationHandler,
     private val notifier: InAppNotifier,
     private val savedStateHandle: SavedStateHandle,
@@ -62,6 +65,9 @@ class GroupMembersViewModel @Inject constructor(
 
     private val groupId: String = savedStateHandle.get<String>(ARG_GROUP_ID).orEmpty()
 
+    /** For a new group with another's members: that group, whose members we have a chat with start out picked. */
+    private val sameMembersAs: String? = savedStateHandle.get<String>(Destinations.SAME_MEMBERS_ARG)
+
     /** Live collection of the conversation list; cancelled and replaced on every retry. */
     private var candidatesJob: Job? = null
 
@@ -69,6 +75,7 @@ class GroupMembersViewModel @Inject constructor(
         GroupMembersUiState(
             groupId = groupId,
             searchQuery = savedStateHandle.get<String>(KEY_SEARCH_QUERY).orEmpty(),
+            contactsOnly = sameMembersAs != null,
             selectedDids = savedStateHandle.get<ArrayList<String>>(KEY_SELECTED_DIDS)?.toSet().orEmpty(),
         ),
     )
@@ -92,7 +99,8 @@ class GroupMembersViewModel @Inject constructor(
         candidatesJob = viewModelScope.launch {
             try {
                 refreshInviteStanding()
-                collectCandidates()
+                val startsWith = chatsToStartWith()
+                collectCandidates(startsWith)
             } catch (e: CancellationException) {
                 // Expected when a retry supersedes this collection.
                 throw e
@@ -130,7 +138,26 @@ class GroupMembersViewModel @Inject constructor(
         }
     }
 
-    private suspend fun collectCandidates() {
+    /**
+     * Our chats with the members of [sameMembersAs], picked once: empty for any other picker, and after the selection was
+     * made, so that somebody the person unpicked stays unpicked.
+     */
+    private suspend fun chatsToStartWith(): Set<String> {
+        val from = sameMembersAs ?: return emptySet()
+        if (savedStateHandle.contains(KEY_SELECTED_DIDS)) return emptySet()
+        return try {
+            getGroupMembersUseCase(from).first().mapNotNullTo(mutableSetOf()) { it.chatId }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // The type only, as above: the person picks by hand
+            Logger.w(TAG, "Could not load the members to start with: ${e.javaClass.simpleName}")
+            emptySet()
+        }
+    }
+
+    private suspend fun collectCandidates(startsWith: Set<String>) {
+        var toPick = startsWith
         getConversationsUseCase()
             .catch { throwable ->
                 Logger.w(TAG, "Failed to load conversations for the member picker: ${throwable.javaClass.simpleName}")
@@ -138,6 +165,11 @@ class GroupMembersViewModel @Inject constructor(
             }
             .collect { conversations ->
                 val candidates = conversations.mapNotNull { it.toCandidateOrNull() }
+                val picked = candidates.filter { it.conversationId in toPick }.map { it.pairwiseDid }
+                if (picked.isNotEmpty()) {
+                    toPick = emptySet()
+                    savedStateHandle[KEY_SELECTED_DIDS] = ArrayList(picked)
+                }
                 _uiState.update { state ->
                     state.copy(
                         isLoading = false,
@@ -146,7 +178,7 @@ class GroupMembersViewModel @Inject constructor(
                         // Drop selections whose conversation disappeared while we were away,
                         // anyone who has since been invited from another device, anyone we know
                         // is already in the group, and anyone only the creator may invite back.
-                        selectedDids = state.selectedDids
+                        selectedDids = (state.selectedDids + picked)
                             .intersect(candidates.mapTo(mutableSetOf()) { it.pairwiseDid })
                             .filter { state.isPickable(it) }
                             .toSet(),

@@ -105,7 +105,7 @@ fun ChatTimerSheet(
 
 /** A choice of a window's panel, a radio button with the check before the picked one. */
 @Composable
-private fun CheckedChoiceRow(label: String, selected: Boolean, onClick: () -> Unit) {
+internal fun CheckedChoiceRow(label: String, selected: Boolean, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()

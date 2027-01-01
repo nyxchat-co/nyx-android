@@ -712,7 +712,6 @@ class GroupRepositoryImplRosterOutboxTest {
         override fun getMembersForGroup(groupId: String): Flow<List<GroupMemberEntity>> = offRosterPath()
         override fun getMembersIncludingLeft(groupId: String): Flow<List<GroupMemberEntity>> = offRosterPath()
         override fun getLeftMembers(): Flow<List<GroupMemberEntity>> = offRosterPath()
-        override fun observeIsCreator(groupId: String): Flow<Boolean?> = offRosterPath()
         override suspend fun findMemberByGroupDid(groupDid: String): GroupMemberEntity? = offRosterPath()
         override suspend fun findAllRowsByGroupDid(groupDid: String): List<GroupMemberEntity> = offRosterPath()
         override suspend fun findGroupIdByOurDid(groupDid: String): String? = offRosterPath()

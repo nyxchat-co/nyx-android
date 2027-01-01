@@ -40,7 +40,7 @@ import com.nyx.nyxchat.domain.group.usecase.GetGroupMembersUseCase
 import com.nyx.nyxchat.domain.group.usecase.GetGroupSendersUseCase
 import com.nyx.nyxchat.domain.group.usecase.GetGroupsWeWereRemovedFromUseCase
 import com.nyx.nyxchat.domain.group.usecase.LeaveGroupUseCase
-import com.nyx.nyxchat.domain.group.usecase.ObserveIsGroupCreatorUseCase
+import com.nyx.nyxchat.domain.group.usecase.ObserveGroupAdminUseCase
 import com.nyx.nyxchat.domain.group.usecase.RemoveGroupMemberUseCase
 import com.nyx.nyxchat.domain.group.usecase.RenameGroupUseCase
 import com.nyx.nyxchat.domain.keyboard.usecase.GetIncognitoKeyboardEnabledUseCase
@@ -60,6 +60,7 @@ import com.nyx.nyxchat.domain.user.usecase.SetGroupPictureUseCase
 import com.nyx.nyxchat.domain.websocket.usecase.ObserveUpdateRequiredUseCase
 import com.nyx.nyxchat.domain.whistle.usecase.CloseWhistleUseCase
 import com.nyx.nyxchat.domain.whistle.usecase.WhistleThreadLinkUseCase
+import com.nyx.nyxchat.ui.NewConversationRoutes
 import com.nyx.nyxchat.ui.base.BaseViewModel
 import com.nyx.nyxchat.ui.chat.components.line
 import com.nyx.nyxchat.ui.modal.GlobalModalManager
@@ -116,7 +117,8 @@ class ChatViewModel @Inject constructor(
     renameGroupUseCase: RenameGroupUseCase,
     setGroupPictureUseCase: SetGroupPictureUseCase,
     profilePictures: ProfilePictureRepository,
-    observeIsGroupCreatorUseCase: ObserveIsGroupCreatorUseCase,
+    observeGroupAdminUseCase: ObserveGroupAdminUseCase,
+    newConversationRoutes: NewConversationRoutes,
     getGroupsWeWereRemovedFromUseCase: GetGroupsWeWereRemovedFromUseCase,
     private val observeChatSetupUseCase: ObserveChatSetupUseCase,
     sendAttachmentsUseCase: SendAttachmentsUseCase,
@@ -279,7 +281,8 @@ class ChatViewModel @Inject constructor(
         profilePictures = profilePictures,
         getGroupMembersUseCase = getGroupMembersUseCase,
         getGroupSendersUseCase = getGroupSendersUseCase,
-        observeIsGroupCreatorUseCase = observeIsGroupCreatorUseCase,
+        observeGroupAdminUseCase = observeGroupAdminUseCase,
+        newConversationRoutes = newConversationRoutes,
         getGroupsWeWereRemovedFromUseCase = getGroupsWeWereRemovedFromUseCase,
         observeChatSetupUseCase = observeChatSetupUseCase,
         setChatTimerUseCase = setChatTimerUseCase,
@@ -573,6 +576,8 @@ class ChatViewModel @Inject constructor(
     fun onLeaveGroupClicked() = conversationActions.onLeaveGroupClicked()
     fun onLeaveGroupDismissed() = conversationActions.onLeaveGroupDismissed()
     fun onLeaveGroupConfirmed() = conversationActions.onLeaveGroupConfirmed()
+    fun onSuccessorChosen(memberGroupDid: String) = conversationActions.onSuccessorChosen(memberGroupDid)
+    fun onNewGroupWithSameMembers() = conversationActions.onNewGroupWithSameMembers()
     fun onRemoveMemberClicked(memberGroupDid: String) = conversationActions.onRemoveMemberClicked(memberGroupDid)
     fun onRemoveMemberDismissed() = conversationActions.onRemoveMemberDismissed()
     fun onRenameGroup(name: String) = conversationActions.onRenameGroup(name)

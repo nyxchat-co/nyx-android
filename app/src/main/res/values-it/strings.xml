@@ -388,6 +388,7 @@
     <string name="content_desc_new_conversation">Inizia una nuova conversazione</string>
     <string name="group_members_picker_title">Aggiungi membri</string>
     <string name="group_members_picker_subtitle">Puoi invitare solo le persone con cui chatti già.</string>
+    <string name="group_members_picker_contacts_only">Puoi invitare solo i tuoi contatti.</string>
     <string name="group_members_picker_search_placeholder">Cerca nelle tue chat</string>
     <string name="group_members_picker_invite">Invita</string>
     <string name="group_members_picker_skip">Salta</string>
@@ -422,9 +423,12 @@
     <string name="group_leave_action">Esci dal gruppo</string>
     <string name="group_leave_confirm_title">Uscire da questo gruppo?</string>
     <string name="group_leave_confirm_body">Non riceverai più i messaggi di questo gruppo. La cronologia resta su questo dispositivo e potrai tornare solo se qualcuno ti invita di nuovo.</string>
-    <string name="group_leave_confirm_body_creator">Non riceverai più i messaggi di questo gruppo. La cronologia resta su questo dispositivo e potrai tornare solo se qualcuno ti invita di nuovo. Hai creato tu questo gruppo: dopo la tua uscita nessuno potrà rimuovere membri o rinominarlo.</string>
     <string name="group_leave_confirm_confirm">Esci</string>
     <string name="group_leave_confirm_cancel">Annulla</string>
+    <string name="group_admin_choose">Scegli il prossimo admin. Solo l\'admin può rimuovere membri e rinominare il gruppo.</string>
+    <string name="group_admin_unlisted">I membri che non hanno aggiornato Nyx non sono elencati.</string>
+    <string name="group_admin_nobody">Nessuno può ancora subentrare. Dopo la tua uscita, questo gruppo non avrà un admin.</string>
+    <string name="group_leave_on_main">Sei admin di questo gruppo. Escine dal tuo dispositivo principale per scegliere il prossimo admin.</string>
     <string name="group_left_banner">Sei uscito da questo gruppo. Puoi ancora leggerlo, ma non puoi inviare altro.</string>
     <string name="group_left_toast">Sei uscito dal gruppo.</string>
     <string name="group_leave_failed">Impossibile uscire dal gruppo. Riprova.</string>
@@ -434,6 +438,9 @@
     <string name="group_remove_confirm_body">Non riceverà più i messaggi di questo gruppo, e tutti i membri verranno avvisati. Solo un nuovo invito può riportarlo nel gruppo.</string>
     <string name="group_remove_confirm_confirm">Rimuovi</string>
     <string name="group_remove_confirm_cancel">Annulla</string>
+    <string name="group_remove_confirm_old_members">I membri con una vecchia versione di Nyx potrebbero ancora vedere questa persona e scriverle.</string>
+    <string name="group_no_admin">Questo gruppo non ha un admin.</string>
+    <string name="group_same_members">Nuovo gruppo con gli stessi membri</string>
     <string name="group_removed_toast">Rimosso dal gruppo.</string>
     <string name="group_remove_failed">Impossibile rimuovere questo membro. Riprova.</string>
     <string name="group_removed_banner">Sei stato rimosso da questo gruppo. Puoi ancora leggerlo, ma non puoi inviare altro.</string>

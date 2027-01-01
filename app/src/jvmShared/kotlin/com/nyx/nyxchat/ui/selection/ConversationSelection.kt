@@ -307,7 +307,7 @@ class ConversationSelection internal constructor(
                                 askUnreachable(target)
                                 false
                             } else {
-                                outcome != DeleteOutcome.DONE
+                                outcome.isFailure
                             }
                         }
                     }
@@ -346,7 +346,7 @@ class ConversationSelection internal constructor(
         }
         val (telling, quiet) = stored.partition { (target, _) -> target.type == ConversationType.GROUP || alsoOnOtherSide && reaches(target) }
         val send: suspend (Pair<Conversation, DeleteConversationUseCase.Stored>) -> Unit = { (target, delete) ->
-            if (deleteOne(target, alsoOnOtherSide && target.id !in unready) { delete.send() } != DeleteOutcome.DONE) failed++
+            if (deleteOne(target, alsoOnOtherSide && target.id !in unready) { delete.send() }.isFailure) failed++
         }
         quiet.forEach { send(it) }
         spacing.inTurn(telling, { (target, _) -> target.participants.firstOrNull { it.isCurrentUser }?.userId }, turn = send)
@@ -372,7 +372,7 @@ class ConversationSelection internal constructor(
             when (withContext(ioDispatcher) { deleteOne(target, alsoOnOtherSide) }) {
                 DeleteOutcome.UNREACHABLE -> askUnreachable(target)
                 DeleteOutcome.FAILED -> tellFailed(R.string.error_conversation_delete_failed)
-                DeleteOutcome.DONE -> Unit
+                DeleteOutcome.DONE, DeleteOutcome.TOLD -> Unit
             }
         }
     }
@@ -552,7 +552,16 @@ class ConversationSelection internal constructor(
         }
     }
 
-    private enum class DeleteOutcome { DONE, FAILED, UNREACHABLE }
+    /** [TOLD]: not deleted, and the person has been told why, so the batch's own line does not count it. */
+    private enum class DeleteOutcome {
+        DONE,
+        FAILED,
+        UNREACHABLE,
+        TOLD,
+        ;
+
+        val isFailure: Boolean get() = this == FAILED || this == UNREACHABLE
+    }
 
     /**
      * Deletes one conversation, for everyone when [alsoOnOtherSide] and the row has another side.
@@ -573,6 +582,10 @@ class ConversationSelection internal constructor(
                 Logger.d(TAG, "Conversation deleted, the other side asked")
                 globalModalManager.showDeleteAsked(result.name)
                 DeleteOutcome.DONE
+            }
+            is DeleteConversationUseCase.Result.AdminOnMainDevice -> {
+                tellFailed(R.string.group_leave_on_main)
+                DeleteOutcome.TOLD
             }
             is DeleteConversationUseCase.Result.Unreachable -> {
                 Logger.w(TAG, "A whistle's organisation could not be asked to erase its thread")

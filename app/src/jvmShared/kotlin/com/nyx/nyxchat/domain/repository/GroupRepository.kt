@@ -1,6 +1,7 @@
 package com.nyx.nyxchat.domain.repository
 
 import com.nyx.nyxchat.domain.model.Conversation
+import com.nyx.nyxchat.domain.model.GroupAdmin
 import com.nyx.nyxchat.domain.model.GroupFanOutResult
 import com.nyx.nyxchat.domain.model.GroupInvite
 import com.nyx.nyxchat.domain.model.GroupInviteAcceptOutcome
@@ -69,12 +70,8 @@ interface GroupRepository {
      */
     suspend fun getMemberNicknames(): Map<String, String>
 
-    /**
-     * Whether we created [groupId] (`docs/protocols/groups.md`, "Leaving and removal"): our own member row records our group
-     * DID there as the creator's. False while we are not in the group, and in a group we joined.
-     * Only the creator may remove a member ([removeMember]).
-     */
-    fun observeIsGroupCreator(groupId: String): Flow<Boolean>
+    /** Who administers [groupId], as our rows record it, followed as they change ([GroupAdmin]). */
+    fun observeGroupAdmin(groupId: String): Flow<GroupAdmin>
 
     /**
      * The groups whose creator removed us, and that we have not joined and left again since

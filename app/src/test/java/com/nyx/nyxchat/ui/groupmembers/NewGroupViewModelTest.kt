@@ -30,7 +30,7 @@ class NewGroupViewModelTest {
             )
         }
 
-        val lists = NewGroupViewModel(conversations, rootAccess()).candidates.toList()
+        val lists = NewGroupViewModel(conversations, rootAccess(), mock()).candidates.toList()
 
         assertEquals(listOf("did:peer:ana"), lists.first()!!.map { it.pairwiseDid })
         assertNull(lists.last())
@@ -39,7 +39,7 @@ class NewGroupViewModelTest {
     @Test
     fun `offers no invites while the main device is at Maximum`() {
         val requests: RootRequests = mock()
-        val viewModel = NewGroupViewModel(mock(), rootAccess(main = false, requests = requests))
+        val viewModel = NewGroupViewModel(mock(), rootAccess(main = false, requests = requests), mock())
         assertTrue(viewModel.invitesOffered)
 
         whenever(requests.refusedHere("invite-group")).thenReturn(true)

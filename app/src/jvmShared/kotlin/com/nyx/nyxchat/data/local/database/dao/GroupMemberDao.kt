@@ -165,13 +165,6 @@ interface GroupMemberDao {
     suspend fun fillAdminDid(groupId: String, adminDid: String): Int
 
     /**
-     * Whether we created [groupId]: our own row records its own group DID as the creator's. Null
-     * while we hold no row for the group.
-     */
-    @Query("SELECT admin_did IS NOT NULL AND admin_did = group_did FROM group_members WHERE group_id = :groupId AND is_self = 1")
-    fun observeIsCreator(groupId: String): Flow<Boolean?>
-
-    /**
      * Get all other current members (not self, not left) for sending messages.
      */
     @Query("SELECT * FROM group_members WHERE group_id = :groupId AND is_self = 0 AND left_at IS NULL")

@@ -387,6 +387,7 @@
     <string name="content_desc_new_conversation">开始新的对话</string>
     <string name="group_members_picker_title">添加成员</string>
     <string name="group_members_picker_subtitle">只能邀请已经与您聊天的人。</string>
+    <string name="group_members_picker_contacts_only">只能邀请你的联系人。</string>
     <string name="group_members_picker_search_placeholder">搜索您的聊天</string>
     <string name="group_members_picker_invite">邀请</string>
     <string name="group_members_picker_skip">跳过</string>
@@ -421,9 +422,12 @@
     <string name="group_leave_action">退出群组</string>
     <string name="group_leave_confirm_title">退出这个群组？</string>
     <string name="group_leave_confirm_body">你将不再收到这个群组的消息。聊天记录会保留在此设备上，只有在有人再次邀请你时才能回来。</string>
-    <string name="group_leave_confirm_body_creator">你将不再收到这个群组的消息。聊天记录会保留在此设备上，只有在有人再次邀请你时才能回来。这个群组是你创建的：你离开后，没有人能移除成员或更改群组名称。</string>
     <string name="group_leave_confirm_confirm">退出</string>
     <string name="group_leave_confirm_cancel">取消</string>
+    <string name="group_admin_choose">请选择下一任管理员。只有管理员可以移除成员和更改群组名称。</string>
+    <string name="group_admin_unlisted">未更新 Nyx 的成员不在列表中。</string>
+    <string name="group_admin_nobody">目前还没有人可以接手。你离开后，这个群组将没有管理员。</string>
+    <string name="group_leave_on_main">你是这个群组的管理员。请在主设备上离开群组，以选择下一任管理员。</string>
     <string name="group_left_banner">你已退出这个群组。你仍可以阅读，但无法再发送内容。</string>
     <string name="group_left_toast">你已退出群组。</string>
     <string name="group_leave_failed">无法退出群组。请重试。</string>
@@ -433,6 +437,9 @@
     <string name="group_remove_confirm_body">对方将不再收到这个群组的消息，群组中的所有人都会收到通知。只有新的邀请才能让对方回来。</string>
     <string name="group_remove_confirm_confirm">移除</string>
     <string name="group_remove_confirm_cancel">取消</string>
+    <string name="group_remove_confirm_old_members">使用旧版 Nyx 的成员可能仍能看到此人并给其发消息。</string>
+    <string name="group_no_admin">这个群组没有管理员。</string>
+    <string name="group_same_members">用相同成员新建群组</string>
     <string name="group_removed_toast">已移出群组。</string>
     <string name="group_remove_failed">无法移除该成员。请重试。</string>
     <string name="group_removed_banner">你已被移出这个群组。你仍可以阅读，但无法再发送内容。</string>

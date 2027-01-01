@@ -404,6 +404,7 @@
     <string name="content_desc_new_conversation">Start a new conversation</string>
     <string name="group_members_picker_title">Add members</string>
     <string name="group_members_picker_subtitle">Only people you already chat with can be invited.</string>
+    <string name="group_members_picker_contacts_only">You can invite only your contacts.</string>
     <string name="group_members_picker_search_placeholder">Search your chats</string>
     <string name="group_members_picker_invite">Invite</string>
     <string name="group_members_picker_skip">Skip</string>
@@ -438,9 +439,12 @@
     <string name="group_leave_action">Leave group</string>
     <string name="group_leave_confirm_title">Leave this group?</string>
     <string name="group_leave_confirm_body">You will stop receiving this group\'s messages. Its history stays on this device, and you can only come back if someone invites you again.</string>
-    <string name="group_leave_confirm_body_creator">You will stop receiving this group\'s messages. Its history stays on this device, and you can only come back if someone invites you again. You created this group: after you leave, nobody can remove members or rename it.</string>
     <string name="group_leave_confirm_confirm">Leave</string>
     <string name="group_leave_confirm_cancel">Cancel</string>
+    <string name="group_admin_choose">Choose the next admin. Only the admin can remove members and rename the group.</string>
+    <string name="group_admin_unlisted">Members who have not updated Nyx are not listed.</string>
+    <string name="group_admin_nobody">Nobody here can take over yet. After you leave, this group will have no admin.</string>
+    <string name="group_leave_on_main">You are this group\'s admin. Leave it on your main device to choose the next admin.</string>
     <string name="group_left_banner">You left this group. You can still read it, but you cannot send anything more.</string>
     <string name="group_left_toast">You left the group.</string>
     <string name="group_leave_failed">Could not leave the group. Please try again.</string>
@@ -450,6 +454,9 @@
     <string name="group_remove_confirm_body">They will stop receiving this group\'s messages, and everyone in the group will be told. Only a new invite can bring them back.</string>
     <string name="group_remove_confirm_confirm">Remove</string>
     <string name="group_remove_confirm_cancel">Cancel</string>
+    <string name="group_remove_confirm_old_members">Members on an old version of Nyx may still see this person and write to them.</string>
+    <string name="group_no_admin">This group has no admin.</string>
+    <string name="group_same_members">New group with the same members</string>
     <string name="group_removed_toast">Removed from the group.</string>
     <string name="group_remove_failed">Could not remove this member. Please try again.</string>
     <string name="group_removed_banner">You were removed from this group. You can still read it, but you cannot send anything more.</string>

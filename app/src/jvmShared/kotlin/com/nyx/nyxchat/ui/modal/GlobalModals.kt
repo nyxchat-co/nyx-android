@@ -133,6 +133,7 @@ fun GlobalModals(manager: GlobalModalManager, hazeState: HazeState, showGroupInv
             onPictureChosen = manager::updateGroupPicture,
             onCancel = manager::hideCreateGroupModal,
             onCreate = manager::createGroup,
+            sameMembersAs = createGroupModalState.sameMembersAs,
             hazeState = hazeState,
         )
     }

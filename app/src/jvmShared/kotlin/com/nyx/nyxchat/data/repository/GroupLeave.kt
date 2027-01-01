@@ -13,6 +13,7 @@ import com.nyx.nyxchat.domain.control.SystemLineCodec
 import com.nyx.nyxchat.domain.group.GroupFailure
 import com.nyx.nyxchat.domain.model.ConversationStatus
 import com.nyx.nyxchat.domain.model.ConversationType
+import com.nyx.nyxchat.domain.model.GroupAdmin
 import com.nyx.nyxchat.domain.model.GroupFanOutResult
 import com.nyx.nyxchat.domain.model.GroupLeaveOutcome
 import com.nyx.nyxchat.domain.model.GroupMemberLeftReason
@@ -263,6 +264,26 @@ private suspend fun GroupRepositoryImpl.canLeave(groupId: String, heard: HeardAc
     return heard == null || heard.at >= ourRow.addedAt
 }
 
+/** What [rows], every row of [groupId], say about its admin ([GroupAdmin]). */
+internal suspend fun GroupRepositoryImpl.groupAdminOf(groupId: String, rows: List<GroupMemberEntity>): GroupAdmin {
+    val us = rows.firstOrNull { it.isSelf } ?: return GroupAdmin()
+    val recorded = us.adminDid ?: return GroupAdmin()
+    if (recorded != us.groupDid) {
+        val admin = groupMemberDao.currentDidOf(groupId, recorded)
+        return GroupAdmin(isGone = rows.any { it.groupDid == admin && it.leftAt != null })
+    }
+    val (able, unable) = rows.filter { !it.isSelf && it.leftAt == null }
+        .sortedBy { it.addedAt }
+        .partition { groupMemberDao.canTakeOver(groupId, us.groupDid, it) }
+    return GroupAdmin(
+        isUs = true,
+        successors = able.map { it.groupDid },
+        unable = unable.map { it.groupDid },
+        handedToUs = groupMemberDao.wasHandedTo(groupId, us.groupDid),
+        onMainDevice = linkedDevices.isMain(),
+    )
+}
+
 /** Whether our row of [groupId] says that we are its admin, and other members are in it. */
 internal suspend fun GroupRepositoryImpl.administersWithOthers(groupId: String): Boolean {
     val us = groupMemberDao.getSelfMember(groupId) ?: return false
@@ -273,12 +294,10 @@ internal suspend fun GroupRepositoryImpl.administersWithOthers(groupId: String):
  * Whether [member] can take over [groupId] from us, who speak in it as [ourGroupDid]: they are in it, and a frame of theirs has
  * said that they know us as its admin, which only an app that takes a handover says.
  */
-internal suspend fun GroupMemberDao.canTakeOver(groupId: String, ourGroupDid: String, member: GroupMemberEntity): Boolean =
-    !member.isSelf && member.leftAt == null && namesAsAdmin(groupId, member, ourGroupDid)
+internal suspend fun GroupMemberDao.canTakeOver(groupId: String, ourGroupDid: String, member: GroupMemberEntity): Boolean = !member.isSelf && member.leftAt == null && namesAsAdmin(groupId, member, ourGroupDid)
 
 /** Whether [row] names [ourGroupDid] as the admin, or a DID of ours before it. */
-private suspend fun GroupMemberDao.namesAsAdmin(groupId: String, row: GroupMemberEntity, ourGroupDid: String): Boolean =
-    row.adminDid?.let { currentDidOf(groupId, it) } == ourGroupDid
+private suspend fun GroupMemberDao.namesAsAdmin(groupId: String, row: GroupMemberEntity, ourGroupDid: String): Boolean = row.adminDid?.let { currentDidOf(groupId, it) } == ourGroupDid
 
 /** Whether [groupId] was handed to us, who speak in it as [ourGroupDid]: a member who left named us to take over. */
 internal suspend fun GroupMemberDao.wasHandedTo(groupId: String, ourGroupDid: String): Boolean = getAllRowsForGroup(groupId)

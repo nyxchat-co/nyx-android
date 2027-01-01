@@ -387,6 +387,7 @@
     <string name="content_desc_new_conversation">新しい会話を始める</string>
     <string name="group_members_picker_title">メンバーを追加</string>
     <string name="group_members_picker_subtitle">すでにチャットしている相手のみ招待できます。</string>
+    <string name="group_members_picker_contacts_only">招待できるのは自分の連絡先だけです。</string>
     <string name="group_members_picker_search_placeholder">チャットを検索</string>
     <string name="group_members_picker_invite">招待</string>
     <string name="group_members_picker_skip">スキップ</string>
@@ -421,9 +422,12 @@
     <string name="group_leave_action">グループを退出</string>
     <string name="group_leave_confirm_title">このグループを退出しますか？</string>
     <string name="group_leave_confirm_body">このグループのメッセージは届かなくなります。履歴はこの端末に残り、誰かに再び招待された場合にのみ戻れます。</string>
-    <string name="group_leave_confirm_body_creator">このグループのメッセージは届かなくなります。履歴はこの端末に残り、誰かに再び招待された場合にのみ戻れます。このグループはあなたが作成したものです。退出すると、メンバーの削除やグループ名の変更は誰にもできなくなります。</string>
     <string name="group_leave_confirm_confirm">退出</string>
     <string name="group_leave_confirm_cancel">キャンセル</string>
+    <string name="group_admin_choose">次の管理者を選んでください。メンバーの削除とグループ名の変更ができるのは管理者だけです。</string>
+    <string name="group_admin_unlisted">Nyxを更新していないメンバーは表示されません。</string>
+    <string name="group_admin_nobody">引き継げる人はまだいません。退出すると、このグループには管理者がいなくなります。</string>
+    <string name="group_leave_on_main">あなたはこのグループの管理者です。次の管理者を選ぶには、メインデバイスから退出してください。</string>
     <string name="group_left_banner">このグループを退出しました。読むことはできますが、これ以上送信はできません。</string>
     <string name="group_left_toast">グループを退出しました。</string>
     <string name="group_leave_failed">グループを退出できませんでした。もう一度お試しください。</string>
@@ -433,6 +437,9 @@
     <string name="group_remove_confirm_body">このメンバーはこのグループのメッセージを受け取れなくなり、グループの全員に通知されます。戻れるのは新しい招待を受けたときだけです。</string>
     <string name="group_remove_confirm_confirm">削除</string>
     <string name="group_remove_confirm_cancel">キャンセル</string>
+    <string name="group_remove_confirm_old_members">古いバージョンのNyxを使っているメンバーには、この人がまだ表示され、メッセージを送れる場合があります。</string>
+    <string name="group_no_admin">このグループには管理者がいません。</string>
+    <string name="group_same_members">同じメンバーで新しいグループ</string>
     <string name="group_removed_toast">グループから削除しました。</string>
     <string name="group_remove_failed">このメンバーを削除できませんでした。もう一度お試しください。</string>
     <string name="group_removed_banner">このグループから削除されました。読むことはできますが、これ以上送信はできません。</string>

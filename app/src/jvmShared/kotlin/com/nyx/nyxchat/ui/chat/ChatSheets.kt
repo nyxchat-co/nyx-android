@@ -123,6 +123,8 @@ internal fun ChatSheets(
             onRenameGroup = if (uiState.canRenameGroup) viewModel::onRenameGroup else null,
             groupPicture = uiState.conversation?.avatarRef,
             onGroupPictureChosen = if (uiState.canRenameGroup) viewModel::onGroupPictureChosen else null,
+            hasNoAdmin = uiState.groupAdmin.isGone,
+            onNewGroupWithSameMembersClick = if (uiState.groupAdmin.isGone && uiState.takesActions) viewModel::onNewGroupWithSameMembers else null,
             hazeState = hazeState,
         )
     }
@@ -130,6 +132,7 @@ internal fun ChatSheets(
     uiState.memberPendingRemoval?.let { member ->
         RemoveGroupMemberConfirmationModal(
             memberName = member.name,
+            missesSomeone = uiState.removalMissesSomeone,
             onConfirm = viewModel::onRemoveMemberConfirmed,
             onDismiss = viewModel::onRemoveMemberDismissed,
             hazeState = hazeState,
@@ -275,7 +278,8 @@ internal fun ChatSheets(
 
     if (uiState.showLeaveGroupConfirmation) {
         LeaveGroupConfirmationModal(
-            isCreator = uiState.isGroupCreator,
+            asAdmin = uiState.leaveAsAdmin,
+            onSuccessorChosen = viewModel::onSuccessorChosen,
             onConfirm = viewModel::onLeaveGroupConfirmed,
             onDismiss = viewModel::onLeaveGroupDismissed,
             hazeState = hazeState,

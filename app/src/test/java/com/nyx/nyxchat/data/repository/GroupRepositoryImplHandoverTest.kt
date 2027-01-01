@@ -15,6 +15,7 @@ import com.nyx.nyxchat.domain.group.handler.IncomingGroupMessageHandler
 import com.nyx.nyxchat.domain.model.Conversation
 import com.nyx.nyxchat.domain.model.ConversationStatus
 import com.nyx.nyxchat.domain.model.ConversationType
+import com.nyx.nyxchat.domain.model.GroupAdmin
 import com.nyx.nyxchat.domain.model.InboundChannel
 import com.nyx.nyxchat.domain.model.InboundReceivedAt
 import com.nyx.nyxchat.domain.model.Participant
@@ -264,6 +265,32 @@ class GroupRepositoryImplHandoverTest {
         assertEquals(emptyList<String>(), database.groupRemoveOutboxDao().getAllQueued().map { it.recipientDid })
     }
 
+    @Test
+    fun `should tell the screens who can take over, who cannot, and that a group has no admin only when it is known`() = runTest {
+        givenGroup(admin = US)
+        database.groupMemberDao().markKnowsUsAdmin(US, CAROL)
+        assertEquals(GroupAdmin(isUs = true, successors = listOf(CAROL), unable = listOf(BOB, DAVE)), adminState())
+
+        database.clearAllTables()
+        givenGroup(admin = BOB)
+        leave(BOB, names = US)
+        assertEquals(GroupAdmin(isUs = true, unable = listOf(CAROL, DAVE), handedToUs = true), adminState())
+
+        database.clearAllTables()
+        givenGroup(admin = BOB)
+        assertEquals(GroupAdmin(), adminState())
+        leave(BOB, names = null)
+        assertEquals(GroupAdmin(isGone = true), adminState())
+
+        // We joined through Dave and nobody has named the admin yet
+        database.clearAllTables()
+        givenGroup(admin = null, addedBy = DAVE)
+        leave(BOB, names = null)
+        assertEquals(GroupAdmin(), adminState())
+    }
+
+    private suspend fun adminState() = repository.observeGroupAdmin(GROUP_ID).first()
+
     private suspend fun givenGroup(admin: String?, addedBy: String = BOB) {
         val members = database.groupMemberDao()
         members.insertMember(GroupMemberEntity(groupId = GROUP_ID, groupDid = US, displayName = "Alice", isSelf = true, addedAt = 1_000, addedByDid = addedBy, adminDid = admin))
@@ -292,8 +319,7 @@ class GroupRepositoryImplHandoverTest {
         handler.handleMessage(message.toString())
     }
 
-    private suspend fun leave(from: String, names: String?, via: String? = null, channel: String = InboundChannel.RATCHET) =
-        receive("group-leave", from, JSONObject().apply { if (names != null) put("admin", names) }, via, channel)
+    private suspend fun leave(from: String, names: String?, via: String? = null, channel: String = InboundChannel.RATCHET) = receive("group-leave", from, JSONObject().apply { if (names != null) put("admin", names) }, via, channel)
 
     private suspend fun remove(from: String, did: String) = receive("group-remove", from, JSONObject().put("did", did))
 

@@ -31,10 +31,13 @@ class NewConversationRoutes @Inject constructor(
     /**
      * Hands off to the app-wide create-group modal, which navigates to the member picker once the group
      * exists, or opens the paywall when the mediator asks for a subscription and this account has none.
+     *
+     * With [sameMembersAs], a group of ours, the dialog opens with [name] and offers our own contacts among
+     * that group's members, already picked. The old group is told nothing.
      */
-    suspend fun newGroup() {
+    suspend fun newGroup(name: String = "", sameMembersAs: String? = null) {
         if (paywall.blocks(PaywallReason.GROUP)) return
-        globalModalManager.showCreateGroupModal()
+        globalModalManager.showCreateGroupModal(name, sameMembersAs)
     }
 
     /** The organisation directory, where a whistle starts. */

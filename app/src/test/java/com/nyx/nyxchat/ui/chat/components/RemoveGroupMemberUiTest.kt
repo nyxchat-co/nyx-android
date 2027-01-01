@@ -136,6 +136,19 @@ class RemoveGroupMemberUiTest {
         }
     }
 
+    @Test
+    fun `should warn an admin who was handed the group that an old version may miss the removal, only when one does`() {
+        for (missesSomeone in listOf(true, false)) {
+            ComposeSemanticsHost {
+                MyApplicationTheme {
+                    RemoveGroupMemberConfirmationContent(memberName = "Bojan", onConfirm = {}, onDismiss = {}, missesSomeone = missesSomeone)
+                }
+            }.use { host ->
+                assertEquals(missesSomeone, host.hasText("Members on an old version of Nyx may still see this person and write to them."))
+            }
+        }
+    }
+
     // Deleting a group
 
     @Test

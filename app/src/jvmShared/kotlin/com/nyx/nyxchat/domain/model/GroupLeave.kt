@@ -86,3 +86,30 @@ enum class GroupRemoveOutcome {
     /** The sender DID is one of our own group DIDs. */
     OUR_OWN_DID,
 }
+
+/**
+ * Who administers a group as this device knows it (`docs/protocols/groups.md`, "Handing the group over"), and what the
+ * admin's screens need. All false and empty for a conversation that is no group we are in.
+ *
+ * @property isUs our own row records us as the admin
+ * @property isGone the admin has left, naming nobody who is still here: the group has none. False while it is unknown who it is
+ * @property successors the group DIDs of the current members who can take over from us, the longest standing first
+ * @property unable the other current members, who cannot: their app has not said that it knows us as the admin
+ * @property handedToUs an admin who left named us, so a member on an old version does not know that we are the admin
+ * @property onMainDevice only the account's main device leaves a group it administers
+ */
+data class GroupAdmin(
+    val isUs: Boolean = false,
+    val isGone: Boolean = false,
+    val successors: List<String> = emptyList(),
+    val unable: List<String> = emptyList(),
+    val handedToUs: Boolean = false,
+    val onMainDevice: Boolean = true,
+) {
+    /** We are the admin and other members are in the group, so leaving it takes the admin away from them. */
+    val leavesOthers: Boolean
+        get() = isUs && (successors.isNotEmpty() || unable.isNotEmpty())
+
+    // Fixed text only: the DIDs are what this app keeps out of logs
+    override fun toString(): String = "GroupAdmin(isUs=$isUs, isGone=$isGone)"
+}

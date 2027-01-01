@@ -51,7 +51,7 @@ import com.nyx.nyxchat.domain.group.usecase.GetGroupMembersUseCase
 import com.nyx.nyxchat.domain.group.usecase.GetGroupSendersUseCase
 import com.nyx.nyxchat.domain.group.usecase.GetGroupsWeWereRemovedFromUseCase
 import com.nyx.nyxchat.domain.group.usecase.LeaveGroupUseCase
-import com.nyx.nyxchat.domain.group.usecase.ObserveIsGroupCreatorUseCase
+import com.nyx.nyxchat.domain.group.usecase.ObserveGroupAdminUseCase
 import com.nyx.nyxchat.domain.group.usecase.RemoveGroupMemberUseCase
 import com.nyx.nyxchat.domain.group.usecase.RenameGroupUseCase
 import com.nyx.nyxchat.domain.keyboard.usecase.GetIncognitoKeyboardEnabledUseCase
@@ -60,6 +60,7 @@ import com.nyx.nyxchat.domain.message.usecase.ResendMessageUseCase
 import com.nyx.nyxchat.domain.model.Conversation
 import com.nyx.nyxchat.domain.model.ConversationStatus
 import com.nyx.nyxchat.domain.model.ConversationType
+import com.nyx.nyxchat.domain.model.GroupAdmin
 import com.nyx.nyxchat.domain.model.Message
 import com.nyx.nyxchat.domain.model.MessageStatus
 import com.nyx.nyxchat.domain.model.MessageType
@@ -72,6 +73,7 @@ import com.nyx.nyxchat.domain.user.usecase.SetGroupPictureUseCase
 import com.nyx.nyxchat.domain.websocket.model.UpdateRequired
 import com.nyx.nyxchat.domain.websocket.usecase.ObserveUpdateRequiredUseCase
 import com.nyx.nyxchat.domain.whistle.usecase.CloseWhistleUseCase
+import com.nyx.nyxchat.ui.NewConversationRoutes
 import com.nyx.nyxchat.ui.error.ErrorHandler
 import com.nyx.nyxchat.ui.navigation.NavigationHandler
 import kotlinx.coroutines.Dispatchers
@@ -134,7 +136,8 @@ class ChatViewModelWhistleAttachmentsTest {
     private val renameGroupUseCase: RenameGroupUseCase = mock()
     private val setGroupPictureUseCase: SetGroupPictureUseCase = mock()
     private val profilePictures: ProfilePictureRepository = mock { on { observeOwn() } doReturn flowOf(null) }
-    private val observeIsGroupCreatorUseCase: ObserveIsGroupCreatorUseCase = mock()
+    private val observeGroupAdminUseCase: ObserveGroupAdminUseCase = mock()
+    private val newConversationRoutes: NewConversationRoutes = mock()
     private val getGroupsWeWereRemovedFromUseCase: GetGroupsWeWereRemovedFromUseCase = mock()
     private val sendAttachmentsUseCase: SendAttachmentsUseCase = mock()
     private val observeWhistleAttachmentSupportUseCase: ObserveWhistleAttachmentSupportUseCase = mock()
@@ -191,7 +194,7 @@ class ChatViewModelWhistleAttachmentsTest {
         }
         whenever(getGroupMembersUseCase(any())).thenReturn(flowOf(emptyList()))
         whenever(getGroupSendersUseCase(any())).thenReturn(flowOf(emptyList()))
-        whenever(observeIsGroupCreatorUseCase(any())).thenReturn(flowOf(false))
+        whenever(observeGroupAdminUseCase(any())).thenReturn(flowOf(GroupAdmin()))
         whenever(getGroupsWeWereRemovedFromUseCase()).thenReturn(flowOf(emptySet()))
         whenever(observeWhistleAttachmentSupportUseCase(any())).thenReturn(record)
         whenever(observeAttachmentSendFailuresUseCase()).thenReturn(flowOf(emptyMap()))
@@ -220,7 +223,8 @@ class ChatViewModelWhistleAttachmentsTest {
         renameGroupUseCase,
         setGroupPictureUseCase,
         profilePictures,
-        observeIsGroupCreatorUseCase,
+        observeGroupAdminUseCase,
+        newConversationRoutes,
         getGroupsWeWereRemovedFromUseCase,
         ObserveChatSetupUseCase { flowOf(null) },
         sendAttachmentsUseCase,

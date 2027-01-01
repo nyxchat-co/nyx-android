@@ -613,7 +613,7 @@ class GroupRepositoryImplRemoveTest {
 
         // Then our own row names him as the creator, and we did not create the group
         assertEquals(BOB_GROUP_DID, database.groupMemberDao().getAdminDid(GROUP_ID))
-        assertFalse(repository.observeIsGroupCreator(GROUP_ID).first())
+        assertFalse(repository.observeGroupAdmin(GROUP_ID).first().isUs)
     }
 
     @Test
@@ -1172,8 +1172,8 @@ class GroupRepositoryImplRemoveTest {
     @Test
     fun `should observe whether we created the group`() = runTest {
         givenGroup(creator = OUR_GROUP_DID)
-        assertTrue(repository.observeIsGroupCreator(GROUP_ID).first())
-        assertFalse(repository.observeIsGroupCreator(OTHER_GROUP_ID).first())
+        assertTrue(repository.observeGroupAdmin(GROUP_ID).first().isUs)
+        assertFalse(repository.observeGroupAdmin(OTHER_GROUP_ID).first().isUs)
     }
 
     // the Olm session of a member who is gone

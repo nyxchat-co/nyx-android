@@ -175,6 +175,17 @@ class DeleteConversationUseCaseTest {
     }
 
     @Test
+    fun `should keep a group only the main device leaves, and say that it was that`() = runTest {
+        whenever(messageRepository.getConversationById("group-1")).thenReturn(group(ConversationStatus.ACTIVE))
+        whenever(groupRepository.getOurGroupDid("group-1")).thenReturn("did:key:zOurs")
+        whenever(groupRepository.leaveGroup("group-1")).thenReturn(Result.failure(GroupFailure.AdminOnMainDevice()))
+
+        assertEquals(DeleteConversationUseCase.Result.AdminOnMainDevice, useCase("group-1"))
+
+        verify(messageRepository, never()).deleteConversation(any(), any())
+    }
+
+    @Test
     fun `should delete a group whose leave committed even when its leave reported a failure`() = runTest {
         // Given - The first read sees an ACTIVE group; once the leave ran it is CLOSED
         whenever(messageRepository.getConversationById("group-1"))

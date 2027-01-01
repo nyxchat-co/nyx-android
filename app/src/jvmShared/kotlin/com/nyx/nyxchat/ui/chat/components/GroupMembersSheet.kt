@@ -58,6 +58,8 @@ import dev.chrisbanes.haze.HazeState
  * which hands the member's group DID to [onRemoveMemberClick] (`docs/protocols/groups.md`, "Leaving and removal"). Nobody
  * else's list carries it. The same holds for the group name row, which edits the name in place and
  * hands the new one to [onRenameGroup]: only the creator's sheet is given it.
+ *
+ * With [hasNoAdmin] the sheet says that the group has none, and [onNewGroupWithSameMembersClick] offers a new group instead.
  */
 @Composable
 fun GroupMembersSheet(
@@ -71,6 +73,8 @@ fun GroupMembersSheet(
     onRenameGroup: ((String) -> Unit)? = null,
     groupPicture: AvatarRef? = null,
     onGroupPictureChosen: ((String?) -> Unit)? = null,
+    hasNoAdmin: Boolean = false,
+    onNewGroupWithSameMembersClick: (() -> Unit)? = null,
     hazeState: HazeState? = null,
 ) {
     val pickPicture = rememberImagePicker { uri -> uri?.let { onGroupPictureChosen?.invoke(it) } }
@@ -103,6 +107,8 @@ fun GroupMembersSheet(
             groupPicture = groupPicture,
             onChangePicture = onGroupPictureChosen?.let { pickPicture },
             onRemovePicture = onGroupPictureChosen?.let { choose -> { choose(null) } },
+            hasNoAdmin = hasNoAdmin,
+            onNewGroupWithSameMembersClick = onNewGroupWithSameMembersClick,
         )
         if (isWindow) {
             Row(Modifier.fillMaxWidth().padding(start = 8.dp, top = 20.dp, end = 8.dp)) {
@@ -129,8 +135,18 @@ fun GroupMembersSheetContent(
     groupPicture: AvatarRef? = null,
     onChangePicture: (() -> Unit)? = null,
     onRemovePicture: (() -> Unit)? = null,
+    hasNoAdmin: Boolean = false,
+    onNewGroupWithSameMembersClick: (() -> Unit)? = null,
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
+        if (hasNoAdmin) {
+            Text(
+                text = stringResource(R.string.group_no_admin),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                modifier = Modifier.padding(horizontal = Dimensions.contentPaddingHorizontal, vertical = Dimensions.spacingSmall),
+            )
+        }
         onRenameGroup?.let { GroupNameRow(name = groupName, onRename = it) }
         onChangePicture?.let { GroupPictureRow(groupName = groupName, groupId = groupId, picture = groupPicture, onChange = it, onRemove = onRemovePicture) }
 
@@ -164,7 +180,8 @@ fun GroupMembersSheetContent(
             }
         }
 
-        onAddMembersClick?.let { AddMembersRow(onClick = it) }
+        onAddMembersClick?.let { ActionRow(label = stringResource(R.string.group_members_add), onClick = it) }
+        onNewGroupWithSameMembersClick?.let { ActionRow(label = stringResource(R.string.group_same_members), onClick = it) }
     }
 }
 
@@ -335,13 +352,13 @@ private fun GroupNameRow(
     }
 }
 
+/** A thing to do with the people of the group, under their list. */
 @Composable
-private fun AddMembersRow(
+private fun ActionRow(
+    label: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val label = stringResource(R.string.group_members_add)
-
     Row(
         modifier = modifier
             .fillMaxWidth()

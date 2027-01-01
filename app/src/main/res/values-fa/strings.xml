@@ -386,6 +386,7 @@
     <string name="content_desc_new_conversation">شروع گفتگوی جدید</string>
     <string name="group_members_picker_title">افزودن عضو</string>
     <string name="group_members_picker_subtitle">فقط کسانی را می‌توانید دعوت کنید که از قبل با آن‌ها چت دارید.</string>
+    <string name="group_members_picker_contacts_only">فقط می‌توانید مخاطبان خود را دعوت کنید.</string>
     <string name="group_members_picker_search_placeholder">جستجو در چت‌هایتان</string>
     <string name="group_members_picker_invite">دعوت</string>
     <string name="group_members_picker_skip">رد کردن</string>
@@ -420,9 +421,12 @@
     <string name="group_leave_action">خروج از گروه</string>
     <string name="group_leave_confirm_title">از این گروه خارج می‌شوید؟</string>
     <string name="group_leave_confirm_body">دیگر پیام‌های این گروه را دریافت نمی‌کنید. تاریخچهٔ آن روی همین دستگاه می‌ماند و فقط در صورتی که کسی دوباره دعوتتان کند می‌توانید برگردید.</string>
-    <string name="group_leave_confirm_body_creator">دیگر پیام‌های این گروه را دریافت نمی‌کنید. تاریخچهٔ آن روی همین دستگاه می‌ماند و فقط در صورتی که کسی دوباره دعوتتان کند می‌توانید برگردید. این گروه را شما ساخته‌اید: پس از خروج شما هیچ‌کس نمی‌تواند عضوی را حذف کند یا نام گروه را تغییر دهد.</string>
     <string name="group_leave_confirm_confirm">خروج</string>
     <string name="group_leave_confirm_cancel">لغو</string>
+    <string name="group_admin_choose">مدیر بعدی را انتخاب کنید. فقط مدیر گروه می‌تواند اعضا را حذف کند و نام گروه را تغییر دهد.</string>
+    <string name="group_admin_unlisted">اعضایی که Nyx را به‌روز نکرده‌اند در فهرست نیستند.</string>
+    <string name="group_admin_nobody">هنوز کسی اینجا نمی‌تواند جای شما را بگیرد. پس از خروج شما، این گروه مدیر نخواهد داشت.</string>
+    <string name="group_leave_on_main">شما مدیر گروه هستید. برای انتخاب مدیر بعدی، از دستگاه اصلی خود از گروه خارج شوید.</string>
     <string name="group_left_banner">از این گروه خارج شده‌اید. هنوز می‌توانید آن را بخوانید، اما نمی‌توانید پیامی بفرستید.</string>
     <string name="group_left_toast">از گروه خارج شدید.</string>
     <string name="group_leave_failed">خروج از گروه ممکن نشد. لطفاً دوباره تلاش کنید.</string>
@@ -432,6 +436,9 @@
     <string name="group_remove_confirm_body">دیگر پیام‌های این گروه را دریافت نمی‌کند و به همهٔ اعضای گروه اطلاع داده می‌شود. فقط با دعوت‌نامهٔ جدید می‌تواند برگردد.</string>
     <string name="group_remove_confirm_confirm">حذف</string>
     <string name="group_remove_confirm_cancel">لغو</string>
+    <string name="group_remove_confirm_old_members">اعضایی که نسخهٔ قدیمی Nyx دارند ممکن است همچنان این شخص را ببینند و برایش پیام بفرستند.</string>
+    <string name="group_no_admin">این گروه مدیر ندارد.</string>
+    <string name="group_same_members">گروه جدید با همین اعضا</string>
     <string name="group_removed_toast">از گروه حذف شد.</string>
     <string name="group_remove_failed">حذف این عضو ممکن نشد. لطفاً دوباره تلاش کنید.</string>
     <string name="group_removed_banner">از این گروه حذف شده‌اید. هنوز می‌توانید آن را بخوانید، اما نمی‌توانید پیامی بفرستید.</string>

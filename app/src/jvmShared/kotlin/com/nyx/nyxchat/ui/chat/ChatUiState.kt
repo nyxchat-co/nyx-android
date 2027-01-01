@@ -13,6 +13,7 @@ import com.nyx.nyxchat.domain.model.AvatarRef
 import com.nyx.nyxchat.domain.model.Conversation
 import com.nyx.nyxchat.domain.model.ConversationStatus
 import com.nyx.nyxchat.domain.model.ConversationType
+import com.nyx.nyxchat.domain.model.GroupAdmin
 import com.nyx.nyxchat.domain.model.GroupMember
 import com.nyx.nyxchat.domain.model.Message
 import com.nyx.nyxchat.domain.model.MessageRef
@@ -42,6 +43,22 @@ data class GroupMemberUi(
 ) {
     // Fixed text only: the DID and the name are what this app keeps out of logs
     override fun toString(): String = "GroupMemberUi(isSelf=$isSelf, canRemove=$canRemove)"
+}
+
+/** What the leave sheet asks of the group's admin ([ChatUiState.leaveAsAdmin]). */
+@Immutable
+sealed interface LeaveAsAdmin {
+    /** A linked device: the group is left on the main device, so the sheet only says so. */
+    data object OnMainDevice : LeaveAsAdmin
+
+    /**
+     * [candidates] can take over and [chosen], the group DID of one of them, is picked; none when nobody can. [someNotListed]:
+     * there are members who cannot, on a version that takes no handover.
+     */
+    data class Choose(val candidates: List<GroupMemberUi>, val chosen: String?, val someNotListed: Boolean) : LeaveAsAdmin {
+        // Fixed text only, as [GroupMemberUi]
+        override fun toString(): String = "Choose(candidates=${candidates.size})"
+    }
 }
 
 /**
@@ -104,9 +121,10 @@ data class ChatUiState(
     // Groups only: the "leave group" confirmation and the leave it starts
     val showLeaveGroupConfirmation: Boolean = false,
     val isLeavingGroup: Boolean = false,
-    // Groups only (`docs/protocols/groups.md`, "Leaving and removal"): whether we created the group, whether its creator
-    // removed us, the member whose removal waits for its confirmation, and the removal it starts
-    val isGroupCreator: Boolean = false,
+    // Groups only (`docs/protocols/groups.md`, "Leaving and removal"): who administers the group and whom the admin picked in
+    // the leave sheet, whether the admin removed us, the member whose removal waits for its confirmation, and the removal it starts
+    val groupAdmin: GroupAdmin = GroupAdmin(),
+    val chosenSuccessorDid: String? = null,
     val wasRemovedFromGroup: Boolean = false,
     /** Why this linked device cannot write in the chat yet, or null ([com.nyx.nyxchat.domain.devices.ChatSetups]). */
     val chatSetup: ChatSetup? = null,
@@ -560,6 +578,27 @@ data class ChatUiState(
     /** Closing is offered on a live whistle only — a closed one has nothing left to close. */
     val canCloseWhistle: Boolean
         get() = isWhistle && !isWhistleClosed && !isClosingWhistle
+
+    /** Whether we are the group's admin: the removal of a member and the group's name and picture are the admin's. */
+    val isGroupCreator: Boolean
+        get() = groupAdmin.isUs
+
+    /** What leaving asks of the admin, null when leaving takes the admin away from nobody. */
+    val leaveAsAdmin: LeaveAsAdmin?
+        get() {
+            if (!groupAdmin.leavesOthers) return null
+            if (!groupAdmin.onMainDevice) return LeaveAsAdmin.OnMainDevice
+            val candidates = groupAdmin.successors.mapNotNull { did -> members.firstOrNull { it.groupDid == did } }
+            return LeaveAsAdmin.Choose(
+                candidates = candidates,
+                chosen = (candidates.firstOrNull { it.groupDid == chosenSuccessorDid } ?: candidates.firstOrNull())?.groupDid,
+                someNotListed = groupAdmin.unable.isNotEmpty(),
+            )
+        }
+
+    /** A removal by an admin who was handed the group does not reach a member on an old version, other than the one removed. */
+    val removalMissesSomeone: Boolean
+        get() = groupAdmin.handedToUs && groupAdmin.unable.any { it != memberPendingRemoval?.groupDid }
 
     /** Leaving is offered on an ACTIVE group only — a group we left has nothing left to leave. */
     val canLeaveGroup: Boolean

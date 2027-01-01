@@ -388,6 +388,7 @@
     <string name="content_desc_new_conversation">Neue Unterhaltung beginnen</string>
     <string name="group_members_picker_title">Mitglieder hinzufügen</string>
     <string name="group_members_picker_subtitle">Sie können nur Personen einladen, mit denen Sie bereits chatten.</string>
+    <string name="group_members_picker_contacts_only">Sie können nur Ihre Kontakte einladen.</string>
     <string name="group_members_picker_search_placeholder">Chats durchsuchen</string>
     <string name="group_members_picker_invite">Einladen</string>
     <string name="group_members_picker_skip">Überspringen</string>
@@ -422,9 +423,12 @@
     <string name="group_leave_action">Gruppe verlassen</string>
     <string name="group_leave_confirm_title">Diese Gruppe verlassen?</string>
     <string name="group_leave_confirm_body">Sie erhalten keine Nachrichten dieser Gruppe mehr. Der Verlauf bleibt auf diesem Gerät, und Sie können nur zurückkehren, wenn jemand Sie erneut einlädt.</string>
-    <string name="group_leave_confirm_body_creator">Sie erhalten keine Nachrichten dieser Gruppe mehr. Der Verlauf bleibt auf diesem Gerät, und Sie können nur zurückkehren, wenn jemand Sie erneut einlädt. Sie haben diese Gruppe erstellt: Wenn Sie sie verlassen, kann niemand mehr Mitglieder entfernen oder sie umbenennen.</string>
     <string name="group_leave_confirm_confirm">Verlassen</string>
     <string name="group_leave_confirm_cancel">Abbrechen</string>
+    <string name="group_admin_choose">Wählen Sie den nächsten Admin. Nur der Admin kann Mitglieder entfernen und die Gruppe umbenennen.</string>
+    <string name="group_admin_unlisted">Mitglieder, die Nyx nicht aktualisiert haben, sind nicht aufgeführt.</string>
+    <string name="group_admin_nobody">Noch kann hier niemand übernehmen. Wenn Sie die Gruppe verlassen, hat sie keinen Admin mehr.</string>
+    <string name="group_leave_on_main">Sie sind Admin dieser Gruppe. Verlassen Sie sie auf Ihrem Hauptgerät, um den nächsten Admin zu wählen.</string>
     <string name="group_left_banner">Sie haben diese Gruppe verlassen. Sie können sie weiter lesen, aber nichts mehr senden.</string>
     <string name="group_left_toast">Sie haben die Gruppe verlassen.</string>
     <string name="group_leave_failed">Die Gruppe konnte nicht verlassen werden. Bitte versuchen Sie es erneut.</string>
@@ -434,6 +438,9 @@
     <string name="group_remove_confirm_body">Diese Person erhält keine Nachrichten dieser Gruppe mehr, und alle in der Gruppe werden benachrichtigt. Nur eine neue Einladung kann sie zurückholen.</string>
     <string name="group_remove_confirm_confirm">Entfernen</string>
     <string name="group_remove_confirm_cancel">Abbrechen</string>
+    <string name="group_remove_confirm_old_members">Mitglieder mit einer alten Version von Nyx sehen diese Person möglicherweise noch und schreiben ihr.</string>
+    <string name="group_no_admin">Diese Gruppe hat keinen Admin.</string>
+    <string name="group_same_members">Neue Gruppe mit denselben Mitgliedern</string>
     <string name="group_removed_toast">Aus der Gruppe entfernt.</string>
     <string name="group_remove_failed">Dieses Mitglied konnte nicht entfernt werden. Bitte versuchen Sie es erneut.</string>
     <string name="group_removed_banner">Sie wurden aus dieser Gruppe entfernt. Sie können sie weiter lesen, aber nichts mehr senden.</string>

@@ -1,6 +1,7 @@
 package com.nyx.nyxchat.data.repository
 
 import com.nyx.nyxchat.BuildConfig
+import com.nyx.nyxchat.constants.AppConstants
 import com.nyx.nyxchat.data.directory.MediatorOriginConfig
 import com.nyx.nyxchat.data.local.database.dao.ConversationDao
 import com.nyx.nyxchat.data.local.database.dao.EndedGroupMembershipDao
@@ -22,7 +23,6 @@ import com.nyx.nyxchat.data.local.database.transaction.DatabaseTransactionRunner
 import com.nyx.nyxchat.data.navia.MediatorAuthAdvertiser
 import com.nyx.nyxchat.data.navia.NaviaManager
 import com.nyx.nyxchat.domain.control.SystemLine
-import com.nyx.nyxchat.constants.AppConstants
 import com.nyx.nyxchat.domain.devices.LinkedDevices
 import com.nyx.nyxchat.domain.devices.PeerDevices
 import com.nyx.nyxchat.domain.group.GroupCatchUpSchedule
@@ -30,6 +30,7 @@ import com.nyx.nyxchat.domain.group.GroupFailure
 import com.nyx.nyxchat.domain.model.Conversation
 import com.nyx.nyxchat.domain.model.ConversationStatus
 import com.nyx.nyxchat.domain.model.ConversationType
+import com.nyx.nyxchat.domain.model.GroupAdmin
 import com.nyx.nyxchat.domain.model.GroupFanOutResult
 import com.nyx.nyxchat.domain.model.GroupInvite
 import com.nyx.nyxchat.domain.model.GroupInviteAcceptOutcome
@@ -59,14 +60,15 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
-import kotlin.math.abs
 import javax.inject.Singleton
+import kotlin.math.abs
 
 /**
  * Implementation of GroupRepository for group chat operations.
@@ -188,7 +190,10 @@ class GroupRepositoryImpl @Inject constructor(
 
     override suspend fun getMemberNicknames(): Map<String, String> = conversationDao.observeMemberContacts().first().nicknames()
 
-    override fun observeIsGroupCreator(groupId: String): Flow<Boolean> = groupMemberDao.observeIsCreator(groupId).endOnLock().map { it == true }
+    override fun observeGroupAdmin(groupId: String): Flow<GroupAdmin> = groupMemberDao.getMembersIncludingLeft(groupId).endOnLock()
+        .map { rows -> groupAdminOf(groupId, rows) }
+        .endOnLock()
+        .distinctUntilChanged()
 
     override fun getGroupsWeWereRemovedFrom(): Flow<Set<String>> = endedGroupMembershipDao.getGroupsWeWereRemovedFrom().endOnLock().map { it.toSet() }
 
