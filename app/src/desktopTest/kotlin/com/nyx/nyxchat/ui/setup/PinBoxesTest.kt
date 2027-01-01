@@ -1,6 +1,7 @@
 package com.nyx.nyxchat.ui.setup
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -38,6 +39,8 @@ class PinBoxesTest {
                 while (scheduler.currentTime < end) {
                     scheduler.advanceTimeBy(FRAME_MILLIS)
                     scheduler.runCurrent()
+                    // The UI thread does this in its own time, which the scheduler's does not wait for
+                    Snapshot.sendApplyNotifications()
                     if (scene.hasInvalidations()) {
                         scene.render(scheduler.currentTime * 1_000_000)
                         frames++
