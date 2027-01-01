@@ -21,6 +21,7 @@
     <string name="max_anonymity_cost_calls">통화는 경고 후 내 IP 주소를 Nyx 통화 서버에 보여 주며, 연락처를 나와 연결할 수 있습니다.</string>
     <string name="max_anonymity_cost_battery">배터리와 데이터를 더 많이 사용합니다.</string>
     <string name="max_anonymity_cost_existing">이미 있는 채팅은 앞으로 며칠에 걸쳐 옮겨집니다. 서버가 이미 그 채팅들을 함께 보았을 수 있으니, 가장 강력한 보호를 원하면 새 코드로 연락처를 다시 추가하세요.</string>
+    <string name="max_anonymity_cost_existing_linked">이 기기는 채팅을 옮기지 않고, 주 기기가 옮겨요. 주 기기가 옮긴 채팅은 채팅 옵션에서 다시 설정할 때까지 여기서 사용할 수 없어요. 서버가 이미 채팅들을 함께 봤을 수 있어요.</string>
     <string name="max_anonymity_cost_timing">오랫동안 연결 시간을 몰래 측정한 서버는 여전히 추측할 수 있습니다.</string>
     <string name="max_anonymity_turn_on">켜기</string>
     <string name="max_anonymity_cancel">취소</string>

@@ -1,6 +1,8 @@
 package com.nyx.nyxchat.domain.devices
 
 import com.nyx.nyxchat.domain.tor.model.PrivacyLevel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 
 /**
  * The level of the main device, as this linked device knows it (`sync settings`, protocol 7.7). What a linked device asks of its main one
@@ -10,6 +12,10 @@ import com.nyx.nyxchat.domain.tor.model.PrivacyLevel
 interface MainDeviceLevel {
     /** What the main device told when that is the newer of the two under their revs, else the higher of the two. */
     val level: PrivacyLevel?
+
+    /** Emits when what [remember] keeps changes [level]. */
+    val moves: Flow<Unit>
+        get() = emptyFlow()
 
     /**
      * Keeps [level], told by the main device in a `settings` item of [rev], unless a level it told under a higher rev is held or

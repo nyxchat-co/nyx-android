@@ -104,6 +104,8 @@ class MailboxSessionWiring @Inject internal constructor(
             },
             // A session can arrive on a mailbox with no main socket up, which is what the other collector of sessions runs under
             scope.launch { attempt { ratchet.get().serveHeldSessions { (our, peer) -> attempt { outbox.get().sessionArrived(our, peer) } } } },
+            // A mailbox the person asked for is served as soon as a list names it, not at a turn of the sweep
+            scope.launch { serveAskedFor() },
             scope.launch { links.quiet.collect { mailbox -> dropUnansweredInvite(mailbox) } },
             scope.launch { links.sends.collect { did -> launch { scheduler.send(did) } } },
             scope.launch { links.traffic.collect { did -> scheduler.touch(did) } },
@@ -126,6 +128,14 @@ class MailboxSessionWiring @Inject internal constructor(
         // A dial of a session that is over marks no link-up of the next one
         dials.forget()
         withContext(io) { store.forgetKeys() }
+    }
+
+    private suspend fun serveAskedFor() {
+        var served = emptySet<String>()
+        waits?.get()?.due()?.collect { due ->
+            (due - served).forEach { did -> scope.launch { scheduler.serve(did) } }
+            served = due
+        }
     }
 
     private suspend fun follow() {

@@ -97,7 +97,11 @@ class MailboxSessionWiringTest {
     private val stayConnected = FakeStayConnectedRepository()
     private val dialer = RecordingDialer(mapOf(KEY_A to BOX_A))
     private val dials = PairDials()
-    private val waits: NewMailboxWait = mock { onBlocking { holds(any(), any()) } doReturn false }
+    private val due = MutableStateFlow(emptySet<String>())
+    private val waits: NewMailboxWait = mock {
+        onBlocking { holds(any(), any()) } doReturn false
+        on { due() } doReturn due
+    }
     private val closes: OwedCloses = mock()
 
     private fun TestScope.wiring(): MailboxSessionWiring {
@@ -174,6 +178,19 @@ class MailboxSessionWiringTest {
         serve?.invoke(BOX_A to "did:peer:theirs")
 
         verify(outbox).sessionArrived(BOX_A, "did:peer:theirs")
+    }
+
+    @Test
+    fun `a mailbox asked for is dialled as soon as a list names it, and once`() = runTest {
+        wiring()
+        runCurrent()
+
+        due.value = setOf(BOX_A)
+        runCurrent()
+        due.value = setOf(BOX_A, "did:peer:2.EzMailboxB")
+        runCurrent()
+
+        assertEquals(listOf(BOX_A, "did:peer:2.EzMailboxB"), dialer.dialed)
     }
 
     @Test

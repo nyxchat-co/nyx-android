@@ -2401,64 +2401,64 @@
             <sha256 value="d78cc7882443a4a8e92fd15a88c0d835081b6c2e5a87473ddc4f340261d2b56e" origin="sha256 of the navia v6.9.0 release assets"/>
          </artifact>
       </component>
-      <component group="com.nyx" name="navia-call" version="6.9.0">
-         <artifact name="navia-call-6.9.0.jar">
-            <sha256 value="fcb9590244ae040896a625aab3b7c05ced20d922d6f7bccfdfa8ff02e3edadbb" origin="sha256 of the navia v6.9.0 release assets"/>
+      <component group="com.nyx" name="navia-call" version="6.9.1">
+         <artifact name="navia-call-6.9.1.jar">
+            <sha256 value="f9daa743f0b15318b126620af293e734e7ceb9f610c1a268deb3537a0216aab5" origin="sha256 of the navia v6.9.1 release assets"/>
          </artifact>
       </component>
-      <component group="com.nyx" name="navia-call-linux-arm64" version="6.9.0">
-         <artifact name="navia-call-linux-arm64-6.9.0.zip">
-            <sha256 value="73cb8e6b79f04151551ba581512856a9deb0bdf94c3e1535ed55f8c22a7d2158" origin="sha256 of the navia v6.9.0 release assets"/>
+      <component group="com.nyx" name="navia-call-linux-arm64" version="6.9.1">
+         <artifact name="navia-call-linux-arm64-6.9.1.zip">
+            <sha256 value="2411f4041528b2f080c57421b45386476a4d1a6ba5d88fe5959a7a14f2b9aece" origin="sha256 of the navia v6.9.1 release assets"/>
          </artifact>
       </component>
-      <component group="com.nyx" name="navia-call-linux-x64" version="6.9.0">
-         <artifact name="navia-call-linux-x64-6.9.0.zip">
-            <sha256 value="096d68c4f3741c92ab8bb348e851005712b2bd13078a23a3da4c60ab5707f974" origin="sha256 of the navia v6.9.0 release assets"/>
+      <component group="com.nyx" name="navia-call-linux-x64" version="6.9.1">
+         <artifact name="navia-call-linux-x64-6.9.1.zip">
+            <sha256 value="52a925a4ebcdb4e19ebd030b2f35da09360c3ec4a6bafebd8d78d6eafae61fde" origin="sha256 of the navia v6.9.1 release assets"/>
          </artifact>
       </component>
-      <component group="com.nyx" name="navia-call-macos-arm64" version="6.9.0">
-         <artifact name="navia-call-macos-arm64-6.9.0.zip">
-            <sha256 value="9d6b41c3499d62b5a9761fff36b34bb9b9665d7f440ef91bcf566557589afa2a" origin="sha256 of the navia v6.9.0 release assets"/>
+      <component group="com.nyx" name="navia-call-macos-arm64" version="6.9.1">
+         <artifact name="navia-call-macos-arm64-6.9.1.zip">
+            <sha256 value="2cdf3c2c29f34498a4b6ae4dadc66f284d53708fad9136bbdac7f548a735480e" origin="sha256 of the navia v6.9.1 release assets"/>
          </artifact>
       </component>
-      <component group="com.nyx" name="navia-call-macos-x64" version="6.9.0">
-         <artifact name="navia-call-macos-x64-6.9.0.zip">
-            <sha256 value="c206f4258800f2a755d6a3571567d98facf76238fc52e012d499b0ca44609a10" origin="sha256 of the navia v6.9.0 release assets"/>
+      <component group="com.nyx" name="navia-call-macos-x64" version="6.9.1">
+         <artifact name="navia-call-macos-x64-6.9.1.zip">
+            <sha256 value="cbbc491144ebc5abf36db85e2d55fd943512685a6d263013e3d9f4ce70dc3255" origin="sha256 of the navia v6.9.1 release assets"/>
          </artifact>
       </component>
-      <component group="com.nyx" name="navia-call-windows-x64" version="6.9.0">
-         <artifact name="navia-call-windows-x64-6.9.0.zip">
-            <sha256 value="2151f0b7980b96af3e87eda3779523bf34be437ca83fcddf183106f09cecdd66" origin="sha256 of the navia v6.9.0 release assets"/>
+      <component group="com.nyx" name="navia-call-windows-x64" version="6.9.1">
+         <artifact name="navia-call-windows-x64-6.9.1.zip">
+            <sha256 value="13d16a7bb6199c3329f0e96207e8e078e65834fed5bae8b59e4b2113f845d3e0" origin="sha256 of the navia v6.9.1 release assets"/>
          </artifact>
       </component>
-      <component group="com.nyx" name="navia-desktop" version="6.9.0">
-         <artifact name="navia-desktop-6.9.0.jar">
-            <sha256 value="dfc47f4d9a2e8c9ee459c4292ae2cb591c3f900c044934762d86236b7083fb8a" origin="sha256 of the navia v6.9.0 release assets"/>
+      <component group="com.nyx" name="navia-desktop" version="6.9.1">
+         <artifact name="navia-desktop-6.9.1.jar">
+            <sha256 value="8cbef1026b2b42000a3488fc93ce6d9ce8878bc59a4d3929f765f0bcec43bfd6" origin="sha256 of the navia v6.9.1 release assets"/>
          </artifact>
       </component>
-      <component group="com.nyx" name="navia-natives-linux-arm64" version="6.9.0">
-         <artifact name="navia-natives-linux-arm64-6.9.0.zip">
-            <sha256 value="a7e820c5ff6bd814a2705a1fbd42c8250c2ffb2229268333c6a389ae2e8c3ad9" origin="sha256 of the navia v6.9.0 release assets"/>
+      <component group="com.nyx" name="navia-natives-linux-arm64" version="6.9.1">
+         <artifact name="navia-natives-linux-arm64-6.9.1.zip">
+            <sha256 value="ddbb010bc0c9d99c2e7efb185cf96b2519ac21faff99bb1240ad89600f82ae03" origin="sha256 of the navia v6.9.1 release assets"/>
          </artifact>
       </component>
-      <component group="com.nyx" name="navia-natives-linux-x64" version="6.9.0">
-         <artifact name="navia-natives-linux-x64-6.9.0.zip">
-            <sha256 value="e8a6ed855ef8b070031cc0dd1e43d807977ba1ec9e84507757774ff94eeb56e7" origin="sha256 of the navia v6.9.0 release assets"/>
+      <component group="com.nyx" name="navia-natives-linux-x64" version="6.9.1">
+         <artifact name="navia-natives-linux-x64-6.9.1.zip">
+            <sha256 value="eb26e74850626fdb201f397cc35be6d78f32d884a39c5d27e1687691ad14eb80" origin="sha256 of the navia v6.9.1 release assets"/>
          </artifact>
       </component>
-      <component group="com.nyx" name="navia-natives-macos-arm64" version="6.9.0">
-         <artifact name="navia-natives-macos-arm64-6.9.0.zip">
-            <sha256 value="f6543f348e7f519ffec0182802649efa735b5da5ec4babe424c1e56f98146013" origin="sha256 of the navia v6.9.0 release assets"/>
+      <component group="com.nyx" name="navia-natives-macos-arm64" version="6.9.1">
+         <artifact name="navia-natives-macos-arm64-6.9.1.zip">
+            <sha256 value="7db60b432970b507739a594988f3ef711ee640fd9ae8b04417d826fd6a63c914" origin="sha256 of the navia v6.9.1 release assets"/>
          </artifact>
       </component>
-      <component group="com.nyx" name="navia-natives-macos-x64" version="6.9.0">
-         <artifact name="navia-natives-macos-x64-6.9.0.zip">
-            <sha256 value="5042d8885069c96074dfd1f1485865b03cfb586e07aa00f4730831e75760e29e" origin="sha256 of the navia v6.9.0 release assets"/>
+      <component group="com.nyx" name="navia-natives-macos-x64" version="6.9.1">
+         <artifact name="navia-natives-macos-x64-6.9.1.zip">
+            <sha256 value="cdf2fe6246fce8fb282fb9d4c2f6b9f5a88990a1a4bc1f38736bc0739ea5860b" origin="sha256 of the navia v6.9.1 release assets"/>
          </artifact>
       </component>
-      <component group="com.nyx" name="navia-natives-windows-x64" version="6.9.0">
-         <artifact name="navia-natives-windows-x64-6.9.0.zip">
-            <sha256 value="8a9be90890d8191a1c98a991a70adca728265e42a3bf39c7d3cf798d97f8b135" origin="sha256 of the navia v6.9.0 release assets"/>
+      <component group="com.nyx" name="navia-natives-windows-x64" version="6.9.1">
+         <artifact name="navia-natives-windows-x64-6.9.1.zip">
+            <sha256 value="072e583eda79bb9669752407bdb9ade568d03b26541afd9c758d418343fcff0b" origin="sha256 of the navia v6.9.1 release assets"/>
          </artifact>
       </component>
       <component group="com.nyx" name="navia-pt" version="6.9.0">

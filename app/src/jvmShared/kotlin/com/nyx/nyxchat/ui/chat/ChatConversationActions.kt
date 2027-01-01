@@ -4,6 +4,7 @@ import com.nyx.nyxchat.R
 import com.nyx.nyxchat.domain.control.usecase.SetChatTimerUseCase
 import com.nyx.nyxchat.domain.conversation.usecase.DeleteConversationUseCase
 import com.nyx.nyxchat.domain.conversation.usecase.SetConversationMutedUseCase
+import com.nyx.nyxchat.domain.devices.ChatSetup
 import com.nyx.nyxchat.domain.devices.ObserveChatSetupUseCase
 import com.nyx.nyxchat.domain.group.usecase.GetGroupMembersUseCase
 import com.nyx.nyxchat.domain.group.usecase.GetGroupSendersUseCase
@@ -25,6 +26,7 @@ import com.nyx.nyxchat.ui.chat.ChatViewModel.Companion.TAG
 import com.nyx.nyxchat.ui.modal.GlobalModalManager
 import com.nyx.nyxchat.ui.navigation.NavigationHandler
 import com.nyx.nyxchat.utils.logging.Logger
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -107,16 +109,7 @@ internal class ChatConversationActions(
                     chat.state.update { it.copy(groupAdmin = admin) }
                 }
         }
-        chat.scope.launch {
-            observeChatSetupUseCase(chat.conversationId)
-                .catch { throwable ->
-                    // What was last read stays: the source itself answers a failed read with a closed composer
-                    Logger.w(TAG, "Chat setup stream failed: ${throwable.javaClass.simpleName}")
-                }
-                .collect { setup ->
-                    chat.state.update { it.copy(chatSetup = setup) }
-                }
-        }
+        observeChatSetup()
         chat.scope.launch {
             getGroupsWeWereRemovedFromUseCase()
                 .map { groupIds -> chat.conversationId in groupIds }
@@ -128,6 +121,63 @@ internal class ChatConversationActions(
                 .collect { removed ->
                     chat.state.update { it.copy(wasRemovedFromGroup = removed) }
                 }
+        }
+    }
+
+    /**
+     * Follows why this linked device cannot write in the chat yet. The first reading is the opening of the chat, which brings up the word
+     * on a chat that is not set up here: the one that only explains once, and the one that offers it once.
+     */
+    private fun observeChatSetup() {
+        chat.scope.launch {
+            var isOpening = true
+            observeChatSetupUseCase(chat.conversationId)
+                .catch { throwable ->
+                    // What was last read stays: the source itself answers a failed read with a closed composer
+                    Logger.w(TAG, "Chat setup stream failed: ${throwable.javaClass.simpleName}")
+                }
+                .collect { setup ->
+                    val offered = setup != null && readSetup(otherwise = false) { observeChatSetupUseCase.offersAsk() }
+                    chat.state.update {
+                        it.copy(chatSetup = setup, chatSetupOffered = offered, showChatSetup = it.showChatSetup && setup != null && setup != ChatSetup.SETTING_UP)
+                    }
+                    if (!isOpening) return@collect
+                    isOpening = false
+                    // A chat that waits for a mailbox is only explained where it can be asked for: elsewhere there is nothing to say yes to
+                    val explains = setup == ChatSetup.NOT_SET_UP || (setup == ChatSetup.BEING_SET_UP && offered)
+                    if (explains && !readSetup(otherwise = true) { observeChatSetupUseCase.isShown(chat.conversationId, offered) }) {
+                        chat.state.update { if (it.hasSheetUp) it else it.copy(showChatSetup = true) }
+                    }
+                }
+        }
+    }
+
+    private suspend fun readSetup(otherwise: Boolean, read: suspend () -> Boolean): Boolean = try {
+        read()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Logger.w(TAG, "The chat setup was not read: ${e.javaClass.simpleName}")
+        otherwise
+    }
+
+    /** The menu's "Use on this device": the word on what it costs opens in place of the menu, every time. */
+    fun onChatSetupRequested() {
+        chat.state.update { it.copy(showChatMenu = false, showChatSetup = it.canAskForChat) }
+    }
+
+    /** The word is closed, by either answer or without one: that one, offering or only explaining, does not come up by itself again. */
+    fun onChatSetupClosed() {
+        val offered = chat.state.value.chatSetupOffered
+        chat.state.update { it.copy(showChatSetup = false) }
+        chat.launchWithErrorHandling { observeChatSetupUseCase.shown(chat.conversationId, offered) }
+    }
+
+    /** Yes. An ask that cannot be made now says so; one that is made goes on when the screen is left. */
+    fun onChatSetupAccepted() {
+        onChatSetupClosed()
+        chat.launchWithErrorHandling {
+            if (!observeChatSetupUseCase.ask(chat.conversationId)) chat.showMessage(R.string.error_needs_connection)
         }
     }
 

@@ -2,6 +2,7 @@ package com.nyx.nyxchat.domain.websocket.usecase
 
 import com.nyx.nyxchat.constants.AppConstants
 import com.nyx.nyxchat.domain.devices.DeviceReceiveDids
+import com.nyx.nyxchat.domain.devices.MainDeviceLevel
 import com.nyx.nyxchat.domain.invite.repository.InviteRepository
 import com.nyx.nyxchat.domain.model.Result
 import com.nyx.nyxchat.domain.push.repository.BackgroundDeliverySettingRepository
@@ -101,6 +102,7 @@ class ReadvertiseReceiveDidsUseCase @Inject constructor(
     private val mailboxDids: MailboxDids,
     private val settleMainSocket: dagger.Lazy<MainSocketSettler>,
     private val deviceDids: DeviceReceiveDids = DeviceReceiveDids.None,
+    private val mainLevel: dagger.Lazy<MainDeviceLevel>? = null,
 ) {
     /**
      * Outcome of one pass.
@@ -171,7 +173,8 @@ class ReadvertiseReceiveDidsUseCase @Inject constructor(
      * connection: while the switch was off every advertise carried `wake: []`, and the pass gives
      * each DID its wake types back without waiting for the next connection
      * (`docs/protocols/push.md`, "Advertise attributes and hints"). On a connection without `push/1` no advertise carries a
-     * `wake`, so turning the switch on there runs nothing.
+     * `wake`, so turning the switch on there runs nothing. The same pass follows a level the main device told that moves what a linked
+     * device takes calls on ([MainDeviceLevel.moves]).
      *
      * The cues are collected from before the first pass, so a switch turned on while that pass runs
      * gets a pass of its own after it: the first pass may have written some DIDs before the switch
@@ -188,6 +191,8 @@ class ReadvertiseReceiveDidsUseCase @Inject constructor(
             launch(start = CoroutineStart.UNDISPATCHED) {
                 backgroundDeliverySetting.turnedOn.collect { turnedOn.trySend(Unit) }
             }
+            // Which DIDs are to ring follows the main device's level too
+            mainLevel?.let { told -> launch(start = CoroutineStart.UNDISPATCHED) { told.get().moves.collect { turnedOn.trySend(Unit) } } }
             // A chat that starts or stops ringing (mute, hide, a timed mute running out) sends its DID again
             launch {
                 mediatorRoutingRepository.ringChanges().collect { did -> advertise(did, AdvertiseRequest.Changed) }

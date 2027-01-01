@@ -73,4 +73,13 @@
     <string name="backup_restore_relink_note">이 백업 이후에 연결한 기기는 복원되지 않습니다. 다시 연결하세요.</string>
     <string name="linked_chat_not_set_up">이 기기에는 이 채팅이 설정되어 있지 않습니다. 메시지를 쓰려면 주 기기를 사용하세요.</string>
     <string name="linked_chat_being_set_up">이 기기에서 이 채팅을 설정하는 중입니다. 보통 1~3일이 걸립니다. 그때까지는 주 기기를 사용하세요.</string>
+    <string name="linked_chat_use_here">이 기기에서 사용</string>
+    <string name="linked_chat_use_here_cost">휴대전화에서 Nyx가 열려 있으면 보통 약 1분 뒤에 이 채팅을 여기서 사용할 수 있어요. 휴대전화에서 방금 수준을 올렸다면 며칠 걸릴 수 있어요. 서버는 이 채팅과 직접 앞당겨 설정한 다른 채팅들, 그리고 아마 이 기기가 스스로 설정한 채팅들까지 한 사람의 것임을 알 수 있게 돼요. 내용은 읽을 수 없어요.</string>
+    <string name="linked_chat_use_here_by_itself">그대로 두어도 1~3일 뒤에는 준비돼요.</string>
+    <string name="linked_chat_yes">예</string>
+    <string name="linked_chat_no">아니요</string>
+    <string name="linked_chat_not_set_up_title">여기에는 설정되지 않음</string>
+    <string name="linked_chat_use_here_line">이 기기에는 이 채팅이 설정되어 있지 않습니다. 여기서 사용하려면 채팅 옵션에서 ‘이 기기에서 사용’을 선택하세요.</string>
+    <string name="linked_chat_setting_up">설정 중… 휴대전화에서 Nyx를 열어 두세요.</string>
+    <string name="linked_chat_finish_on_phone">마치려면 휴대전화에서 Nyx를 여세요.</string>
 </resources>

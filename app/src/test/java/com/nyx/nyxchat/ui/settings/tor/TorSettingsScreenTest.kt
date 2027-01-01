@@ -1,6 +1,7 @@
 package com.nyx.nyxchat.ui.settings.tor
 
 import com.nyx.nyxchat.TestNyxChatApplication
+import com.nyx.nyxchat.domain.devices.RelinkNeed
 import com.nyx.nyxchat.domain.push.model.GooglePush
 import com.nyx.nyxchat.domain.tor.model.PrivacyLevel
 import com.nyx.nyxchat.domain.tor.model.TorFailure
@@ -89,6 +90,15 @@ class TorSettingsScreenTest {
             host.click(host.nodeWithText("Standard"))
         }
         assertEquals(listOf(PrivacyLevel.MAXIMUM, PrivacyLevel.STANDARD), calls.levels)
+    }
+
+    @Test
+    fun `should say on a linked device that it moves no chat itself`() {
+        ComposeSemanticsHost {
+            MyApplicationTheme { MaxAnonymityOptions(entering = true, onConfirm = {}, onCancel = {}, relink = RelinkNeed(asksByChat = true)) }
+        }.use { host ->
+            assertTrue(host.hasText("This device does not move your chats, your main device does. A chat it moves stops working here until you set it up again from its options. Servers may already have seen your chats together."))
+        }
     }
 
     @Test

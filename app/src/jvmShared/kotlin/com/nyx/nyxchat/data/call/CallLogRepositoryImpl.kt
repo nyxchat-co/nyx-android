@@ -26,8 +26,8 @@ class CallLogRepositoryImpl @Inject constructor(
 
     override fun observeFor(conversationId: String): Flow<List<CallLogRow>> = withRows(store.observeFor(conversationId))
 
-    /** A chat a linked device cannot write in yet takes no call either. */
-    private fun withRows(calls: Flow<List<CallEntity>>): Flow<List<CallLogRow>> = combine(calls, flow { emitAll(chats.get().observeNotReady()) }) { rows, notReady -> rowsOf(rows, notReady) }
+    /** A chat a linked device cannot write in yet takes no call either, nor does one it may not call from. */
+    private fun withRows(calls: Flow<List<CallEntity>>): Flow<List<CallLogRow>> = combine(calls, flow { emitAll(chats.get().observeNoCall()) }) { rows, notReady -> rowsOf(rows, notReady) }
 
     override suspend fun delete(callIds: List<String>) = store.drop(callIds)
 

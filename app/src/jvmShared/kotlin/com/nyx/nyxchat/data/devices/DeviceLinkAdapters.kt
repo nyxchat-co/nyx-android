@@ -3,6 +3,7 @@ package com.nyx.nyxchat.data.devices
 import com.nyx.nyxchat.data.diag.DiagLog
 import com.nyx.nyxchat.data.local.database.dao.DeviceDao
 import com.nyx.nyxchat.data.local.database.dao.GIVES_CLOSINGS_SCOPE
+import com.nyx.nyxchat.data.local.database.dao.MAIN_HOLDS_SCOPE
 import com.nyx.nyxchat.data.local.database.dao.MOVED_ROOT_SCOPE
 import com.nyx.nyxchat.data.local.database.dao.MOVED_ROOT_SCOPE_END
 import com.nyx.nyxchat.data.local.database.dao.NEW_CHAT_SCOPE
@@ -58,6 +59,7 @@ class RoomDeviceBook @Inject constructor(
     override suspend fun deleteOwnDevice(id: String) {
         dao.deleteOwnDevice(id)
         dao.dropRev("$GIVES_CLOSINGS_SCOPE$id")
+        dao.dropHeldKeysOf(id)
         // With no other device left, nothing will report a DID for a root that moved
         if (dao.ownDevices().isEmpty()) dao.dropScopesBetween(MOVED_ROOT_SCOPE, MOVED_ROOT_SCOPE_END)
     }
@@ -97,9 +99,31 @@ class RoomDeviceBook @Inject constructor(
         report()
     }
 
+    override suspend fun dropThisDevice(did: String) {
+        dao.deleteDevice(did)
+    }
+
     override suspend fun holdNewMailbox(did: String) = waits.made(did)
 
     override suspend fun forgetNew(conversationId: String) = dao.dropRev("$NEW_CHAT_SCOPE$conversationId")
+
+    override suspend fun isNamedHere(root: String): Boolean {
+        val did = dao.thisDeviceOf(root) ?: return false
+        val list = dao.getList(root)?.takeIf { it.own } ?: return false
+        return did in DeviceListBlob.devicesOf(list.blob)
+    }
+
+    override suspend fun forgetDroppedDid(root: String, version: Long, blob: ByteArray): String? = transaction {
+        val did = dao.thisDeviceOf(root) ?: return@transaction null
+        val held = dao.getList(root)?.takeIf { it.own && version > it.version } ?: return@transaction null
+        if (did !in DeviceListBlob.devicesOf(held.blob) || did in DeviceListBlob.devicesOf(blob)) return@transaction null
+        dao.deleteDevice(did)
+        did
+    }
+
+    override suspend fun mainHoldsUnmoved() = dao.revOf(MAIN_HOLDS_SCOPE) != null
+
+    override suspend fun unnamedMailboxes(): List<String> = dao.unnamedChatMailboxes()
 
     override suspend fun putOwnList(root: String, version: Long, tag: String, blob: ByteArray) {
         // Before the list is kept, from which the chat is read as set up
@@ -123,9 +147,15 @@ class OutboxSyncQueue @Inject constructor(private val outbox: SyncOutbox) : Sync
 
     override suspend fun flush() = outbox.flushLinking()
 
+    override suspend fun releaseReports(did: String) = outbox.releaseReports(did)
+
+    override suspend fun sendAsked() = outbox.sendAsked()
+
     override suspend fun queueFor(ownDeviceId: String, items: List<SyncItem>): Boolean = outbox.queueFor(ownDeviceId, items)
 
     override suspend fun queueForPerson(ownDeviceId: String, items: List<SyncItem>, onQueued: () -> Unit): Boolean = outbox.queueForByPerson(ownDeviceId, items, onQueued)
+
+    override suspend fun queueForAlone(ownDeviceId: String, items: List<SyncItem>): Boolean = outbox.queueForAlone(ownDeviceId, items)
 
     override suspend fun snapshotBegins(ownDeviceId: String) = outbox.snapshotBegins(ownDeviceId)
 

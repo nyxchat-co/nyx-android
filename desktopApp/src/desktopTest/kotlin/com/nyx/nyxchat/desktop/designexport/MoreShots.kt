@@ -73,7 +73,8 @@ import com.nyx.nyxchat.domain.gcall.GroupCallPhase
 import com.nyx.nyxchat.domain.gcall.GroupCallState
 import com.nyx.nyxchat.domain.websocket.usecase.ObserveClockFaultUseCase
 import com.nyx.nyxchat.ui.Destinations
-import com.nyx.nyxchat.ui.chat.components.VoiceRecordingIndicator
+import com.nyx.nyxchat.ui.chat.components.RecordingStrip
+import com.nyx.nyxchat.ui.chat.components.RecordingUi
 import com.nyx.nyxchat.ui.chats.ChatsScreen
 import com.nyx.nyxchat.ui.update.ClockFaultStrip
 import com.nyx.nyxchat.ui.update.ClockFaultViewModel
@@ -268,14 +269,14 @@ internal fun moreShots(component: DesktopComponent) {
     }
 
     for ((state, locked) in listOf("recording" to false, "recording-locked" to true)) {
-        capture(Shot("chat", "composer", state, "com.nyx.nyxchat.ui.chat.components.VoiceRecordingIndicator", "The composer's row while a voice note is recorded: red dot, timer and the slide to cancel hint, over the open chat."), manualClock = true) { mode ->
+        capture(Shot("chat", "composer", state, "com.nyx.nyxchat.ui.chat.components.RecordingStrip", "The composer's row while a voice note is recorded: red dot, time, waveform and the slide to cancel hint, or the bin once locked, over the open chat."), manualClock = true) { mode ->
             Stage(component, mode) {
                 Box(Modifier.fillMaxSize()) {
                     PaneHost(Destinations.chatRoute(Fake.alexChat))
                     Box(
                         Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(com.nyx.nyxchat.ui.theme.NyxTheme.colors.background).padding(horizontal = 12.dp, vertical = 14.dp),
                     ) {
-                        VoiceRecordingIndicator(elapsedMs = 12_000, slideProgress = 0.2f, locked = locked)
+                        RecordingStrip(RecordingUi(elapsedMs = 12_000, levels = List(40) { 40 + it * 37 % 200 }, locked = locked, slide = 0.2f, onDiscard = {}), Modifier.fillMaxWidth())
                     }
                 }
             }

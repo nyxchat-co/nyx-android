@@ -44,6 +44,9 @@ interface LinkTransport {
      */
     suspend fun mintDeviceDid(conversation: String): String?
 
+    /** Closes a DID made by [mintDeviceDid] that no list names any more; only a mailbox has anything to close. */
+    suspend fun discardDeviceDid(did: String) = Unit
+
     /**
      * Has the device DIDs [dids], which are kept by now, advertised as their chats ask, and returns at once. [mintDeviceDid] cannot:
      * which chat and contact a DID is for is known once it is kept, and until this the mediator refuses every call signal to it.

@@ -73,4 +73,13 @@
     <string name="backup_restore_relink_note">このバックアップの後にリンクしたデバイスは復元されません。もう一度リンクしてください。</string>
     <string name="linked_chat_not_set_up">このチャットはこのデバイスでは設定されていません。書くにはメインデバイスを使ってください。</string>
     <string name="linked_chat_being_set_up">このデバイスでこのチャットを設定しています。通常は1〜3日かかります。それまではメインデバイスを使ってください。</string>
+    <string name="linked_chat_use_here">このデバイスで使う</string>
+    <string name="linked_chat_use_here_cost">スマートフォンで Nyx を開いていれば、このチャットは通常、約1分でここで使えるようになります。スマートフォンでレベルを上げたばかりの場合は、数日かかることがあります。サーバーは、このチャットと、あなたが早めに設定したほかのチャット、そしておそらくこのデバイスが自動で設定したチャットが、同じ人のものだと分かるようになります。内容を読むことはできません。</string>
+    <string name="linked_chat_use_here_by_itself">何もしなくても1〜3日で使えるようになります。</string>
+    <string name="linked_chat_yes">はい</string>
+    <string name="linked_chat_no">いいえ</string>
+    <string name="linked_chat_not_set_up_title">ここでは未設定</string>
+    <string name="linked_chat_use_here_line">このチャットはこのデバイスでは設定されていません。ここで使うには、チャットのオプションで「このデバイスで使う」を選んでください。</string>
+    <string name="linked_chat_setting_up">設定しています…スマートフォンで Nyx を開いたままにしてください。</string>
+    <string name="linked_chat_finish_on_phone">完了するには、スマートフォンで Nyx を開いてください。</string>
 </resources>

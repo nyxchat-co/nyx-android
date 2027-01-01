@@ -21,6 +21,7 @@
     <string name="max_anonymity_cost_calls">通话会在警告后向 Nyx 通话服务器显示你的 IP 地址，并可能把联系人与你关联起来。</string>
     <string name="max_anonymity_cost_battery">会消耗更多电量和流量。</string>
     <string name="max_anonymity_cost_existing">你已有的聊天会在接下来的几天内迁移。服务器可能已经看到过它们在一起；如需最强保护，请用新的代码重新添加联系人。</string>
+    <string name="max_anonymity_cost_existing_linked">本设备不会迁移你的聊天，迁移由主设备完成。主设备迁移过的聊天在这里将无法使用，直到你在该聊天的选项中重新设置。服务器可能已经同时看到过你的这些聊天。</string>
     <string name="max_anonymity_cost_timing">长期秘密记录你连接时间的服务器仍然可能做出推测。</string>
     <string name="max_anonymity_turn_on">开启</string>
     <string name="max_anonymity_cancel">取消</string>

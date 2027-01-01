@@ -11,6 +11,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -19,6 +20,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import uniffi.navia_core.DidCommException
 import java.util.concurrent.Executor
 
 /** The call ring tokens of a multi-device account (protocol 7.7, `ring`): only the main device derives them, a linked device keeps what it is given. */
@@ -47,7 +49,7 @@ class RingTokensTest {
             check(callee !in failFor) { "no key" }
             "$root>$callee".toByteArray().copyOf(RingToken.BYTES)
         },
-        { queued += it },
+        { _, item -> queued += item },
         { id, items -> queuedFor += id to items },
     )
 
@@ -86,8 +88,25 @@ class RingTokensTest {
     }
 
     @Test
+    fun `a token that storage failed under is told apart from one the keys cannot make, and the others are queued either way`() = runTest {
+        fun failing(failure: Exception) = RingTokens(
+            store,
+            directory,
+            { _, callee -> if (callee == "did:peer:2.EzBroken") throw failure else ByteArray(RingToken.BYTES) },
+            { _, item -> queued += item },
+            { id, items -> queuedFor += id to items },
+        )
+        val callees = listOf("did:peer:2.EzA", "did:peer:2.EzBroken")
+
+        assertFalse(failing(DidCommException.DatabaseException("locked")).giveTo("own-1", "did:peer:2.EzRoot", callees))
+        assertTrue(failing(DidCommException.PackingException("no key")).giveTo("own-1", "did:peer:2.EzRoot", callees))
+
+        assertEquals(listOf(listOf("did:peer:2.EzA"), listOf("did:peer:2.EzA")), queuedFor.map { calleesOf(it.second) })
+    }
+
+    @Test
     fun `tokens a closing Navia cannot derive are not passed over`() = runTest {
-        val closing = RingTokens(store, directory, { _, _ -> throw NaviaClosedException() }, { queued += it }, { id, items -> queuedFor += id to items })
+        val closing = RingTokens(store, directory, { _, _ -> throw NaviaClosedException() }, { _, item -> queued += item }, { id, items -> queuedFor += id to items })
 
         assertTrue(runCatching { closing.give("did:peer:2.EzRoot", listOf("did:peer:2.EzA")) }.exceptionOrNull() is NaviaClosedException)
     }

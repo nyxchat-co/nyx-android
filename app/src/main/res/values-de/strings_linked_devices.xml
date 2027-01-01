@@ -73,4 +73,13 @@
     <string name="backup_restore_relink_note">Geräte, die du nach dieser Sicherung verknüpft hast, werden nicht wiederhergestellt. Verknüpfe sie erneut.</string>
     <string name="linked_chat_not_set_up">Dieser Chat ist auf diesem Gerät nicht eingerichtet. Zum Schreiben nimm dein Hauptgerät.</string>
     <string name="linked_chat_being_set_up">Dieser Chat wird auf diesem Gerät eingerichtet. Das dauert meist ein bis drei Tage. Nimm bis dahin dein Hauptgerät.</string>
+    <string name="linked_chat_use_here">Auf diesem Gerät nutzen</string>
+    <string name="linked_chat_use_here_cost">Dieser Chat funktioniert hier meist in etwa einer Minute, wenn Nyx auf deinem Handy geöffnet ist. Wurde die Stufe auf deinem Handy gerade erst erhöht, kann es ein paar Tage dauern. Der Server kann dann erkennen, dass er und die anderen Chats, die du beschleunigt hast, zu einer Person gehören, und wahrscheinlich auch die Chats, die dieses Gerät selbst eingerichtet hat. Lesen kann er sie nicht.</string>
+    <string name="linked_chat_use_here_by_itself">Er wird auch von selbst in ein bis drei Tagen fertig.</string>
+    <string name="linked_chat_yes">Ja</string>
+    <string name="linked_chat_no">Nein</string>
+    <string name="linked_chat_not_set_up_title">Hier nicht eingerichtet</string>
+    <string name="linked_chat_use_here_line">Dieser Chat ist auf diesem Gerät nicht eingerichtet. Um ihn hier zu nutzen, wähle in den Chat-Optionen „Auf diesem Gerät nutzen“.</string>
+    <string name="linked_chat_setting_up">Wird eingerichtet… lass Nyx auf deinem Handy geöffnet.</string>
+    <string name="linked_chat_finish_on_phone">Öffne Nyx auf deinem Handy, um abzuschließen.</string>
 </resources>

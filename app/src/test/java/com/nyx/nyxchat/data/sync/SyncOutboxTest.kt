@@ -7,6 +7,7 @@ import com.nyx.nyxchat.data.local.database.TestAppDatabase
 import com.nyx.nyxchat.data.local.database.entity.ConversationEntity
 import com.nyx.nyxchat.data.local.database.entity.OwnDeviceEntity
 import com.nyx.nyxchat.data.local.database.entity.SyncRevEntity
+import com.nyx.nyxchat.data.local.database.mapper.ConversationMapper
 import com.nyx.nyxchat.domain.control.ChatDeleteCodec
 import com.nyx.nyxchat.domain.control.ControlWire
 import com.nyx.nyxchat.domain.control.WireResult
@@ -14,6 +15,8 @@ import com.nyx.nyxchat.domain.devices.ContactRow
 import com.nyx.nyxchat.domain.devices.LinkItems
 import com.nyx.nyxchat.domain.devices.MainReplacedGuard
 import com.nyx.nyxchat.domain.model.Conversation
+import com.nyx.nyxchat.domain.model.ConversationStatus
+import com.nyx.nyxchat.domain.model.ConversationType
 import com.nyx.nyxchat.domain.model.DidCommTypes
 import com.nyx.nyxchat.domain.model.MessageId
 import com.nyx.nyxchat.domain.sync.HeardAction
@@ -99,6 +102,21 @@ class SyncOutboxTest {
         val item = wire.sent.flatMap { it.items }.filterIsInstance<SyncItem.Sent>().single()
         assertEquals(NOW + 5, item.sentAt)
         assertFalse(JSONObject(item.inner).has("sent_at"))
+    }
+
+    @Test
+    fun `the times kept for a group's ring key go with its chat at a pass`() = runTest {
+        pairWith(otherIsMain = false)
+        val dao = database.deviceDao()
+        database.conversationDao().insertConversation(
+            ConversationMapper.toEntity(Conversation("kept", "kept", emptyList(), null, 0, false, 0L, 0L, ConversationType.GROUP, ConversationStatus.ACTIVE, null)),
+        )
+        val scopes = listOf("ring-key:kept", "ring-key-wait:kept", "ring-key-last", "ring-key:gone", "ring-key-wait:gone")
+        scopes.forEach { dao.putRev(SyncRevEntity(it, 1)) }
+
+        outbox.flush()
+
+        assertEquals(listOf(true, true, true, false, false), scopes.map { dao.revOf(it) != null })
     }
 
     @Test
@@ -491,6 +509,17 @@ class SyncOutboxTest {
         val item = wire.sent.single().items.single() as SyncItem.Settings
         assertEquals("Ana", item.name)
         assertEquals(null, item.level)
+        assertTrue("a main device says it keeps reports, whatever the item tells", item.holdsUnmoved)
+    }
+
+    @Test
+    fun `a linked device's settings say nothing of keeping reports`() = runTest {
+        pairWith(otherIsMain = true)
+
+        outbox.settingsChanged(name = "Ana")
+        outbox.flush()
+
+        assertFalse((wire.sent.single().items.single() as SyncItem.Settings).holdsUnmoved)
     }
 
     @Test

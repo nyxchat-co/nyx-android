@@ -72,7 +72,7 @@ class OwedClosesTest {
             onBlocking { isMain() } doReturn true
             onBlocking { ownDevices() } doReturn emptyList()
         }
-        val queue: SyncQueue = mock { onBlocking { queueForPerson(any(), any(), any()) } doReturn false }
+        val queue: SyncQueue = mock { onBlocking { queueForAlone(any(), any()) } doReturn false }
         val withdrawal = DeviceWithdrawal { _, atOnce ->
             toldAtOnce += atOnce
             emptyList()

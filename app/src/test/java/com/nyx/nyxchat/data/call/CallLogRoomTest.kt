@@ -128,7 +128,7 @@ class CallLogRoomTest {
     }
 
     @Test
-    fun `should offer no call in a chat this device cannot write in yet`() = runTest {
+    fun `should offer no call in a chat this device takes none in`() = runTest {
         // Given a contact who can be called
         val me = Participant("did:peer:us", "me", null, ParticipantRole.MEMBER, 1, true)
         val them = Participant("did:peer:them", "Ana", null, ParticipantRole.MEMBER, 1, false)
@@ -137,11 +137,11 @@ class CallLogRoomTest {
         )
         dao.put(call("ana", "conv-ready", createdAt = 1))
 
-        // When the chat is ready, and when it is not
-        val offered = listOf(emptySet(), setOf("conv-ready")).map { notReady ->
+        // When a call is taken in it, and when none is
+        val offered = listOf(emptySet(), setOf("conv-ready")).map { noCall ->
             val setups = object : ChatSetups {
                 override fun observe(conversationId: String) = flowOf(null)
-                override fun observeNotReady() = flowOf(notReady)
+                override fun observeNoCall() = flowOf(noCall)
             }
             CallLogRepositoryImpl(store, dagger.Lazy { database.conversationDao() }, dagger.Lazy { setups }).observeAll().first().single().canCall
         }

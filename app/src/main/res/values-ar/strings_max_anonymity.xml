@@ -21,6 +21,7 @@
     <string name="max_anonymity_cost_calls">تكشف المكالمات عنوان IP الخاص بك لخادم مكالمات Nyx بعد تحذير، وقد تربط جهة اتصال بك.</string>
     <string name="max_anonymity_cost_battery">يستهلك مزيداً من البطارية والبيانات.</string>
     <string name="max_anonymity_cost_existing">تُنقل المحادثات الموجودة لديك خلال الأيام القادمة. ربما رأت الخوادم هذه المحادثات معاً بالفعل؛ أضف جهة الاتصال مجدداً برمز جديد لأقوى حماية.</string>
+    <string name="max_anonymity_cost_existing_linked">هذا الجهاز لا ينقل محادثاتك، بل جهازك الرئيسي. المحادثة التي ينقلها تتوقف عن العمل هنا حتى تعدّها من جديد من خياراتها. ربما رأت الخوادم محادثاتك معًا بالفعل.</string>
     <string name="max_anonymity_cost_timing">قد يظل بإمكان خادم يقيس توقيت اتصالاتك سراً لفترة طويلة أن يخمّن.</string>
     <string name="max_anonymity_turn_on">تفعيل</string>
     <string name="max_anonymity_cancel">إلغاء</string>

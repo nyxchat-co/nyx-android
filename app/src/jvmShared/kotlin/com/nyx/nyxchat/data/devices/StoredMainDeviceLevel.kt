@@ -4,6 +4,9 @@ import com.nyx.nyxchat.data.local.preferences.UserPreferences
 import com.nyx.nyxchat.domain.control.Revisions
 import com.nyx.nyxchat.domain.devices.MainDeviceLevel
 import com.nyx.nyxchat.domain.tor.model.PrivacyLevel
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -12,6 +15,9 @@ import javax.inject.Singleton
 class StoredMainDeviceLevel @Inject constructor(
     private val preferences: UserPreferences,
 ) : MainDeviceLevel {
+
+    private val moved = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+    override val moves: Flow<Unit> = moved
 
     override val level: PrivacyLevel?
         @Synchronized get() {
@@ -25,7 +31,9 @@ class StoredMainDeviceLevel @Inject constructor(
         if (!Revisions.isSound(rev, System.currentTimeMillis())) return false
         val (told, raised) = held()
         if (told != null && rev < told.rev) return false
+        val before = this.level
         store(Entry(rev, level), raised)
+        if (this.level != before) moved.tryEmit(Unit)
         return true
     }
 

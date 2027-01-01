@@ -1,6 +1,7 @@
 package com.nyx.nyxchat.data.repository
 
 import com.nyx.nyxchat.data.devices.NewMailboxWait
+import com.nyx.nyxchat.data.devices.OwnDeviceLists
 import com.nyx.nyxchat.data.local.preferences.AutoDownloadPreferences
 import com.nyx.nyxchat.data.sync.PairPacing
 import com.nyx.nyxchat.di.WebSocketScope
@@ -37,6 +38,7 @@ class DidRebindScheduler @Inject constructor(
     @WebSocketScope private val scope: CoroutineScope,
     private val pacing: dagger.Lazy<PairPacing>? = null,
     private val mailboxWaits: dagger.Lazy<NewMailboxWait>? = null,
+    private val lists: dagger.Lazy<OwnDeviceLists>? = null,
 ) {
     private var jobs: List<Job> = emptyList()
     private val random = SecureRandom().asKotlinRandom()
@@ -92,11 +94,15 @@ class DidRebindScheduler @Inject constructor(
     private suspend fun mintDeviceDids() {
         // What an earlier version kept its wait under
         if (!preferences.getString(KEY_EARLIER_MINT).isNullOrEmpty()) preferences.putString(KEY_EARLIER_MINT, "")
+        // What an earlier run was cut off in: a mailbox no row names, and on the main device a report it kept
+        guarded { minter.closeUnnamed() }
+        guarded { lists?.get()?.takeHeld() }
         var wait = SETTLE_EVERY_MS
         while (currentCoroutineContext().isActive) {
             if (mode.isLevelChosen && !mode.isOn()) {
                 guarded { pacing?.get()?.lowered() }
                 guarded { mailboxWaits?.get()?.endAll() }
+                guarded { lists?.get()?.takeHeld() }
             }
             // A count that could not be read keeps the wait drawn
             val waiting = if (mode.isLevelChosen) guardedCount { minter.pending() } else 0

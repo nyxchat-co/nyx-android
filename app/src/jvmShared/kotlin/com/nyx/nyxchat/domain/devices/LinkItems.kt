@@ -68,9 +68,10 @@ class DeviceKeyBundle(val owner: String, val peer: String, val otk: ByteArray, v
 
 /**
  * What a linked device tells the main device of the DID it minted under our [root]: the DID, its identity key, the bundles peers
- * start a session from and [close], the closing of the DID (protocol 5.15), which an app before 1.0.3 does not send.
+ * start a session from and [close], the closing of the DID (protocol 5.15), which an app before 1.0.3 does not send. [mailbox]
+ * says the DID is one: a main device at Maximum keeps the report of no other for a root it has yet to move.
  */
-class DeviceKeys(val root: String, val did: String, val ik: ByteArray, val bundles: List<DeviceKeyBundle>, val close: ByteArray? = null) {
+class DeviceKeys(val root: String, val did: String, val ik: ByteArray, val bundles: List<DeviceKeyBundle>, val close: ByteArray? = null, val mailbox: Boolean = false) {
     override fun toString() = "DeviceKeys([REDACTED])"
 }
 
@@ -213,7 +214,7 @@ object LinkItems {
                     }
                 },
             )
-            .putOpt(CLOSE, keys.close?.let(Base64Url::encode)),
+            .putOpt(CLOSE, keys.close?.let(Base64Url::encode)).apply { if (keys.mailbox) put("mailbox", true) },
     )
 
     /** [report], a `device-keys` item, with the closing of its DID. */
@@ -244,7 +245,7 @@ object LinkItems {
                 caps = (entry.opt("caps") as? Int)?.takeIf { it in 0..PeerBundle.MAX_CAPS } ?: return@parse null,
             )
         }
-        DeviceKeys(root, did, ik, bundles, closingOf(json.opt(CLOSE)))
+        DeviceKeys(root, did, ik, bundles, closingOf(json.opt(CLOSE)), mailbox = json.opt("mailbox") == true)
     }
 
     fun closings(value: DidClosings): SyncItem.Other = other(

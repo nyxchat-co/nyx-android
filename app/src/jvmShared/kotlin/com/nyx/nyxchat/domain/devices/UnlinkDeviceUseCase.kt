@@ -40,7 +40,7 @@ class UnlinkDeviceUseCase @Inject constructor(
         val device = devices.ownDeviceById(ownDeviceId)
         if (device == null || device.main || !devices.isMain()) return Outcome.Refused
         // An unlink that could not be queued leaves nothing owed in the queue, and was never sent
-        val reached = outbox.queueForPerson(device.id, listOf(LinkItems.bare(LinkItems.UNLINK))) && outbox.nothingOwedTo(device.id)
+        val reached = outbox.queueForAlone(device.id, listOf(LinkItems.bare(LinkItems.UNLINK))) && outbox.nothingOwedTo(device.id)
         // The lists first: they need the device's rows, which the removal retires
         lists.withdraw(device.id, atOnce = lost)
         closes.owe(device.id, atOnce = lost)

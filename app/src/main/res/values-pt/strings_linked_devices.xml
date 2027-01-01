@@ -73,4 +73,13 @@
     <string name="backup_restore_relink_note">Os dispositivos que vinculaste depois deste backup não são restaurados. Vincula-os de novo.</string>
     <string name="linked_chat_not_set_up">Esta conversa não está configurada neste dispositivo. Para escrever, use o seu dispositivo principal.</string>
     <string name="linked_chat_being_set_up">Esta conversa está sendo configurada neste dispositivo. Geralmente leva de um a três dias. Até lá, use o seu dispositivo principal.</string>
+    <string name="linked_chat_use_here">Usar neste dispositivo</string>
+    <string name="linked_chat_use_here_cost">Esta conversa costuma funcionar aqui em cerca de um minuto, se o Nyx estiver aberto no seu telefone. Se o nível no telefone acabou de ser aumentado, pode levar alguns dias. O servidor poderá saber que ela e as outras conversas que você acelerou são de uma mesma pessoa, e provavelmente também as conversas que este dispositivo configurou sozinho. Ele não consegue lê-las.</string>
+    <string name="linked_chat_use_here_by_itself">Ela também fica pronta sozinha em um a três dias.</string>
+    <string name="linked_chat_yes">Sim</string>
+    <string name="linked_chat_no">Não</string>
+    <string name="linked_chat_not_set_up_title">Não configurada aqui</string>
+    <string name="linked_chat_use_here_line">Esta conversa não está configurada neste dispositivo. Para usá-la aqui, escolha “Usar neste dispositivo” nas opções da conversa.</string>
+    <string name="linked_chat_setting_up">Configurando… mantenha o Nyx aberto no telefone.</string>
+    <string name="linked_chat_finish_on_phone">Abra o Nyx no telefone para concluir.</string>
 </resources>

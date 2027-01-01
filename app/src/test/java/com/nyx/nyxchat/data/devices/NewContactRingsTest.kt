@@ -69,7 +69,7 @@ class NewContactRingsTest {
                 check(!deriveFails)
                 "$root>$callee".toByteArray().copyOf(RingToken.BYTES)
             },
-            { queued += it },
+            { _, item -> queued += item },
             { _, _ -> },
         )
         rings = NewContactRingsImpl(database.conversationDao(), database.deviceDao(), directory, { tokens }, { SentSync.None })

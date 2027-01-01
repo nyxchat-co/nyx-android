@@ -539,6 +539,8 @@ class DidRebindSender @Inject constructor(
                 registry.markRebindConfirmed(move.link, now, now + random.nextLong(GROUP_CLOSE_MIN_MS, GROUP_CLOSE_MAX_MS + 1))
             }
         }
+        // Sends, so not inside the write above, which every other writer waits for
+        lists.afterMoved()
         // Outside the lock, which it takes itself: an admin who left may have named the new DID before our row had it
         groups.get().settleAdmin(group.id)
         settleMainSocket.get()()
@@ -710,6 +712,7 @@ class DidRebindSender @Inject constructor(
         messageDao.rebindSender(conversation.id, old, new)
         conversationDao.updateParticipants(conversation.id, ConversationMapper.serializeParticipants(rebound))
         lists.moved(old, new)
+        lists.afterMoved()
         registry.markRebindConfirmed(move.link, now, now + random.nextLong(CLOSE_MIN_MS, CLOSE_MAX_MS + 1))
         registry.setQuietMove(conversation.id, quiet = false)
         // The marks on the peer now renew on the new DID's socket: the mailbox's link forward, the main socket back

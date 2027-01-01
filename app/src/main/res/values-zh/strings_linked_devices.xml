@@ -73,4 +73,13 @@
     <string name="backup_restore_relink_note">在此备份之后关联的设备不会被恢复。请重新关联它们。</string>
     <string name="linked_chat_not_set_up">此聊天尚未在本设备上设置。要发消息，请使用主设备。</string>
     <string name="linked_chat_being_set_up">正在本设备上设置此聊天。通常需要一到三天。在此之前请使用主设备。</string>
+    <string name="linked_chat_use_here">在此设备上使用</string>
+    <string name="linked_chat_use_here_cost">如果手机上开着 Nyx，这个聊天通常大约一分钟后就能在这里使用。如果手机刚刚调高了级别，可能需要几天。服务器将能够得知，它和你加速设置的其他聊天属于同一个人，很可能还包括本设备自行设置的聊天。服务器无法读取聊天内容。</string>
+    <string name="linked_chat_use_here_by_itself">不做任何操作，它也会在一到三天内自行就绪。</string>
+    <string name="linked_chat_yes">是</string>
+    <string name="linked_chat_no">否</string>
+    <string name="linked_chat_not_set_up_title">此处尚未设置</string>
+    <string name="linked_chat_use_here_line">此聊天尚未在本设备上设置。要在这里使用，请在聊天选项中选择“在此设备上使用”。</string>
+    <string name="linked_chat_setting_up">正在设置…请让手机上的 Nyx 保持打开。</string>
+    <string name="linked_chat_finish_on_phone">在手机上打开 Nyx 即可完成。</string>
 </resources>

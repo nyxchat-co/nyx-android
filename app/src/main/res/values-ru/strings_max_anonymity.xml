@@ -21,6 +21,7 @@
     <string name="max_anonymity_cost_calls">Звонки показывают ваш IP-адрес серверу звонков Nyx после предупреждения и могут связать контакт с вами.</string>
     <string name="max_anonymity_cost_battery">Расходует больше заряда и трафика.</string>
     <string name="max_anonymity_cost_existing">Уже существующие чаты переносятся в ближайшие дни. Серверы могли уже видеть их вместе; добавьте контакт заново по новому коду для самой сильной защиты.</string>
+    <string name="max_anonymity_cost_existing_linked">Это устройство не переносит ваши чаты, это делает основное устройство. Чат, который оно перенесёт, перестанет здесь работать, пока вы не настроите его снова через его параметры. Серверы, возможно, уже видели ваши чаты вместе.</string>
     <string name="max_anonymity_cost_timing">Сервер, который долго тайно измерял бы время ваших соединений, всё же мог бы делать выводы.</string>
     <string name="max_anonymity_turn_on">Включить</string>
     <string name="max_anonymity_cancel">Отмена</string>
