@@ -613,6 +613,7 @@
     <string name="redeem_unknown">Server nije dostupan. Aktivacioni kod je sačuvan, pa će Nyx pokušati ponovo.</string>
     <string name="redeem_already_issued">Ovaj aktivacioni kod je već iskorišćen za ovaj mesec. Ostaje sačuvan za sledeći.</string>
     <string name="subscription_month_used_up">Aktivacije za ovaj mesec su potrošene. Pokretanje razgovora, pravljenje grupa i pozivanje ponovo rade od %1$s.</string>
+    <string name="subscription_lifetime_still_renews">Imate doživotan pristup. Pretplata se i dalje obnavlja: otkažite je u Google Play-u.</string>
     <string name="redeem_not_yet">Još nije spremno. Nyx će sam ponovo pokušati ovaj aktivacioni kod.</string>
     <string name="subscription_section">Pretplata</string>
     <string name="subscription_failed">Kupovina nije uspela. Pokušajte ponovo.</string>

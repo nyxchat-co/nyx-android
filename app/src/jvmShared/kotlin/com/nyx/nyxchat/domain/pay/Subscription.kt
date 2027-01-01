@@ -88,6 +88,8 @@ data class SubscriptionStatus(
     val monthUsedUp: Boolean = false,
     /** The day calls and new chats work again, said while something held pays on that day; null otherwise. */
     val monthUsedUpUntil: LocalDate? = null,
+    /** A lifetime code is held beside a Play subscription that still renews: the person pays for what they have for good. */
+    val lifetimeBeside: Boolean = false,
 ) {
     /** The free month may be started here: nothing is held, the month was never started, and the main device is the one that starts it. */
     val canStartTrial: Boolean get() = enforced && !isLinked && tier == Tier.FREE && plan == null && freeMonth == FreeMonthState.AVAILABLE
@@ -239,6 +241,7 @@ fun subscriptionStatus(
         boughtBefore = lastBought != null,
         monthUsedUp = usedUp,
         monthUsedUpUntil = usedUpUntil,
+        lifetimeBeside = renewing && hasCode && hasLifetime && tier != Tier.ENDED,
     )
 }
 

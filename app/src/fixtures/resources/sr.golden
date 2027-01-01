@@ -1540,6 +1540,7 @@ s subscription_ends_on=Ističe
 s subscription_failed=Kupovina nije uspela. Pokušajte ponovo.
 s subscription_family_codes_count=%1$d od %2$d
 s subscription_family_organiser=Organizator porodice
+s subscription_lifetime_still_renews=Imate doživotan pristup. Pretplata se i dalje obnavlja: otkažite je u Google Play-u.
 s subscription_main_device=Glavni uređaj
 s subscription_manage=Upravljaj u Google Play-u
 s subscription_managed_on=Upravlja se na

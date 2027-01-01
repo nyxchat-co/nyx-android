@@ -614,6 +614,7 @@
     <string name="redeem_unknown">Serveur injoignable. Le code d’activation est conservé et sera réessayé.</string>
     <string name="redeem_already_issued">Ce code d’activation a déjà été utilisé pour ce mois. Il reste enregistré pour le suivant.</string>
     <string name="subscription_month_used_up">Les activations de ce mois sont épuisées. Lancer des discussions, créer des groupes et appeler fonctionneront de nouveau à partir du %1$s.</string>
+    <string name="subscription_lifetime_still_renews">Vous avez un accès à vie. Votre abonnement continue de se renouveler : résiliez-le dans Google Play.</string>
     <string name="redeem_not_yet">Pas encore prêt. Nyx réessaiera ce code d’activation tout seul.</string>
     <string name="subscription_section">Abonnement</string>
     <string name="subscription_failed">L’achat n’a pas abouti. Réessayez.</string>
