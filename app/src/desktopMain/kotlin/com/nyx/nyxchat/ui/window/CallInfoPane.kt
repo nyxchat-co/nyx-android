@@ -41,7 +41,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nyx.nyxchat.R
 import com.nyx.nyxchat.domain.call.CallLogRow
 import com.nyx.nyxchat.domain.call.model.CallMedia
-import com.nyx.nyxchat.domain.model.canBeCalled
 import com.nyx.nyxchat.ui.call.callOutcomeGlyph
 import com.nyx.nyxchat.ui.call.callOutcomeTextRes
 import com.nyx.nyxchat.ui.call.rememberCallStarter
@@ -112,7 +111,7 @@ private fun Page(conversationId: String, state: CallInfoUiState, callViewModel: 
     val ownDid = contact?.participants?.firstOrNull { it.isCurrentUser }?.userId
     val mailbox by produceState(false, ownDid) { value = callViewModel.isMailbox(ownDid) }
     // What the header of the chat with this contact offers
-    val entry = callViewModel.entry(contact?.canBeCalled() == true, listed, tor, mailbox)
+    val entry = callViewModel.entry(state.canCall, listed, tor, mailbox)
     val name = contact?.displayName ?: stringResource(R.string.chat_unknown_user)
     val locale = currentLocale()
     val today = rememberToday()

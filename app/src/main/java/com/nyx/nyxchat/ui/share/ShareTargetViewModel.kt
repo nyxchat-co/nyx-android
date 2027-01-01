@@ -6,6 +6,7 @@ import com.nyx.nyxchat.domain.auth.isLockRefusal
 import com.nyx.nyxchat.domain.chat.ForwardRules
 import com.nyx.nyxchat.domain.chats.usecase.GetConversationsUseCase
 import com.nyx.nyxchat.domain.conversation.usecase.OpenNoteToSelfUseCase
+import com.nyx.nyxchat.domain.devices.ObserveChatSetupUseCase
 import com.nyx.nyxchat.domain.model.AppError
 import com.nyx.nyxchat.domain.model.Conversation
 import com.nyx.nyxchat.domain.share.PendingShareStore
@@ -77,6 +78,7 @@ class ShareTargetViewModel @Inject constructor(
     private val shareToChats: ShareToChatsUseCase,
     private val notifier: InAppNotifier,
     selectionFactory: ConversationSelectionFactory,
+    observeChatSetup: ObserveChatSetupUseCase,
 ) : BaseViewModel() {
 
     /** Asks the secret code when the note to self is hidden; its dialogs are drawn by the screen. */
@@ -95,10 +97,10 @@ class ShareTargetViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
-            combine(getConversationsUseCase(), query, noteTitle) { conversations, text, title ->
+            combine(getConversationsUseCase(), query, noteTitle, observeChatSetup.notReady()) { conversations, text, title, notReady ->
                 // What can still be picked, whatever the search hides
-                val open = filterShareTargetsUseCase(conversations).chats.map { it.id }.toSet()
-                open to filterShareTargetsUseCase(conversations, text, title)
+                val open = filterShareTargetsUseCase(conversations, notReady = notReady).chats.map { it.id }.toSet()
+                open to filterShareTargetsUseCase(conversations, text, title, notReady)
             }
                 .catch { throwable ->
                     Logger.w(TAG, "Failed to load share targets: ${throwable.javaClass.simpleName}")

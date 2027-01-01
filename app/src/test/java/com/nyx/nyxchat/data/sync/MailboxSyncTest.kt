@@ -31,6 +31,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -61,6 +62,8 @@ class MailboxSyncTest {
 
     private lateinit var database: TestAppDatabase
     private var now = 1L
+
+    private val DAY = 24L * 60 * 60 * 1000
     private val wire = RecordingWire()
     private val store = RecordingStore()
 
@@ -87,7 +90,9 @@ class MailboxSyncTest {
     /** Mailboxes of ours that are no more. */
     private val goneMailboxes = mutableSetOf<String>()
 
-    private fun outbox(routes: SyncRoutes, scope: CoroutineScope? = null, spacing: ChatSpacing = ChatSpacing.None) = SyncOutbox(database.deviceDao(), DeviceDirectory(database.deviceDao()), store, wire, routes, scope = scope, mailboxes = MailboxHold { it.startsWith("did:mb:") && it !in goneMailboxes }, spacing = spacing) { now }
+    private val upLinks = mutableSetOf<String>()
+
+    private fun outbox(routes: SyncRoutes, scope: CoroutineScope? = null, spacing: ChatSpacing = ChatSpacing.None, dials: PairDials = PairDials()) = SyncOutbox(database.deviceDao(), DeviceDirectory(database.deviceDao()), store, wire, routes, scope = scope, mailboxes = MailboxHold(linkUp = { it in upLinks }, mailbox = { it.startsWith("did:mb:") }) { it.startsWith("did:mb:") && it !in goneMailboxes }, spacing = spacing, dials = dials) { now }
 
     private val twoChats = Routes(mapOf("c1" to ("did:mb:ours1" to "did:mb:theirs1"), "c2" to ("did:mb:ours2" to "did:mb:theirs2")))
 
@@ -561,22 +566,234 @@ class MailboxSyncTest {
     fun `a report of this device's keys waits for its link pair's own link, whatever else passes on it`() = runTest {
         pairWith(otherIsMain = true, ourLink = "did:mb:link")
         val outbox = outbox(twoChats)
-        outbox.queueQuietFor("d1", listOf(LinkItems.deviceKeys(DeviceKeys("did:peer:r1", "did:mb:r1", ByteArray(32), emptyList())), LinkItems.bare(LinkItems.LEFT)))
+        outbox.queueQuietFor("d1", listOf(report("did:peer:r1"), LinkItems.bare(LinkItems.LEFT)))
 
         withContext(MailboxReach("did:mb:link")) { handler(outbox).handleMessage(arrived) }
         assertEquals(listOf(listOf(LinkItems.LEFT)), wire.sent.map { it.items.map { item -> item.t } })
 
         wire.sent.clear()
-        // The person asks for something, and the link comes up for it
+        now += DAY
+        outbox.flush()
+        outbox.userFrame()
         outbox.queueForByPerson("d1", listOf(LinkItems.bare(LinkItems.LEFT)))
-        now += 60_000
-        outbox.fromMailbox("did:mb:link", queuedBy = now)
         assertEquals(listOf(listOf(LinkItems.LEFT)), wire.sent.map { it.items.map { item -> item.t } })
+    }
 
-        wire.sent.clear()
-        now += 24 * 60 * 60_000
+    private fun report(root: String, did: String = "did:mb:$root") = LinkItems.deviceKeys(DeviceKeys(root, did, ByteArray(32), emptyList()))
+
+    private fun reportedRoots() = wire.sent.flatMap { it.items }.filterIsInstance<SyncItem.Other>().mapNotNull { LinkItems.parseDeviceKeys(it)?.root }
+
+    @Test
+    fun `a report leaves alone, at a time of its own from three hours on, and the next one for the pair hours later`() = runTest {
+        // The link pair as a mailbox, which its own link-up writes, and below Maximum as one that is none, which the pass at a
+        // connection writes
+        for (ourLink in listOf("did:mb:link", OUR_LINK)) {
+            pairWith(otherIsMain = true, ourLink = ourLink)
+            val outbox = outbox(if (ourLink == OUR_LINK) SyncRoutes.LinkPair else twoChats)
+            val connect: suspend () -> Unit = { if (ourLink == OUR_LINK) outbox.flush() else outbox.fromMailbox(ourLink, queuedBy = now, reports = true) }
+            now = 1_000
+            connect()
+            outbox.queueQuietFor("d1", listOf(report("did:peer:r1"), report("did:peer:r2")))
+            assertTrue("a report that waits keeps no sign-out waiting", outbox.nothingOwedTo("d1"))
+
+            now += SyncOutbox.REPORT_AFTER_MS - 1
+            connect()
+            assertEquals("$ourLink, too soon", emptyList<String>(), reportedRoots())
+
+            now += SyncOutbox.REPORT_SPREAD_MS
+            connect()
+            assertEquals("$ourLink, one", 1, reportedRoots().size)
+
+            now += SyncOutbox.REPORT_GAP_MIN_MS - 1
+            connect()
+            assertEquals("$ourLink, not the next one yet", 1, reportedRoots().size)
+
+            now += SyncOutbox.REPORT_GAP_SPREAD_MS
+            connect()
+            assertEquals("$ourLink, the other one", setOf("did:peer:r1", "did:peer:r2"), reportedRoots().toSet())
+            wire.sent.clear()
+        }
+    }
+
+    @Test
+    fun `a report leaves on a link-up the sweep dialled and on no other, nor with the items of linking`() = runTest {
+        pairWith(otherIsMain = true, ourLink = "did:mb:link")
+        val outbox = outbox(twoChats)
+        outbox.queueQuietFor("d1", listOf(report("did:peer:r1")))
+        now += DAY
+
         outbox.fromMailbox("did:mb:link", queuedBy = now)
-        assertEquals(listOf(listOf(LinkItems.DEVICE_KEYS)), wire.sent.map { it.items.map { item -> item.t } })
+        outbox.flushLinking()
+        assertEquals(emptyList<String>(), reportedRoots())
+
+        outbox.fromMailbox("did:mb:link", queuedBy = now, reports = true)
+        assertEquals(listOf("did:peer:r1"), reportedRoots())
+    }
+
+    @Test
+    fun `no report leaves with the items of linking where the pair is no mailbox`() = runTest {
+        pairWith(otherIsMain = true)
+        val outbox = outbox(SyncRoutes.LinkPair)
+        outbox.queueQuietFor("d1", listOf(report("did:peer:r1")))
+        now += DAY
+
+        outbox.flushLinking()
+        assertEquals(emptyList<String>(), reportedRoots())
+
+        outbox.flush()
+        assertEquals(listOf("did:peer:r1"), reportedRoots())
+    }
+
+    @Test
+    fun `what the person sends on a link pair takes the next link-up from the sweep`() = runTest {
+        pairWith(otherIsMain = true, ourLink = "did:mb:link")
+        store.notes += "note"
+        val dials = PairDials()
+        val outbox = outbox(twoChats, dials = dials)
+
+        dials.sweeping("did:mb:link")
+        outbox.sent("note", ENVELOPE, 1L)
+
+        assertFalse(dials.take("did:mb:link"))
+    }
+
+    @Test
+    fun `what the person sends on a link pair that is up leaves no mark for a later link-up`() = runTest {
+        pairWith(otherIsMain = true, ourLink = "did:mb:link")
+        store.notes += "note"
+        upLinks += "did:mb:link"
+        val dials = PairDials()
+
+        outbox(twoChats, dials = dials).sent("note", ENVELOPE, 1L)
+        dials.sweeping("did:mb:link")
+
+        assertTrue("the next link-up is the sweep's own", dials.take("did:mb:link"))
+    }
+
+    @Test
+    fun `a clock set back does not hold a report whose own time has come`() = runTest {
+        pairWith(otherIsMain = true, ourLink = "did:mb:link")
+        val outbox = outbox(twoChats)
+        now = 10 * DAY
+        outbox.queueQuietFor("d1", listOf(report("did:peer:r1")))
+
+        now = DAY
+        outbox.fromMailbox("did:mb:link", queuedBy = now, reports = true)
+        now += DAY
+        outbox.fromMailbox("did:mb:link", queuedBy = now, reports = true)
+
+        assertEquals(listOf("did:peer:r1"), reportedRoots())
+    }
+
+    @Test
+    fun `a report is due once its time has come and until another left on its pair`() = runTest {
+        pairWith(otherIsMain = true, ourLink = "did:mb:link")
+        val outbox = outbox(twoChats)
+        outbox.queueQuietFor("d1", listOf(report("did:peer:r1"), report("did:peer:r2")))
+        assertFalse(outbox.reportDue())
+
+        now += DAY
+        assertTrue(outbox.reportDue())
+
+        outbox.fromMailbox("did:mb:link", queuedBy = now, reports = true)
+        assertFalse(outbox.reportDue())
+    }
+
+    @Test
+    fun `at Maximum no report leaves on a link pair that is no mailbox`() = runTest {
+        pairWith(otherIsMain = true)
+        val outbox = outbox(twoChats)
+        outbox.queueQuietFor("d1", listOf(report("did:peer:r1")))
+        now += 10 * DAY
+
+        outbox.flush()
+
+        assertEquals(emptyList<String>(), reportedRoots())
+        assertFalse(outbox.reportDue())
+    }
+
+    @Test
+    fun `a report that is days late takes the next link-up of its pair, whatever caused it`() = runTest {
+        pairWith(otherIsMain = true, ourLink = "did:mb:link")
+        val outbox = outbox(twoChats)
+        outbox.queueQuietFor("d1", listOf(report("did:peer:r1")))
+
+        // Not three days past its own time, which is 3 to 24 hours after it was queued
+        now += SyncOutbox.REPORT_AFTER_MS + SyncOutbox.REPORT_LATE_MIN_MS - 1
+        outbox.fromMailbox("did:mb:link", queuedBy = now)
+        assertEquals(emptyList<String>(), reportedRoots())
+
+        now += SyncOutbox.REPORT_SPREAD_MS + SyncOutbox.REPORT_LATE_SPREAD_MS
+        outbox.flushLinking()
+        assertEquals("linking is no link-up", emptyList<String>(), reportedRoots())
+        outbox.fromMailbox("did:mb:link", queuedBy = now)
+        assertEquals(listOf("did:peer:r1"), reportedRoots())
+
+        // One that waited behind the gap counts its days from the end of that gap, not from its own time
+        outbox.queueQuietFor("d1", listOf(report("did:peer:r2"), report("did:peer:r3")))
+        now += 3 * DAY
+        outbox.fromMailbox("did:mb:link", queuedBy = now, reports = true)
+        assertEquals(2, reportedRoots().size)
+        // By now more than 5 days past its own time, and not yet 3 past the gap
+        now += 3 * DAY
+        outbox.fromMailbox("did:mb:link", queuedBy = now)
+        assertEquals(2, reportedRoots().size)
+
+        now += 3 * DAY
+        outbox.fromMailbox("did:mb:link", queuedBy = now)
+        assertEquals(setOf("did:peer:r1", "did:peer:r2", "did:peer:r3"), reportedRoots().toSet())
+    }
+
+    @Test
+    fun `a report made at Maximum, or of a mailbox, keeps its rules below it`() = runTest {
+        for (madeAtMaximum in listOf(true, false)) {
+            pairWith(otherIsMain = true)
+            val below = outbox(SyncRoutes.LinkPair)
+            val did = { root: String -> if (madeAtMaximum) "$root-device" else "did:mb:$root" }
+            (if (madeAtMaximum) outbox(twoChats) else below).queueQuietFor("d1", listOf("did:peer:r1", "did:peer:r2").map { report(it, did(it)) })
+
+            below.flush()
+            assertEquals("made at Maximum: $madeAtMaximum", emptyList<String>(), reportedRoots())
+
+            now += DAY
+            below.flush()
+            assertEquals("made at Maximum: $madeAtMaximum", 1, reportedRoots().size)
+
+            now += DAY
+            below.flush()
+            assertEquals(2, reportedRoots().size)
+            wire.sent.clear()
+        }
+    }
+
+    @Test
+    fun `a report under the rules is filled to the size of a full one, and one under none goes as it is, beside the others`() = runTest {
+        pairWith(otherIsMain = true)
+        val below = outbox(SyncRoutes.LinkPair)
+        fun sent() = wire.sent.map { frame ->
+            val items = JSONObject(frame.envelope).getString("body").let(::JSONObject).getJSONArray("items")
+            (0 until items.length()).map { items.getJSONObject(it) }
+        }.also { wire.sent.clear() }
+
+        below.queueFor("d1", listOf(report("did:peer:r1", "did:peer:d1"), report("did:peer:r2", "did:peer:d2")))
+        assertEquals(listOf(listOf(false, false)), sent().map { frame -> frame.map { it.has("pad") } })
+
+        // Of a mailbox, so under the rules below Maximum too
+        below.queueQuietFor("d1", listOf(report("did:peer:r3")))
+        now += DAY
+        below.flush()
+        // Queued under none, and leaving at Maximum by the pass that first stamps it
+        pairWith(otherIsMain = true, ourLink = "did:mb:link")
+        below.queueQuietFor("d1", listOf(report("did:peer:r4", "did:peer:d4")))
+        now += DAY
+        outbox(twoChats).fromMailbox("did:mb:link", queuedBy = now, reports = true)
+
+        val reports = sent().map { it.single() }
+        assertEquals(listOf("did:peer:r3", "did:peer:r4"), reports.map { it.getString("root") })
+        for (item in reports) {
+            assertEquals(item.getString("root"), LinkItems.FULL_REPORT_BYTES, item.toString().length)
+            assertEquals(setOf("t", "root", "did", "ik", "bundles", "pad"), item.keys().asSequence().toSet())
+        }
     }
 
     @Test

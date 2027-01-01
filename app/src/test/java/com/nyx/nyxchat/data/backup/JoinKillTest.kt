@@ -175,7 +175,7 @@ class JoinKillTest(private val kill: Kill, private val found: Found) {
         }
         private val applier = SyncApplier(disk.database.deviceDao(), DeviceDirectory(disk.database.deviceDao()), settings, others = { _, _ -> })
         val progress = JoinProgress(BackupWorkHold(), clock, marker, scope)
-        private val roots = OwnRootChats(OwnRoots(disk.database.conversationDao(), disk.database.groupMemberDao()))
+        private val roots = OwnRootChats(OwnRoots(disk.database.conversationDao(), disk.database.groupMemberDao()), disk.database.deviceDao())
 
         private val env: LinkEnvironment = mock {
             onBlocking { level() } doReturn PrivacyLevel.STANDARD
@@ -256,7 +256,7 @@ class JoinKillTest(private val kill: Kill, private val found: Found) {
             erased.complete(notice)
         }
 
-        private val minter = DeviceMinter(roots, transport, book, queue, mock<MaxAnonymityMode>())
+        private val minter = DeviceMinter(roots, transport, book, queue, mock<MaxAnonymityMode> { on { isLevelChosen } doReturn true })
         private val confirmation = JoinConfirmation(env, book, roots, minter, queue)
         val join = JoinAccountUseCase(
             env, transport, book, snapshots, minter, signer, mock(), progress, mock(), marker,

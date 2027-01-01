@@ -256,6 +256,21 @@ class DidRebindSenderTest {
     }
 
     @Test
+    fun `a linked device shows no move of chats, at either level`() = runTest {
+        main = false
+        whenever(registry.quietMoves()).thenReturn(emptySet())
+        whenever(registry.hasAny()).thenReturn(false)
+        whenever(registry.rebinding()).thenReturn(emptyList())
+        whenever(conversationDao.getActiveDirectConversations()).thenReturn(listOf(chat(OLD)))
+
+        for (maximum in listOf(true, false)) {
+            whenever(receiveDids.usesMailboxes()).thenReturn(maximum)
+
+            assertEquals("maximum=$maximum", RebindProgress(0, 0), sender.progress())
+        }
+    }
+
+    @Test
     fun `a chat whose contact did not follow is a quiet one and no longer a waiting one, in both directions`() = runTest {
         whenever(registry.hasAny()).thenReturn(true)
         whenever(registry.quietMoves()).thenReturn(setOf("moved", "silent", "box-silent"))

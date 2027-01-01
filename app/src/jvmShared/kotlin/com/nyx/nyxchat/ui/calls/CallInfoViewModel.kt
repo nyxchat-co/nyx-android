@@ -6,7 +6,9 @@ import com.nyx.nyxchat.domain.call.CallLogRow
 import com.nyx.nyxchat.domain.call.usecase.DeleteCallsUseCase
 import com.nyx.nyxchat.domain.call.usecase.ObserveConversationCallsUseCase
 import com.nyx.nyxchat.domain.chat.usecase.GetConversationByIdUseCase
+import com.nyx.nyxchat.domain.devices.ObserveChatSetupUseCase
 import com.nyx.nyxchat.domain.model.Conversation
+import com.nyx.nyxchat.domain.model.canBeCalled
 import com.nyx.nyxchat.domain.model.isLiveDirect
 import com.nyx.nyxchat.ui.base.BaseViewModel
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -26,6 +28,7 @@ class CallInfoViewModel @Inject constructor(
     observeCalls: ObserveConversationCallsUseCase,
     getConversation: GetConversationByIdUseCase,
     private val deleteCalls: DeleteCallsUseCase,
+    observeChatSetup: ObserveChatSetupUseCase,
 ) : BaseViewModel() {
     val conversationId: String = checkNotNull(savedStateHandle[ARG_CONVERSATION_ID])
 
@@ -35,8 +38,9 @@ class CallInfoViewModel @Inject constructor(
         observeCalls(conversationId),
         flow { emitAll(getConversation(conversationId)) },
         confirmingDelete,
-    ) { calls, contact, confirming ->
-        CallInfoUiState(calls = calls, contact = contact, isLoaded = true, confirmingDelete = confirming)
+        observeChatSetup(conversationId),
+    ) { calls, contact, confirming, setup ->
+        CallInfoUiState(calls = calls, contact = contact, isLoaded = true, confirmingDelete = confirming, isSetUp = setup == null)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CallInfoUiState())
 
     fun onDeleteLogClicked() = confirmingDelete.update { true }
@@ -58,7 +62,11 @@ data class CallInfoUiState(
     val contact: Conversation? = null,
     val isLoaded: Boolean = false,
     val confirmingDelete: Boolean = false,
+    /** False in a chat this linked device cannot write in yet, which takes no call. */
+    val isSetUp: Boolean = true,
 ) {
+    val canCall: Boolean get() = isSetUp && contact?.canBeCalled() == true
+
     /** Every call is gone, here or by a clear in the tab: the screen leaves. */
     val isEmpty: Boolean get() = isLoaded && calls.isEmpty()
 

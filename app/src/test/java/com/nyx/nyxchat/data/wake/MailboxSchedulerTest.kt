@@ -41,6 +41,13 @@ class MailboxSchedulerTest {
 
         override suspend fun mailboxOf(wakeKey: String) = owners[wakeKey]
 
+        val swept = mutableListOf<String>()
+
+        override suspend fun dialForSweep(did: String): Boolean {
+            swept += did
+            return dial(did)
+        }
+
         override suspend fun dial(did: String): Boolean {
             dials += did to clock()
             boxes = boxes.map { if (it.did == did) it.copy(lastConnectedAtMs = clock()) else it }
@@ -229,6 +236,22 @@ class MailboxSchedulerTest {
         runCurrent()
         assertEquals(listOf("a"), dialer.dials.map { it.first })
         caughtUp.cancel()
+    }
+
+    @Test
+    fun `only the sweep dials as the sweep, so no send or hit is taken for one`() = runTest {
+        val dialer = FakeDialer(listOf(MailboxActivity("due", 0L, 0L)), owners = mapOf("key" to "hit"))
+        val scheduler = scheduler(dialer)
+        advanceTimeBy(30L * 24 * 60 * 60 * 1000)
+
+        scheduler.send("sent")
+        scheduler.onHits(setOf("key"))
+        advanceTimeBy(AppConstants.Mailbox.CATCH_UP_FIRST_MAX_MS + 1)
+        runCurrent()
+        assertTrue(dialer.swept.isEmpty())
+
+        scheduler.sweepOnce()
+        assertEquals(listOf("due"), dialer.swept)
     }
 
     @Test

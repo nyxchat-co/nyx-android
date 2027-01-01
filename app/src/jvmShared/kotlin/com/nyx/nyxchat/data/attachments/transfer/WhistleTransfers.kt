@@ -200,6 +200,8 @@ class WhistleTransfers internal constructor(
 
         /** One pass. A turn's runs under the reach of its mailbox, whose link it has brought up, so it wakes no other. */
         suspend fun pass(account: BlobAccount?, inTurn: Boolean): TransferPassResult {
+            // A preparation uses no network
+            if (!prepares) passing.merge(conversationId, 1, Int::plus)
             val reach = account?.takeIf { it.mailbox && inTurn }?.let { MailboxReach(it.did) }
             return try {
                 withContext(reach ?: EmptyCoroutineContext) {
@@ -212,6 +214,8 @@ class WhistleTransfers internal constructor(
                 // The type only; the next kick starts from what is stored
                 Logger.e(TAG, "Whistle transfer pass failed: ${e.javaClass.simpleName}")
                 TransferPassResult.Retry(RETRY_AFTER_ERROR_MS)
+            } finally {
+                if (!prepares) passing.computeIfPresent(conversationId) { _, count -> (count - 1).takeIf { it > 0 } }
             }
         }
 
@@ -257,6 +261,12 @@ class WhistleTransfers internal constructor(
             comeAgainMs = 0
         }
     }
+
+    /** How many passes that use the network run now, by conversation id. */
+    private val passing = ConcurrentHashMap<String, Int>()
+
+    /** Whether an upload or a download of a chat on the account of [did] runs now. */
+    internal suspend fun isTransferring(did: String): Boolean = passing.keys.any { accountOf(it)?.did == did }
 
     /** The loops of each conversation that had work, by conversation id, the preparation's first. */
     private val loops = ConcurrentHashMap<String, List<Loop>>()

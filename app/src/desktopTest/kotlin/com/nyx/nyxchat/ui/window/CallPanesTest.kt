@@ -27,6 +27,7 @@ import com.nyx.nyxchat.domain.call.usecase.DeleteCallsUseCase
 import com.nyx.nyxchat.domain.call.usecase.ObserveCallLogUseCase
 import com.nyx.nyxchat.domain.call.usecase.ObserveConversationCallsUseCase
 import com.nyx.nyxchat.domain.chat.usecase.GetConversationByIdUseCase
+import com.nyx.nyxchat.domain.devices.ObserveChatSetupUseCase
 import com.nyx.nyxchat.domain.model.Conversation
 import com.nyx.nyxchat.domain.model.ConversationStatus
 import com.nyx.nyxchat.domain.model.ConversationType
@@ -153,6 +154,7 @@ class CallPanesTest {
             ObserveConversationCallsUseCase(repository),
             mock<GetConversationByIdUseCase> { onBlocking { invoke(chat) } doReturn flowOf(contact) },
             DeleteCallsUseCase(repository),
+            ObserveChatSetupUseCase { flowOf(null) },
         )
         setContent {
             MyApplicationTheme {

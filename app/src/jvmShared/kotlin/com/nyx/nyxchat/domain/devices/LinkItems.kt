@@ -149,6 +149,12 @@ object LinkItems {
     /** The most bundles one `device-keys` item holds; a group of more members sends several. */
     const val MAX_BUNDLES = 8
 
+    /** What every `device-keys` item is filled to; one of [MAX_BUNDLES] bundles is shorter. */
+    const val FULL_REPORT_BYTES = 32 * 1024
+
+    /** What `,"pad":""` adds around the filling. */
+    private const val PAD_OVERHEAD = 9
+
     private const val MAX_ID = 64
     private const val MAX_CHUNKS = 4096
     private const val MAX_DID = 2048
@@ -179,6 +185,15 @@ object LinkItems {
                 },
             ),
     )
+
+    /**
+     * [item], a `device-keys` item, filled with a member `pad` until its JSON is [FULL_REPORT_BYTES] long, so that its size does not say how
+     * large the group it reports is. A receiver reads only the members it knows.
+     */
+    fun filled(item: JSONObject): JSONObject {
+        val room = FULL_REPORT_BYTES - item.toString().encodeToByteArray().size - PAD_OVERHEAD
+        return if (room > 0) item.put("pad", "0".repeat(room)) else item
+    }
 
     fun parseDeviceKeys(item: SyncItem.Other): DeviceKeys? = parse(item, DEVICE_KEYS) { json ->
         val root = json.optString("root").takeIf { it.startsWith("did:") } ?: return@parse null

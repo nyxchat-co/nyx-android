@@ -22,13 +22,14 @@ internal fun messageMenuOf(
     onMoreReactions: () -> Unit,
     onAction: (MessageAction) -> Unit,
     onSelect: () -> Unit,
+    takesActions: Boolean = true,
 ): MessageMenuUi {
     val only = listOf(message)
-    val takesReaction = MessageSelectionRules.reactionTarget(only, conversation) != null
+    val takesReaction = takesActions && MessageSelectionRules.reactionTarget(only, conversation) != null
     return MessageMenuUi(
         reactions = if (takesReaction) ReactionChoicesUi(quickReactions, heldReaction, onReact, onMoreReactions) else null,
         onReply = onReply.takeIf { canReply },
-        actions = MessageSelectionRules.actionsOf(only, conversation, canReply, isOwn, pinnedIds),
+        actions = MessageSelectionRules.actionsOf(only, conversation, canReply, isOwn, pinnedIds, takesActions),
         onAction = onAction,
         onSelect = onSelect,
     )

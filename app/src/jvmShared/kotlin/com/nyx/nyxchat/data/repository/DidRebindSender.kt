@@ -163,8 +163,10 @@ class DidRebindSender @Inject constructor(
     /**
      * A hidden chat is not counted: "0 of 5" beside a list of 3 would show that hidden chats exist. It moves with the rest all the same.
      * At the maximum level [RebindProgress.moved] counts the chats on a mailbox, below it the chats that are not.
+     * A linked device moves no chat ([moveNext]), so it has no progress to show: its mailboxes are those of its own DIDs.
      */
     override suspend fun progress(): RebindProgress {
+        if (!account.isMain()) return RebindProgress(0, 0)
         val active = conversationDao.getActiveDirectConversations().map { ConversationMapper.toDomainModel(it) }.filterNot { it.isHidden }
         val back = !receiveDids.usesMailboxes()
         val onMailbox = if (registry.hasAny()) active.filter { conversation -> conversation.ownDid()?.let { registry.isMailbox(it) } == true } else emptyList()

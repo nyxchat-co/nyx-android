@@ -114,7 +114,7 @@ internal fun ChatSheets(
             members = uiState.members,
             onDismiss = viewModel::onMembersSheetDismissed,
             // Nobody can be invited into a group we left
-            onAddMembersClick = if (uiState.isGroupLeft) null else viewModel::onAddMembersClicked,
+            onAddMembersClick = if (uiState.isGroupLeft || !uiState.takesActions) null else viewModel::onAddMembersClicked,
             // Only a member the creator can remove carries the action (`docs/protocols/groups.md`, "Leaving and removal")
             onRemoveMemberClick = viewModel::onRemoveMemberClicked,
             groupName = uiState.conversation?.name.orEmpty(),
@@ -303,11 +303,13 @@ internal fun ChatSheets(
         val conversation = uiState.conversation
         DeleteConfirmationModal(
             isVisible = true,
-            itemType = getDeleteConfirmationType(conversation?.type, conversation?.status),
+            // A group not set up here is not left by this delete, so nothing is said of a leave
+            itemType = getDeleteConfirmationType(conversation?.type, conversation?.status.takeIf { uiState.chatSetup == null }),
             onDeleteConfirmed = viewModel::onDeleteConfirmed,
             onDismiss = viewModel::onDeleteConfirmationDismissed,
             hazeState = hazeState,
-            alsoDelete = conversation?.takeIf(DeleteReach::offeredFor)?.let { alsoDeleteChoice(count = 1, type = it.type, name = it.displayName) },
+            // Deleted here only, where the other side cannot be told yet
+            alsoDelete = uiState.actingConversation?.takeIf(DeleteReach::offeredFor)?.let { alsoDeleteChoice(count = 1, type = it.type, name = it.displayName) },
         )
     }
 

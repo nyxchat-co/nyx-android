@@ -51,6 +51,8 @@ import com.nyx.nyxchat.domain.chat.usecase.SendMessageParams
 import com.nyx.nyxchat.domain.chat.usecase.SendMessageUseCase
 import com.nyx.nyxchat.domain.conversation.usecase.DeleteConversationUseCase
 import com.nyx.nyxchat.domain.conversation.usecase.SetConversationMutedUseCase
+import com.nyx.nyxchat.domain.devices.ChatSetup
+import com.nyx.nyxchat.domain.devices.ObserveChatSetupUseCase
 import com.nyx.nyxchat.domain.group.usecase.GetGroupMembersUseCase
 import com.nyx.nyxchat.domain.group.usecase.GetGroupSendersUseCase
 import com.nyx.nyxchat.domain.group.usecase.GetGroupsWeWereRemovedFromUseCase
@@ -87,6 +89,7 @@ import com.nyx.nyxchat.domain.websocket.model.UpdateRequired
 import com.nyx.nyxchat.domain.websocket.usecase.ObserveUpdateRequiredUseCase
 import com.nyx.nyxchat.domain.whistle.usecase.CloseWhistleUseCase
 import com.nyx.nyxchat.ui.Destinations
+import com.nyx.nyxchat.ui.chat.components.line
 import com.nyx.nyxchat.ui.error.ErrorHandler
 import com.nyx.nyxchat.ui.modal.GlobalModalManager
 import com.nyx.nyxchat.ui.navigation.NavigationHandler
@@ -239,6 +242,7 @@ class ChatViewModelTest {
     private lateinit var errorHandler: ErrorHandler
 
     private lateinit var chatViewModel: ChatViewModel
+    private val chatSetup = kotlinx.coroutines.flow.MutableStateFlow<ChatSetup?>(null)
     private val testDispatcher = StandardTestDispatcher()
     private val conversationId = "test_conversation_123"
 
@@ -297,6 +301,7 @@ class ChatViewModelTest {
         profilePictures,
         observeIsGroupCreatorUseCase,
         getGroupsWeWereRemovedFromUseCase,
+        ObserveChatSetupUseCase { chatSetup },
         sendAttachmentsUseCase,
         observeWhistleAttachmentSupportUseCase,
         hasSentWhistleImageUseCase,
@@ -1170,6 +1175,25 @@ class ChatViewModelTest {
     }
 
     @Test
+    fun `a chat that is not set up on this device keeps the stored draft, and the composer comes back with it`() = runTest {
+        chatSetup.value = ChatSetup.BEING_SET_UP
+        whenever(getConversationByIdUseCase(any())).thenReturn(flowOf(createTestConversation().copy(draftText = "saved")))
+
+        val vm = replyViewModel()
+
+        assertFalse(vm.uiState.value.showsComposer)
+        vm.onCleared()
+        advanceUntilIdle()
+        verify(saveDraftUseCase, never()).invoke(any(), any())
+
+        chatSetup.value = null
+        advanceUntilIdle()
+
+        assertTrue(vm.uiState.value.showsComposer)
+        assertEquals("saved", vm.uiState.value.messageInput)
+    }
+
+    @Test
     fun `edit mode takes no received image`() = runTest {
         val vm = replyViewModel(ownMessage("mine", "helo"))
         assertEquals(AttachmentSendAvailability.Available, vm.uiState.value.attachAvailability)
@@ -1180,6 +1204,21 @@ class ChatViewModelTest {
 
         verify(keepCapturedPhotoUseCase, never()).stage(any(), anyOrNull())
         assertTrue(vm.uiState.value.pendingAttachments.isEmpty())
+    }
+
+    @Test
+    fun `a chat that is not set up on this device takes no received image, and says why`() = runTest {
+        chatSetup.value = ChatSetup.NOT_SET_UP
+        val vm = replyViewModel()
+        val told = mutableListOf<Int>()
+        val collector = launch(UnconfinedTestDispatcher(testScheduler)) { vm.transientMessages.collect { told += it } }
+
+        vm.onImagesReceived { listOf(ReceivedImage(byteArrayOf(1), "image/png")) }
+        advanceUntilIdle()
+
+        verify(keepCapturedPhotoUseCase, never()).stage(any(), anyOrNull())
+        assertEquals(listOf(ChatSetup.NOT_SET_UP.line), told)
+        collector.cancel()
     }
 
     // Replies

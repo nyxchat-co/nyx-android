@@ -5,13 +5,21 @@ import com.nyx.nyxchat.data.local.database.TestAppDatabase
 import com.nyx.nyxchat.data.local.database.dao.CallDao
 import com.nyx.nyxchat.data.local.database.entity.CallEntity
 import com.nyx.nyxchat.data.local.database.entity.ConversationEntity
+import com.nyx.nyxchat.data.local.database.mapper.ConversationMapper
 import com.nyx.nyxchat.domain.call.CallConstants
 import com.nyx.nyxchat.domain.call.CallIds
 import com.nyx.nyxchat.domain.call.model.CallDirection
 import com.nyx.nyxchat.domain.call.model.CallLogEntry
 import com.nyx.nyxchat.domain.call.model.CallMedia
 import com.nyx.nyxchat.domain.call.model.CallOutcome
+import com.nyx.nyxchat.domain.devices.ChatSetups
+import com.nyx.nyxchat.domain.model.Conversation
+import com.nyx.nyxchat.domain.model.ConversationStatus
+import com.nyx.nyxchat.domain.model.ConversationType
+import com.nyx.nyxchat.domain.model.Participant
+import com.nyx.nyxchat.domain.model.ParticipantRole
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -110,13 +118,36 @@ class CallLogRoomTest {
         dao.put(call("known", "conv-open", createdAt = 1))
         dao.put(call("newer", "conv-open", createdAt = 2, outcome = "SOMETHING_NEW"))
         dao.put(call("odd-media", "conv-open", createdAt = 3, media = "HOLOGRAM"))
-        val repository = CallLogRepositoryImpl(store, dagger.Lazy { database.conversationDao() })
+        val repository = CallLogRepositoryImpl(store, dagger.Lazy { database.conversationDao() }, dagger.Lazy { ChatSetups { flowOf(null) } })
 
         // When
         val rows = repository.observeAll().first()
 
         // Then
         assertEquals(listOf("known"), rows.map { it.callId })
+    }
+
+    @Test
+    fun `should offer no call in a chat this device cannot write in yet`() = runTest {
+        // Given a contact who can be called
+        val me = Participant("did:peer:us", "me", null, ParticipantRole.MEMBER, 1, true)
+        val them = Participant("did:peer:them", "Ana", null, ParticipantRole.MEMBER, 1, false)
+        database.conversationDao().insertConversation(
+            ConversationMapper.toEntity(Conversation("conv-ready", "Ana", listOf(me, them), null, 0, false, 0L, 0L, ConversationType.DIRECT, ConversationStatus.ACTIVE, null)),
+        )
+        dao.put(call("ana", "conv-ready", createdAt = 1))
+
+        // When the chat is ready, and when it is not
+        val offered = listOf(emptySet(), setOf("conv-ready")).map { notReady ->
+            val setups = object : ChatSetups {
+                override fun observe(conversationId: String) = flowOf(null)
+                override fun observeNotReady() = flowOf(notReady)
+            }
+            CallLogRepositoryImpl(store, dagger.Lazy { database.conversationDao() }, dagger.Lazy { setups }).observeAll().first().single().canCall
+        }
+
+        // Then
+        assertEquals(listOf(true, false), offered)
     }
 
     @Test

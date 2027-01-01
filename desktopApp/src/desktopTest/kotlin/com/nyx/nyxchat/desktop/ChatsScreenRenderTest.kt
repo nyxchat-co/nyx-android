@@ -1,5 +1,6 @@
 package com.nyx.nyxchat.desktop
 
+import com.nyx.nyxchat.domain.devices.ObserveChatSetupUseCase
 import com.nyx.nyxchat.domain.whistle.ChatSpacing
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.remember
@@ -212,7 +213,7 @@ class ChatsScreenRenderTest {
         }
         val hiddenReveal = HiddenReveal()
         val selectionFactory = ConversationSelectionFactory(
-            mock(), mock(), change, mock(), mock(), hiddenCode, PinStepUp(mock()), mock(), mock(), Dispatchers.Unconfined, CoroutineScope(Dispatchers.Unconfined), ChatSpacing.None,
+            mock(), mock(), change, mock(), mock(), hiddenCode, PinStepUp(mock()), mock(), mock(), Dispatchers.Unconfined, CoroutineScope(Dispatchers.Unconfined), ChatSpacing.None, ObserveChatSetupUseCase { flowOf(null) },
         )
         val filter = FilterConversationsUseCase()
         return ChatsViewModel(

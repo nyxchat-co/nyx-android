@@ -5,10 +5,13 @@ import com.nyx.nyxchat.data.local.database.entity.CallEntity
 import com.nyx.nyxchat.data.local.database.mapper.ConversationMapper
 import com.nyx.nyxchat.domain.call.CallLogRepository
 import com.nyx.nyxchat.domain.call.CallLogRow
+import com.nyx.nyxchat.domain.devices.ChatSetups
 import com.nyx.nyxchat.domain.model.Conversation
 import com.nyx.nyxchat.domain.model.canBeCalled
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -17,10 +20,14 @@ import javax.inject.Singleton
 class CallLogRepositoryImpl @Inject constructor(
     private val store: CallLogStore,
     private val conversations: dagger.Lazy<ConversationDao>,
+    private val chats: dagger.Lazy<ChatSetups>,
 ) : CallLogRepository {
-    override fun observeAll(): Flow<List<CallLogRow>> = store.observeAll().map { rows -> rowsOf(rows) }
+    override fun observeAll(): Flow<List<CallLogRow>> = withRows(store.observeAll())
 
-    override fun observeFor(conversationId: String): Flow<List<CallLogRow>> = store.observeFor(conversationId).map { rows -> rowsOf(rows) }
+    override fun observeFor(conversationId: String): Flow<List<CallLogRow>> = withRows(store.observeFor(conversationId))
+
+    /** A chat a linked device cannot write in yet takes no call either. */
+    private fun withRows(calls: Flow<List<CallEntity>>): Flow<List<CallLogRow>> = combine(calls, flow { emitAll(chats.get().observeNotReady()) }) { rows, notReady -> rowsOf(rows, notReady) }
 
     override suspend fun delete(callIds: List<String>) = store.drop(callIds)
 
@@ -28,7 +35,7 @@ class CallLogRepositoryImpl @Inject constructor(
 
     override suspend fun clear() = store.dropAll()
 
-    private suspend fun rowsOf(rows: List<CallEntity>): List<CallLogRow> {
+    private suspend fun rowsOf(rows: List<CallEntity>, notReady: Set<String>): List<CallLogRow> {
         val contacts = mutableMapOf<String, Conversation?>()
         return rows.mapNotNull { row ->
             // A row written by a newer build with a value this one does not know is skipped, not a crash
@@ -47,7 +54,7 @@ class CallLogRepositoryImpl @Inject constructor(
                 outcome = call.outcome,
                 startedAtMs = row.createdAt,
                 durationMs = if (row.connectedAt != null && row.endedAt != null) row.endedAt - row.connectedAt else null,
-                canCall = contact?.canBeCalled() == true,
+                canCall = contact?.canBeCalled() == true && row.conversationId !in notReady,
                 avatar = contact?.avatarRef,
             )
         }

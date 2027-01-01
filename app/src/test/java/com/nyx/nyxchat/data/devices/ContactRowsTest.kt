@@ -86,6 +86,52 @@ class ContactRowsTest {
     }
 
     @Test
+    fun `a chat learned of after the link is new, one the link brought is not, and a group joined again is new`() = runTest {
+        val (main, mainRows) = device()
+        main.group("did:peer:our-new-group-did", joinedAt = 20)
+        val item = mainRows.rows("g1")!!
+
+        // What the linked device holds before the item: nothing, the same membership (the snapshot of the link), or an earlier one we left
+        for ((held, isNew) in listOf<Pair<Pair<String, ConversationStatus>?, Boolean>>(
+            null to true,
+            ("did:peer:our-new-group-did" to ConversationStatus.ACTIVE) to false,
+            ("did:peer:our-old-group-did" to ConversationStatus.CLOSED) to true,
+        )) {
+            val (linked, linkedRows) = device()
+            held?.let { (did, status) -> linked.group(did, joinedAt = if (status == ConversationStatus.ACTIVE) 20 else 10, status = status) }
+
+            linkedRows.file(listOf(item), fromMain = true)
+
+            val chats = OwnRootChats(OwnRoots(linked.conversationDao(), linked.groupMemberDao()), linked.deviceDao()).all()
+            assertEquals("held: $held", listOf("g1" to isNew), chats.map { it.conversationId to it.isNew })
+        }
+    }
+
+    @Test
+    fun `a chat that still waited for its acceptance at the link becomes active and new once it is accepted`() = runTest {
+        suspend fun TestAppDatabase.direct(status: ConversationStatus) {
+            val me = Participant("did:peer:us", "me", null, ParticipantRole.MEMBER, 1, true)
+            val them = Participant("did:peer:them", "them", null, ParticipantRole.MEMBER, 1, false)
+            conversationDao().insertConversation(
+                ConversationMapper.toEntity(Conversation("c1", "Them", listOf(me, them), null, 0, false, 0L, 0L, ConversationType.DIRECT, status, null)),
+            )
+        }
+        val (main, mainRows) = device()
+        main.direct(ConversationStatus.ACTIVE)
+        val item = mainRows.rows("c1")!!
+
+        for ((held, isNew) in listOf(ConversationStatus.PENDING to true, ConversationStatus.ACTIVE to false)) {
+            val (linked, linkedRows) = device()
+            linked.direct(held)
+
+            linkedRows.file(listOf(item), fromMain = true)
+
+            val chats = OwnRootChats(OwnRoots(linked.conversationDao(), linked.groupMemberDao()), linked.deviceDao()).all()
+            assertEquals("held: $held", listOf("c1" to isNew), chats.map { it.conversationId to it.isNew })
+        }
+    }
+
+    @Test
     fun `a contact the snapshot brought while it waited goes active with the item of any version, and an item of the waiting chat changes nothing after`() = runTest {
         val chat = pendingDirectConversation("did:peer:ana", "did:peer:ours", "Me", "Ana")
         val (main, mainRows) = device()

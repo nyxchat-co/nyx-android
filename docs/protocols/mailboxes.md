@@ -67,9 +67,9 @@ Items that belong to no chat (settings, contacts, device lists, tokens) go on th
 is written when its own link authenticates, behind a frame that arrived on it or a note to self sent on it, or by a
 linking action the person started (linking, unlinking, signing out, deleting the account, a request to the main device and
 its answer). A removed device is told to leave when its own pair authenticates. The report of a new mailbox (`device-keys`)
-is the exception: it leaves only when the link pair's own link comes up by itself, never behind a frame or the mint, and never on a
-link the person had dialled in the last two minutes. A note to self that goes to several devices writes the first pair at once and
-each further one after a gap.
+is the exception: it leaves only on a link-up of the pair that the sweep itself dialled (until it is days late, see below), never
+behind a frame or the mint. A
+note to self that goes to several devices writes the first pair at once and each further one after a gap.
 
 A chat made on the main device goes to the linked devices as a `contact` item. Below Maximum it leaves by itself two seconds later.
 At Maximum it is only queued then: a frame on the link pair right after a new mailbox, or behind the first message in it, would tie
@@ -164,11 +164,80 @@ invite or its answer, a roster, a delete, edit, reaction, pin, timer or verifica
 for more than 5 minutes. The sweep takes such mailboxes at random, still one mailbox at a time and 30 to 90 s apart, in turns
 with the mailboxes that are due by their age. One that did not come up is not put first again for 10 minutes. Nothing else
 dials for them. A link pair is never put first for what it holds: it keeps its ordinary turn, since a report of a new mailbox
-waits there.
+waits there. Only a report that is long overdue brings its turn forward (see below).
 
-Two parts of linking a device follow from this. A join is complete at Maximum once the new device has made its first mailbox and
-queued the report of it; below Maximum it is complete once a list of the main device names it. And a link the main device's app
-died in is taken up, and ended if it cannot finish, when the pair's own link comes up.
+Two parts of linking a device follow from this. A join is complete at Maximum once the account is filed, with no mailbox made;
+below Maximum it is complete once a list of the main device names it. And a link the main device's app died in is taken up, and
+ended if it cannot finish, when the pair's own link comes up.
+
+## Mailboxes of a linked device
+
+A linked device writes each chat from a DID of its own under the account's DID there, and at Maximum that DID is a mailbox. It
+makes one only for a chat made after the link (or a group joined again since), never because something arrived: not at the join
+and not when the main device's `contact` item comes. A direct chat that still waited for its acceptance at the link counts as
+made after it. Such chats are made one at a time on the schedule of the chat moves, with 30 minutes added to each gap drawn and a wait longer than a day drawn again.
+For one that was already due when the session opened, 5 to 40 minutes are drawn once, as time the app still has to be open: it is
+counted down across sessions, each taking off at least 3 minutes. No mint follows sooner than 2 to 3 minutes after the session
+takes its wait up. The chats the link brought get no mailbox there by themselves, and a mailbox already made stays. How a device
+tells the two apart is its own: the reference app keeps a mark beside each chat it was told of after the link.
+
+A mint and the link pairs are kept apart. A mint that is due waits while a link pair has authenticated in the last 10 to 40
+minutes, or has a wake hit pending. While it waits, the app does not dial the link pairs by itself (not by the sweep, not for a
+hit), for three sessions at most, and after a mint it leaves them alone for another 10 to 40 minutes. What the person does still
+dials them. That last quiet time is set before the mailbox is made.
+
+Once a list of the main device names the new DID, the mailbox stays silent for a further 2 to 8 hours, drawn once and kept across
+restarts, for a DID that is a mailbox. After that the sweep owes it a turn, and the first thing leaves on a link-up the sweep
+dialled or the one that opening the chat dialled, never on one a wake caused or one dialled again after it closed. A link that is
+up by then, a chat held on screen or one not yet idle, is no such link-up: at its turn the sweep closes it and dials anew, though
+not during a call on that chat or while a transfer of it runs, which wait for a later turn. Until then nothing at all is sealed
+from it, the first frame of a session included.
+
+What passes no seal is held the same way. A call signal carries no ratchet, and the keys of a group call are sealed under the DID
+the device sits under. So while the hold lasts the chat does not ring on this device and starts no call here, the account's other
+devices ring, and no signal and no key leaves from the new DID. Frames to the mediator alone (its own link's) go as on any
+mailbox.
+
+A device whose link pair is no mailbox (it was linked below Maximum) makes no mailbox at Maximum and sends no report there; its
+chats stay not set up.
+
+A level lowered below Maximum ends every one of these waits at once.
+
+### The report of a new mailbox
+
+The linked device tells the main device of the DID with `device-keys`. Made at Maximum, or naming a mailbox, a report keeps
+these rules whatever the level is when it leaves:
+
+- it has a time of its own, drawn when it is queued: from 3 to 24 hours later;
+- one report leaves at a time, picked at random among those that are due, and the next one on that pair waits 6 to 18 hours;
+- it goes on a link-up of the pair that the sweep dialled (below Maximum, where the pair is no mailbox, at a connection): never on
+  one a wake or the person caused, or on a link dialled again after it closed;
+- the sweep dials the pair a day after it last authenticated, as any active mailbox. Once a report has been overdue for 1 to 4
+  hours of the app being open (drawn once, counted across sessions, each counting for 10 minutes at least) it dials sooner, though
+  not in the first 10 minutes of a session (2 to 3 where that time was used up before the session began);
+- a report that is 3 to 5 days (drawn with it) past the time it could go, its own or the end of the gap after the last one, goes on
+  the next link-up of the pair, whatever caused it.
+
+A `device-keys` item that keeps these rules is filled with a member `pad` to 32,768 bytes of JSON, so its size does not tell the
+size of a group; a receiver reads the members it knows. A group larger than one item holds is still reported in several. A report
+under no rules, made and sent below Maximum, is not filled. A report that waits keeps no
+sign-out and no level change waiting.
+
+The session the main device's answer starts on a new mailbox writes nothing by itself: what waits for it leaves when that
+mailbox's link next authenticates, or behind a frame the person causes in the chat.
+
+A root that moved since the linked device took it is followed: the main device keeps, locally and until the chat is deleted,
+where its roots moved while it has a linked device, files the reported DID under the chat's current root and owes its contacts the
+new list without writing any of their mailboxes for it.
+
+### A chat that is not set up
+
+Until the main device's list names this device's DID in the chat, and the new mailbox may write (above), the device writes
+nothing in it and says so in place of the composer. It offers nothing there that would have to reach the other side (sending,
+reacting, deleting for everyone, pinning, the timer, group changes, calls), and the chat is not a target of a forward or a share.
+Deleting it for this device and reading it stay; a group deleted there is not left. A level lowered below Maximum opens every such
+chat at once, but one whose DID is a mailbox that no list names yet: its report still has its time to wait, and the chat opens as
+soon as a list names the DID.
 
 A mailbox that comes up settles its own messages only: those of other chats keep waiting.
 

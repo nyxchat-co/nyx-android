@@ -3,12 +3,14 @@ package com.nyx.nyxchat.data.devices
 import com.nyx.nyxchat.data.local.database.dao.ConversationDao
 import com.nyx.nyxchat.data.local.database.dao.DeviceDao
 import com.nyx.nyxchat.data.local.database.dao.GroupMemberDao
+import com.nyx.nyxchat.data.local.database.dao.MOVED_ROOT_SCOPE
 import com.nyx.nyxchat.data.local.database.dao.MessageControlOutboxDao
 import com.nyx.nyxchat.data.local.database.entity.ControlOutboxKind
 import com.nyx.nyxchat.data.local.database.entity.DeviceEntity
 import com.nyx.nyxchat.data.local.database.entity.DeviceListEntity
 import com.nyx.nyxchat.data.local.database.entity.MessageControlOutboxEntity
 import com.nyx.nyxchat.data.local.database.entity.OwnDeviceEntity
+import com.nyx.nyxchat.data.local.database.entity.SyncRevEntity
 import com.nyx.nyxchat.data.local.database.transaction.DatabaseTransactionRunner
 import com.nyx.nyxchat.data.ratchet.RatchetService
 import com.nyx.nyxchat.data.sync.SyncOutbox
@@ -119,24 +121,26 @@ class OwnDeviceLists internal constructor(
      * All but the bundles is one write: a DID that is filed is taken for one the device has its copy for.
      */
     suspend fun takeKeys(device: OwnDeviceEntity, keys: DeviceKeys) {
-        val chat = roots.of(keys.root) ?: return Logger.d(TAG, "Device keys for a root that no chat has dropped")
+        val chat = chatOf(keys.root) ?: return Logger.d(TAG, "Device keys for a root that no chat has dropped")
+        // Where the root is now: the device reports the one it holds, which this device may have moved since
+        val root = chat.root
         val known = dao.getDevice(keys.did)
-        var list = dao.getList(keys.root)?.takeIf { it.own }
+        var list = dao.getList(root)?.takeIf { it.own }
         if (known == null) {
-            if (usedLocally(keys.did) || dao.linkedDevicesOf(keys.root).size >= DeviceFrames.MAX_LINKED) return Logger.d(TAG, "Device keys refused: the DID is in use or the list is full")
-        } else if (known.rootDid != keys.root || known.ownerDeviceId != device.id) {
+            if (usedLocally(keys.did) || dao.linkedDevicesOf(root).size >= DeviceFrames.MAX_LINKED) return Logger.d(TAG, "Device keys refused: the DID is in use or the list is full")
+        } else if (known.rootDid != root || known.ownerDeviceId != device.id) {
             return Logger.d(TAG, "Device keys refused: the DID belongs to another")
         }
         // The list names it: signed now for a DID filed here, and also for one an earlier run filed without signing
         val named = list?.let { DeviceListBlob.devicesOf(it.blob) }.orEmpty()
         if (known?.retiredAt == null && keys.did !in named) {
             list = transaction {
-                if (known == null) dao.putDevice(DeviceEntity(keys.did, keys.root, keys.ik, ownerDeviceId = device.id))
-                val signed = sign(keys.root) ?: return@transaction null
+                if (known == null) dao.putDevice(DeviceEntity(keys.did, root, keys.ik, ownerDeviceId = device.id))
+                val signed = sign(root) ?: return@transaction null
                 val handedOver = handOverSpares(chat)
-                outbox.queueQuietFor(device.id, listOf(LinkItems.lists(OwnLists(listOf(OwnList(keys.root, signed.blob)), handedOver))))
+                outbox.queueQuietFor(device.id, listOf(LinkItems.lists(OwnLists(listOf(OwnList(root, signed.blob)), handedOver))))
                 // It can ring every device of every contact of the chat from now on
-                ringTokens(device.id, keys.root, chat.peers)
+                ringTokens(device.id, root, chat.peers)
                 signed
             } ?: return
             outbox.flushLinking()
@@ -146,7 +150,8 @@ class OwnDeviceLists internal constructor(
         val owed = keys.bundles.filter { it.peer in chat.peers }.flatMap { bundle ->
             owe(chat.conversationId, bundle.peer, DevicesFrame(blob, listOf(DeviceBundle(keys.did, bundle.otk, bundle.kem, bundle.caps))))
         }
-        releaseBehind(chat.conversationId, owed)
+        // Not for a root that moved: the report would then be seen to write the chat's new mailbox
+        if (root == keys.root) releaseBehind(chat.conversationId, owed)
     }
 
     /**
@@ -165,6 +170,17 @@ class OwnDeviceLists internal constructor(
                 if (!e.isLockRefusal()) Logger.w(TAG, "The new device was not announced at once: ${e.javaClass.simpleName}")
             }
         }
+    }
+
+    /** The chat of our root [root], or of the root it moved to since, as [moved] noted it. */
+    private suspend fun chatOf(root: String): OwnRootChat? {
+        var at = root
+        repeat(MAX_MOVES) {
+            roots.of(at)?.let { return it }
+            val from = "$MOVED_ROOT_SCOPE$at "
+            at = dao.scopeBetween(from, "$MOVED_ROOT_SCOPE$at!")?.removePrefix(from) ?: return null
+        }
+        return roots.of(at)
     }
 
     /**
@@ -210,10 +226,29 @@ class OwnDeviceLists internal constructor(
     }
 
     override suspend fun moved(old: String, new: String) {
-        val list = dao.getList(new)?.takeIf { it.own } ?: return
+        val own = dao.ownDevices()
+        val blob = transaction { follow(old, new, linked = own.any { !it.main }) } ?: return
+        for (device in own) outbox.queueFor(device.id, listOf(LinkItems.lists(OwnLists(listOf(OwnList(new, blob)), emptyList()))))
+    }
+
+    /** Takes the devices and the list of [old] to [new], in one write; the list the other devices of ours are to get, null when there is none. */
+    private suspend fun follow(old: String, new: String, linked: Boolean): ByteArray? {
+        // Kept for a linked device that has no DID under [old] yet, and will report one for it
+        if (linked) {
+            val from = "$MOVED_ROOT_SCOPE$old "
+            dao.dropScopesBetween(from, "$MOVED_ROOT_SCOPE$old!")
+            dao.putRev(SyncRevEntity("$from$new", 1))
+        }
+        val signed = dao.getList(new)?.takeIf { it.own }
+        if (signed == null && dao.linkedDevicesOf(old).isEmpty()) return null
         dao.moveDevices(old, new)
         dao.deleteList(old)
-        for (device in dao.ownDevices()) outbox.queueFor(device.id, listOf(LinkItems.lists(OwnLists(listOf(OwnList(new, list.blob)), emptyList()))))
+        // A device reported between the list of this move and its answer is filed, and is in no list of the new root yet
+        val named = signed?.let { DeviceListBlob.devicesOf(it.blob) }.orEmpty()
+        if (dao.linkedDevicesOf(new).none { it.ik != null && it.deviceDid !in named }) return signed?.blob
+        val anew = sign(new) ?: return signed?.blob
+        roots.of(new)?.let { chat -> for (peer in chat.peers) owe(chat.conversationId, peer, DevicesFrame(anew.blob, emptyList())) }
+        return anew.blob
     }
 
     override suspend fun dropped(new: String) {
@@ -256,5 +291,8 @@ class OwnDeviceLists internal constructor(
 
     private companion object {
         const val TAG = "DEVICE_LINK"
+
+        /** How many moves of one root are followed. */
+        const val MAX_MOVES = 32
     }
 }

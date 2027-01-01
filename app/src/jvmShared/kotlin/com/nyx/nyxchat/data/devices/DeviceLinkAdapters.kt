@@ -2,6 +2,9 @@ package com.nyx.nyxchat.data.devices
 
 import com.nyx.nyxchat.data.diag.DiagLog
 import com.nyx.nyxchat.data.local.database.dao.DeviceDao
+import com.nyx.nyxchat.data.local.database.dao.MOVED_ROOT_SCOPE
+import com.nyx.nyxchat.data.local.database.dao.MOVED_ROOT_SCOPE_END
+import com.nyx.nyxchat.data.local.database.dao.NEW_CHAT_SCOPE
 import com.nyx.nyxchat.data.local.database.entity.DeviceEntity
 import com.nyx.nyxchat.data.local.database.entity.DeviceListEntity
 import com.nyx.nyxchat.data.local.database.entity.OwnDeviceEntity
@@ -12,6 +15,7 @@ import com.nyx.nyxchat.data.sync.SyncOutbox
 import com.nyx.nyxchat.domain.devices.DeviceBook
 import com.nyx.nyxchat.domain.devices.DeviceWithdrawal
 import com.nyx.nyxchat.domain.devices.ListBlob
+import com.nyx.nyxchat.domain.devices.MailboxWaits
 import com.nyx.nyxchat.domain.devices.OwnDevice
 import com.nyx.nyxchat.domain.devices.RootChat
 import com.nyx.nyxchat.domain.devices.RootChats
@@ -33,6 +37,7 @@ private fun OwnDevice.toEntity() = OwnDeviceEntity(id, name, platform, main, lin
 class RoomDeviceBook @Inject constructor(
     private val dao: DeviceDao,
     private val transaction: DatabaseTransactionRunner,
+    private val waits: MailboxWaits = MailboxWaits.None,
 ) : DeviceBook {
 
     override suspend fun ownDevices() = dao.ownDevices().map { it.toDomain() }
@@ -50,6 +55,8 @@ class RoomDeviceBook @Inject constructor(
 
     override suspend fun deleteOwnDevice(id: String) {
         dao.deleteOwnDevice(id)
+        // With no other device left, nothing will report a DID for a root that moved
+        if (dao.ownDevices().isEmpty()) dao.dropScopesBetween(MOVED_ROOT_SCOPE, MOVED_ROOT_SCOPE_END)
     }
 
     override suspend fun nameOwnDevice(id: String, name: String, platform: String) = dao.nameOwnDevice(id, name, platform) > 0
@@ -85,7 +92,15 @@ class RoomDeviceBook @Inject constructor(
         report()
     }
 
-    override suspend fun putOwnList(root: String, version: Long, tag: String, blob: ByteArray) = dao.putList(DeviceListEntity(root, own = true, version = version, tag = tag, blob = blob))
+    override suspend fun holdNewMailbox(did: String) = waits.made(did)
+
+    override suspend fun forgetNew(conversationId: String) = dao.dropRev("$NEW_CHAT_SCOPE$conversationId")
+
+    override suspend fun putOwnList(root: String, version: Long, tag: String, blob: ByteArray) {
+        // Before the list is kept, from which the chat is read as set up
+        dao.thisDeviceOf(root)?.takeIf { it in DeviceListBlob.devicesOf(blob) }?.let { waits.listed(it) }
+        dao.putList(DeviceListEntity(root, own = true, version = version, tag = tag, blob = blob))
+    }
 
     private companion object {
         /** Marks the row of a main device this one left; every other row is a device that was removed. */
@@ -115,9 +130,12 @@ class OutboxSyncQueue @Inject constructor(private val outbox: SyncOutbox) : Sync
 }
 
 @Singleton
-class OwnRootChats @Inject constructor(private val roots: OwnRoots) : RootChats {
+class OwnRootChats @Inject constructor(private val roots: OwnRoots, private val devices: DeviceDao) : RootChats {
 
-    override suspend fun all() = roots.all().map { RootChat(it.root, it.conversationId, it.peers) }
+    override suspend fun all(): List<RootChat> {
+        val new = devices.newChats().toSet()
+        return roots.all().map { RootChat(it.root, it.conversationId, it.peers, isNew = it.conversationId in new) }
+    }
 
     override suspend fun isListed(root: String) = roots.of(root) != null
 }
@@ -132,6 +150,7 @@ class ListsDeviceWithdrawal @Inject constructor(private val lists: dagger.Lazy<O
 class RatchetSpareSessions @Inject constructor(private val ratchet: dagger.Lazy<RatchetService>) : SpareSessions {
 
     override suspend fun start(ourDid: String, peerDid: String, bundle: PeerBundle) {
-        ratchet.get().startOutbound(ourDid, peerDid, bundle)
+        // The spare came on the link pair: a chat of a mailbox that wrote at once would be tied to the pair in time
+        ratchet.get().startOutbound(ourDid, peerDid, bundle, quiet = true)
     }
 }

@@ -67,4 +67,6 @@
     <string name="main_replaced_unlink_message">Устройство выйдет из вашей учётной записи и будет стёрто. Сообщения, которые уже на нём, вернуть нельзя.</string>
     <string name="main_replaced_unlink_action">Отвязать</string>
     <string name="backup_restore_relink_note">Устройства, привязанные после создания этой копии, не восстанавливаются. Привяжите их снова.</string>
+    <string name="linked_chat_not_set_up">Этот чат не настроен на этом устройстве. Чтобы писать, используй основное устройство.</string>
+    <string name="linked_chat_being_set_up">Этот чат настраивается на этом устройстве. Обычно это занимает от одного до трёх дней. А пока пиши с основного устройства.</string>
 </resources>

@@ -67,4 +67,6 @@
     <string name="main_replaced_unlink_message">Questo dispositivo esce dal tuo account e viene cancellato. I messaggi che ha già non si possono riprendere.</string>
     <string name="main_replaced_unlink_action">Scollega</string>
     <string name="backup_restore_relink_note">I dispositivi collegati dopo questo backup non vengono ripristinati. Collegali di nuovo.</string>
+    <string name="linked_chat_not_set_up">Questa chat non è configurata su questo dispositivo. Per scrivere, usa il dispositivo principale.</string>
+    <string name="linked_chat_being_set_up">Questa chat si sta configurando su questo dispositivo. Di solito ci vogliono da uno a tre giorni. Nel frattempo usa il dispositivo principale.</string>
 </resources>

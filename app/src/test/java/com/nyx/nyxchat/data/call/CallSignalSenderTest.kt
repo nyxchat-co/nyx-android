@@ -1,6 +1,7 @@
 package com.nyx.nyxchat.data.call
 
 import com.nyx.nyxchat.CallTokenKat
+import com.nyx.nyxchat.data.devices.NewMailboxWait
 import com.nyx.nyxchat.data.gcall.GroupRingSender
 import com.nyx.nyxchat.data.navia.NaviaManager
 import com.nyx.nyxchat.data.navia.WhistleDidOnMainSocketException
@@ -42,6 +43,7 @@ import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -122,6 +124,22 @@ class CallSignalSenderTest {
 
         assertEquals(RelayOutcome.Failed(CallFailure.UNAVAILABLE, false), outcome)
         verify(control, never()).request(any(), any(), any(), any(), anyOrNull(), any())
+    }
+
+    @Test
+    fun `nothing of a call leaves from a new mailbox that writes nothing yet`() = runTest {
+        for (sent in listOf(offer, signal)) {
+            val control: MediatorControlClient = mock()
+            val navia: NaviaManager = mock()
+            val pay: PayFunding = mock()
+            whenever(links.owns(any())).thenReturn(false)
+            val waits: NewMailboxWait = mock { onBlocking { holdsSealing(peer.ourDid) } doReturn true }
+
+            val outcome = CallSignalSender(control, navia, CallSignalCodec(), pay, dagger.Lazy { links }, FakeUiState(), waits = dagger.Lazy { waits }).send(peer, sent)
+
+            assertEquals(RelayOutcome.Failed(CallFailure.UNAVAILABLE, false), outcome)
+            verifyNoInteractions(control, navia, pay)
+        }
     }
 
     @Test

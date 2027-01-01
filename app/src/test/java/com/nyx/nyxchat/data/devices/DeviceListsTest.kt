@@ -91,7 +91,7 @@ class DeviceListsTest {
             .setTransactionExecutor(direct)
             .build()
         directory = DeviceDirectory(database.deviceDao())
-        whenever(ratchet.startOutbound(any(), any(), any())).thenReturn(true)
+        whenever(ratchet.startOutbound(any(), any(), any(), any())).thenReturn(true)
         lists = DeviceLists(
             database.deviceDao(),
             directory,
@@ -226,8 +226,8 @@ class DeviceListsTest {
 
         lists.applyRow(OUR, ROOT, DevicesFrame(ByteArray(4), listOf(bundle, DeviceBundle(D2, bundle.otk, bundle.kem, 3))))
 
-        verify(ratchet).startOutbound(OUR, D1, PeerBundle(ByteArray(32) { 9 }, bundle.otk, bundle.kem, 3))
-        verify(ratchet, never()).startOutbound(eq(OUR), eq(D2), any())
+        verify(ratchet).startOutbound(OUR, D1, PeerBundle(ByteArray(32) { 9 }, bundle.otk, bundle.kem, 3), false)
+        verify(ratchet, never()).startOutbound(eq(OUR), eq(D2), any(), any())
     }
 
     private val otk = ByteArray(32) { 5 }

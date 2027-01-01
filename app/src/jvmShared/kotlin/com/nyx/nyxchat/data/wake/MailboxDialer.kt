@@ -2,9 +2,10 @@ package com.nyx.nyxchat.data.wake
 
 /**
  * What the scheduler knows of one mailbox of this phone: when its link last came up and when it last carried a frame, epoch
- * milliseconds, and whether it [owes] something the person did since it last came up.
+ * milliseconds, and whether it [owes] something the person did since it last came up. With [first] it has yet to write its first
+ * frame and may now, on a link-up the sweep dials: the sweep takes it also while its link is up.
  */
-data class MailboxActivity(val did: String, val lastConnectedAtMs: Long, val lastTrafficAtMs: Long, val owes: Boolean = false)
+data class MailboxActivity(val did: String, val lastConnectedAtMs: Long, val lastTrafficAtMs: Long, val owes: Boolean = false, val first: Boolean = false)
 
 /**
  * How [MailboxScheduler] brings a mailbox link up and down. The mailbox links implement it
@@ -19,6 +20,9 @@ interface MailboxDialer {
 
     /** Brings the link of [did] up, if it is not, and returns once it is authenticated; false when it could not be. */
     suspend fun dial(did: String): Boolean
+
+    /** As [dial], for the sweep: only the link-up it brings carries a report of this device's keys. */
+    suspend fun dialForSweep(did: String): Boolean = dial(did)
 
     /** As [dial], for a wake-log hit: it may dial in the background while the stay-connected service runs. */
     suspend fun dialForHit(did: String): Boolean = dial(did)

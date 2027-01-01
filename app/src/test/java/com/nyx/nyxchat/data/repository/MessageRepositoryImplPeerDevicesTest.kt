@@ -53,6 +53,7 @@ class MessageRepositoryImplPeerDevicesTest {
         const val DIRECT_ID = "direct-1"
         const val GROUP_ID = "group-1"
         const val OUR_DID = "did:key:zOurPairwise000000000"
+        const val OUR_DEVICE = "did:key:zOurLinkedDevice000000"
         const val BOB = "did:key:zBobPairwise000000000"
         const val BOB_PHONE = "did:key:zBobPhone00000000000000"
         const val BOB_DESKTOP = "did:key:zBobDesktop0000000000"
@@ -85,7 +86,7 @@ class MessageRepositoryImplPeerDevicesTest {
 
         override suspend fun linkedOf(root: String): List<String> = linked[root].orEmpty()
 
-        override suspend fun rootOf(did: String): String = linked.entries.firstOrNull { did in it.value }?.key ?: did
+        override suspend fun rootOf(did: String): String = if (did == OUR_DEVICE) OUR_DID else linked.entries.firstOrNull { did in it.value }?.key ?: did
     }
 
     private val inline = object : DatabaseTransactionRunner {
@@ -180,6 +181,20 @@ class MessageRepositoryImplPeerDevicesTest {
 
         assertEquals(MessageStatus.SENDING, result.status)
         verify(messageDao, never()).transitionStatus(any(), any(), eq(MessageStatus.FAILED.name))
+    }
+
+    @Test
+    fun `a message written on a linked device before the chat had a DID there goes out once that DID has its session`() = runTest {
+        val waiting = MessageEntity(id = MESSAGE_ID, wireId = MESSAGE_ID, conversationId = DIRECT_ID, senderId = OUR_DID, content = "zdravo", timestamp = 1_000L, status = MessageStatus.SENDING.name, type = MessageType.TEXT.name)
+        whenever(conversationDao.findAnyConversationCandidates(BOB)).thenReturn(listOf(directChat()))
+        whenever(messageDao.getStaleSendingMessages(any())).thenReturn(listOf(waiting))
+        whenever(messageDao.getMessageById(MESSAGE_ID)).thenReturn(waiting)
+        whenever(messageDao.getAwaitingRecipientRows(any())).thenReturn(emptyList())
+        whenever(messageDao.getFailedMessages()).thenReturn(emptyList())
+
+        repository.flushAwaitingSession(OUR_DEVICE, BOB)
+
+        verify(webSocketRepository).sendRouted(routed("packed-$BOB"))
     }
 
     @Test

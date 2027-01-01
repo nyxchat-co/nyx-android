@@ -19,6 +19,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNot
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -68,7 +69,8 @@ class GroupRingKeys @Inject internal constructor(
     private suspend fun follow() = coroutineScope {
         launch {
             // A pair released after a call was marked as owed when its session was made
-            ratchet.get().sessionReady.collect { ready -> guarded { if (keys.get().clearSent(ready.peerDid) > 0 || ready.wasHeld) reconcileAll() } }
+            // A quiet session writes nothing by itself, this included
+            ratchet.get().sessionReady.filterNot { it.quiet }.collect { ready -> guarded { if (keys.get().clearSent(ready.peerDid) > 0 || ready.wasHeld) reconcileAll() } }
         }
         launch {
             keys.get().observeOwedAgain().distinctUntilChanged().endOnLock().collect { owed -> if (owed.isNotEmpty()) guarded { reconcileAll() } }
