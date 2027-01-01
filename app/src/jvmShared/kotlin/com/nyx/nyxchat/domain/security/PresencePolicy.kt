@@ -90,15 +90,17 @@ object PresencePolicy {
     fun advance(stored: PresenceState, now: PresenceNow): PresenceState {
         val state = stored.copy(intervalMs = PresenceInterval.fromMillisOrDefault(stored.intervalMs).millis)
         val firstStageStart = state.intervalMs - reminderLeads(state.intervalMs).first()
-        val sameBoot = now.boot == state.anchorBoot && now.elapsedMs >= state.anchorElapsedMs
         val used = when {
-            sameBoot -> saturatingAdd(state.usedMs, now.elapsedMs - state.anchorElapsedMs)
+            sameBoot(state, now) -> saturatingAdd(state.usedMs, now.elapsedMs - state.anchorElapsedMs)
             now.wallMs >= state.anchorWallMs -> minOf(saturatingAdd(state.usedMs, now.wallMs - state.anchorWallMs), maxOf(state.usedMs, firstStageStart))
             // The clock is behind a moment it has seen: the gap is unknown, so the owner gets the whole reminder window
             else -> maxOf(state.usedMs, firstStageStart)
         }
         return state.copy(usedMs = used, anchorElapsedMs = now.elapsedMs, anchorBoot = now.boot, anchorWallMs = now.wallMs)
     }
+
+    /** Whether the boot of the last look still runs; otherwise the anchor is from before a restart. */
+    fun sameBoot(state: PresenceState, now: PresenceNow): Boolean = now.boot == state.anchorBoot && now.elapsedMs >= state.anchorElapsedMs
 
     fun isDue(state: PresenceState): Boolean = state.enabled && state.usedMs >= state.intervalMs
 
