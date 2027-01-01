@@ -20,7 +20,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.nyx.nyxchat.domain.call.model.CallPhase
+import com.nyx.nyxchat.domain.call.model.CallState
 import com.nyx.nyxchat.domain.model.AvatarRef
 import com.nyx.nyxchat.ui.components.AvatarImage
 import com.nyx.nyxchat.ui.theme.NyxTheme
@@ -37,19 +40,23 @@ private val StaticRingAlphas = listOf(0.18f, 0.12f, 0.07f)
 internal val AvatarSize = 96.dp
 internal val HaloRadius = AvatarSize / 2 + RippleReach
 
+/** Whether rings run out from the avatar: the call rings here, or waits for the other side to answer. */
+internal val CallState.ripples: Boolean get() = ringsAloud || phase == CallPhase.PREPARING || phase == CallPhase.OFFERED
+
+/** The avatar of a call, [size] wide, in the middle of the room its rings take. */
 @Composable
-internal fun AvatarHalo(title: String, seed: String, avatar: AvatarRef?, ripples: Boolean, reducedMotion: Boolean) {
+internal fun AvatarHalo(title: String, seed: String, avatar: AvatarRef?, ripples: Boolean, reducedMotion: Boolean, size: Dp = AvatarSize) {
     val fade by animateFloatAsState(if (ripples) 1f else 0f, tween(RIPPLE_FADE_MS, easing = LinearEasing), label = "ripples")
-    Box(modifier = Modifier.size(HaloRadius * 2), contentAlignment = Alignment.Center) {
+    Box(modifier = Modifier.size(size + RippleReach * 2), contentAlignment = Alignment.Center) {
         if (fade > 0f) {
-            if (reducedMotion) StaticRings(fade) else Ripples(fade)
+            if (reducedMotion) StaticRings(size, fade) else Ripples(size, fade)
         }
-        AvatarImage(name = title, seed = seed, avatar = avatar, size = AvatarSize, cornerRadius = AvatarSize / 2, contentDescription = null)
+        AvatarImage(name = title, seed = seed, avatar = avatar, size = size, cornerRadius = size / 2, contentDescription = null)
     }
 }
 
 @Composable
-private fun Ripples(fade: Float) {
+private fun Ripples(size: Dp, fade: Float) {
     val color = NyxTheme.colors.content
     val transition = rememberInfiniteTransition(label = "ripples")
     val progress = List(RIPPLE_COUNT) { index ->
@@ -64,7 +71,7 @@ private fun Ripples(fade: Float) {
         progress.filter { it.value > 0f }.forEach { ripple ->
             drawCircle(
                 color = color.copy(alpha = RIPPLE_START_ALPHA * (1f - ripple.value) * fade),
-                radius = (AvatarSize / 2 + RippleReach * ripple.value).toPx(),
+                radius = (size / 2 + RippleReach * ripple.value).toPx(),
                 style = Stroke(width = 1.dp.toPx()),
             )
         }
@@ -72,11 +79,11 @@ private fun Ripples(fade: Float) {
 }
 
 @Composable
-private fun StaticRings(fade: Float) {
+private fun StaticRings(size: Dp, fade: Float) {
     val color = NyxTheme.colors.content
     Canvas(modifier = Modifier.fillMaxSize()) {
         StaticRingOffsets.forEachIndexed { index, offset ->
-            drawCircle(color = color.copy(alpha = StaticRingAlphas[index] * fade), radius = (AvatarSize / 2 + offset).toPx(), style = Stroke(width = 1.dp.toPx()))
+            drawCircle(color = color.copy(alpha = StaticRingAlphas[index] * fade), radius = (size / 2 + offset).toPx(), style = Stroke(width = 1.dp.toPx()))
         }
     }
 }
