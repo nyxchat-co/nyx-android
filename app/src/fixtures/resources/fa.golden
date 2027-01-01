@@ -1540,6 +1540,7 @@ s subscription_ends_on=پایان در
 s subscription_failed=خرید انجام نشد. دوباره تلاش کنید.
 s subscription_family_codes_count=%1$d از %2$d
 s subscription_family_organiser=سازمان‌دهنده خانواده
+s subscription_lifetime_still_renews=دسترسی مادام‌العمر دارید. اشتراک شما همچنان تمدید می‌شود: آن را در Google Play لغو کنید.
 s subscription_main_device=دستگاه اصلی
 s subscription_manage=مدیریت در Google Play
 s subscription_managed_on=مدیریت در
