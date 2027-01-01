@@ -9,6 +9,7 @@ import com.nyx.nyxchat.domain.sync.SyncItem
 import com.nyx.nyxchat.utils.Base64Url
 import com.nyx.nyxchat.utils.logging.Logger
 import kotlinx.coroutines.CancellationException
+import uniffi.navia_core.DidCommException
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -94,14 +95,17 @@ class RingTokens internal constructor(
     /**
      * The main device queues the tokens that ring [callees] from our root [ourRoot] for the one linked device [ownDeviceId]. Nothing is
      * sent here: they leave with what the caller flushes, or behind a user frame or at a connect. Fails when they cannot be queued.
+     * False when storage failed under one of them, which is left out and can be asked for again; one the keys can never make is not.
      */
-    suspend fun giveTo(ownDeviceId: String, ourRoot: String, callees: List<String>) {
-        if (!directory.isMain()) return
-        val items = itemsFor(ourRoot, callees)
+    suspend fun giveTo(ownDeviceId: String, ourRoot: String, callees: List<String>): Boolean {
+        if (!directory.isMain()) return true
+        var stored = true
+        val items = itemsFor(ourRoot, callees) { stored = false }
         if (items.isNotEmpty()) queueFor(ownDeviceId, items)
+        return stored
     }
 
-    private suspend fun itemsFor(ourRoot: String, callees: List<String>): List<SyncItem> = callees.mapNotNull { callee ->
+    private suspend fun itemsFor(ourRoot: String, callees: List<String>, onStorageFailure: () -> Unit = {}): List<SyncItem> = callees.mapNotNull { callee ->
         try {
             LinkItems.ring(RingToken(callee, derive(ourRoot, callee)))
         } catch (e: CancellationException) {
@@ -110,6 +114,7 @@ class RingTokens internal constructor(
             throw e
         } catch (e: Exception) {
             Logger.w(TAG, "A ring token was not derived (${e.javaClass.simpleName})")
+            if (e is DidCommException.DatabaseException) onStorageFailure()
             null
         }
     }

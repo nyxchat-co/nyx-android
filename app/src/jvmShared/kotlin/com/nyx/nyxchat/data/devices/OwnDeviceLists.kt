@@ -28,7 +28,9 @@ import com.nyx.nyxchat.domain.devices.SpareHandOver
 import com.nyx.nyxchat.domain.rebind.RebindLists
 import com.nyx.nyxchat.domain.repository.ControlOutboxRepository
 import com.nyx.nyxchat.domain.storage.StorageClock
+import com.nyx.nyxchat.domain.whistle.MailboxDids
 import com.nyx.nyxchat.utils.logging.Logger
+import kotlinx.coroutines.CancellationException
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -54,11 +56,12 @@ class OwnDeviceLists internal constructor(
     private val spares: SpareSource,
     private val usedLocally: suspend (String) -> Boolean,
     private val clock: () -> Long,
-    private val ringTokens: suspend (ownDeviceId: String, ourRoot: String, peers: List<String>) -> Unit = { _, _, _ -> },
+    private val ringTokens: suspend (ownDeviceId: String, ourRoot: String, peers: List<String>) -> Boolean = { _, _, _ -> true },
     private val devicesOf: suspend (peerRoot: String) -> List<String> = { listOf(it) },
     private val release: suspend (conversationId: String, recipient: String) -> Unit = { _, _ -> },
     private val transaction: DatabaseTransactionRunner = InPlace,
     private val forgetDevice: suspend (deviceDid: String) -> Unit = {},
+    private val isMailbox: suspend (ourDid: String) -> Boolean = { false },
 ) : RebindLists {
 
     @Inject
@@ -77,6 +80,7 @@ class OwnDeviceLists internal constructor(
         controlRepository: dagger.Lazy<ControlOutboxRepository>,
         routes: SyncRoutes,
         transaction: DatabaseTransactionRunner,
+        mailboxes: dagger.Lazy<MailboxDids>,
     ) : this(
         dao,
         roots,
@@ -98,6 +102,7 @@ class OwnDeviceLists internal constructor(
         { conversationId, recipient -> if (!routes.perConversation()) controlRepository.get().releaseDevices(conversationId, recipient) },
         transaction,
         { deviceDid -> ratchet.get().forgetDevice(deviceDid) },
+        { did -> mailboxes.get().isMailboxOrUnknown(did) },
     )
 
     /** Where the spares of the peers come from, so the book is tested without a ratchet. */
@@ -106,18 +111,43 @@ class OwnDeviceLists internal constructor(
     }
 
     /**
-     * Linked device [ownDeviceId] runs 1.0.3: it is given once more the ring tokens of every chat it has a DID in, as it was when it
-     * reported that DID, since one linked earlier did not keep them. A chat it has no DID in gets them with the DID ([takeKeys]). The
-     * items leave behind a user frame or at a connect. The mark follows them, so a try that was cut short is made again.
+     * Linked device [ownDeviceId] runs 1.0.3, and one linked earlier may have lost what it was told: it is queued the account's name and
+     * level as they are, then once more the ring tokens of every chat it has a DID in, as when it reported that DID. A chat it has no
+     * DID in gets them with the DID ([takeKeys]), and none is given for a chat on a mailbox ([giveRingTokensOfMove] says why). All of
+     * it leaves behind a user frame or at a connect. The mark follows, so a try that was cut short, or that storage failed, is made again.
      */
     suspend fun giveRingTokensAgain(ownDeviceId: String) {
         val mark = "$RINGS_AGAIN_SCOPE$ownDeviceId"
         if (dao.revOf(mark) != null) return
+        // Ahead of the tokens, so that it is not behind one in the queue
+        outbox.queueSettingsAgain(ownDeviceId)
+        var all = true
         for (row in dao.devicesOfOwn(ownDeviceId)) {
             val chat = roots.of(row.rootDid) ?: continue
-            ringTokens(ownDeviceId, chat.root, chat.peers)
+            if (!isMailbox(chat.root) && !ringTokens(ownDeviceId, chat.root, chat.peers)) all = false
         }
-        dao.putRev(SyncRevEntity(mark, 1))
+        if (all) dao.putRev(SyncRevEntity(mark, 1))
+    }
+
+    /**
+     * A move made the pairs of [ourRoot] and [peers] new, so the tokens a linked device holds ring nobody there: each one that has a
+     * DID under [ourRoot] is queued the new ones. Only one heard to run 1.0.3 ([giveRingTokensAgain]): an older one may keep none and
+     * loses what comes behind one, and is given all of them when it is heard. None for a chat that is on a mailbox of ours: this device
+     * cannot tell whether the DID the linked device has there is a mailbox, and a token used from any other would tie the chat to the
+     * account. The move stands when this fails.
+     */
+    suspend fun giveRingTokensOfMove(ourRoot: String, peers: List<String>) {
+        try {
+            if (isMailbox(ourRoot)) return
+            for (row in dao.linkedDevicesOf(ourRoot)) {
+                val device = row.ownerDeviceId ?: continue
+                if (dao.revOf("$RINGS_AGAIN_SCOPE$device") != null) ringTokens(device, ourRoot, peers)
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Logger.w(TAG, "The ring tokens of a move were not queued (${e.javaClass.simpleName})")
+        }
     }
 
     /**
@@ -213,8 +243,10 @@ class OwnDeviceLists internal constructor(
 
     override suspend fun moved(old: String, new: String) {
         val own = dao.ownDevices()
-        val blob = transaction { follow(old, new, linked = own.any { !it.main }) } ?: return
-        for (device in own) outbox.queueFor(device.id, listOf(LinkItems.lists(OwnLists(listOf(OwnList(new, blob)), emptyList()))))
+        val blob = transaction { follow(old, new, linked = own.any { !it.main }) }
+        if (blob != null) for (device in own) outbox.queueFor(device.id, listOf(LinkItems.lists(OwnLists(listOf(OwnList(new, blob)), emptyList()))))
+        // Behind the list in the queue, and queued alone
+        if (own.any { !it.main }) roots.of(new)?.let { giveRingTokensOfMove(it.root, it.peers) }
     }
 
     /** Takes the devices and the list of [old] to [new], in one write; the list the other devices of ours are to get, null when there is none. */

@@ -496,6 +496,20 @@ class SyncOutbox internal constructor(
 
     override suspend fun toldLevel(): String? = dao.revOf(TOLD_LEVEL_SCOPE)?.let { PrivacyLevel.entries.getOrNull(it.toInt()) }?.name?.lowercase(Locale.ROOT)
 
+    /**
+     * The account's name and level as they are, queued once more for [ownDeviceId] alone, for one that lost the item that told them.
+     * The rev is the one already held: nothing newer is overwritten, and a device that has both sees no change. Nothing is sent here.
+     */
+    suspend fun queueSettingsAgain(ownDeviceId: String) {
+        val device = dao.ownDeviceById(ownDeviceId) ?: return
+        revLock.withLock {
+            // With none held, nothing was ever told
+            val rev = dao.revOf(SETTINGS_SCOPE) ?: return@withLock
+            val name = store.displayName()
+            enqueue(SyncItem.Settings(rev, name, store.levelInForce(), name?.let { store.nameRev() }), targets = listOf(device))
+        }
+    }
+
     private suspend fun queueSettings(name: String?, level: String?, revFor: suspend (String) -> Long): Long? {
         var queued: Long? = null
         guarded {

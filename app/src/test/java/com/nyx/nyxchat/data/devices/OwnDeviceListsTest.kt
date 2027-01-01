@@ -7,6 +7,7 @@ import com.nyx.nyxchat.data.local.database.TestAppDatabase
 import com.nyx.nyxchat.data.local.database.entity.ControlOutboxKind
 import com.nyx.nyxchat.data.local.database.entity.DeviceEntity
 import com.nyx.nyxchat.data.local.database.entity.OwnDeviceEntity
+import com.nyx.nyxchat.data.local.database.entity.SyncRevEntity
 import com.nyx.nyxchat.data.local.database.mapper.ConversationMapper
 import com.nyx.nyxchat.data.local.database.transaction.DatabaseTransactionRunner
 import com.nyx.nyxchat.data.sync.RecordingStore
@@ -27,6 +28,7 @@ import com.nyx.nyxchat.domain.model.ConversationType
 import com.nyx.nyxchat.domain.model.Participant
 import com.nyx.nyxchat.domain.model.ParticipantRole
 import com.nyx.nyxchat.domain.sync.SyncItem
+import com.nyx.nyxchat.domain.sync.SyncWire
 import kotlinx.coroutines.test.runTest
 import org.json.JSONObject
 import org.junit.After
@@ -49,6 +51,8 @@ import java.util.concurrent.Executor
 class OwnDeviceListsTest {
 
     private companion object {
+        const val MOVED = "did:peer:our-moved-root"
+        const val MOVED_AGAIN = "did:peer:our-moved-again-root"
         const val ROOT = "did:peer:our-root"
         const val PEER = "did:peer:peer-root"
         const val DEVICE = "did:peer:linked-device-did"
@@ -63,6 +67,12 @@ class OwnDeviceListsTest {
     private val released = mutableListOf<String>()
     private val peerDevices = mutableListOf<String>()
     private var ringTokensFail = false
+    private var ringTokensLost = false
+
+    /** How much the wire had carried when ring tokens were last asked for. */
+    private var sentBeforeRings = 0
+    private val mailboxes = mutableSetOf<String>()
+    private val store = RecordingStore()
     private val ringsGiven = mutableListOf<Triple<String, String, List<String>>>()
     private var signFails = false
     private val forgotten = mutableListOf<Pair<String, Boolean>>()
@@ -110,7 +120,7 @@ class OwnDeviceListsTest {
     }
 
     private fun lists(release: suspend (String, String) -> Unit): OwnDeviceLists {
-        val outbox = SyncOutbox(database.deviceDao(), DeviceDirectory(database.deviceDao()), RecordingStore(), wire) { 1L }
+        val outbox = SyncOutbox(database.deviceDao(), DeviceDirectory(database.deviceDao()), store, wire) { 1L }
         return OwnDeviceLists(
             database.deviceDao(),
             OwnRoots(database.conversationDao(), database.groupMemberDao()),
@@ -124,13 +134,16 @@ class OwnDeviceListsTest {
             { 5L },
             ringTokens = { device, root, peers ->
                 if (ringTokensFail) throw SQLiteFullException("database or disk is full (code 13 SQLITE_FULL)")
+                sentBeforeRings = wire.sent.size
                 ringsGiven += Triple(device, root, peers)
+                !ringTokensLost
             },
             devicesOf = { peer -> listOf(peer) + peerDevices },
             release = release,
             transaction = watched(database.transactionRunner()),
             // With whether the row was still live when its sessions went
             forgetDevice = { did -> forgotten += did to (database.deviceDao().getDevice(did)?.retiredAt == null) },
+            isMailbox = { it in mailboxes },
         )
     }
 
@@ -226,6 +239,84 @@ class OwnDeviceListsTest {
         lists.giveRingTokensAgain("d1")
 
         assertEquals(listOf(Triple("d1", ROOT, listOf(PEER))), ringsGiven)
+    }
+
+    private suspend fun chatMovedTo(root: String) {
+        val participants = listOf(Participant(root, "me", null, ParticipantRole.MEMBER, 0L, true), Participant(PEER, "them", null, ParticipantRole.MEMBER, 0L, false))
+        database.conversationDao().updateParticipants("c1", ConversationMapper.serializeParticipants(participants))
+    }
+
+    @Test
+    fun `a move of our root queues the tokens of the new pair, behind the list, for a linked device heard to run 1-0-3 alone`() = runTest {
+        lists.takeKeys(linkedRow, keys())
+        ringsGiven.clear()
+        chatMovedTo(MOVED)
+        lists.moved(ROOT, MOVED)
+        assertEquals(emptyList<Any>(), ringsGiven)
+
+        lists.giveRingTokensAgain("d1")
+        ringsGiven.clear()
+        val sent = wire.sent.size
+        chatMovedTo(MOVED_AGAIN)
+        lists.moved(MOVED, MOVED_AGAIN)
+
+        assertEquals(listOf(Triple("d1", MOVED_AGAIN, listOf(PEER))), ringsGiven)
+        assertEquals(sent + 1, sentBeforeRings)
+
+        // The move stands when the tokens cannot be queued
+        ringTokensFail = true
+        chatMovedTo(ROOT)
+        lists.moved(MOVED_AGAIN, ROOT)
+        assertEquals(ROOT, database.deviceDao().getDevice(DEVICE)!!.rootDid)
+    }
+
+    @Test
+    fun `no token of a chat on a mailbox is given again, to a device that is heard or after a move`() = runTest {
+        lists.takeKeys(linkedRow, keys())
+        ringsGiven.clear()
+        mailboxes += listOf(ROOT, MOVED)
+
+        lists.giveRingTokensAgain("d1")
+        chatMovedTo(MOVED)
+        lists.moved(ROOT, MOVED)
+
+        assertEquals(emptyList<Any>(), ringsGiven)
+        // Nothing waits for a next try
+        assertEquals(1L, database.deviceDao().revOf("rings-again:d1"))
+    }
+
+    @Test
+    fun `a ring token that storage failed under is asked for again at the next try`() = runTest {
+        lists.takeKeys(linkedRow, keys())
+        ringTokensLost = true
+        lists.giveRingTokensAgain("d1")
+        ringTokensLost = false
+        ringsGiven.clear()
+
+        lists.giveRingTokensAgain("d1")
+        lists.giveRingTokensAgain("d1")
+
+        assertEquals(listOf(Triple("d1", ROOT, listOf(PEER))), ringsGiven)
+    }
+
+    @Test
+    fun `a device heard to run 1-0-3 is queued the name and level as they are, once, under the rev already held`() = runTest {
+        store.name = "Ana"
+        store.nameRev = 4
+        store.level = "tor"
+        database.deviceDao().putOwnDevice(linkedRow.copy(id = "d2", linkOurDid = "did:peer:l3", linkPeerDid = "did:peer:l4"))
+        // With no rev held nothing was ever told
+        lists.giveRingTokensAgain("d2")
+        database.deviceDao().putRev(SyncRevEntity("settings", 7))
+
+        lists.giveRingTokensAgain("d1")
+        lists.giveRingTokensAgain("d1")
+
+        assertEquals(emptyList<Any>(), database.deviceDao().syncItemsOf("d2"))
+        val queued = database.deviceDao().syncItemsOf("d1").map { SyncWire.parseItem(it.item) as SyncItem.Settings }
+        assertEquals(listOf(listOf(7L, "Ana", "tor", 4L)), queued.map { listOf(it.rev, it.name, it.level, it.nameRev) })
+        assertEquals(emptyList<Any>(), wire.sent)
+        assertEquals(7L, database.deviceDao().revOf("settings"))
     }
 
     @Test

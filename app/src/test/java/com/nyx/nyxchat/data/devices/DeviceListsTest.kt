@@ -82,6 +82,9 @@ class DeviceListsTest {
     }
     private val droppedSpares = mutableListOf<Pair<String, String>>()
 
+    /** Each move told, with the devices the new root had then. */
+    private val movedPeers = mutableListOf<Triple<String, String, List<String>>>()
+
     @Before
     fun setUp() = runTest {
         val direct = Executor { it.run() }
@@ -102,6 +105,7 @@ class DeviceListsTest {
             InlineTransactionRunner,
             verify = { blob, root -> verdict(blob, root) },
             clock = { NOW },
+            peerMoved = { ourRoot, newRoot -> movedPeers += Triple(ourRoot, newRoot, directory.linkedOf(newRoot)) },
         )
         inbound = InboundDevices(directory, dagger.Lazy { lists })
     }
@@ -405,5 +409,17 @@ class DeviceListsTest {
         applied(list(9, OTHER_ROOT, D2))
         lists.applyRebound(OUR, OTHER_ROOT, "did:peer:newer", null)
         assertTrue(directory.isRetired(D2))
+    }
+
+    @Test
+    fun `a contact's move is told with our root and their new one, once what its list says is done`() = runTest {
+        applied(list(4, ROOT, D1, D2))
+        knownRoots += NEW_ROOT
+        accept(list(2, NEW_ROOT, D1))
+
+        lists.applyRebound(OUR, ROOT, NEW_ROOT, ByteArray(4))
+        lists.applyRebound(OUR, NEW_ROOT, "did:peer:newer", null)
+
+        assertEquals(listOf(Triple(OUR, NEW_ROOT, listOf(D1)), Triple(OUR, "did:peer:newer", emptyList<String>())), movedPeers)
     }
 }
