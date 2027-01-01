@@ -306,8 +306,9 @@ compose.desktop.application {
         "-Djna.library.path=\$APPDIR/resources",
         "-Djna.nosys=true",
         "-XX:+DisableAttachMechanism",
-        // Without these Java takes 1/64 of the computer's memory at start and up to a quarter of it later.
-        "-Xms64m",
+        // Without these Java takes 1/64 of the computer's memory at start and up to a quarter of it later. The first is also the floor
+        // under which no collection gives memory back.
+        "-Xms32m",
         "-Xmx1g",
         // The app holds some 40 MB of objects. The default collector keeps 60 MB of its own books for that and lets the garbage grow to
         // several times the size before it looks.
@@ -319,6 +320,9 @@ compose.desktop.application {
         "-XX:MinHeapFreeRatio=10",
         "-XX:MaxHeapFreeRatio=30",
     )
+    // The window is drawn by Skia. Java 17 keeps an OpenGL layer of the same size under it, some 55 MB on a Retina screen; its Metal
+    // layer needs a fraction of that. Where Metal is missing Java falls back to OpenGL by itself.
+    if (isMac) jvmArgs += "-Dsun.java2d.metal=true"
     // Java leaves the bridge off until the user turns it on with a command-line tool, jabswitch.
     if (isWindows) jvmArgs += "-Djavax.accessibility.assistive_technologies=com.sun.java.accessibility.AccessBridge"
     nativeDistributions {

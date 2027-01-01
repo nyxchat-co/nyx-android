@@ -33,6 +33,17 @@ class GlassPrimitivesOnlyTest {
         assertEquals("modal blur removed from these files; delete the entries:\n" + stale.joinToString("\n"), emptySet<String>(), stale)
     }
 
+    /** Its noise shader makes Metal hold about 100 MB; the desktop has its own `backdropBlur`. */
+    @Test
+    fun `nothing that runs on the desktop blurs with the effect of Haze`() {
+        val found = listOf(LAYER, "desktop").flatMap(LayerSources::sources)
+            .filterNot { "/src/main/" in it.invariantSeparatorsPath }
+            .filter { LayerSources.scan(it.readText(), HAZE_EFFECT).isNotEmpty() }
+            .map(LayerSources::relativePath)
+
+        assertEquals("hazeEffect on the desktop; use backdropBlur:\n" + found.joinToString("\n"), emptyList<String>(), found)
+    }
+
     @Test
     fun `the scan sees what it forbids`() {
         val source = """
@@ -41,14 +52,14 @@ class GlassPrimitivesOnlyTest {
             // accentBrush glassRim in a comment
             fun Sample() {
                 Modifier.hazeEffect(state).background(colors.accentBrush).border(0.5.dp, colors.glassRim, shape)
-                Modifier.glassBlur(state)
+                Modifier.glassBlur(state).backdropBlur(state)
                 val haze = rememberHazeState()
                 val local = LocalGlassHaze.current
             }
         """.trimIndent()
 
         assertEquals(
-            listOf("hazeEffect", "accentBrush", "glassRim", "glassBlur", "rememberHazeState", "LocalGlassHaze"),
+            listOf("hazeEffect", "accentBrush", "glassRim", "glassBlur", "backdropBlur", "rememberHazeState", "LocalGlassHaze"),
             LayerSources.scan(source, FORBIDDEN).map { it.name },
         )
     }
@@ -60,10 +71,12 @@ class GlassPrimitivesOnlyTest {
     private companion object {
         const val LAYER = "ui"
 
-        val FORBIDDEN = Regex("""\b(?:accentBrush|glassRim|hazeEffect|glassBlur|rememberHazeState|LocalGlassHaze)\b""")
+        val HAZE_EFFECT = Regex("""\bhazeEffect\b""")
+
+        val FORBIDDEN = Regex("""\b(?:accentBrush|glassRim|hazeEffect|backdropBlur|glassBlur|rememberHazeState|LocalGlassHaze)\b""")
 
         /** Where the palette defines the brushes and where the primitives use them. */
-        val PRIMITIVE_FILES = setOf("ui/components/Glass.kt", "ui/theme/NyxColors.kt")
+        val PRIMITIVE_FILES = setOf("ui/components/Glass.kt", "ui/components/BackdropBlur.kt", "ui/theme/NyxColors.kt")
 
         /** The sent bubble and the theme card preview are accent-filled by design, not glass. */
         val ACCENT_FILES = setOf("ui/chat/components/MessageItem.kt", "ui/appearance/ThemeChoiceCards.kt")

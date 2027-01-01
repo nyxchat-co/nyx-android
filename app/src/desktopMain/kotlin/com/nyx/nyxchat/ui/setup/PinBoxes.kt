@@ -1,10 +1,7 @@
 package com.nyx.nyxchat.ui.setup
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.keyframes
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -21,6 +18,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -37,6 +35,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.key.utf16CodePoint
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -52,12 +51,13 @@ import com.nyx.nyxchat.ui.components.assignPinStars
 import com.nyx.nyxchat.ui.components.enteredPinDigitCount
 import com.nyx.nyxchat.ui.components.rememberMotionReduced
 import com.nyx.nyxchat.ui.theme.NyxTheme
+import kotlinx.coroutines.delay
 
 private val BoxShape = RoundedCornerShape(12.dp)
 private const val EDGE_ALPHA_DARK = 0.3f
 private const val EDGE_ALPHA_LIGHT = 0.18f
 private const val FILL_ALPHA = 0.05f
-private const val CARET_PERIOD_MILLIS = 1100
+private const val CARET_BLINK_MILLIS = 550L
 private const val SHAKE_MILLIS = 400
 
 /** The PIN typed on a keyboard: a box for each digit, the phone's asterisks in the filled ones and a caret in the next. */
@@ -115,26 +115,18 @@ private fun PinBox(active: Boolean, isError: Boolean, content: @Composable () ->
     ) { content() }
 }
 
+/** Blinks like the caret of a text field: a frame for each change, an animation would ask for one at every refresh. Steady in a window without the focus. */
 @Composable
 private fun Caret(still: Boolean) {
-    val shown = if (still) {
-        1f
-    } else {
-        val blink by rememberInfiniteTransition().animateFloat(
-            initialValue = 1f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(
-                keyframes {
-                    durationMillis = CARET_PERIOD_MILLIS
-                    1f at CARET_PERIOD_MILLIS / 2 - 1
-                    0f at CARET_PERIOD_MILLIS / 2
-                    0f at CARET_PERIOD_MILLIS - 1
-                },
-            ),
-        )
-        blink
+    val blinks = !still && LocalWindowInfo.current.isWindowFocused
+    val shown by produceState(true, blinks) {
+        value = true
+        while (blinks) {
+            delay(CARET_BLINK_MILLIS)
+            value = !value
+        }
     }
-    Box(Modifier.alpha(shown).width(1.5.dp).height(22.dp).background(NyxTheme.colors.content))
+    Box(Modifier.alpha(if (shown) 1f else 0f).width(1.5.dp).height(22.dp).background(NyxTheme.colors.content))
 }
 
 /**
