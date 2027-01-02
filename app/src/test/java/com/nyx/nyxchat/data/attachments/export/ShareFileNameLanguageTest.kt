@@ -33,7 +33,7 @@ class ShareFileNameLanguageTest {
 
         val saved = SavedDocuments.of("image/jpeg", SniffedType.JPEG, null, AppLanguageStrings(context).getString(SavedDocuments.wordOf(AttachmentKind.IMAGE)))
 
-        assertEquals("Nyx Foto 31.12.2026 19.58.jpg", name)
-        assertEquals("Nyx Foto.jpg", saved.fileName)
+        assertEquals("Nyx-Foto 31.12.2026 19.58.jpg", name)
+        assertEquals("Nyx-Foto.jpg", saved.fileName)
     }
 }

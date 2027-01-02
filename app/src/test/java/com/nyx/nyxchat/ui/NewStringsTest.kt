@@ -82,7 +82,7 @@ class NewStringsTest {
             "values-de" to mapOf(
                 NOTICE to "Nachrichten sind Ende-zu-Ende-verschlüsselt. Niemand außerhalb dieses Chats, nicht einmal Nyx, kann sie lesen.",
                 WHISTLE_TITLE to "Neuer Hinweis",
-                WHISTLE_SUBTITLE to "Teilen Sie Informationen sicher mit einer Organisation",
+                WHISTLE_SUBTITLE to "Teile Informationen sicher mit einer Organisation",
             ),
             "values-es" to mapOf(
                 NOTICE to "Los mensajes están cifrados de extremo a extremo. Nadie fuera de este chat, ni siquiera Nyx, puede leerlos.",
