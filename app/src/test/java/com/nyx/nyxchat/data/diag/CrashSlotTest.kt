@@ -77,6 +77,17 @@ class CrashSlotTest {
     }
 
     @Test
+    fun `a cause that has no stack gives way to the deepest one that ran through our code`() {
+        val stackless = UnsupportedOperationException("refused elsewhere").apply { stackTrace = emptyArray() }
+
+        crash(RuntimeException("Unable to start service", thrown().apply { initCause(stackless) }))
+
+        val frames = CrashSlot(file).take()!!.frames
+        assertEquals("java.lang.IllegalStateException:0", frames.first())
+        assertTrue(frames.any { it.startsWith("com.nyx.nyxchat.data.diag.CrashSlotTest.") })
+    }
+
+    @Test
     fun `the release build keeps the package by which the slot tells our own frames`() {
         val rules = generateSequence(File("").absoluteFile) { it.parentFile }.map { File(it, "androidApp/proguard-rules.pro") }.first { it.isFile }
 

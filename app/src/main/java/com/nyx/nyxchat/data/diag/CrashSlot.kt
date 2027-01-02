@@ -30,10 +30,9 @@ class CrashSlot(private val file: File) {
     internal fun record(failure: Throwable) {
         try {
             file.parentFile?.mkdirs()
-            // A wrapper, as the platform's around a screen that did not start, names none of the code that failed: the deepest cause does
-            val root = generateSequence(failure) { it.cause }.take(MAX_CAUSES).last()
-            val kind = if (root is OutOfMemoryError) OOM else JVM
-            file.writeText((listOf(kind) + framesOf(root)).joinToString("\n"))
+            val causes = generateSequence(failure) { it.cause }.take(MAX_CAUSES).toList()
+            val kind = if (causes.any { it is OutOfMemoryError }) OOM else JVM
+            file.writeText((listOf(kind) + framesOf(toldBy(causes))).joinToString("\n"))
         } catch (e: Exception) {
             // The crash goes on to the system whether or not the slot could be written
         }
@@ -57,6 +56,15 @@ class CrashSlot(private val file: File) {
         return CrashRecord(code, emptyList(), lines.drop(1), at)
     }
 
+    /**
+     * The failure of [causes], outermost first, whose stack is kept. A wrapper, as the platform's around a screen that did not start,
+     * names none of the code that failed, and the last cause often has no stack at all, as that of a refused binder call: the deepest
+     * that ran through our code, else the deepest with a stack.
+     */
+    private fun toldBy(causes: List<Throwable>): Throwable = causes.lastOrNull { cause -> cause.stackTrace.any { it.className.startsWith(OWN) } }
+        ?: causes.lastOrNull { it.stackTrace.isNotEmpty() }
+        ?: causes.first()
+
     private fun framesOf(failure: Throwable): List<String> {
         val frames = listOf("${failure.javaClass.name}:0") + failure.stackTrace.map { "${it.className}.${it.methodName}:${maxOf(it.lineNumber, 0)}" }
         var bytes = 0
@@ -79,6 +87,7 @@ class CrashSlot(private val file: File) {
         private const val MAX_STACK_BYTES = 1_000
         private const val FRAME_OVERHEAD = 3
         private val SYMBOL = Regex("[A-Za-z0-9_.\\$<>:+/-]+")
-        private val OURS = listOf("com.nyx.", "uniffi.", "kotlin", "java.", "android.")
+        private const val OWN = "com.nyx."
+        private val OURS = listOf(OWN, "uniffi.", "kotlin", "java.", "android.")
     }
 }
