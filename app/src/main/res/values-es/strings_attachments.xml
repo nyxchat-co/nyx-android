@@ -66,24 +66,24 @@
     <string name="camera_permission_message">Permite el acceso a la cámara para hacer una foto. La foto se queda en Nyx y se envía sin la ubicación ni los datos de la cámara.</string>
 
     <string name="camera_mode_photo">Foto</string>
-    <string name="camera_mode_video">Video</string>
+    <string name="camera_mode_video">Vídeo</string>
     <string name="content_desc_camera_record">Empezar a grabar</string>
     <string name="content_desc_camera_stop">Detener la grabación</string>
     <string name="content_desc_camera_recording_time">Grabando, %1$s</string>
     <string name="camera_video_without_sound">Grabando sin sonido</string>
     <string name="camera_allow_microphone">Permitir micrófono</string>
-    <string name="attachment_error_record_failed">No se pudo grabar el video</string>
-    <string name="attachment_strip_video">Video</string>
-    <string name="attachment_strip_camera_video">Video de la cámara</string>
-    <string name="attachment_error_too_long">Este video es demasiado largo (máx. 15 min)</string>
+    <string name="attachment_error_record_failed">No se pudo grabar el vídeo</string>
+    <string name="attachment_strip_video">Vídeo</string>
+    <string name="attachment_strip_camera_video">Vídeo de la cámara</string>
+    <string name="attachment_error_too_long">Este vídeo es demasiado largo (máx. 15 min)</string>
 
     <string name="attachment_preview_photo">Foto</string>
-    <string name="attachment_preview_video">Video</string>
+    <string name="attachment_preview_video">Vídeo</string>
     <string name="attachment_preview_voice">Mensaje de voz</string>
     <string name="attachment_preview_file">Archivo</string>
 
     <string name="attachment_state_preparing_photo">Preparando foto…</string>
-    <string name="attachment_state_preparing_video">Preparando video…</string>
+    <string name="attachment_state_preparing_video">Preparando vídeo…</string>
     <string name="attachment_state_preparing_voice">Preparando mensaje de voz…</string>
     <string name="attachment_state_preparing_file">Preparando archivo…</string>
     <string name="attachment_state_waiting_to_send">Esperando para enviar</string>
@@ -107,12 +107,12 @@
     <string name="attachment_action_cancel_download">Cancelar descarga</string>
     <string name="attachment_action_open_photo">Abrir foto</string>
     <string name="attachment_action_play_animation">Reproducir animación</string>
-    <string name="attachment_action_open_video">Reproducir video</string>
+    <string name="attachment_action_open_video">Reproducir vídeo</string>
     <string name="attachment_action_play">Reproducir</string>
     <string name="attachment_action_pause">Pausar</string>
 
     <string name="attachment_content_desc_photo">Foto adjunta</string>
-    <string name="attachment_content_desc_video">Video adjunto</string>
+    <string name="attachment_content_desc_video">Vídeo adjunto</string>
     <string name="attachment_content_desc_voice">Mensaje de voz</string>
     <string name="attachment_content_desc_file">Archivo adjunto</string>
 

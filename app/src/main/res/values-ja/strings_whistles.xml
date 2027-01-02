@@ -59,7 +59,7 @@
     <string name="whistles_thread_error_too_long">メッセージが %1$d 文字を超えています。</string>
 
     <string name="whistles_anonymity_notice_title">書く前に</string>
-    <string name="whistles_anonymity_notice">この通報のために新しい匿名の識別子が作られ、あなたの名前が送られることはありません。団体が見られるのは、あなたが書いた内容だけです。\n\nメッセージはあなたの端末から団体の Nyx 受信箱まで暗号化されます。\n\nメッセージを中継する Nyx の基盤は、あなたの端末がこの団体へ通報を開始したことは分かりますが、その内容は分かりません。\n\n団体のウェブサイトへのリンクは Nyx の外に出ます。開くと、そのサイトにあなたの IP アドレスが見えます。Nyx はこれを隠せません。</string>
+    <string name="whistles_anonymity_notice">この通報のために新しい匿名の識別子が作られ、あなたの名前が送られることはありません。団体が見られるのは、あなたが書いた内容だけです。\n\nメッセージはあなたのデバイスから団体の Nyx 受信箱まで暗号化されます。\n\nメッセージを中継する Nyx の基盤は、あなたのデバイスがこの団体へ通報を開始したことは分かりますが、その内容は分かりません。\n\n団体のウェブサイトへのリンクは Nyx の外に出ます。開くと、そのサイトにあなたの IP アドレスが見えます。Nyx はこれを隠せません。</string>
 
     <!-- Confirmation before a link leaves the app for the organisation's own site -->
     <string name="whistles_external_link_title">Nyx を離れてリンクを開きますか？</string>
@@ -79,7 +79,7 @@
     <!-- Closing a whistle -->
     <string name="whistles_close_action">通報を終了する</string>
     <string name="whistles_close_confirm_title">この通報を終了しますか？</string>
-    <string name="whistles_close_confirm_body">あなたが離れたことが団体に伝わります。会話は端末に残りますが、どちらからもこれ以上送信できなくなります。</string>
+    <string name="whistles_close_confirm_body">あなたが離れたことが団体に伝わります。会話はデバイスに残りますが、どちらからもこれ以上送信できなくなります。</string>
     <string name="whistles_close_confirm_confirm">終了する</string>
     <string name="whistles_close_confirm_cancel">キャンセル</string>
     <string name="whistles_closed_toast">通報を終了しました</string>
@@ -87,8 +87,8 @@
     <!-- Errors -->
     <string name="whistles_error_directory_unavailable">団体ディレクトリに接続できませんでした。</string>
     <string name="whistles_error_signature_invalid">ディレクトリを検証できなかったため、使用しませんでした。</string>
-    <string name="whistles_error_directory_expired">団体リストが古くなっています。更新されるまで、新しい通報は一時停止されます。端末の日付と時刻を確認して、もう一度お試しください。</string>
-    <string name="whistles_error_entry_changed">この組織の情報が変更されました。内容を確認して、もう一度送信してください。</string>
+    <string name="whistles_error_directory_expired">団体リストが古くなっています。更新されるまで、新しい通報は一時停止されます。デバイスの日付と時刻を確認して、もう一度お試しください。</string>
+    <string name="whistles_error_entry_changed">この団体の情報が変更されました。内容を確認して、もう一度送信してください。</string>
     <string name="whistles_error_org_inactive">この団体は新しい通報を受け付けていません。</string>
     <string name="whistles_error_org_not_listed">この団体はディレクトリに掲載されなくなりました。</string>
     <string name="whistles_error_generic">問題が発生しました。もう一度お試しください。</string>

@@ -44,9 +44,9 @@
     <string name="link_join_outdated">メインデバイスのNyxのほうが新しいバージョンです。このデバイスのNyxを更新してから、もう一度お試しください。</string>
     <string name="link_join_starting_over">リンクが完了しませんでした。最初からやり直しています</string>
     <string name="link_join_keep_open">メインデバイスでNyxを開いたままにしてください。</string>
-    <string name="link_join_refused_no_subscription">別の端末(パソコンを含む)をリンクするには、メイン端末でサブスクリプションが必要です。メイン端末で登録し、新しいコードを表示してもう一度お試しください。</string>
-    <string name="link_join_refused_level">この端末のプライバシーレベルがアカウントより低くなっています。同じレベルに設定し、新しいコードを表示してもう一度お試しください。</string>
-    <string name="link_join_refused_limit">アカウントにはすでに5台の端末があります。メイン端末で1台を削除し、新しいコードを表示してもう一度お試しください。</string>
+    <string name="link_join_refused_no_subscription">別のデバイス(パソコンを含む)をリンクするには、メインデバイスでサブスクリプションが必要です。メインデバイスで登録し、新しいコードを表示してもう一度お試しください。</string>
+    <string name="link_join_refused_level">このデバイスのプライバシーレベルがアカウントより低くなっています。同じレベルに設定し、新しいコードを表示してもう一度お試しください。</string>
+    <string name="link_join_refused_limit">アカウントにはすでに5台のデバイスがあります。メインデバイスで1台を削除し、新しいコードを表示してもう一度お試しください。</string>
     <string name="link_join_code_failed">コードを作成できませんでした。接続を確認してやり直してください。</string>
     <string name="link_join_try_again">やり直す</string>
     <string name="word_code_error_main_device">メインデバイスから応答がありません。メインデバイスでNyxを開いて、もう一度お試しください。</string>
@@ -55,7 +55,7 @@
     <string name="group_invite_from_main_device">「最大」では、グループへの招待はメインデバイスから行ってください。</string>
     <string name="maximum_from_main_device">「最大」では、この操作はメインデバイスから行ってください。</string>
     <string name="device_clocks_differ">2台のデバイスの時刻が異なります。両方とも自動に設定してから、もう一度お試しください。</string>
-    <string name="qr_scan_error_already_contact">このコンタクトとのチャットはすでにあります。</string>
+    <string name="qr_scan_error_already_contact">この連絡先とのチャットはすでにあります。</string>
     <string name="linked_history_receiving">メッセージを受信中</string>
     <string name="linked_history_waiting">メインデバイスの応答を待っています</string>
     <string name="linked_history_open">メインデバイスでNyxを開き、開いたままにしてください。</string>

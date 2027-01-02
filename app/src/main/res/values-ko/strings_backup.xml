@@ -4,7 +4,7 @@
 
     <string name="backup_settings_section">백업 및 전송</string>
     <string name="backup_settings_create">백업 파일 만들기</string>
-    <string name="backup_settings_create_description">대화를 12단어 복구 문구로 보호되는 암호화 파일에 저장합니다.</string>
+    <string name="backup_settings_create_description">채팅을 12단어 복구 문구로 보호되는 암호화 파일에 저장합니다.</string>
     <string name="backup_settings_transfer">새 휴대폰으로 전송</string>
     <string name="backup_settings_transfer_description">Wi-Fi로 계정을 새 휴대폰으로 옮깁니다. 이 휴대폰은 이후 초기화됩니다.</string>
     <string name="backup_action_done">완료</string>
@@ -14,7 +14,7 @@
     <string name="backup_state_on">켜짐</string>
     <string name="backup_state_off">꺼짐</string>
     <string name="backup_create_title">백업 파일 만들기</string>
-    <string name="backup_create_subtitle">대화, 연락처, 설정을 암호화된 파일 하나에 담습니다. Whistle 스레드는 포함되지 않습니다.</string>
+    <string name="backup_create_subtitle">채팅, 연락처, 설정을 암호화된 파일 하나에 담습니다. 신고 스레드는 포함되지 않습니다.</string>
     <string name="backup_create_start">계속</string>
     <string name="backup_phrase_title">내 복구 문구</string>
     <string name="backup_phrase_word_content_desc">%1$d번째 단어: %2$s</string>
@@ -40,7 +40,7 @@
     <string name="backup_restore_choose_other_file">다른 파일 선택</string>
     <string name="backup_restore_file_chosen">백업 파일을 선택했습니다.</string>
     <string name="backup_restore_action">복원</string>
-    <string name="backup_restore_progress">대화를 복원하는 중…</string>
+    <string name="backup_restore_progress">채팅을 복원하는 중…</string>
     <string name="backup_restore_phrase_label">복구 문구</string>
     <string name="backup_restore_error_word_count">복구 문구는 12단어입니다.</string>
     <string name="backup_restore_error_unknown_word">%1$d번째 단어가 단어 목록에 없습니다. 철자를 확인하세요.</string>
@@ -73,7 +73,7 @@
     <string name="transfer_error_retire">새 휴대폰으로 계정이 옮겨졌지만 이 휴대폰을 초기화하지 못했습니다. 다시 시도하세요.</string>
     <string name="transfer_send_title">새 휴대폰으로 전송</string>
     <string name="transfer_send_explainer_wifi">두 휴대폰을 같은 Wi-Fi에 연결하거나, 새 휴대폰을 이 휴대폰의 핫스팟에 연결하세요.</string>
-    <string name="transfer_send_explainer_whistles">열려 있는 Whistle은 전송이 시작되는 즉시 종료됩니다.</string>
+    <string name="transfer_send_explainer_whistles">열려 있는 신고는 전송이 시작되는 즉시 종료됩니다.</string>
     <string name="transfer_send_explainer_erase">전송이 끝나면 이 휴대폰은 초기화됩니다.</string>
     <string name="transfer_send_start">전송 시작</string>
     <string name="transfer_send_starting">준비하는 중…</string>
@@ -84,9 +84,9 @@
     <string name="transfer_send_digits_wrong">숫자가 일치하지 않습니다. 새 휴대폰을 확인하고 다시 입력하세요.</string>
     <string name="transfer_send_digits_confirm">확인</string>
     <string name="transfer_send_digits_mismatch">숫자가 다릅니다, 취소</string>
-    <string name="transfer_send_sending">대화를 새 휴대폰으로 보내는 중…</string>
+    <string name="transfer_send_sending">채팅을 새 휴대폰으로 보내는 중…</string>
     <string name="transfer_send_waiting">새 휴대폰이 끝나기를 기다리는 중…</string>
-    <string name="transfer_send_closing_whistles">열려 있는 Whistle을 종료하는 중…</string>
+    <string name="transfer_send_closing_whistles">열려 있는 신고를 종료하는 중…</string>
     <string name="transfer_send_erasing">이 휴대폰을 초기화하는 중…</string>
     <string name="transfer_send_keep_open">전송이 끝날 때까지 이 화면을 열어 두세요.</string>
     <string name="transfer_send_done_title">완료되었습니다. 이 휴대폰은 초기화되었습니다</string>
@@ -96,8 +96,8 @@
     <string name="transfer_receive_connecting">이전 휴대폰에 연결하는 중…</string>
     <string name="transfer_receive_digits_instruction">이것을 이전 휴대폰에 입력하세요</string>
     <string name="transfer_receive_digits_content_desc">이전 휴대폰에 이 숫자를 입력하세요: %1$s</string>
-    <string name="transfer_receive_receiving">이전 휴대폰에서 대화를 받는 중…</string>
-    <string name="transfer_receive_old_phone_not_told">대화는 이 휴대폰에 있지만 이전 휴대폰에 스스로 지우라고 알리지 못했습니다. 이전 휴대폰에 계정이 아직 남아 있습니다. 이전 휴대폰에서 Nyx를 열어 지우거나 휴대폰을 초기화하세요.</string>
+    <string name="transfer_receive_receiving">이전 휴대폰에서 채팅을 받는 중…</string>
+    <string name="transfer_receive_old_phone_not_told">채팅은 이 휴대폰에 있지만 이전 휴대폰에 스스로 지우라고 알리지 못했습니다. 이전 휴대폰에 계정이 아직 남아 있습니다. 이전 휴대폰에서 Nyx를 열어 지우거나 휴대폰을 초기화하세요.</string>
     <string name="superseded_title">계정이 다른 휴대폰으로 옮겨졌습니다</string>
     <string name="superseded_message">이 휴대폰에서는 더 이상 보내거나 받을 수 없습니다.</string>
     <string name="superseded_erase">이 휴대폰에서 Nyx 삭제</string>

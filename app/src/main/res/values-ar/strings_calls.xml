@@ -43,13 +43,13 @@
     <string name="call_permission_camera">اسمح بالوصول إلى الكاميرا لإجراء مكالمة فيديو.</string>
     <string name="call_log_incoming">واردة</string>
     <string name="call_log_outgoing">صادرة</string>
-    <string name="call_camera_on">الكاميرا قيد التشغيل</string>
-    <string name="call_camera_off">الكاميرا متوقفة</string>
+    <string name="call_camera_on">تشغيل الكاميرا</string>
+    <string name="call_camera_off">إيقاف الكاميرا</string>
     <string name="call_flip_camera">تبديل الكاميرا</string>
     <string name="call_swipe_to_answer">اسحب لأعلى للرد</string>
     <string name="call_release_to_decline">اترك للرفض</string>
-    <string name="call_speaker_on">مكبّر الصوت قيد التشغيل</string>
-    <string name="call_speaker_off">مكبّر الصوت متوقف</string>
+    <string name="call_speaker_on">تشغيل مكبّر الصوت</string>
+    <string name="call_speaker_off">إيقاف مكبّر الصوت</string>
     <string name="call_audio_output">مخرج الصوت</string>
     <string name="call_fsi_denied">تظهر المكالمات كإشعار علوي إلى أن يُسمح بها بملء الشاشة.</string>
     <string name="call_fsi_open_settings">سماح</string>

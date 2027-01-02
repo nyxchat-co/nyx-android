@@ -31,7 +31,7 @@
     <string name="storage_auto_delete_confirm_action">Удалить</string>
     <string name="storage_chats_title">Чаты</string>
     <string name="storage_chats_empty">Пока ни один чат не занимает место.</string>
-    <string name="storage_chat_open">Открыть данные о месте: %1$s</string>
+    <string name="storage_chat_open">Открыть хранилище чата: %1$s</string>
     <string name="storage_chat_subtitle">Сколько места занимает этот чат на телефоне.</string>
     <string name="storage_clear_chat">Очистить этот чат на этом телефоне</string>
     <string name="storage_clear_chat_description">Удаляет здесь сообщения и медиафайлы. Чат и контакт остаются.</string>

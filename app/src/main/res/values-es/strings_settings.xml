@@ -4,34 +4,34 @@
 
     <!-- Settings screen chrome -->
     <string name="settings_title">Ajustes</string>
-    <string name="settings_loading">Cargando sus ajustes…</string>
+    <string name="settings_loading">Cargando tus ajustes…</string>
     <string name="settings_content_desc_back">Volver</string>
 
     <!-- Profile section -->
     <string name="settings_profile_section">Perfil</string>
-    <string name="settings_profile_avatar_description">Su foto de perfil</string>
+    <string name="settings_profile_avatar_description">Tu foto de perfil</string>
     <string name="settings_profile_display_name_label">Nombre visible</string>
     <string name="settings_profile_display_name_placeholder">Nombre visible</string>
     <string name="settings_profile_edit">Editar nombre visible</string>
     <string name="settings_profile_save">Guardar</string>
     <string name="settings_profile_cancel">Cancelar</string>
-    <string name="settings_profile_error_empty">Introduzca un nombre visible.</string>
+    <string name="settings_profile_error_empty">Introduce un nombre visible.</string>
     <string name="settings_profile_error_too_long">Ese nombre visible es demasiado largo.</string>
-    <string name="settings_profile_error_failed">No hemos podido guardar su nombre visible.</string>
+    <string name="settings_profile_error_failed">No hemos podido guardar tu nombre visible.</string>
 
     <!-- Security section -->
     <string name="settings_security_section">Seguridad</string>
     <string name="settings_security_change_pin">Cambiar el PIN</string>
-    <string name="settings_security_change_pin_description">Elija un nuevo PIN</string>
+    <string name="settings_security_change_pin_description">Elige un nuevo PIN</string>
     <string name="settings_security_biometric">Desbloqueo biométrico</string>
-    <string name="settings_security_biometric_description">Desbloquee Nyx con su huella o su rostro</string>
+    <string name="settings_security_biometric_description">Desbloquea Nyx con tu huella o tu rostro</string>
     <string name="settings_security_biometric_state_on">Activado</string>
     <string name="settings_security_biometric_state_off">Desactivado</string>
-    <string name="settings_security_biometric_error">No hemos podido cambiar su ajuste de desbloqueo biométrico.</string>
+    <string name="settings_security_biometric_error">No hemos podido cambiar tu ajuste de desbloqueo biométrico.</string>
     <string name="settings_security_lock_after">Bloquear tras</string>
-    <string name="settings_security_lock_after_description">Cuánto tiempo puede estar Nyx en segundo plano antes de pedir su PIN</string>
+    <string name="settings_security_lock_after_description">Cuánto tiempo puede estar Nyx en segundo plano antes de pedir tu PIN</string>
     <string name="settings_security_no_screen_lock">Sin bloqueo de pantalla</string>
-    <string name="settings_security_no_screen_lock_description">Este teléfono no tiene PIN, patrón ni contraseña en la pantalla de bloqueo, así que cualquiera que lo coja puede abrirlo. Configure uno en los ajustes del teléfono.</string>
+    <string name="settings_security_no_screen_lock_description">Este teléfono no tiene PIN, patrón ni contraseña en la pantalla de bloqueo, así que cualquiera que lo coja puede abrirlo. Configura uno en los ajustes del teléfono.</string>
     <string name="settings_security_no_screen_lock_action">Abrir ajustes de seguridad</string>
 
     <!-- Lock timeout picker -->
@@ -42,19 +42,19 @@
     <string name="settings_lock_timeout_15_minutes">15 minutos</string>
     <string name="settings_lock_timeout_selected">Seleccionado</string>
     <string name="settings_lock_timeout_not_selected">No seleccionado</string>
-    <string name="settings_lock_timeout_error">No hemos podido guardar su tiempo de bloqueo.</string>
+    <string name="settings_lock_timeout_error">No hemos podido guardar tu tiempo de bloqueo.</string>
 
     <!-- Privacy section -->
     <string name="settings_privacy_section">Privacidad</string>
     <string name="settings_privacy_link_previews">Vistas previas de enlaces</string>
-    <string name="settings_privacy_link_previews_description">Su teléfono carga la página que enlaza para crear una vista previa. Las vistas previas recibidas se siguen mostrando. En los reportes no se carga nada: los enlaces solo muestran su dominio, así el sitio nunca le ve.</string>
+    <string name="settings_privacy_link_previews_description">Tu teléfono carga la página que enlazas para crear una vista previa. Las vistas previas recibidas se siguen mostrando. En los reportes no se carga nada: los enlaces solo muestran su dominio, así el sitio nunca te ve.</string>
     <string name="settings_privacy_default_timer">Temporizador predeterminado para chats nuevos</string>
-    <string name="settings_privacy_default_timer_sheet_explainer">Los chats y grupos nuevos que inicies usan este temporizador: sus mensajes se borran en todos los teléfonos pasado el tiempo que elijas, contado desde que se leen.</string>
-    <string name="settings_privacy_default_timer_description">Los chats y grupos nuevos que cree empiezan con este temporizador. Los chats existentes, los reportes y la nota para mí mantienen el suyo.</string>
+    <string name="settings_privacy_default_timer_sheet_explainer">Los chats y grupos nuevos que inicies usan este temporizador: los mensajes se borran en todos los teléfonos pasado el tiempo que elijas, contado desde que se leen.</string>
+    <string name="settings_privacy_default_timer_description">Los chats y grupos nuevos que crees empiezan con este temporizador. Los chats existentes, los reportes y la nota para mí mantienen el suyo.</string>
     <string name="settings_privacy_link_previews_state_on">Activado</string>
     <string name="settings_privacy_link_previews_state_off">Desactivado</string>
     <string name="settings_privacy_incognito_keyboard">Teclado incógnito</string>
-    <string name="settings_privacy_incognito_keyboard_description">Pide a su teclado que no aprenda de lo que escribe en los chats y desactiva allí la corrección automática. Su teclado puede ignorar la petición.</string>
+    <string name="settings_privacy_incognito_keyboard_description">Pide a tu teclado que no aprenda de lo que escribes en los chats y desactiva allí la corrección automática. Tu teclado puede ignorar la petición.</string>
     <string name="settings_privacy_incognito_keyboard_state_on">Activado</string>
     <string name="settings_privacy_incognito_keyboard_state_off">Desactivado</string>
     <string name="settings_privacy_screen_security">Seguridad de pantalla</string>
@@ -62,9 +62,9 @@
     <string name="settings_privacy_screen_security_state_on">Activado</string>
     <string name="settings_privacy_screen_security_state_off">Desactivado</string>
     <string name="settings_privacy_allow_notifications">Permitir notificaciones</string>
-    <string name="settings_privacy_allow_notifications_description">Las notificaciones de Nyx están desactivadas, así que no puede avisarle cuando llega un mensaje. Permítalas en los ajustes de Android.</string>
+    <string name="settings_privacy_allow_notifications_description">Las notificaciones de Nyx están desactivadas, así que no puede avisarte cuando llega un mensaje. Permítelas en los ajustes de Android.</string>
     <string name="settings_privacy_allow_full_screen">Permitir llamadas a pantalla completa</string>
-    <string name="settings_privacy_allow_full_screen_description">Android no permite que Nyx muestre una llamada entrante a pantalla completa con el teléfono bloqueado. Permítalo en los ajustes de Android.</string>
+    <string name="settings_privacy_allow_full_screen_description">Android no permite que Nyx muestre una llamada entrante a pantalla completa con el teléfono bloqueado. Permítelo en los ajustes de Android.</string>
 
     <!-- Language section -->
     <string name="settings_language_section">Idioma</string>
@@ -76,7 +76,7 @@
     <string name="settings_about_version">Versión</string>
     <string name="settings_about_version_value">%1$s (%2$d)</string>
     <string name="settings_about_terms">Términos y política de privacidad</string>
-    <string name="settings_about_terms_description">Cómo Nyx trata sus datos y las reglas de uso</string>
+    <string name="settings_about_terms_description">Cómo Nyx trata tus datos y las reglas de uso</string>
     <string name="settings_about_licences">Licencias</string>
     <string name="settings_about_licences_description">Licencias de código abierto y avisos del software que usa Nyx</string>
     <string name="licences_intro">Nyx se distribuye bajo la GNU Affero General Public License, versión 3. Contiene el software de terceros que se indica abajo. Los textos de las licencias están en su idioma original.</string>
@@ -98,29 +98,29 @@
     <string name="licences_column_copyright">Derechos de autor</string>
 
     <!-- Change PIN flow -->
-    <string name="change_pin_verify_title">Su PIN actual</string>
-    <string name="change_pin_verify_subtitle">Confirme su identidad antes de elegir un nuevo PIN.</string>
-    <string name="change_pin_new_title">Elija un nuevo PIN</string>
-    <string name="change_pin_new_subtitle">Este PIN se usará cada vez que abra Nyx.</string>
-    <string name="change_pin_confirm_instruction">Repita su nuevo PIN</string>
+    <string name="change_pin_verify_title">Tu PIN actual</string>
+    <string name="change_pin_verify_subtitle">Confirma tu identidad antes de elegir un nuevo PIN.</string>
+    <string name="change_pin_new_title">Elige un nuevo PIN</string>
+    <string name="change_pin_new_subtitle">Este PIN se usará cada vez que abras Nyx.</string>
+    <string name="change_pin_confirm_instruction">Repite tu nuevo PIN</string>
     <string name="change_pin_error_incorrect">PIN incorrecto</string>
     <string name="change_pin_error_mismatch">Los PIN no coinciden</string>
-    <string name="change_pin_error_same_as_current">Elija otro PIN</string>
+    <string name="change_pin_error_same_as_current">Elige otro PIN</string>
     <string name="change_pin_error_invalid">El PIN debe tener 6 dígitos</string>
-    <string name="change_pin_error_locked_out">Demasiados intentos. Espere.</string>
+    <string name="change_pin_error_locked_out">Demasiados intentos. Espera.</string>
     <string name="change_pin_error_failed">No se cambió el PIN</string>
 
     <!-- Duress PIN -->
     <string name="settings_security_duress_pin">PIN de coacción</string>
     <string name="settings_security_duress_pin_description">Un segundo PIN que borra Nyx en este teléfono</string>
     <string name="duress_pin_title">PIN de coacción</string>
-    <string name="duress_pin_explainer">Si escribe este PIN en lugar del suyo, Nyx se borra de este teléfono para siempre y la aplicación queda como recién instalada.</string>
+    <string name="duress_pin_explainer">Si escribes este PIN en lugar del tuyo, Nyx se borra de este teléfono para siempre y la aplicación queda como recién instalada.</string>
     <string name="duress_pin_biometric_note">El desbloqueo con huella o rostro abre Nyx sin PIN, así que se salta el PIN de coacción. Desactívalo en Ajustes si el PIN de coacción debe ser la única entrada.</string>
-    <string name="duress_pin_step_up_subtitle">Introduzca su PIN para establecer o desactivar el PIN de coacción.</string>
+    <string name="duress_pin_step_up_subtitle">Introduce tu PIN para establecer o desactivar el PIN de coacción.</string>
     <string name="duress_pin_status_on">PIN de coacción establecido</string>
     <string name="duress_pin_turn_off">Desactivar</string>
-    <string name="duress_pin_error_same_as_pin">Debe ser distinto de su PIN</string>
-    <string name="change_pin_duress_cleared">Su PIN de coacción se ha desactivado. Establezca uno nuevo en Ajustes si aún lo quiere.</string>
+    <string name="duress_pin_error_same_as_pin">Debe ser distinto de tu PIN</string>
+    <string name="change_pin_duress_cleared">Tu PIN de coacción se ha desactivado. Establece uno nuevo en Ajustes si aún lo quieres.</string>
 
     <!-- Chats: the media quality of the photos and videos that are sent (docs/protocols/attachments.md, "On the device") -->
     <string name="settings_chats_section">Chats</string>
@@ -142,11 +142,11 @@
     <string name="settings_message_text_size_normal">Normal</string>
     <string name="settings_message_text_size_large">Grande</string>
     <string name="settings_message_text_size_extra_large">Muy grande</string>
-    <string name="settings_message_text_size_sample">Así se verán sus mensajes.</string>
+    <string name="settings_message_text_size_sample">Así se verán tus mensajes.</string>
 
     <string name="settings_name_saved">Nombre guardado</string>
-    <string name="settings_closed_app_delivery_missing">Los mensajes solo llegan mientras Nyx está abierto. Para recibirlos con Nyx cerrado, este teléfono necesita Google Play services o una app UnifiedPush como ntfy. Maximum no necesita ninguno de los dos.</string>
-    <string name="settings_closed_app_delivery_missing_push_app">Los mensajes solo llegan mientras Nyx está abierto. Para recibirlos con Nyx cerrado, este teléfono necesita una app UnifiedPush como ntfy. Maximum no necesita ninguna.</string>
+    <string name="settings_closed_app_delivery_missing">Los mensajes solo llegan mientras Nyx está abierto. Para recibirlos con Nyx cerrado, este teléfono necesita Google Play services o una app UnifiedPush como ntfy. El nivel Máximo no necesita ninguno de los dos.</string>
+    <string name="settings_closed_app_delivery_missing_push_app">Los mensajes solo llegan mientras Nyx está abierto. Para recibirlos con Nyx cerrado, este teléfono necesita una app UnifiedPush como ntfy. El nivel Máximo no necesita ninguna.</string>
 
     <!-- Erase everything -->
     <string name="settings_account_section">Tus datos</string>
@@ -157,7 +157,7 @@
     <string name="delete_account_limit_contacts_handover">Tus contactos no reciben ningún aviso, salvo en los grupos donde eres admin, también los ocultos, que pasan al próximo admin. Los mensajes que enviaste siguen en sus teléfonos.</string>
     <string name="delete_account_limit_subscription">Una suscripción no se cancela. Cancélala antes en la tienda.</string>
     <string name="delete_account_limit_backups">Las copias de seguridad que exportaste no se borran.</string>
-    <string name="delete_account_limit_mailboxes">Los buzones privados y los whistles no se cierran juntos, para que nada indique que son tuyos. Caducan en 90 días.</string>
+    <string name="delete_account_limit_mailboxes">Los buzones privados y los reportes no se cierran juntos, para que nada indique que son tuyos. Caducan en 90 días.</string>
     <string name="delete_account_action">Borrar todo</string>
     <string name="delete_account_confirm_title">¿Borrar todo?</string>
     <string name="delete_account_confirm_message">Lo que el servidor conserva para ti y todo lo que hay en Nyx en este teléfono desaparecerá para siempre.</string>

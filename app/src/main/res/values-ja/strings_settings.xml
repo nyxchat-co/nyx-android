@@ -49,7 +49,7 @@
     <string name="settings_privacy_link_previews">リンクプレビュー</string>
     <string name="settings_privacy_link_previews_description">リンクしたページをスマートフォンが読み込み、プレビューを作成します。受信したプレビューは引き続き表示されます。通報では何も読み込まれません。リンクはドメインのみ表示されるため、サイトにあなたが知られることはありません。</string>
     <string name="settings_privacy_default_timer">新しいチャットの既定のタイマー</string>
-    <string name="settings_privacy_default_timer_sheet_explainer">新しく作成するチャットとグループにはこのタイマーが使われ、メッセージは既読になってから選んだ時間が過ぎると、すべての端末から削除されます。</string>
+    <string name="settings_privacy_default_timer_sheet_explainer">新しく作成するチャットとグループにはこのタイマーが使われ、メッセージは既読になってから選んだ時間が過ぎると、すべてのスマートフォンから削除されます。</string>
     <string name="settings_privacy_default_timer_description">新しく作成するチャットとグループは、このタイマーで始まります。既存のチャット、通報、自分用メモは変わりません。</string>
     <string name="settings_privacy_link_previews_state_on">オン</string>
     <string name="settings_privacy_link_previews_state_off">オフ</string>
@@ -107,14 +107,14 @@
     <string name="change_pin_error_mismatch">PINが一致しません</string>
     <string name="change_pin_error_same_as_current">別のPINを選択してください</string>
     <string name="change_pin_error_invalid">PINは6桁必要です</string>
-    <string name="change_pin_error_locked_out">試行が多すぎます。後ほど</string>
+    <string name="change_pin_error_locked_out">試行が多すぎます。後でお試しください</string>
     <string name="change_pin_error_failed">PINを変更できません</string>
 
     <!-- Duress PIN -->
     <string name="settings_security_duress_pin">脅迫時用 PIN</string>
-    <string name="settings_security_duress_pin_description">この端末の Nyx を消去する 2 つ目の PIN</string>
+    <string name="settings_security_duress_pin_description">このスマートフォンの Nyx を消去する 2 つ目の PIN</string>
     <string name="duress_pin_title">脅迫時用 PIN を設定</string>
-    <string name="duress_pin_explainer">自分の PIN の代わりにこの PIN を入力すると、この端末の Nyx は完全に消去され、アプリは新しくインストールした状態に戻ります。</string>
+    <string name="duress_pin_explainer">自分の PIN の代わりにこの PIN を入力すると、このスマートフォンの Nyx は完全に消去され、アプリは新しくインストールした状態に戻ります。</string>
     <string name="duress_pin_biometric_note">指紋認証または顔認証は PIN なしで Nyx を開くため、脅迫時用 PIN は使われません。脅迫時用 PIN だけを入口にしたい場合は、設定でオフにしてください。</string>
     <string name="duress_pin_step_up_subtitle">脅迫時用 PIN を設定またはオフにするには、PIN を入力してください。</string>
     <string name="duress_pin_status_on">脅迫時用PINを設定済み</string>
@@ -145,29 +145,29 @@
     <string name="settings_message_text_size_sample">メッセージはこのように表示されます。</string>
 
     <string name="settings_name_saved">名前を保存しました</string>
-    <string name="settings_closed_app_delivery_missing">メッセージは Nyx を開いている間だけ届きます。Nyx を閉じていても受け取るには、この端末に Google Play services か、ntfy などの UnifiedPush アプリが必要です。Maximum ではどちらも不要です。</string>
-    <string name="settings_closed_app_delivery_missing_push_app">メッセージは Nyx を開いている間だけ届きます。Nyx を閉じていても受け取るには、この端末に ntfy などの UnifiedPush アプリが必要です。Maximum では不要です。</string>
+    <string name="settings_closed_app_delivery_missing">メッセージは Nyx を開いている間だけ届きます。Nyx を閉じていても受け取るには、このスマートフォンに Google Play services か、ntfy などの UnifiedPush アプリが必要です。「最大」ではどちらも不要です。</string>
+    <string name="settings_closed_app_delivery_missing_push_app">メッセージは Nyx を開いている間だけ届きます。Nyx を閉じていても受け取るには、このスマートフォンに ntfy などの UnifiedPush アプリが必要です。「最大」では不要です。</string>
 
     <!-- Erase everything -->
     <string name="settings_account_section">あなたのデータ</string>
     <string name="settings_delete_account">すべてを消去</string>
-    <string name="settings_delete_account_description">メッセージの配信のためにサーバーが保持しているものをすべて消去し、この電話の Nyx も消去します。</string>
-    <string name="delete_account_body">メッセージの配信のためにサーバーが保持しているものすべてと、この電話の Nyx にあるすべて（メッセージ、連絡先、メディア、鍵）を消去します。元に戻せません。</string>
-    <string name="delete_account_limit_contacts">連絡先には通知されません。送信したメッセージは相手の電話に残ります。</string>
-    <string name="delete_account_limit_contacts_handover">あなたが管理者のグループ（非表示のものを含む）を除き、連絡先には通知されません。それらのグループは次の管理者に引き渡されます。送信したメッセージは相手の電話に残ります。</string>
+    <string name="settings_delete_account_description">メッセージの配信のためにサーバーが保持しているものをすべて消去し、このスマートフォンの Nyx も消去します。</string>
+    <string name="delete_account_body">メッセージの配信のためにサーバーが保持しているものすべてと、このスマートフォンの Nyx にあるすべて（メッセージ、連絡先、メディア、鍵）を消去します。元に戻せません。</string>
+    <string name="delete_account_limit_contacts">連絡先には通知されません。送信したメッセージは相手のスマートフォンに残ります。</string>
+    <string name="delete_account_limit_contacts_handover">あなたが管理者のグループ（非表示のものを含む）を除き、連絡先には通知されません。それらのグループは次の管理者に引き渡されます。送信したメッセージは相手のスマートフォンに残ります。</string>
     <string name="delete_account_limit_subscription">サブスクリプションは解約されません。先にストアで解約してください。</string>
     <string name="delete_account_limit_backups">書き出したバックアップファイルは消去されません。</string>
-    <string name="delete_account_limit_mailboxes">プライベートメールボックスとホイッスルはまとめて閉じられないため、あなたのものだと分かる手がかりは残りません。90 日以内に失効します。</string>
+    <string name="delete_account_limit_mailboxes">プライベートメールボックスと通報はまとめて閉じられないため、あなたのものだと分かる手がかりは残りません。90 日以内に失効します。</string>
     <string name="delete_account_action">すべてを消去</string>
     <string name="delete_account_confirm_title">すべてを消去しますか？</string>
-    <string name="delete_account_confirm_message">サーバーがあなたのために保持しているものと、この電話の Nyx にあるすべてが完全に失われます。</string>
+    <string name="delete_account_confirm_message">サーバーがあなたのために保持しているものと、このスマートフォンの Nyx にあるすべてが完全に失われます。</string>
     <string name="delete_account_step_up_subtitle">すべてを消去するには PIN を入力してください。</string>
     <string name="delete_account_progress">消去しています…</string>
-    <string name="delete_account_failed">Nyx はサーバー上のすべてを消去できませんでした。もう一度試すか、今すぐこの電話だけを消去してください。サーバーに残るものは 90 日以内に自然に失効します。</string>
-    <string name="delete_account_failed_groups_left">Nyx はサーバー上のすべてを消去できませんでしたが、管理者だったグループからはすでに退出しています。もう一度試すか、今すぐこの電話だけを消去してください。サーバーに残るものは 90 日以内に自然に失効します。</string>
+    <string name="delete_account_failed">Nyx はサーバー上のすべてを消去できませんでした。もう一度試すか、今すぐこのスマートフォンだけを消去してください。サーバーに残るものは 90 日以内に自然に失効します。</string>
+    <string name="delete_account_failed_groups_left">Nyx はサーバー上のすべてを消去できませんでしたが、管理者だったグループからはすでに退出しています。もう一度試すか、今すぐこのスマートフォンだけを消去してください。サーバーに残るものは 90 日以内に自然に失効します。</string>
     <string name="delete_account_retry">再試行</string>
-    <string name="delete_account_erase_only">この電話だけを消去</string>
-    <string name="delete_account_wipe_failed">サーバーにはもうあなたのために保持しているものはありませんが、Nyx はこの電話を消去できませんでした。今すぐ消去してください。</string>
+    <string name="delete_account_erase_only">このスマートフォンだけを消去</string>
+    <string name="delete_account_wipe_failed">サーバーにはもうあなたのために保持しているものはありませんが、Nyx はこのスマートフォンを消去できませんでした。今すぐ消去してください。</string>
     <string name="delete_account_how_it_works">消去のしくみ</string>
     <string name="delete_account_groups">あなたが管理者のグループ</string>
     <string name="delete_account_group_next">次の管理者: %1$s</string>

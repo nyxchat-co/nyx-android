@@ -25,7 +25,7 @@
     <!-- Chat actions -->
     <string name="error_conversation_delete_failed">无法删除聊天，请重试。</string>
     <string name="error_conversation_update_failed">无法保存更改，请重试。</string>
-    <string name="error_whistle_close_failed">无法关闭 Whistle，请重试。</string>
+    <string name="error_whistle_close_failed">无法结束举报，请重试。</string>
 
     <!-- Chat -->
     <string name="chat_send_failed_draft_restored">无法发送消息。你的文字已放回输入框。</string>
@@ -49,6 +49,6 @@
     <string name="error_state_chats_title">无法加载聊天</string>
     <string name="error_state_settings_title">无法加载设置</string>
     <string name="error_state_chat_title">无法加载此聊天</string>
-    <string name="error_state_orgs_title">无法加载组织</string>
-    <string name="error_state_org_title">无法加载此组织</string>
+    <string name="error_state_orgs_title">无法加载机构</string>
+    <string name="error_state_org_title">无法加载此机构</string>
 </resources>

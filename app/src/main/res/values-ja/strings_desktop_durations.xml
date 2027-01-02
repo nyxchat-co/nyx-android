@@ -43,6 +43,6 @@
         <item quantity="other">%d週間</item>
     </plurals>
     <plurals name="desktop_duration_week_narrow">
-        <item quantity="other">%dw</item>
+        <item quantity="other">%d週</item>
     </plurals>
 </resources>

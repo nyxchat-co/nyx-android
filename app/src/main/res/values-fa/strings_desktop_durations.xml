@@ -9,8 +9,8 @@
         <item quantity="other">%d ثانیه</item>
     </plurals>
     <plurals name="desktop_duration_second_narrow">
-        <item quantity="one">%ds</item>
-        <item quantity="other">%ds</item>
+        <item quantity="one">%d ثانیه</item>
+        <item quantity="other">%d ثانیه</item>
     </plurals>
     <plurals name="desktop_duration_minute_wide">
         <item quantity="one">%d دقیقه</item>
@@ -21,8 +21,8 @@
         <item quantity="other">%d دقیقه</item>
     </plurals>
     <plurals name="desktop_duration_minute_narrow">
-        <item quantity="one">%dm</item>
-        <item quantity="other">%dm</item>
+        <item quantity="one">%d دقیقه</item>
+        <item quantity="other">%d دقیقه</item>
     </plurals>
     <plurals name="desktop_duration_hour_wide">
         <item quantity="one">%d ساعت</item>
@@ -33,8 +33,8 @@
         <item quantity="other">%d ساعت</item>
     </plurals>
     <plurals name="desktop_duration_hour_narrow">
-        <item quantity="one">%dh</item>
-        <item quantity="other">%dh</item>
+        <item quantity="one">%d ساعت</item>
+        <item quantity="other">%d ساعت</item>
     </plurals>
     <plurals name="desktop_duration_day_wide">
         <item quantity="one">%d روز</item>

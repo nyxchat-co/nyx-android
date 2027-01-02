@@ -14,5 +14,5 @@
     <string name="group_remove_picture">Удалить фото группы</string>
     <string name="group_picture_changed_you">Вы изменили фото группы</string>
     <string name="group_picture_changed_other">%1$s изменил(а) фото группы</string>
-    <string name="contact_device_restored_line">Ваш контакт восстановил своё устройство. Проверьте его заново.</string>
+    <string name="contact_device_restored_line">Ваш контакт восстановил своё устройство. Проверьте этот контакт заново.</string>
 </resources>

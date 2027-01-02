@@ -36,7 +36,7 @@
     <string name="about_you_save_failed">Не удалось сохранить имя. Попробуйте ещё раз.</string>
     <string name="onboarding_complete_failed">Не удалось завершить настройку. Попробуйте ещё раз.</string>
     <string name="biometrics_unsupported_device">Биометрия здесь не работает.</string>
-    <string name="login_unlock_phone_first">Разблокируйте PIN или ключом</string>
+    <string name="login_unlock_phone_first">Разблокируйте телефон PIN-кодом или ключом</string>
     <string name="biometrics_setup_failed">Не удалось настроить биометрию. Попробуйте ещё раз.</string>
     <string name="pin_setup_save_failed">PIN не сохранён. Повторите.</string>
 

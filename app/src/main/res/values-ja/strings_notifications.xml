@@ -21,8 +21,8 @@
     <string name="notification_transfer_downloading">添付ファイルをダウンロード中</string>
 
     <!-- Device-to-device transfer, foreground service notification. -->
-    <string name="notification_transfer_device_sending">新しい端末にチャットを送信中</string>
-    <string name="notification_transfer_device_receiving">以前の端末からチャットを受信中</string>
+    <string name="notification_transfer_device_sending">新しいスマートフォンにチャットを送信中</string>
+    <string name="notification_transfer_device_receiving">以前のスマートフォンからチャットを受信中</string>
 
     <!-- UnifiedPush: consent to use an installed push app, and the hint when none is installed. -->
     <string name="push_app_consent_title">通知に%1$sを使いますか？</string>

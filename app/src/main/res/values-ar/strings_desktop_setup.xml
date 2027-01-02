@@ -2,7 +2,7 @@
 <resources>
     <string name="desktop_setup_need_phone">تحتاج إلى Nyx على هاتفك.</string>
     <string name="desktop_setup_pin_again">اكتب رمز PIN نفسه مرة أخرى.</string>
-    <string name="desktop_setup_level_subtitle">اختر المستوى نفسه الذي على هاتفك. لا يمكن ربط مستوى أقل.</string>
+    <string name="desktop_setup_level_subtitle">اختر المستوى نفسه الذي على هاتفك. لا يمكن الربط بمستوى أدنى.</string>
     <string name="desktop_setup_level_standard">الأسرع. يرى الخادم عنوان IP الخاص بك.</string>
     <string name="desktop_setup_level_medium">تمر رسائلك وجهات اتصالك عبر Tor.</string>
     <string name="desktop_setup_level_maximum">المستوى المتوسط، إضافةً إلى صندوق بريد منفصل لكل جهة اتصال، فلا يستطيع الخادم ربط من يتحدث مع من. أبطأ.</string>
@@ -15,7 +15,7 @@
     <string name="desktop_setup_arriving_title">حسابك في الطريق</string>
     <string name="desktop_setup_arriving_hint">أبقِ Nyx مفتوحًا على هاتفك وعلى هذا الكمبيوتر.</string>
     <string name="desktop_setup_receiving">جارٍ استلام حسابك</string>
-    <string name="desktop_setup_preparing">جارٍ تجهيز محادثاتك</string>
+    <string name="desktop_setup_preparing">جارٍ تجهيز دردشاتك</string>
     <string name="desktop_history_hint">افتح Nyx على هاتفك وصِل الهاتف وهذا الكمبيوتر بشبكة Wi-Fi نفسها.</string>
     <string name="desktop_history_waiting">في انتظار رد هاتفك</string>
     <string name="desktop_history_open">افتح Nyx على هاتفك وأبقِه مفتوحًا.</string>

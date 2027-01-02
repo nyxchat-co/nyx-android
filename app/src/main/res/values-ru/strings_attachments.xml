@@ -39,7 +39,7 @@
 
     <string name="attachment_error_too_many_items">За раз можно прикрепить не более 10 элементов</string>
     <string name="attachment_error_too_large">Файл слишком большой (макс. 100 МБ)</string>
-    <string name="attachment_error_not_available">В этом разговоре нельзя отправлять вложения</string>
+    <string name="attachment_error_not_available">В этом чате нельзя отправлять вложения</string>
     <string name="attachment_error_not_sent">Не удалось отправить вложение</string>
     <string name="attachment_error_capture_failed">Не удалось сделать фото</string>
 

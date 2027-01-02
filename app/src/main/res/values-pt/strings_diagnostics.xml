@@ -3,11 +3,11 @@
 <resources>
 
     <string name="diag_send_label">Enviar diagnóstico</string>
-    <string name="diag_send_description">Um relatório anónimo dos erros recentes, enviado através do Tor. Pode vê-lo antes e nada é enviado se não carregar no botão.</string>
-    <string name="diag_clear_label">Limpar o registo de diagnóstico</string>
-    <string name="diag_cleared">Registo de diagnóstico limpo</string>
+    <string name="diag_send_description">Um relatório anônimo dos erros recentes, enviado através do Tor. Você pode vê-lo antes, e nada é enviado se não tocar no botão.</string>
+    <string name="diag_clear_label">Limpar o registro de diagnóstico</string>
+    <string name="diag_cleared">Registro de diagnóstico limpo</string>
     <string name="diag_sheet_title">Diagnóstico</string>
-    <string name="diag_sheet_summary">Um relatório de %1$s nos %2$s. Não contém nomes, contactos, mensagens nem endereços.</string>
+    <string name="diag_sheet_summary">Um relatório de %1$s nos %2$s. Não contém nomes, contatos, mensagens nem endereços.</string>
     <plurals name="diag_sheet_errors">
         <item quantity="one">%d erro registado</item>
         <item quantity="many">%d erros registados</item>
@@ -20,10 +20,10 @@
     </plurals>
     <string name="diag_show_raw">Mostrar o que é enviado</string>
     <string name="diag_hide_raw">Ocultar o que é enviado</string>
-    <string name="diag_sheet_empty">Nada foi registado desde a última vez que o registo foi limpo.</string>
+    <string name="diag_sheet_empty">Nada foi registrado desde a última vez que o registro foi limpo.</string>
     <string name="diag_send_button">Enviar através do Tor</string>
-    <string name="diag_code_note">Dê este código ao suporte do Nyx se o pedirem. Com ele, o relatório pode ser ligado a si e apagado.</string>
-    <string name="diag_status_sending">A enviar através do Tor. Pode demorar um minuto.</string>
-    <string name="diag_status_waiting">O Tor não está pronto ou o servidor está ocupado. O relatório fica neste telefone e é enviado assim que for possível.</string>
+    <string name="diag_code_note">Dê este código ao suporte do Nyx se o pedirem. Com ele, o relatório pode ser vinculado a você e apagado.</string>
+    <string name="diag_status_sending">Enviando através do Tor. Pode demorar um minuto.</string>
+    <string name="diag_status_waiting">O Tor não está pronto ou o servidor está ocupado. O relatório fica neste celular e é enviado assim que for possível.</string>
     <string name="diag_status_sent">Enviado.</string>
 </resources>

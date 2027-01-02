@@ -2,7 +2,7 @@
 <!-- The backup reminder: its setting and its notification. -->
 <resources>
 
-    <string name="backup_reminder_label">バックアップを通知</string>
+    <string name="backup_reminder_label">バックアップのリマインダー</string>
     <string name="backup_reminder_description">最後のバックアップから時間が経つと通知します。</string>
     <string name="backup_reminder_off">オフ</string>
     <string name="backup_reminder_weekly">毎週</string>

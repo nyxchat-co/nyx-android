@@ -4,7 +4,7 @@
     <!-- Tor settings (Settings > Advanced > Tor) -->
     <string name="tor_settings_title">مستوى الخصوصية</string>
     <string name="tor_settings_subtitle">كيف يصل Nyx إلى الشبكة وما الذي يخفيه</string>
-    <string name="tor_settings_when">تستخدم Whistles دائمًا أقصى حماية، في كل مستوى.</string>
+    <string name="tor_settings_when">تستخدم البلاغات دائمًا أقصى حماية، في كل مستوى.</string>
     <string name="tor_status_title">الحالة</string>
     <string name="tor_status_label">Tor</string>
     <string name="tor_status_off">متوقف</string>
@@ -27,7 +27,7 @@
     <string name="tor_bridge_lines_hint">سطر جسر واحد في كل صف</string>
     <string name="tor_bridge_lines_description">اختياري. إذا أضفت أسطر Webtunnel، يستخدمها Nyx بدلًا من Snowflake.</string>
     <string name="tor_bridge_lines_error">هذه ليست أسطر جسر webtunnel. الصق سطرًا واحدًا في كل صف، يبدأ كل منها بـ \"webtunnel\".</string>
-    <string name="tor_bridge_use_snowflake">استخدم Snowflake بدلًا من ذلك</string>
+    <string name="tor_bridge_use_snowflake">استخدام Snowflake بدلًا من ذلك</string>
     <string name="tor_apply">تطبيق</string>
     <string name="tor_notice_applied">تم حفظ أسطر الجسر.</string>
     <string name="tor_notice_lines_removed">تمت إزالة أسطر الجسر. يستخدم Nyx Snowflake عندما يحتاج إلى جسر.</string>
@@ -37,7 +37,7 @@
     <string name="tor_reset_title">إعادة ضبط Tor</string>
     <string name="tor_reset_description">يحذف ما حفظه Tor على هذا الهاتف. يبدأ الاتصال التالي من الصفر ويستغرق وقتًا أطول.</string>
     <string name="tor_reset_confirm_title">إعادة ضبط Tor؟</string>
-    <string name="tor_reset_confirm_message">سيؤدي هذا إلى إيقاف Tor وحذف كل ما حفظه على هذا الهاتف. لا تتأثر Whistles ولا رسائلك. يبدأ الاتصال التالي من الصفر ويستغرق وقتًا أطول.</string>
+    <string name="tor_reset_confirm_message">سيؤدي هذا إلى إيقاف Tor وحذف كل ما حفظه على هذا الهاتف. لا تتأثر بلاغاتك ولا رسائلك. يبدأ الاتصال التالي من الصفر ويستغرق وقتًا أطول.</string>
     <string name="tor_reset_confirm">إعادة ضبط</string>
     <string name="tor_reset_cancel">إلغاء</string>
 
@@ -65,7 +65,7 @@
     <string name="privacy_level_tor_description">تمر رسائلك وجهات اتصالك عبر Tor. ما زالت الإشعارات توقظ الهاتف عبر Google، أو عبر تطبيق UnifiedPush إن كان لديك واحد؛ وهي لا تحمل أي محتوى من الرسائل.</string>
     <string name="privacy_level_tor_description_push_app">تمر رسائلك وجهات اتصالك عبر Tor. توقظ الإشعارات الهاتف عبر تطبيق UnifiedPush إن كان لديك واحد؛ وهي لا تحمل أي محتوى من الرسائل.</string>
     <string name="privacy_level_maximum">أقصى</string>
-    <string name="privacy_level_maximum_description">كل ما في المستوى المتوسط، إضافةً إلى صندوق بريد منفصل لكل جهة اتصال، فلا يستطيع الخادم ربط من يتحدث مع من. بلا إشعارات دفع، وبسرعة أقل. يعرض Nyx إشعارًا هادئًا بعنوان \"Nyx يبقى متصلاً\" ويطلب مرة واحدة التشغيل دون قيود البطارية.</string>
+    <string name="privacy_level_maximum_description">كل ما في المستوى المتوسط، إضافةً إلى صندوق بريد منفصل لكل جهة اتصال، فلا يستطيع الخادم ربط من يتحدث مع من. بلا إشعارات دفع، وبسرعة أقل. يعرض Nyx إشعارًا هادئًا بعنوان \"يبقى Nyx متصلاً\" ويطلب مرة واحدة التشغيل دون قيود البطارية.</string>
 
     <!-- Privacy level step (onboarding, after the PIN) -->
     <string name="privacy_setup_title">اختر مستوى الخصوصية</string>

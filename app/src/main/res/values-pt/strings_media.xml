@@ -3,19 +3,19 @@
 <resources>
 
     <!-- The chat menu entry that opens the media screen -->
-    <string name="chat_menu_action_media">Multimédia, links e ficheiros</string>
+    <string name="chat_menu_action_media">Mídia, links e arquivos</string>
     <!-- The media screen's title -->
-    <string name="media_screen_title">Multimédia, links e ficheiros</string>
+    <string name="media_screen_title">Mídia, links e arquivos</string>
     <!-- The three tabs of the media screen -->
-    <string name="media_tab_media">Multimédia</string>
+    <string name="media_tab_media">Mídia</string>
     <string name="media_tab_links">Links</string>
-    <string name="media_tab_files">Ficheiros</string>
+    <string name="media_tab_files">Arquivos</string>
     <!-- What a tab says while it has nothing to list -->
     <string name="media_empty_media">Ainda não há fotografias nem vídeos</string>
     <string name="media_empty_links">Ainda não há links</string>
-    <string name="media_empty_files">Ainda não há ficheiros</string>
+    <string name="media_empty_files">Ainda não há arquivos</string>
     <!-- Spoken while a tab loads -->
-    <string name="media_loading">A carregar</string>
+    <string name="media_loading">Carregando</string>
     <!-- The spoken label of a picture or a video in the grid: its date -->
     <string name="media_cell_photo">Fotografia, %1$s</string>
     <string name="media_cell_video">Vídeo, %1$s</string>

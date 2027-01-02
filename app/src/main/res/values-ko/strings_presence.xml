@@ -8,7 +8,7 @@
     <string name="settings_security_presence">접속 확인</string>
     <string name="settings_security_presence_off">Nyx 잠금을 해제하지 않으면 지우기</string>
     <string name="settings_security_presence_on">%1$s 동안 잠금 해제가 없으면 Nyx를 지웁니다</string>
-    <string name="presence_explainer">선택한 기간 동안 Nyx 잠금을 해제하지 않으면 Nyx가 이 휴대폰에서 스스로 지워집니다. 모든 채팅, 연락처, Whistle, 키가 해당됩니다. 그 뒤에는 새로 설치한 것처럼 보입니다. 누구에게도 아무것도 전송되지 않으며 되돌릴 수 없습니다.</string>
+    <string name="presence_explainer">선택한 기간 동안 Nyx 잠금을 해제하지 않으면 Nyx가 이 휴대폰에서 스스로 지워집니다. 모든 채팅, 연락처, 신고, 키가 해당됩니다. 그 뒤에는 새로 설치한 것처럼 보입니다. 누구에게도 아무것도 전송되지 않으며 되돌릴 수 없습니다.</string>
     <string name="presence_toggle">자리를 비우면 Nyx 지우기</string>
     <string name="presence_interval_24h">24시간</string>
     <string name="presence_interval_3d">3일</string>
@@ -25,7 +25,7 @@
     <string name="presence_enable_title">접속 확인을 켤까요?</string>
     <string name="presence_enable_body">%1$s 동안 Nyx 잠금을 해제할 수 없으면(충전기를 잃어버렸거나, 입원했거나, 휴대폰 없이 여행하는 경우 등) 이 휴대폰의 Nyx에 있는 모든 것이 영구적으로 지워집니다. 나중에 복원하고 싶다면 먼저 백업을 만드세요.</string>
     <string name="presence_enable_confirm">켜기</string>
-    <string name="presence_warning_background">Android가 백그라운드에서 Nyx를 제한하고 있어, Nyx를 열 때까지 지우기가 기다릴 수 있습니다.</string>
+    <string name="presence_warning_background">Android가 백그라운드에서 Nyx를 제한하고 있어, 삭제가 Nyx를 열 때까지 미뤄질 수 있습니다.</string>
     <string name="presence_warning_notifications">알림이 꺼져 있어 Nyx가 알려드릴 수 없습니다.</string>
     <string name="presence_step_up_subtitle">접속 확인을 변경하려면 PIN을 입력하세요.</string>
 

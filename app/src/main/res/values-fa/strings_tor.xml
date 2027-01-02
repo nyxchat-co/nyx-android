@@ -3,8 +3,8 @@
 
     <!-- Tor settings (Settings > Advanced > Tor) -->
     <string name="tor_settings_title">سطح حریم خصوصی</string>
-    <string name="tor_settings_subtitle">Nyx چگونه به شبکه می‌رسد و چه چیزی را پنهان می‌کند</string>
-    <string name="tor_settings_when">Whistleها در هر سطحی همیشه از بیشترین محافظت استفاده می‌کنند.</string>
+    <string name="tor_settings_subtitle">\u200FNyx چگونه به شبکه می‌رسد و چه چیزی را پنهان می‌کند</string>
+    <string name="tor_settings_when">گزارش‌ها در هر سطحی همیشه از بیشترین محافظت استفاده می‌کنند.</string>
     <string name="tor_status_title">وضعیت</string>
     <string name="tor_status_label">Tor</string>
     <string name="tor_status_off">خاموش</string>
@@ -19,25 +19,25 @@
     <string name="tor_failure_blocked">به نظر می‌رسد Tor در این شبکه مسدود است. Nyx همچنان راه‌های دیگری برای اتصال امتحان می‌کند.</string>
     <string name="tor_failure_clock">تاریخ یا ساعت این گوشی نادرست است. آن را در تنظیمات گوشی اصلاح کنید.</string>
     <string name="tor_failure_bridge">پل راه‌اندازی نشد. اگر خط‌های پل ذخیره کرده‌اید، آن‌ها را بررسی یا حذف کنید.</string>
-    <string name="tor_failure_unavailable">Tor روی این گوشی راه‌اندازی نشد.</string>
+    <string name="tor_failure_unavailable">\u200FTor روی این گوشی راه‌اندازی نشد.</string>
     <string name="tor_failure_other">مشکلی پیش آمد. چند لحظهٔ دیگر دوباره تلاش کنید.</string>
-    <string name="tor_failure_unreachable_snowflake">Nyx نتوانست به Tor برسد، نه مستقیم و نه از طریق Snowflake. همچنان تلاش می‌کند.</string>
-    <string name="tor_failure_unreachable_webtunnel">Nyx نتوانست به Tor برسد، نه مستقیم و نه از طریق بریج‌های Webtunnel شما. خطوط بریج را بررسی کنید. همچنان تلاش می‌کند.</string>
-    <string name="tor_bridge_lines_label">خطوط بریج Webtunnel</string>
-    <string name="tor_bridge_lines_hint">هر سطر یک خط بریج</string>
+    <string name="tor_failure_unreachable_snowflake">\u200FNyx نتوانست به Tor برسد، نه مستقیم و نه از طریق Snowflake. همچنان تلاش می‌کند.</string>
+    <string name="tor_failure_unreachable_webtunnel">\u200FNyx نتوانست به Tor برسد، نه مستقیم و نه از طریق پل‌های Webtunnel شما. خطوط پل را بررسی کنید. همچنان تلاش می‌کند.</string>
+    <string name="tor_bridge_lines_label">خطوط پل Webtunnel</string>
+    <string name="tor_bridge_lines_hint">هر سطر یک خط پل</string>
     <string name="tor_bridge_lines_description">اختیاری. اگر خطوط Webtunnel اضافه کنید، Nyx به جای Snowflake از آن‌ها استفاده می‌کند.</string>
-    <string name="tor_bridge_lines_error">این‌ها خطوط بریج webtunnel نیستند. در هر سطر یک خط جای‌گذاری کنید که با «webtunnel» شروع شود.</string>
-    <string name="tor_bridge_use_snowflake">به جای آن از Snowflake استفاده کن</string>
+    <string name="tor_bridge_lines_error">این‌ها خطوط پل webtunnel نیستند. در هر سطر یک خط جای‌گذاری کنید که با «webtunnel» شروع شود.</string>
+    <string name="tor_bridge_use_snowflake">استفاده از Snowflake به‌جای آن</string>
     <string name="tor_apply">اعمال</string>
-    <string name="tor_notice_applied">خطوط بریج ذخیره شد.</string>
-    <string name="tor_notice_lines_removed">خطوط بریج حذف شد. Nyx هر وقت به بریج نیاز داشته باشد از Snowflake استفاده می‌کند.</string>
-    <string name="tor_notice_reset">Tor بازنشانی شد.</string>
+    <string name="tor_notice_applied">خطوط پل ذخیره شد.</string>
+    <string name="tor_notice_lines_removed">خطوط پل حذف شد. Nyx هر وقت به پل نیاز داشته باشد از Snowflake استفاده می‌کند.</string>
+    <string name="tor_notice_reset">\u200FTor بازنشانی شد.</string>
     <string name="tor_notice_failed">تنظیمات اعمال نشد. دوباره تلاش کنید.</string>
     <string name="tor_reset_section">عیب‌یابی</string>
     <string name="tor_reset_title">بازنشانی Tor</string>
     <string name="tor_reset_description">آنچه Tor روی این گوشی ذخیره کرده حذف می‌شود. اتصال بعدی از صفر شروع می‌شود و بیشتر طول می‌کشد.</string>
-    <string name="tor_reset_confirm_title">Tor بازنشانی شود؟</string>
-    <string name="tor_reset_confirm_message">این کار Tor را متوقف می‌کند و هر چه را روی این گوشی ذخیره کرده حذف می‌کند. Whistleها و پیام‌های شما دست‌نخورده می‌مانند. اتصال بعدی از صفر شروع می‌شود و بیشتر طول می‌کشد.</string>
+    <string name="tor_reset_confirm_title">\u200FTor بازنشانی شود؟</string>
+    <string name="tor_reset_confirm_message">این کار Tor را متوقف می‌کند و هر چه را روی این گوشی ذخیره کرده حذف می‌کند. گزارش‌ها و پیام‌های شما دست‌نخورده می‌مانند. اتصال بعدی از صفر شروع می‌شود و بیشتر طول می‌کشد.</string>
     <string name="tor_reset_confirm">بازنشانی</string>
     <string name="tor_reset_cancel">لغو</string>
 
@@ -51,8 +51,8 @@
     <string name="tor_for_all_not_changed">سطح همان‌طور که بود می‌ماند: تغییر نکرد. دوباره تلاش کنید.</string>
     <string name="tor_for_all_not_saved">سطح جدید روشن است، اما ذخیره نشد. پس از راه‌اندازی مجدد برنامه سطح قبلی برمی‌گردد. برای تلاش دوباره، دوباره آن را انتخاب کنید.</string>
     <string name="main_tor_banner_connecting">در حال اتصال از طریق Tor…</string>
-    <string name="main_tor_banner_bridging">به نظر می‌رسد Tor اینجا مسدود است. در حال اتصال از طریق بریج…</string>
-    <string name="main_tor_banner_stalled">Tor بیشتر از معمول طول می‌کشد. پیام‌های شما پس از اتصال ارسال می‌شوند.</string>
+    <string name="main_tor_banner_bridging">به نظر می‌رسد Tor اینجا مسدود است. در حال اتصال از طریق پل…</string>
+    <string name="main_tor_banner_stalled">\u200FTor بیشتر از معمول طول می‌کشد. پیام‌های شما پس از اتصال ارسال می‌شوند.</string>
     <string name="tor_for_all_banner_action">تنظیمات Tor</string>
 
     <!-- Privacy level (Settings > Privacy > Privacy level) -->
@@ -74,7 +74,7 @@
 
     <!-- The offer of Standard after a long wait for Tor, and the way back from it in the chat list -->
     <string name="tor_offer_title">اتصال خصوصی برقرار نمی‌شود</string>
-    <string name="tor_offer_body">Nyx چند دقیقه است که نتوانسته از مسیر خصوصی وصل شود. پیام‌های شما منتظرند و پس از اتصال ارسال می‌شوند.</string>
+    <string name="tor_offer_body">\u200FNyx چند دقیقه است که نتوانسته از مسیر خصوصی وصل شود. پیام‌های شما منتظرند و پس از اتصال ارسال می‌شوند.</string>
     <string name="tor_offer_switch_body">می‌توانید به استاندارد بروید و همین حالا آنها را بفرستید. در این حالت سرور ما و شبکه شما می‌توانند ببینند از کجا وصل می‌شوید. پیام‌ها همچنان رمزنگاری سرتاسری دارند.</string>
     <string name="tor_offer_main_device">سطح حریم خصوصی در دستگاه اصلی شما تنظیم می‌شود.</string>
     <string name="privacy_lower_on_main">ابتدا سطح حریم خصوصی را در دستگاه اصلی خود پایین بیاورید. سپس می‌توانید آن را اینجا انتخاب کنید.</string>

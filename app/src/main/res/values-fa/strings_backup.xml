@@ -5,10 +5,10 @@
     <!-- Settings: backup file and phone-to-phone transfer -->
     <string name="backup_settings_section">پشتیبان‌گیری و انتقال</string>
     <string name="backup_settings_create">ساخت فایل پشتیبان</string>
-    <string name="backup_settings_create_description">گفتگوهایتان را در یک فایل رمزگذاری‌شده ذخیره کنید که با عبارت بازیابی 12 کلمه‌ای محافظت می‌شود.</string>
+    <string name="backup_settings_create_description">گفتگوهایتان را در یک فایل رمزگذاری‌شده ذخیره کنید که با عبارت بازیابی ۱۲ کلمه‌ای محافظت می‌شود.</string>
     <string name="backup_settings_transfer">انتقال به گوشی جدید</string>
     <string name="backup_settings_transfer_description">حسابتان را از طریق Wi-Fi به گوشی جدید منتقل کنید. بعد از آن، این گوشی پاک می‌شود.</string>
-    <string name="backup_action_done">تأیید</string>
+    <string name="backup_action_done">تمام</string>
     <string name="backup_action_cancel">لغو</string>
     <string name="backup_action_try_again">تلاش دوباره</string>
     <string name="backup_action_use_file">به‌جای آن از فایل پشتیبان استفاده کنید</string>
@@ -16,7 +16,7 @@
     <string name="backup_state_off">خاموش</string>
     <!-- Create backup file screen -->
     <string name="backup_create_title">ساخت فایل پشتیبان</string>
-    <string name="backup_create_subtitle">گفتگوها، مخاطبان و تنظیماتتان در یک فایل رمزگذاری‌شده. گفتگوهای Whistle شامل آن نیستند.</string>
+    <string name="backup_create_subtitle">گفتگوها، مخاطبان و تنظیماتتان در یک فایل رمزگذاری‌شده. گفتگوهای گزارش در آن گنجانده نمی‌شوند.</string>
     <string name="backup_create_start">ادامه</string>
     <string name="backup_phrase_title">عبارت بازیابی شما</string>
     <string name="backup_phrase_word_content_desc">کلمهٔ %1$d: %2$s</string>
@@ -27,10 +27,10 @@
     <string name="backup_confirm_word_label">کلمهٔ %1$d</string>
     <string name="backup_confirm_error">یکی از کلمات اشتباه است. آن را با نسخهٔ خودتان از عبارت مقایسه کنید.</string>
     <string name="backup_confirm_back">نمایش دوبارهٔ عبارت</string>
-    <string name="backup_create_no_recovery">این 12 کلمه را به‌ترتیب یادداشت کنید، یا با دستگاه دیگری از آن‌ها عکس بگیرید، و در جای امنی نگه دارید. Nyx نمی‌تواند آن‌ها را بازیابی کند و بدون آن‌ها پشتیبان باز نمی‌شود. تا ذخیره شدن پشتیبان در این صفحه بمانید: هر بار یک عبارت جدید ساخته می‌شود.</string>
+    <string name="backup_create_no_recovery">این ۱۲ کلمه را به‌ترتیب یادداشت کنید، یا با دستگاه دیگری از آن‌ها عکس بگیرید، و در جای امنی نگه دارید. Nyx نمی‌تواند آن‌ها را بازیابی کند و بدون آن‌ها پشتیبان باز نمی‌شود. تا ذخیره شدن پشتیبان در این صفحه بمانید: هر بار یک عبارت جدید ساخته می‌شود.</string>
     <string name="backup_create_include_media">شامل عکس، صدا و فایل‌ها</string>
     <string name="backup_create_include_media_description">حجم فایل را بیشتر می‌کند.</string>
-    <string name="backup_create_action">ذخیره پشتیبان</string>
+    <string name="backup_create_action">ذخیرهٔ پشتیبان</string>
     <string name="backup_create_progress">در حال ساخت پشتیبان…</string>
     <string name="backup_create_done_title">پشتیبان ذخیره شد</string>
     <string name="backup_create_done_message">فایل و عبارت بازیابی را در جای امنی نگه دارید. این عبارت فقط همین فایل را باز می‌کند و برای بازیابی به هر دو نیاز دارید.</string>
@@ -38,14 +38,14 @@
     <string name="backup_create_error_io">پشتیبان ذخیره نشد. فضای خالی را بررسی کنید و دوباره امتحان کنید.</string>
     <!-- Restore from backup file screen (onboarding) -->
     <string name="backup_restore_title">بازیابی از فایل پشتیبان</string>
-    <string name="backup_restore_subtitle">فایل پشتیبانی را که ذخیره کرده‌اید انتخاب کنید و عبارت بازیابی 12 کلمه‌ای آن را وارد کنید.</string>
+    <string name="backup_restore_subtitle">فایل پشتیبانی را که ذخیره کرده‌اید انتخاب کنید و عبارت بازیابی ۱۲ کلمه‌ای آن را وارد کنید.</string>
     <string name="backup_restore_choose_file">انتخاب فایل</string>
     <string name="backup_restore_choose_other_file">انتخاب فایل دیگر</string>
     <string name="backup_restore_file_chosen">فایل پشتیبان انتخاب شد.</string>
     <string name="backup_restore_action">بازیابی</string>
     <string name="backup_restore_progress">در حال بازیابی گفتگوها…</string>
     <string name="backup_restore_phrase_label">عبارت بازیابی</string>
-    <string name="backup_restore_error_word_count">عبارت بازیابی 12 کلمه دارد.</string>
+    <string name="backup_restore_error_word_count">عبارت بازیابی ۱۲ کلمه دارد.</string>
     <string name="backup_restore_error_unknown_word">کلمهٔ %1$d در فهرست کلمات نیست. املای آن را بررسی کنید.</string>
     <string name="backup_restore_error_checksum">این کلمات یک عبارت معتبر نیستند. هر کلمه را با نسخهٔ خودتان مقایسه کنید.</string>
     <!-- Why a restore did not finish -->
@@ -80,20 +80,20 @@
     <!-- Transfer to a new phone, old phone's screen -->
     <string name="transfer_send_title">انتقال به گوشی جدید</string>
     <string name="transfer_send_explainer_wifi">هر دو گوشی را به یک Wi-Fi وصل کنید، یا از گوشی جدید به هات‌اسپات این گوشی وصل شوید.</string>
-    <string name="transfer_send_explainer_whistles">Whistle‌های باز به‌محض شروع انتقال بسته می‌شوند.</string>
+    <string name="transfer_send_explainer_whistles">گزارش‌های باز به‌محض شروع انتقال بسته می‌شوند.</string>
     <string name="transfer_send_explainer_erase">بعد از انتقال، این گوشی پاک می‌شود.</string>
     <string name="transfer_send_start">شروع انتقال</string>
     <string name="transfer_send_starting">در حال آماده‌سازی…</string>
     <string name="transfer_send_qr_title">این کد را در گوشی جدید اسکن کنید</string>
     <string name="transfer_send_qr_content_desc">کد انتقال. آن را با گوشی جدید اسکن کنید.</string>
-    <string name="transfer_send_digits_title">6 رقمی را که روی گوشی جدید نمایش داده شده وارد کنید</string>
-    <string name="transfer_send_digits_label">6 رقم</string>
+    <string name="transfer_send_digits_title">۶ رقمی را که روی گوشی جدید نمایش داده شده وارد کنید</string>
+    <string name="transfer_send_digits_label">۶ رقم</string>
     <string name="transfer_send_digits_wrong">این ارقام یکی نیستند. گوشی جدید را بررسی کنید و دوباره امتحان کنید.</string>
     <string name="transfer_send_digits_confirm">تأیید</string>
     <string name="transfer_send_digits_mismatch">ارقام متفاوتند، لغو</string>
     <string name="transfer_send_sending">در حال ارسال گفتگوها به گوشی جدید…</string>
     <string name="transfer_send_waiting">در انتظار پایان کار گوشی جدید…</string>
-    <string name="transfer_send_closing_whistles">در حال بستن Whistle‌های باز شما…</string>
+    <string name="transfer_send_closing_whistles">در حال بستن گزارش‌های باز شما…</string>
     <string name="transfer_send_erasing">در حال پاک کردن این گوشی…</string>
     <string name="transfer_send_keep_open">تا پایان انتقال این صفحه را باز نگه دارید.</string>
     <string name="transfer_send_done_title">انجام شد، این گوشی پاک شد</string>
@@ -105,14 +105,14 @@
     <string name="transfer_receive_digits_instruction">این را در گوشی قدیمی وارد کنید</string>
     <string name="transfer_receive_digits_content_desc">این ارقام را در گوشی قدیمی وارد کنید: %1$s</string>
     <string name="transfer_receive_receiving">در حال دریافت گفتگوها از گوشی قدیمی…</string>
-    <string name="transfer_receive_old_phone_not_told">گفتگوهای شما روی این گوشی است، اما نتوانستیم به گوشی قدیمی بگوییم خودش را پاک کند. هنوز حساب شما را دارد. Nyx را در گوشی قدیمی باز کنید و آن را پاک کنید، یا گوشی را بازنشانی کنید.</string>
+    <string name="transfer_receive_old_phone_not_told">گفتگوهای شما روی این گوشی است، اما نتوانستیم به گوشی قدیمی بگوییم خودش را پاک کند. هنوز حساب شما را دارد. Nyx را در گوشی قدیمی باز کنید و آن را پاک کنید، یا همهٔ داده‌های آن گوشی را پاک کنید.</string>
     <!-- Blocking screen of a phone whose account moved (close code 4001) -->
     <string name="superseded_title">حساب شما به گوشی دیگری منتقل شد</string>
     <string name="superseded_message">این گوشی دیگر نمی‌تواند پیام بفرستد یا دریافت کند.</string>
     <string name="superseded_erase">پاک کردن Nyx از این گوشی</string>
     <string name="superseded_erasing">در حال پاک کردن…</string>
-    <string name="superseded_erase_failed">Nyx پاک نشد. دوباره امتحان کنید.</string>
-    <string name="superseded_confirm_title">Nyx از این گوشی پاک شود؟</string>
+    <string name="superseded_erase_failed">\u200FNyx پاک نشد. دوباره امتحان کنید.</string>
+    <string name="superseded_confirm_title">\u200FNyx از این گوشی پاک شود؟</string>
     <string name="superseded_confirm_message">همه چیز روی این گوشی حذف می‌شود و قابل بازیابی نیست.</string>
     <string name="superseded_confirm_action">پاک کردن</string>
 

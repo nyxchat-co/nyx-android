@@ -8,7 +8,7 @@
     <string name="settings_security_presence">فحص التواجد</string>
     <string name="settings_security_presence_off">مسح Nyx إذا توقفت عن فتح قفله</string>
     <string name="settings_security_presence_on">يُمسح Nyx بعد %1$s دون فتح القفل</string>
-    <string name="presence_explainer">إذا لم تفتح قفل Nyx خلال المدة التي تختارها، يمسح Nyx نفسه من هذا الهاتف: كل المحادثات وجهات الاتصال وWhistle والمفاتيح. وبعد ذلك يبدو كأنه مثبّت حديثًا. لا يُرسل شيء إلى أحد ولا يمكن التراجع.</string>
+    <string name="presence_explainer">إذا لم تفتح قفل Nyx خلال المدة التي تختارها، يمسح Nyx نفسه من هذا الهاتف: كل الدردشات وجهات الاتصال والبلاغات والمفاتيح. وبعد ذلك يبدو كأنه مثبّت حديثًا. لا يُرسل شيء إلى أحد ولا يمكن التراجع.</string>
     <string name="presence_toggle">مسح Nyx عند غيابي</string>
     <string name="presence_interval_24h">24 ساعة</string>
     <string name="presence_interval_3d">3 أيام</string>
