@@ -24,6 +24,6 @@
     <string name="diag_send_button">Enviar através do Tor</string>
     <string name="diag_code_note">Dê este código ao suporte do Nyx se o pedirem. Com ele, o relatório pode ser vinculado a você e apagado.</string>
     <string name="diag_status_sending">Enviando através do Tor. Pode demorar um minuto.</string>
-    <string name="diag_status_waiting">O Tor não está pronto ou o servidor está ocupado. O relatório fica neste telefone e é enviado assim que for possível.</string>
+    <string name="diag_status_waiting">O Tor não está pronto ou o servidor está ocupado. O relatório fica neste celular e é enviado assim que for possível.</string>
     <string name="diag_status_sent">Enviado.</string>
 </resources>

@@ -5,7 +5,7 @@
     <string name="welcome_chat_better">Converse melhor.</string>
     <string name="welcome_subtitle">Com privacidade. Com segurança. Com anonimato.</string>
     <string name="welcome_set_up">Configurar</string>
-    <string name="clear_app_data_message">O Nyx não conseguiu apagar os dados antigos deste telefone. Abra as configurações do sistema, vá em Apps, Nyx, Armazenamento e limpe os dados.</string>
+    <string name="clear_app_data_message">O Nyx não conseguiu apagar os dados antigos deste celular. Abra as configurações do sistema, vá em Apps, Nyx, Armazenamento e limpe os dados.</string>
 
     <!-- Language Selection -->
     <string name="search_languages">Pesquisar idiomas</string>
@@ -22,7 +22,7 @@
     <string name="accept_invitation_description">Aceite para começar a conversar.</string>
     <string name="accept_invitation_ignore">Ignorar</string>
     <string name="accept_invitation_accept">Aceitar</string>
-    <string name="invite_error_no_longer_valid">Este convite já não é válido.</string>
+    <string name="invite_error_no_longer_valid">Este convite não é mais válido.</string>
     <string name="invite_error_expired">Este convite expirou.</string>
     <string name="connection_status_waiting">Aguardando</string>
     <string name="connection_status_expired">Expirado</string>
@@ -73,7 +73,7 @@
     <string name="security_title_injected_tool">Há outra ferramenta em execução dentro do Nyx</string>
     <string name="security_msg_injected_tool">Pode ler as suas mensagens e alterar o que o Nyx faz. Não use o Nyx neste celular até que ela seja removida.</string>
     <string name="security_title_debugger">Há um depurador conectado ao Nyx</string>
-    <string name="security_msg_debugger">Pode ler as suas mensagens enquanto estiver conectada. Desconecte o celular do computador, depois feche o Nyx e abra-o de novo.</string>
+    <string name="security_msg_debugger">Pode ler as suas mensagens enquanto estiver conectado. Desconecte o celular do computador, depois feche o Nyx e abra-o de novo.</string>
     <string name="security_title_test_build">Esta é uma versão de desenvolvimento do Nyx</string>
     <string name="security_msg_test_build">Outros programas podem ver o seu interior e ler as suas mensagens. Se não foi você que compilou o app, apague-o e instale o Nyx de nyxchat.co.</string>
     <string name="security_title_emulator">O Nyx está rodando num emulador</string>
@@ -158,7 +158,7 @@
 
     <!-- PIN Setup Screen -->
     <string name="pin_setup_main_title">Defina um PIN</string>
-    <string name="pin_setup_main_description">Este código PIN será usado toda vez que você quiser fazer login em sua conta Nyx.</string>
+    <string name="pin_setup_main_description">Este código PIN será usado toda vez que você quiser desbloquear o Nyx.</string>
     <string name="pin_setup_confirm_instruction">Confirme o PIN</string>
     <string name="pin_setup_mismatch_error">Os PINs não coincidem</string>
     <string name="pin_entry_continue">Continuar</string>
@@ -168,7 +168,7 @@
 
     <!-- Wrong PIN Modal -->
     <string name="modal_account_locked_message">O aplicativo foi bloqueado devido a muitas tentativas incorretas de senha. Tente novamente em %s.\n\nO aplicativo será fechado agora.</string>
-    <string name="modal_warning_last_attempt">Aviso: Você tem mais 1 tentativa restante antes de sua conta ser bloqueada.\n\nSe você digitar uma senha incorreta novamente, sua conta será temporariamente bloqueada e você precisará esperar antes de tentar novamente.</string>
+    <string name="modal_warning_last_attempt">Aviso: Você tem mais 1 tentativa restante antes de o app ser bloqueado.\n\nSe você digitar uma senha incorreta novamente, o app será bloqueado temporariamente e você precisará esperar antes de tentar novamente.</string>
     <string name="modal_i_understand">Entendo</string>
 
     <!-- PIN Error Messages -->
@@ -197,7 +197,7 @@
 
     <!-- Biometric Screen -->
     <string name="biometrics_title_main">Ativar login\nbiométrico</string>
-    <string name="biometrics_subtitle_main">Permitir que o aplicativo use a biometria do seu dispositivo para fazer login em sua conta Nyx.</string>
+    <string name="biometrics_subtitle_main">Permitir que o aplicativo use a biometria do seu dispositivo para desbloquear o Nyx.</string>
     <string name="biometrics_button_allow">Permitir</string>
     <string name="biometrics_button_go_to_settings">Ir para Configurações</string>
 
@@ -293,9 +293,9 @@
     <string name="desktop_keeps_running">O Nyx continua em execução na barra de menus ou na bandeja do sistema</string>
     <string name="desktop_vault_not_device_bound">Não foi encontrado um chaveiro do sistema, por isso este cofre não está vinculado a este computador</string>
     <string name="permission_microphone_denied_title">O acesso ao microfone está desativado</string>
-    <string name="permission_microphone_denied_message">Permita que o Nyx use o microfone nas Configurações do sistema e tente novamente.</string>
+    <string name="permission_microphone_denied_message">Permita que o Nyx use o microfone nos Ajustes do Sistema e tente novamente.</string>
     <string name="permission_camera_denied_title">O acesso à câmera está desativado</string>
-    <string name="permission_camera_denied_message">Permita que o Nyx use a câmera nas Configurações do sistema e tente novamente.</string>
+    <string name="permission_camera_denied_message">Permita que o Nyx use a câmera nos Ajustes do Sistema e tente novamente.</string>
     <string name="attachment_viewer_view_once_capture">Esta janela não consegue manter um item de ver uma vez fora de capturas e gravações de tela, por isso fica fechado aqui. Abra-o no celular.</string>
     <string name="desktop_drop_without_chat">Abra primeiro uma conversa e solte o arquivo lá</string>
     <string name="desktop_menu_quick_switcher">Ir para a conversa</string>
@@ -501,7 +501,7 @@
     <string name="update_flexible_restart">Reinicie para atualizar</string>
     <string name="update_flexible_dismiss">Fechar</string>
     <!-- The banner shown while frames fail the time check on this phone -->
-    <string name="clock_fault_message">A hora do seu telefone parece errada: defina-a como automática</string>
+    <string name="clock_fault_message">A hora do seu celular parece errada: defina-a como automática</string>
     <!-- The banner's button: opens the system date and time settings -->
     <string name="clock_fault_action">Configurações</string>
     <string name="chat_menu_action_disappearing">Mensagens temporárias</string>

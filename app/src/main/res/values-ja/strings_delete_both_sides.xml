@@ -13,7 +13,7 @@
     <string name="delete_unreachable_title">%1$sに接続できませんでした</string>
     <string name="delete_unreachable_message">スレッドはどこでも削除されていません。</string>
     <string name="delete_unreachable_retry">再試行</string>
-    <string name="delete_unreachable_phone_only">この端末だけで削除</string>
+    <string name="delete_unreachable_phone_only">このスマートフォンだけで削除</string>
     <string name="delete_both_sides_asked_to_erase">削除しました。%1$sに、そちらのコピーの消去を依頼しました。</string>
     <string name="chat_no_longer_available">このチャットは利用できなくなりました。</string>
 

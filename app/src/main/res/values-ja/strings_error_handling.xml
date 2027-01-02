@@ -36,7 +36,7 @@
     <string name="about_you_save_failed">名前を保存できませんでした。もう一度お試しください。</string>
     <string name="onboarding_complete_failed">セットアップを完了できませんでした。もう一度お試しください。</string>
     <string name="biometrics_unsupported_device">このデバイスは生体認証に非対応です</string>
-    <string name="login_unlock_phone_first">PIN/パターンで端末を解除してください</string>
+    <string name="login_unlock_phone_first">PIN/パターンでスマートフォンを解除してください</string>
     <string name="biometrics_setup_failed">生体認証を設定できませんでした。もう一度お試しください。</string>
     <string name="pin_setup_save_failed">PINを保存できません。再試行してください</string>
 

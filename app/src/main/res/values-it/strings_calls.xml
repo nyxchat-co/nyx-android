@@ -44,8 +44,8 @@
     <string name="call_permission_camera">Consenti la fotocamera per una videochiamata.</string>
     <string name="call_log_incoming">In arrivo</string>
     <string name="call_log_outgoing">In uscita</string>
-    <string name="call_camera_on">Fotocamera attiva</string>
-    <string name="call_camera_off">Fotocamera spenta</string>
+    <string name="call_camera_on">Attiva fotocamera</string>
+    <string name="call_camera_off">Disattiva fotocamera</string>
     <string name="call_flip_camera">Cambia fotocamera</string>
     <string name="call_swipe_to_answer">Scorri per rispondere</string>
     <string name="call_release_to_decline">Rilascia per rifiutare</string>

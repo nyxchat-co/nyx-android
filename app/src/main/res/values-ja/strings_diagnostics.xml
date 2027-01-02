@@ -20,6 +20,6 @@
     <string name="diag_send_button">Tor 経由で送信</string>
     <string name="diag_code_note">Nyx サポートから求められたら、このコードを伝えてください。このコードがあれば、レポートをあなたに結びつけて削除できます。</string>
     <string name="diag_status_sending">Tor 経由で送信中です。1 分ほどかかることがあります。</string>
-    <string name="diag_status_waiting">Tor の準備ができていないか、サーバーが混み合っています。レポートはこの端末に残り、可能になり次第送信されます。</string>
+    <string name="diag_status_waiting">Tor の準備ができていないか、サーバーが混み合っています。レポートはこのスマートフォンに残り、可能になり次第送信されます。</string>
     <string name="diag_status_sent">送信しました。</string>
 </resources>

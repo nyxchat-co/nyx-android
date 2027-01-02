@@ -27,7 +27,7 @@
     <string name="storage_auto_delete_off">オフ</string>
     <string name="storage_auto_delete_footnote">自動削除は、送信中または失敗したメッセージ、システムメッセージ、承認待ちのチャットを削除しません。</string>
     <string name="storage_auto_delete_confirm_title">%1$sより古いメッセージを削除しますか？</string>
-    <string name="storage_auto_delete_confirm_body">%1$s より古いメッセージとメディアは、今すぐこの端末から削除され、その後はおよそ1日に1回削除されます。</string>
+    <string name="storage_auto_delete_confirm_body">%1$s より古いメッセージとメディアは、今すぐこのスマートフォンから削除され、その後はおよそ1日に1回削除されます。</string>
     <string name="storage_auto_delete_confirm_action">削除</string>
     <string name="storage_chats_title">チャット</string>
     <string name="storage_chats_empty">まだストレージを使っているチャットはありません。</string>

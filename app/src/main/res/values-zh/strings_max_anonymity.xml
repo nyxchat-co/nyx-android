@@ -8,8 +8,8 @@
     <string name="max_anonymity_progress_back_next">其余聊天会在 Nyx 保持打开时逐个移回。</string>
     <string name="max_anonymity_list_banner">正在将聊天移至私密邮箱：%1$d/%2$d。按计划在接下来几天里逐个移动。</string>
     <string name="max_anonymity_list_banner_waiting">正在将聊天移至私密邮箱：%1$d/%2$d。正在等待对方打开 Nyx。</string>
-    <string name="max_anonymity_list_banner_back">正在将聊天移回你的账户：%1$d/%2$d。通知和通话会逐个聊天恢复。</string>
-    <string name="max_anonymity_list_banner_back_waiting">正在将聊天移回你的账户：%1$d/%2$d。正在等待对方打开 Nyx。</string>
+    <string name="max_anonymity_list_banner_back">正在将聊天移回你的账号：%1$d/%2$d。通知和通话会逐个聊天恢复。</string>
+    <string name="max_anonymity_list_banner_back_waiting">正在将聊天移回你的账号：%1$d/%2$d。正在等待对方打开 Nyx。</string>
     <string name="max_anonymity_chat_label">私密邮箱</string>
     <string name="call_ip_title">显示你的 IP 地址？</string>
     <string name="call_ip_message">通话无法经过 Tor。仅限这一次通话，你的手机会直接连接 Nyx 通话服务器，服务器会看到你的 IP 地址，并可能把它与此联系人关联起来。来自同一网络的通话也可能被相互关联。对方永远看不到。你的消息仍然走 Tor，你的隐私级别不会改变。</string>
@@ -25,7 +25,7 @@
     <string name="max_anonymity_cost_timing">长期秘密记录你连接时间的服务器仍然可能做出推测。</string>
     <string name="max_anonymity_turn_on">开启</string>
     <string name="max_anonymity_cancel">取消</string>
-    <string name="max_anonymity_off_note">新联系人将使用普通模式。你的聊天会在 Nyx 保持打开时逐个移回主账户，并重新获得通知和后台通话。Nyx 服务器将再次能够看到这些联系人属于同一个账户。举报保持不变。</string>
+    <string name="max_anonymity_off_note">新联系人将使用普通模式。你的聊天会在 Nyx 保持打开时逐个移回主账号，并重新获得通知和后台通话。Nyx 服务器将再次能够看到这些联系人属于同一个账号。举报保持不变。</string>
     <string name="tor_for_all_turn_off">关闭</string>
     <string name="max_anonymity_relink_devices">在“最高”级别之前关联的设备将被取消关联，需要重新关联：%1$s。这些设备上的聊天和尚未从这些设备发出的消息将会丢失。</string>
     <string name="max_anonymity_relink_this">此设备是在“最高”级别之前关联的。要在该级别使用它，请取消关联，再用手机重新关联。此设备上的聊天和尚未从此设备发出的消息将会丢失。</string>

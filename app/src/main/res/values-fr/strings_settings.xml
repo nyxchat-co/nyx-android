@@ -54,7 +54,7 @@
     <string name="settings_privacy_link_previews_state_on">Activé</string>
     <string name="settings_privacy_link_previews_state_off">Désactivé</string>
     <string name="settings_privacy_incognito_keyboard">Clavier incognito</string>
-    <string name="settings_privacy_incognito_keyboard_description">Demande à votre clavier de ne pas apprendre de ce que vous écrivez dans les conversations, et y désactive la correction automatique. Votre clavier peut ignorer cette demande.</string>
+    <string name="settings_privacy_incognito_keyboard_description">Demande à votre clavier de ne pas apprendre de ce que vous écrivez dans les discussions, et y désactive la correction automatique. Votre clavier peut ignorer cette demande.</string>
     <string name="settings_privacy_incognito_keyboard_state_on">Activé</string>
     <string name="settings_privacy_incognito_keyboard_state_off">Désactivé</string>
     <string name="settings_privacy_screen_security">Sécurité de l’écran</string>
@@ -123,7 +123,7 @@
     <string name="change_pin_duress_cleared">Votre code PIN de contrainte a été désactivé. Définissez-en un nouveau dans les paramètres si vous en voulez toujours un.</string>
 
     <!-- Chats: the media quality of the photos and videos that are sent (docs/protocols/attachments.md, "On the device") -->
-    <string name="settings_chats_section">Conversations</string>
+    <string name="settings_chats_section">Discussions</string>
     <string name="settings_media_quality">Qualité des médias</string>
     <string name="settings_media_quality_description">Les photos et les vidéos sont toujours réencodées et débarrassées de leurs métadonnées. HD les envoie plus grandes et plus nettes et consomme plus de données. Les signalements sont toujours envoyés en Standard.</string>
     <string name="settings_media_quality_standard">Standard</string>
@@ -137,7 +137,7 @@
     <string name="settings_double_tap_off">Désactivé</string>
     <string name="settings_double_tap_emoji">Emoji de réaction</string>
     <string name="settings_message_text_size">Taille du texte des messages</string>
-    <string name="settings_message_text_size_description">La taille du texte dans les conversations et dans la zone de saisie.</string>
+    <string name="settings_message_text_size_description">La taille du texte dans les discussions et dans la zone de saisie.</string>
     <string name="settings_message_text_size_small">Petite</string>
     <string name="settings_message_text_size_normal">Normale</string>
     <string name="settings_message_text_size_large">Grande</string>

@@ -250,7 +250,7 @@
 
     <!-- Biometric Screen -->
     <string name="biometrics_title_main">Enable biometric\nLog In</string>
-    <string name="biometrics_subtitle_main">Allow the app to use your devices biometrics to unlock the Nyx app.</string>
+    <string name="biometrics_subtitle_main">Allow the app to use your device\'s biometrics to unlock the Nyx app.</string>
     <string name="biometrics_button_allow">Allow</string>
     <string name="biometrics_button_go_to_settings">Go to Settings</string>
 

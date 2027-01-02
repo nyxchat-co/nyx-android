@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
-    <string name="attachment_whistle_warning_photo">사진으로 당신의 휴대전화와 촬영 장소가 드러날 수 있습니다. 스크린샷에는 화면 크기가 나타납니다.</string>
+    <string name="attachment_whistle_warning_photo">사진으로 당신의 휴대폰과 촬영 장소가 드러날 수 있습니다. 스크린샷에는 화면 크기가 나타납니다.</string>
     <string name="attachment_whistle_warning_document">파일 안에 남는 것: 작성자 이름, 편집 기록과 댓글, EXIF가 포함된 삽입 이미지, 프린터 추적 점, 그리고 내용 자체.</string>
     <string name="attachment_whistle_warning_voice">목소리로 당신이 식별될 수 있습니다</string>
     <string name="attachment_whistle_warning_cancel">취소</string>

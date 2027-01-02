@@ -8,8 +8,8 @@
     <string name="select_text_sheet_title">テキストを選択</string>
     <string name="message_action_forward">転送</string>
     <string name="message_delete_for_me">自分の分を削除</string>
-    <string name="message_delete_for_me_supporting">この端末からのみ削除します。</string>
-    <string name="message_delete_whistle_supporting">この端末からのみ削除します。団体は受信した内容を保持します。</string>
+    <string name="message_delete_for_me_supporting">このスマートフォンからのみ削除します。</string>
+    <string name="message_delete_whistle_supporting">このスマートフォンからのみ削除します。団体は受信した内容を保持します。</string>
     <string name="message_delete_for_everyone">全員の分を削除</string>
     <string name="message_delete_for_everyone_supporting">このチャットのほかの Nyx アプリに削除を依頼します。保証はできません。すでに保存されていたり、依頼を無視するアプリが使われている可能性があります。</string>
     <string name="message_delete_everyone_refused">これらのメッセージは全員の分を削除できません</string>

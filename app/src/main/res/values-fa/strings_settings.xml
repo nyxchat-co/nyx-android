@@ -57,7 +57,7 @@
     <string name="settings_privacy_link_previews_description">گوشی شما صفحه‌ای را که پیوند می‌دهید بارگیری می‌کند تا پیش‌نمایش بسازد. پیش‌نمایش‌های دریافتی همچنان نمایش داده می‌شوند. در گزارش‌ها چیزی بارگیری نمی‌شود: پیوندها فقط دامنه را نشان می‌دهند، پس سایت هرگز شما را نمی‌بیند.</string>
     <string name="settings_privacy_default_timer">تایمر پیش‌فرض برای گفتگوهای جدید</string>
     <string name="settings_privacy_default_timer_sheet_explainer">گفتگوها و گروه‌های جدیدی که شروع می‌کنید از این تایمر استفاده می‌کنند: پیام‌هایشان پس از مدتی که انتخاب می‌کنید، از لحظهٔ خوانده شدن، روی همهٔ گوشی‌ها حذف می‌شوند.</string>
-    <string name="settings_privacy_default_timer_description">گفتگوها و گروه‌های جدیدی که می‌سازید با این تایمر شروع می‌شوند. گفتگوهای موجود، گزارش‌ها و «یادداشت برای خودم» تایمر خودشان را نگه می‌دارند.</string>
+    <string name="settings_privacy_default_timer_description">گفتگوها و گروه‌های جدیدی که می‌سازید با این تایمر شروع می‌شوند. گفتگوهای موجود، گزارش‌ها و «یادداشت شخصی» تایمر خودشان را نگه می‌دارند.</string>
     <string name="settings_privacy_link_previews_state_on">روشن</string>
     <string name="settings_privacy_link_previews_state_off">خاموش</string>
     <string name="settings_privacy_incognito_keyboard">صفحه‌کلید ناشناس</string>

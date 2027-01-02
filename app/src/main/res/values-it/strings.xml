@@ -43,9 +43,9 @@
     <string name="login_biometric_failed_notice">Impronta fallita. Usa il PIN.</string>
 
     <!-- About You Screen -->
-    <string name="about_you_title">Scegli il tuo nome di visualizzazione</string>
+    <string name="about_you_title">Scegli il tuo nome visualizzato</string>
     <string name="about_you_subtitle">Può essere il tuo vero nome, un soprannome o qualsiasi altra cosa ti piaccia.</string>
-    <string name="display_name_placeholder">Nome di visualizzazione</string>
+    <string name="display_name_placeholder">Nome visualizzato</string>
     <string name="about_you_next">Avanti</string>
     <string name="about_you_add_picture">Aggiungi una foto (facoltativo)</string>
 
@@ -105,10 +105,10 @@
     <string name="error_biometric_error">Errore di autenticazione biometrica</string>
 
     <!-- Validation Error Messages -->
-    <string name="error_display_name_required">Il nome di visualizzazione è obbligatorio</string>
-    <string name="error_display_name_too_short">Il nome di visualizzazione deve essere di almeno %d caratteri</string>
-    <string name="error_display_name_too_long">Il nome di visualizzazione deve essere inferiore a %d caratteri</string>
-    <string name="error_display_name_invalid_chars">Il nome di visualizzazione può contenere solo lettere, numeri, spazi, underscore e trattini</string>
+    <string name="error_display_name_required">Il nome visualizzato è obbligatorio</string>
+    <string name="error_display_name_too_short">Il nome visualizzato deve essere di almeno %d caratteri</string>
+    <string name="error_display_name_too_long">Il nome visualizzato deve essere inferiore a %d caratteri</string>
+    <string name="error_display_name_invalid_chars">Il nome visualizzato può contenere solo lettere, numeri, spazi, underscore e trattini</string>
     <string name="error_message_empty">Il messaggio non può essere vuoto</string>
     <string name="error_message_too_long">Il messaggio è troppo lungo</string>
     <string name="error_invalid_input">Input non valido. Controlla e riprova.</string>

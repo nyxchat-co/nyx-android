@@ -44,8 +44,8 @@
     <string name="call_permission_camera">Разрешите камеру для видеозвонка.</string>
     <string name="call_log_incoming">Входящий</string>
     <string name="call_log_outgoing">Исходящий</string>
-    <string name="call_camera_on">Камера включена</string>
-    <string name="call_camera_off">Камера выключена</string>
+    <string name="call_camera_on">Включить камеру</string>
+    <string name="call_camera_off">Выключить камеру</string>
     <string name="call_flip_camera">Сменить камеру</string>
     <string name="call_swipe_to_answer">Свайп вверх — ответить</string>
     <string name="call_release_to_decline">Отпустите, чтобы отклонить</string>

@@ -49,7 +49,7 @@
     <string name="settings_privacy_link_previews">リンクプレビュー</string>
     <string name="settings_privacy_link_previews_description">リンクしたページをスマートフォンが読み込み、プレビューを作成します。受信したプレビューは引き続き表示されます。通報では何も読み込まれません。リンクはドメインのみ表示されるため、サイトにあなたが知られることはありません。</string>
     <string name="settings_privacy_default_timer">新しいチャットの既定のタイマー</string>
-    <string name="settings_privacy_default_timer_sheet_explainer">新しく作成するチャットとグループにはこのタイマーが使われ、メッセージは既読になってから選んだ時間が過ぎると、すべての端末から削除されます。</string>
+    <string name="settings_privacy_default_timer_sheet_explainer">新しく作成するチャットとグループにはこのタイマーが使われ、メッセージは既読になってから選んだ時間が過ぎると、すべてのスマートフォンから削除されます。</string>
     <string name="settings_privacy_default_timer_description">新しく作成するチャットとグループは、このタイマーで始まります。既存のチャット、通報、自分用メモは変わりません。</string>
     <string name="settings_privacy_link_previews_state_on">オン</string>
     <string name="settings_privacy_link_previews_state_off">オフ</string>
@@ -112,9 +112,9 @@
 
     <!-- Duress PIN -->
     <string name="settings_security_duress_pin">脅迫時用 PIN</string>
-    <string name="settings_security_duress_pin_description">この端末の Nyx を消去する 2 つ目の PIN</string>
+    <string name="settings_security_duress_pin_description">このスマートフォンの Nyx を消去する 2 つ目の PIN</string>
     <string name="duress_pin_title">脅迫時用 PIN を設定</string>
-    <string name="duress_pin_explainer">自分の PIN の代わりにこの PIN を入力すると、この端末の Nyx は完全に消去され、アプリは新しくインストールした状態に戻ります。</string>
+    <string name="duress_pin_explainer">自分の PIN の代わりにこの PIN を入力すると、このスマートフォンの Nyx は完全に消去され、アプリは新しくインストールした状態に戻ります。</string>
     <string name="duress_pin_biometric_note">指紋認証または顔認証は PIN なしで Nyx を開くため、脅迫時用 PIN は使われません。脅迫時用 PIN だけを入口にしたい場合は、設定でオフにしてください。</string>
     <string name="duress_pin_step_up_subtitle">脅迫時用 PIN を設定またはオフにするには、PIN を入力してください。</string>
     <string name="duress_pin_status_on">脅迫時用PINを設定済み</string>
@@ -145,8 +145,8 @@
     <string name="settings_message_text_size_sample">メッセージはこのように表示されます。</string>
 
     <string name="settings_name_saved">名前を保存しました</string>
-    <string name="settings_closed_app_delivery_missing">メッセージは Nyx を開いている間だけ届きます。Nyx を閉じていても受け取るには、この端末に Google Play services か、ntfy などの UnifiedPush アプリが必要です。「最大」ではどちらも不要です。</string>
-    <string name="settings_closed_app_delivery_missing_push_app">メッセージは Nyx を開いている間だけ届きます。Nyx を閉じていても受け取るには、この端末に ntfy などの UnifiedPush アプリが必要です。「最大」では不要です。</string>
+    <string name="settings_closed_app_delivery_missing">メッセージは Nyx を開いている間だけ届きます。Nyx を閉じていても受け取るには、このスマートフォンに Google Play services か、ntfy などの UnifiedPush アプリが必要です。「最大」ではどちらも不要です。</string>
+    <string name="settings_closed_app_delivery_missing_push_app">メッセージは Nyx を開いている間だけ届きます。Nyx を閉じていても受け取るには、このスマートフォンに ntfy などの UnifiedPush アプリが必要です。「最大」では不要です。</string>
 
     <!-- Erase everything -->
     <string name="settings_account_section">あなたのデータ</string>

@@ -34,12 +34,12 @@
     <string name="storage_chat_open">Ouvrir le stockage de %1$s</string>
     <string name="storage_chat_subtitle">Ce que cette discussion occupe sur ce téléphone.</string>
     <string name="storage_clear_chat">Vider cette discussion sur ce téléphone</string>
-    <string name="storage_clear_chat_description">Supprime ici ses messages et ses médias. La conversation et le contact restent.</string>
+    <string name="storage_clear_chat_description">Supprime ici ses messages et ses médias. La discussion et le contact restent.</string>
     <string name="storage_confirm_media_title">Supprimer les médias de ce téléphone ?</string>
     <string name="storage_confirm_media_body_age">Les médias de plus de %1$s seront supprimés de ce téléphone. Les messages restent. Un élément reçu ne peut être retéléchargé que tant qu\'il est disponible, moins de 30 jours après son envoi.</string>
     <string name="storage_confirm_media_body_all">Tous les médias seront supprimés de ce téléphone. Les messages restent. Un élément reçu ne peut être retéléchargé que tant qu\'il est disponible, moins de 30 jours après son envoi.</string>
     <string name="storage_confirm_clear_title">Vider cette discussion ?</string>
-    <string name="storage_confirm_clear_body">Tous les messages et médias de %1$s seront supprimés de ce téléphone. La conversation et le contact restent.</string>
+    <string name="storage_confirm_clear_body">Tous les messages et médias de %1$s seront supprimés de ce téléphone. La discussion et le contact restent.</string>
     <string name="storage_confirm_clear_action">Vider la discussion</string>
     <string name="storage_confirm_delete">Supprimer</string>
     <string name="storage_confirm_cancel">Annuler</string>

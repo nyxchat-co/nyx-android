@@ -80,5 +80,5 @@
     <string name="lock_screen_calls_open">設定を開く</string>
     <string name="lock_screen_calls_not_now">今はしない</string>
     <string name="auto_launch_title">Nyx を閉じていても着信を受ける</string>
-    <string name="auto_launch_message">スマートフォンは、Nyx を最近使ったアプリから消すと停止します。スマートフォンの設定で「自動起動」を検索し、Nyx で有効にしてください。</string>
+    <string name="auto_launch_message">Nyx を最近使ったアプリから消すと、スマートフォンが Nyx を停止します。スマートフォンの設定で「自動起動」を検索し、Nyx で有効にしてください。</string>
 </resources>

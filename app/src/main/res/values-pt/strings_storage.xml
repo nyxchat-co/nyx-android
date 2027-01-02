@@ -27,7 +27,7 @@
     <string name="storage_auto_delete_off">Desativada</string>
     <string name="storage_auto_delete_footnote">A exclusão automática nunca remove mensagens sendo enviadas ou com falha, mensagens do sistema nem conversas que ainda aguardam ser aceitas.</string>
     <string name="storage_auto_delete_confirm_title">Excluir mensagens com mais de %1$s?</string>
-    <string name="storage_auto_delete_confirm_body">Mensagens e mídia com mais de %1$s são removidas deste telefone agora e depois cerca de uma vez por dia.</string>
+    <string name="storage_auto_delete_confirm_body">Mensagens e mídia com mais de %1$s são removidas deste celular agora e depois cerca de uma vez por dia.</string>
     <string name="storage_auto_delete_confirm_action">Excluir</string>
     <string name="storage_chats_title">Conversas</string>
     <string name="storage_chats_empty">Ainda nenhuma conversa ocupa armazenamento.</string>

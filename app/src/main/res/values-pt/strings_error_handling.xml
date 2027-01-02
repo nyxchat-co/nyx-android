@@ -19,7 +19,7 @@
     <string name="error_session_start_failed">Não foi possível iniciar a sessão segura.</string>
 
     <!-- Chat list -->
-    <string name="error_chats_load_failed">Não foi possível carregar seus chats.</string>
+    <string name="error_chats_load_failed">Não foi possível carregar suas conversas.</string>
     <string name="chats_search_failed_title">A pesquisa falhou</string>
 
     <!-- Chat actions -->
@@ -48,7 +48,7 @@
 
     <!-- The shared error state: a screen whose data could not load -->
     <string name="error_state_body_device">Algo deu errado neste dispositivo. Tente novamente.</string>
-    <string name="error_state_chats_title">Não foi possível carregar os chats</string>
+    <string name="error_state_chats_title">Não foi possível carregar as conversas</string>
     <string name="error_state_settings_title">Não foi possível carregar as configurações</string>
     <string name="error_state_chat_title">Não foi possível carregar esta conversa</string>
     <string name="error_state_orgs_title">Não foi possível carregar as organizações</string>

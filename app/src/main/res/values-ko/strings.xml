@@ -5,7 +5,7 @@
     <string name="welcome_chat_better">더 나은 채팅을.</string>
     <string name="welcome_subtitle">비공개로. 안전하게. 익명으로.</string>
     <string name="welcome_set_up">설정</string>
-    <string name="clear_app_data_message">Nyx가 이 휴대전화의 이전 데이터를 지우지 못했습니다. 시스템 설정에서 앱, Nyx, 저장공간으로 이동해 데이터를 삭제하세요.</string>
+    <string name="clear_app_data_message">Nyx가 이 휴대폰의 이전 데이터를 지우지 못했습니다. 시스템 설정에서 앱, Nyx, 저장공간으로 이동해 데이터를 삭제하세요.</string>
 
     <!-- Language Selection -->
     <string name="search_languages">언어 검색</string>
@@ -303,7 +303,7 @@
     <string name="permission_microphone_denied_message">시스템 설정에서 Nyx의 마이크 사용을 허용한 다음 다시 시도하세요.</string>
     <string name="permission_camera_denied_title">카메라 접근이 꺼져 있습니다</string>
     <string name="permission_camera_denied_message">시스템 설정에서 Nyx의 카메라 사용을 허용한 다음 다시 시도하세요.</string>
-    <string name="attachment_viewer_view_once_capture">이 창은 한 번만 볼 수 있는 항목을 스크린샷과 화면 녹화로부터 보호할 수 없어 여기서는 열 수 없습니다. 휴대전화에서 여세요.</string>
+    <string name="attachment_viewer_view_once_capture">이 창은 한 번만 볼 수 있는 항목을 스크린샷과 화면 녹화로부터 보호할 수 없어 여기서는 열 수 없습니다. 휴대폰에서 여세요.</string>
     <string name="desktop_drop_without_chat">먼저 채팅을 연 다음 그곳에 파일을 놓으세요</string>
     <string name="desktop_menu_quick_switcher">채팅으로 이동</string>
     <string name="desktop_menu_search_messages">모든 메시지 검색</string>
@@ -501,7 +501,7 @@
     <string name="update_flexible_restart">다시 시작하여 업데이트</string>
     <string name="update_flexible_dismiss">닫기</string>
     <!-- The banner shown while frames fail the time check on this phone -->
-    <string name="clock_fault_message">휴대전화의 시간이 잘못된 것 같습니다. 자동으로 설정하세요</string>
+    <string name="clock_fault_message">휴대폰의 시간이 잘못된 것 같습니다. 자동으로 설정하세요</string>
     <!-- The banner's button: opens the system date and time settings -->
     <string name="clock_fault_action">설정</string>
     <string name="chat_menu_action_disappearing">사라지는 메시지</string>

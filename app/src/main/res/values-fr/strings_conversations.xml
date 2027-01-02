@@ -47,8 +47,8 @@
     <string name="conversation_action_unarchive">Désarchiver</string>
     <string name="archived_row_title">Archivées (%1$d)</string>
     <string name="archived_screen_title">Archivées</string>
-    <string name="archived_empty_title">Aucune conversation archivée.</string>
+    <string name="archived_empty_title">Aucune discussion archivée.</string>
     <string name="filter_unread">Non lues</string>
-    <string name="filter_unread_empty">Aucune conversation non lue</string>
+    <string name="filter_unread_empty">Aucune discussion non lue</string>
 
 </resources>

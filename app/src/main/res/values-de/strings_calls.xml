@@ -44,13 +44,13 @@
     <string name="call_permission_camera">Erlaube die Kamera für einen Videoanruf.</string>
     <string name="call_log_incoming">Eingehend</string>
     <string name="call_log_outgoing">Ausgehend</string>
-    <string name="call_camera_on">Kamera ein</string>
-    <string name="call_camera_off">Kamera aus</string>
+    <string name="call_camera_on">Kamera einschalten</string>
+    <string name="call_camera_off">Kamera ausschalten</string>
     <string name="call_flip_camera">Kamera wechseln</string>
     <string name="call_swipe_to_answer">Zum Annehmen hochwischen</string>
     <string name="call_release_to_decline">Zum Ablehnen loslassen</string>
-    <string name="call_speaker_on">Lautsprecher ein</string>
-    <string name="call_speaker_off">Lautsprecher aus</string>
+    <string name="call_speaker_on">Lautsprecher einschalten</string>
+    <string name="call_speaker_off">Lautsprecher ausschalten</string>
     <string name="call_audio_output">Audioausgabe</string>
     <string name="call_fsi_denied">Anrufe klingeln als Banner, bis Vollbild-Anrufe erlaubt sind.</string>
     <string name="call_fsi_open_settings">Erlauben</string>

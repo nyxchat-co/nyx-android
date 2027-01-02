@@ -21,13 +21,13 @@
     <string name="notification_transfer_downloading">Baixando anexo</string>
 
     <!-- Device-to-device transfer, foreground service notification. -->
-    <string name="notification_transfer_device_sending">Enviando suas conversas para o novo telefone</string>
-    <string name="notification_transfer_device_receiving">Recebendo suas conversas do telefone antigo</string>
+    <string name="notification_transfer_device_sending">Enviando suas conversas para o novo celular</string>
+    <string name="notification_transfer_device_receiving">Recebendo suas conversas do celular antigo</string>
 
     <!-- UnifiedPush: consent to use an installed push app, and the hint when none is installed. -->
     <string name="push_app_consent_title">Usar %1$s para notificações?</string>
-    <string name="push_app_consent_message">O Nyx pode acordar este telefone através de %1$s em vez do Google. %1$s verá quando chega uma notificação, mas nunca o que ela diz.</string>
-    <string name="push_app_consent_message_no_google">O Nyx pode acordar este telefone através de %1$s. %1$s verá quando chega uma notificação, mas nunca o que ela diz.</string>
+    <string name="push_app_consent_message">O Nyx pode acordar este celular através de %1$s em vez do Google. %1$s verá quando chega uma notificação, mas nunca o que ela diz.</string>
+    <string name="push_app_consent_message_no_google">O Nyx pode acordar este celular através de %1$s. %1$s verá quando chega uma notificação, mas nunca o que ela diz.</string>
     <string name="push_app_consent_accept">Usar %1$s</string>
     <string name="push_app_consent_decline">Agora não</string>
     <string name="push_no_distributor_hint">As notificações passam pelo Google. Para receber notificações sem o Google, instale um app UnifiedPush como o ntfy.</string>

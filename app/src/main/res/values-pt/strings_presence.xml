@@ -8,7 +8,7 @@
     <string name="settings_security_presence">Verificação de presença</string>
     <string name="settings_security_presence_off">Apagar o Nyx se você deixar de desbloqueá-lo</string>
     <string name="settings_security_presence_on">Apaga o Nyx após %1$s sem desbloqueio</string>
-    <string name="presence_explainer">Se você não desbloquear o Nyx durante o tempo que escolher, o Nyx se apaga sozinho neste telefone: todas as conversas, contatos, denúncias e chaves. Depois ele parece recém-instalado. Nada é enviado a ninguém e não há como desfazer.</string>
+    <string name="presence_explainer">Se você não desbloquear o Nyx durante o tempo que escolher, o Nyx se apaga sozinho neste celular: todas as conversas, contatos, denúncias e chaves. Depois ele parece recém-instalado. Nada é enviado a ninguém e não há como desfazer.</string>
     <string name="presence_toggle">Apagar o Nyx quando eu estiver ausente</string>
     <string name="presence_interval_24h">24 horas</string>
     <string name="presence_interval_3d">3 dias</string>
@@ -18,12 +18,12 @@
     <string name="presence_unlock_hint">Cada desbloqueio com seu PIN ou biometria reinicia a contagem regressiva. Antes de o tempo acabar, o Nyx envia uma notificação que diz apenas “Desbloqueie o Nyx”.</string>
     <string name="presence_deadline">Desbloqueie o Nyx até %1$s</string>
     <string name="presence_limits_title">O que ela não faz</string>
-    <string name="presence_limit_running">O Nyx precisa estar em execução para se apagar. Se o Android tiver parado o Nyx (Forçar parada, ou uma economia de bateria que bloqueia apps em segundo plano), o Nyx se apaga na próxima vez que iniciar, antes de mostrar qualquer coisa. O tempo em que o telefone fica desligado, ou reiniciado e ainda não desbloqueado, só conta até o primeiro lembrete.</string>
-    <string name="presence_limit_clock">Enquanto o telefone está desligado, o Nyx só pode se guiar pelo relógio do telefone.</string>
-    <string name="presence_limit_pin">Não protege contra alguém que conheça o seu PIN ou que copie o armazenamento do telefone antes de o tempo acabar.</string>
-    <string name="presence_limit_backups">Os backups que você exportou não são apagados. As mensagens que você enviou continuam nos telefones de outras pessoas.</string>
+    <string name="presence_limit_running">O Nyx precisa estar em execução para se apagar. Se o Android tiver parado o Nyx (Forçar parada, ou uma economia de bateria que bloqueia apps em segundo plano), o Nyx se apaga na próxima vez que iniciar, antes de mostrar qualquer coisa. O tempo em que o celular fica desligado, ou reiniciado e ainda não desbloqueado, só conta até o primeiro lembrete.</string>
+    <string name="presence_limit_clock">Enquanto o celular está desligado, o Nyx só pode se guiar pelo relógio do celular.</string>
+    <string name="presence_limit_pin">Não protege contra alguém que conheça o seu PIN ou que copie o armazenamento do celular antes de o tempo acabar.</string>
+    <string name="presence_limit_backups">Os backups que você exportou não são apagados. As mensagens que você enviou continuam nos celulars de outras pessoas.</string>
     <string name="presence_enable_title">Ativar a verificação de presença?</string>
-    <string name="presence_enable_body">Se você não conseguir desbloquear o Nyx por %1$s (um carregador perdido, uma internação, uma viagem sem o telefone), tudo no Nyx neste telefone é apagado para sempre. Faça um backup antes, se quiser poder restaurar.</string>
+    <string name="presence_enable_body">Se você não conseguir desbloquear o Nyx por %1$s (um carregador perdido, uma internação, uma viagem sem o celular), tudo no Nyx neste celular é apagado para sempre. Faça um backup antes, se quiser poder restaurar.</string>
     <string name="presence_enable_confirm">Ativar</string>
     <string name="presence_warning_background">O Android está restringindo o Nyx em segundo plano, então o apagamento pode esperar até o Nyx ser aberto.</string>
     <string name="presence_warning_notifications">As notificações estão desativadas, então o Nyx não pode lembrar você.</string>

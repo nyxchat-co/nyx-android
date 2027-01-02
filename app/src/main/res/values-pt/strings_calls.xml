@@ -44,8 +44,8 @@
     <string name="call_permission_camera">Permita a câmera para uma videochamada.</string>
     <string name="call_log_incoming">Recebida</string>
     <string name="call_log_outgoing">Efetuada</string>
-    <string name="call_camera_on">Câmera ligada</string>
-    <string name="call_camera_off">Câmera desligada</string>
+    <string name="call_camera_on">Ligar câmera</string>
+    <string name="call_camera_off">Desligar câmera</string>
     <string name="call_flip_camera">Trocar de câmera</string>
     <string name="call_swipe_to_answer">Deslize para atender</string>
     <string name="call_release_to_decline">Solte para recusar</string>
@@ -70,7 +70,7 @@
     <string name="call_screen_picker_empty">Não há nada para compartilhar</string>
     <string name="call_screen_picker_failed">Não foi possível ler a lista de telas</string>
     <string name="call_screen_permission_title">A gravação da tela está desativada</string>
-    <string name="call_screen_permission_message">Permita que o Nyx grave a tela nas configurações do sistema e compartilhe novamente.</string>
+    <string name="call_screen_permission_message">Permita que o Nyx grave a tela nos Ajustes do Sistema e compartilhe novamente.</string>
     <string name="call_screen_permission_open">Abrir configurações</string>
     <string name="call_screen_sharing">Compartilhando sua tela</string>
     <string name="lock_screen_calls_title">Mostrar chamadas na tela de bloqueio</string>

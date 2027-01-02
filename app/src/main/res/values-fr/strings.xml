@@ -82,17 +82,17 @@
     <!-- Message Screen -->
 
     <!-- Bottom Navigation -->
-    <string name="nav_chats">Conversations</string>
+    <string name="nav_chats">Discussions</string>
 
     <!-- Error Messages -->
 
     <!-- Content Descriptions for Accessibility -->
-    <string name="content_desc_no_chats">Aucune conversation</string>
+    <string name="content_desc_no_chats">Aucune discussion</string>
     <string name="content_desc_no_whistles">Aucun signalement</string>
 
     <!-- Whistles Screen -->
     <string name="whistles_title">Signalements</string>
-    <string name="whistles_empty_title">Aucune conversation de signalement pour le moment</string>
+    <string name="whistles_empty_title">Aucune discussion de signalement pour le moment</string>
     <string name="whistles_empty_subtitle">Connectez-vous avec des médias, des ONG et des organisations pour partager des informations en toute sécurité.</string>
 
     <!-- Calls Screen -->
@@ -137,7 +137,7 @@
     <string name="error_unable_to_open_settings">Impossible d\'ouvrir les paramètres</string>
 
     <!-- Screen Titles and Subtitles -->
-    <string name="chats_screen_title">Conversations</string>
+    <string name="chats_screen_title">Discussions</string>
 
     <!-- Placeholder Messages -->
 
@@ -158,7 +158,7 @@
 
     <!-- PIN Setup Screen -->
     <string name="pin_setup_main_title">Créez un code PIN</string>
-    <string name="pin_setup_main_description">Ce code PIN sera utilisé chaque fois que vous voudrez vous connecter à votre compte Nyx.</string>
+    <string name="pin_setup_main_description">Ce code PIN sera utilisé chaque fois que vous voudrez déverrouiller Nyx.</string>
     <string name="pin_setup_confirm_instruction">Confirmez le code PIN</string>
     <string name="pin_setup_mismatch_error">Les PIN ne correspondent pas</string>
     <string name="pin_entry_continue">Continuer</string>
@@ -168,7 +168,7 @@
 
     <!-- Wrong PIN Modal -->
     <string name="modal_account_locked_message">L\'application a été verrouillée en raison de trop de tentatives de code d\'accès incorrectes. Réessayez dans %s.\n\nL\'application va maintenant se fermer.</string>
-    <string name="modal_warning_last_attempt">Attention : Il vous reste 1 tentative avant que votre compte ne soit verrouillé.\n\nSi vous entrez à nouveau un code d\'accès incorrect, votre compte sera temporairement verrouillé et vous devrez attendre avant de réessayer.</string>
+    <string name="modal_warning_last_attempt">Attention : Il vous reste 1 tentative avant que l\'application ne soit verrouillée.\n\nSi vous entrez à nouveau un code d\'accès incorrect, l\'application sera temporairement verrouillée et vous devrez attendre avant de réessayer.</string>
     <string name="modal_i_understand">Je comprends</string>
 
     <!-- PIN Error Messages -->
@@ -197,7 +197,7 @@
 
     <!-- Biometric Screen -->
     <string name="biometrics_title_main">Activer la connexion\nbiométrique</string>
-    <string name="biometrics_subtitle_main">Autorisez l\'application à utiliser la biométrie de votre appareil pour vous connecter à votre compte Nyx.</string>
+    <string name="biometrics_subtitle_main">Autorisez l\'application à utiliser la biométrie de votre appareil pour déverrouiller Nyx.</string>
     <string name="biometrics_button_allow">Autoriser</string>
     <string name="biometrics_button_go_to_settings">Aller aux paramètres</string>
 
@@ -218,7 +218,7 @@
     <string name="nav_settings">Paramètres</string>
 
     <!-- NEW: Chat Empty State -->
-    <string name="chats_empty_title">Vous n\'avez actuellement aucune\nconversation active</string>
+    <string name="chats_empty_title">Vous n\'avez actuellement aucune\ndiscussion active</string>
     <string name="chats_empty_subtitle">Connectez-vous avec votre ami et\ncommencez à discuter en toute sécurité.</string>
 
     <!-- Chat Filters -->
@@ -228,7 +228,7 @@
     <string name="filter_people">Personnes</string>
 
     <!-- Search -->
-    <string name="search_conversations">Rechercher des conversations</string>
+    <string name="search_conversations">Rechercher des discussions</string>
     <string name="search_whistles">Rechercher des signalements</string>
     <string name="search_recent">Récent</string>
 
@@ -251,7 +251,7 @@
     <!-- Search Strings -->
     <string name="content_desc_back">Retour</string>
     <string name="search_no_results_title">Aucun résultat trouvé</string>
-    <string name="search_no_results_subtitle">Aucune conversation trouvée pour "%1$s"</string>
+    <string name="search_no_results_subtitle">Aucune discussion trouvée pour "%1$s"</string>
 
     <!-- Delete Confirmation Modal -->
     <string name="delete_confirmation_chat">Êtes-vous sûr de vouloir supprimer cette discussion ?</string>
@@ -267,7 +267,7 @@
     <string name="chat_back">Retour</string>
     <string name="chat_menu_action_search">Rechercher</string>
     <string name="chat_search_placeholder">Rechercher</string>
-    <string name="chat_search_field_description">Rechercher dans cette conversation</string>
+    <string name="chat_search_field_description">Rechercher dans cette discussion</string>
     <string name="chat_search_position">%1$d sur %2$d</string>
     <string name="chat_search_no_results">Aucun résultat</string>
     <string name="chat_search_previous">Résultat précédent</string>
@@ -299,11 +299,11 @@
     <string name="permission_camera_denied_message">Autorisez Nyx à utiliser la caméra dans les Réglages système, puis réessayez.</string>
     <string name="attachment_viewer_view_once_capture">Cette fenêtre ne peut pas soustraire un élément à vue unique aux captures et enregistrements d\'écran, il reste donc fermé ici. Ouvrez-le sur votre téléphone.</string>
     <string name="desktop_drop_without_chat">Ouvrez d\'abord une discussion, puis déposez-y le fichier</string>
-    <string name="desktop_menu_quick_switcher">Aller à une conversation</string>
+    <string name="desktop_menu_quick_switcher">Aller à une discussion</string>
     <string name="desktop_menu_search_messages">Rechercher dans tous les messages</string>
-    <string name="desktop_menu_previous_chat">Conversation précédente</string>
-    <string name="desktop_menu_next_chat">Conversation suivante</string>
-    <string name="desktop_menu_jump_to_chat">Conversation %1$d</string>
+    <string name="desktop_menu_previous_chat">Discussion précédente</string>
+    <string name="desktop_menu_next_chat">Discussion suivante</string>
+    <string name="desktop_menu_jump_to_chat">Discussion %1$d</string>
     <string name="call_device_microphone">Microphone</string>
     <string name="call_device_speaker">Haut-parleur</string>
     <string name="call_devices">Appareils</string>
@@ -320,7 +320,7 @@
     <string name="chat_quote_file">Fichier</string>
 
     <!-- New Contact Screen -->
-    <string name="new_contact_title">Nouvelle conversation</string>
+    <string name="new_contact_title">Nouvelle discussion</string>
     <string name="contact_filter_contacts">Contacts</string>
     <string name="contact_filter_scan_code">Scanner le code</string>
     <string name="contact_filter_generate_code">Codes</string>
@@ -380,12 +380,12 @@
     <string name="new_chat_chooser_title">Commencer quelque chose de nouveau</string>
     <string name="new_chat_chooser_direct_title">Nouvelle discussion</string>
     <string name="new_chat_chooser_direct_subtitle">Écrire à une personne en privé</string>
-    <string name="new_chat_chooser_group_subtitle">Inviter plusieurs personnes dans une conversation</string>
+    <string name="new_chat_chooser_group_subtitle">Inviter plusieurs personnes dans une discussion</string>
     <string name="note_to_self_title">Note à soi-même</string>
     <string name="new_chat_chooser_note_subtitle">Garder notes, liens et fichiers sur cet appareil uniquement</string>
     <string name="new_chat_chooser_whistle_title">Nouveau signalement</string>
     <string name="new_chat_chooser_whistle_subtitle">Partagez des informations en toute sécurité avec une organisation</string>
-    <string name="content_desc_new_conversation">Démarrer une nouvelle conversation</string>
+    <string name="content_desc_new_conversation">Démarrer une nouvelle discussion</string>
     <string name="group_members_picker_title">Ajouter des membres</string>
     <string name="group_members_picker_subtitle">Vous ne pouvez inviter que des personnes avec qui vous discutez déjà.</string>
     <string name="group_members_picker_contacts_only">Vous ne pouvez inviter que vos contacts.</string>
@@ -485,12 +485,12 @@
     <!-- The sheet that says the mediator no longer takes this version's messages -->
     <string name="update_required_title">Mettez Nyx à jour pour continuer à échanger</string>
     <!-- The sheet's message: sending is off, reading and receiving carry on -->
-    <string name="update_required_message">Cette version de Nyx ne peut plus envoyer ni recevoir de messages. Vos anciennes conversations et l\'export restent accessibles. Mettez à jour pour réutiliser Nyx.</string>
+    <string name="update_required_message">Cette version de Nyx ne peut plus envoyer ni recevoir de messages. Vos anciennes discussions et l\'export restent accessibles. Mettez à jour pour réutiliser Nyx.</string>
     <!-- The sheet's main button: opens the store listing -->
     <string name="update_required_action">Mettre à jour</string>
-    <string name="chats_unreadable">Cette version de Nyx ne peut pas ouvrir vos conversations. Mettez Nyx à jour depuis la boutique où vous l\'avez obtenu.</string>
-    <string name="chats_damaged_title">Vos conversations n\'ont pas pu être lues</string>
-    <string name="chats_damaged">Le fichier de vos conversations sur ce téléphone est endommagé. Nyx n\'a rien supprimé. Redémarrez le téléphone et saisissez de nouveau votre PIN. Si cela ne suffit pas et que vous avez un fichier de sauvegarde, réinstallez Nyx et restaurez-le. La réinstallation efface les conversations de ce téléphone.</string>
+    <string name="chats_unreadable">Cette version de Nyx ne peut pas ouvrir vos discussions. Mettez Nyx à jour depuis la boutique où vous l\'avez obtenu.</string>
+    <string name="chats_damaged_title">Vos discussions n\'ont pas pu être lues</string>
+    <string name="chats_damaged">Le fichier de vos discussions sur ce téléphone est endommagé. Nyx n\'a rien supprimé. Redémarrez le téléphone et saisissez de nouveau votre PIN. Si cela ne suffit pas et que vous avez un fichier de sauvegarde, réinstallez Nyx et restaurez-le. La réinstallation efface les discussions de ce téléphone.</string>
     <!-- The sheet's way out: the app stays, read-only -->
     <string name="update_required_read_only">Continuer à lire</string>
     <!-- The line under the disabled composer while the mediator refuses this version -->
@@ -524,7 +524,7 @@
     <string name="chat_report_reason_other">Autre chose</string>
     <string name="chat_report_hint">Que s\'est-il passé ?</string>
     <string name="chat_report_also_block">Bloquer aussi %1$s</string>
-    <string name="chat_report_note">Nyx ne peut pas lire vos conversations : nous ne recevons que ce que vous écrivez ici. Le signalement est envoyé par e-mail depuis votre propre adresse.</string>
+    <string name="chat_report_note">Nyx ne peut pas lire vos discussions : nous ne recevons que ce que vous écrivez ici. Le signalement est envoyé par e-mail depuis votre propre adresse.</string>
     <string name="chat_report_send">Écrire l\'e-mail</string>
     <string name="chat_report_no_mail">Aucune application de messagerie. Écrivez à report@nyxchat.co.</string>
     <string name="chat_report_copy">Copier l\'adresse</string>

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
-    <string name="attachment_whistle_warning_photo">Uma foto pode identificar o seu telefone e onde foi tirada; capturas de tela mostram o tamanho da sua tela.</string>
+    <string name="attachment_whistle_warning_photo">Uma foto pode identificar o seu celular e onde foi tirada; capturas de tela mostram o tamanho da sua tela.</string>
     <string name="attachment_whistle_warning_document">O que permanece dentro do arquivo: nomes dos autores, histórico de edições e comentários, imagens incorporadas com os seus dados EXIF, pontos de rastreamento da impressora e o próprio conteúdo.</string>
     <string name="attachment_whistle_warning_voice">A sua voz pode identificar você</string>
     <string name="attachment_whistle_warning_cancel">Cancelar</string>

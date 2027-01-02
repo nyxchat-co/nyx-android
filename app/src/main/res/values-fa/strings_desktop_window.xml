@@ -63,7 +63,7 @@
     <string name="desktop_unlink_title">این رایانه جدا شود؟</string>
     <string name="desktop_unlink_message">این رایانه از حساب شما خارج می‌شود و Nyx از آن پاک می‌شود. پیام‌هایی که از قبل دارد قابل پس‌گرفتن نیستند.</string>
     <string name="desktop_version">نسخهٔ %1$s</string>
-    <string name="desktop_lock_subtitle">برای باز کردن Nyx PIN خود را وارد کنید.</string>
+    <string name="desktop_lock_subtitle">برای باز کردن Nyx، PIN خود را وارد کنید.</string>
     <string name="desktop_lock_wait">تلاش با PIN نادرست زیاد بود. زمان باقی‌مانده تا تلاش دوباره:</string>
     <string name="desktop_lock_warning_title">یک تلاش باقی مانده</string>
     <string name="desktop_lock_warning_message">یک PIN نادرست دیگر Nyx را برای مدتی قفل می‌کند. عجله نکنید.</string>

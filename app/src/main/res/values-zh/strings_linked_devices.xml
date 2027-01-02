@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="welcome_restore_choice_linked">这是关联设备</string>
-    <string name="welcome_link_account">关联到我的账户</string>
+    <string name="welcome_link_account">关联到我的账号</string>
     <string name="linked_devices_settings_row">关联设备</string>
     <string name="linked_devices_settings_description">最多可在另外四台设备上使用你的账号</string>
     <string name="linked_devices_title">关联设备</string>
@@ -71,7 +71,7 @@
     <string name="main_replaced_confirm">是我本人</string>
     <string name="main_replaced_unlink">取消关联此设备</string>
     <string name="main_replaced_unlink_title">取消关联此设备？</string>
-    <string name="main_replaced_unlink_message">此设备将退出你的账户并被清除。它已持有的消息无法收回。</string>
+    <string name="main_replaced_unlink_message">此设备将退出你的账号并被清除。它已持有的消息无法收回。</string>
     <string name="main_replaced_unlink_action">取消关联</string>
     <string name="backup_restore_relink_note">在此备份之后关联的设备不会被恢复。请重新关联它们。</string>
     <string name="linked_chat_not_set_up">此聊天尚未在本设备上设置。要发消息，请使用主设备。</string>

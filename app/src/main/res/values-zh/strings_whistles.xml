@@ -7,7 +7,7 @@
     <string name="whistles_directory_search_hint">搜索机构</string>
     <string name="whistles_directory_empty">目前没有机构接收举报</string>
     <string name="whistles_directory_empty_subtitle">请稍后再来查看。</string>
-    <string name="whistles_directory_empty_about">举报是发给新闻机构、非政府组织或其他机构的匿名消息。它通过 Tor 从一次性账户发出，该账户与你的 Nyx 账户没有关联，只有该机构能够阅读。</string>
+    <string name="whistles_directory_empty_about">举报是发给新闻机构、非政府组织或其他机构的匿名消息。它通过 Tor 从一次性账号发出，该账号与你的 Nyx 账号没有关联，只有该机构能够阅读。</string>
     <string name="whistles_directory_no_matches">没有与“%1$s”匹配的机构。</string>
     <string name="whistles_directory_no_matches_filters">没有符合所选筛选条件的机构。</string>
     <string name="whistles_directory_offline_hint">正在显示上次保存的列表。无法连接到目录。</string>

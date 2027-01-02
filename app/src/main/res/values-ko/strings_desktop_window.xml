@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="desktop_search">검색</string>
-    <string name="desktop_phone_changed_title">휴대전화가 바뀌었습니다</string>
-    <string name="desktop_phone_changed_message">여기에서 본인이 한 일임을 확인하세요. 확인하기 전까지 이 컴퓨터는 휴대전화로부터 아무것도 받지 않습니다.</string>
+    <string name="desktop_phone_changed_title">휴대폰이 바뀌었습니다</string>
+    <string name="desktop_phone_changed_message">여기에서 본인이 한 일임을 확인하세요. 확인하기 전까지 이 컴퓨터는 휴대폰으로부터 아무것도 받지 않습니다.</string>
     <string name="desktop_update_required_message">이 버전으로는 더 이상 메시지를 보내거나 받을 수 없습니다. 기존 채팅은 계속 열 수 있습니다.</string>
     <plurals name="desktop_messages_selected_count">
         <item quantity="other">%d개 선택됨</item>

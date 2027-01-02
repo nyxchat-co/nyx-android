@@ -97,7 +97,7 @@
     <string name="transfer_receive_digits_instruction">これを以前のスマートフォンで入力してください</string>
     <string name="transfer_receive_digits_content_desc">以前のスマートフォンで次の数字を入力してください：%1$s</string>
     <string name="transfer_receive_receiving">以前のスマートフォンからチャットを受信しています…</string>
-    <string name="transfer_receive_old_phone_not_told">チャットはこのスマートフォンにありますが、以前のスマートフォンに消去を指示できませんでした。アカウントはまだそこに残っています。以前のスマートフォンでNyxを開いて消去するか、端末を初期化してください。</string>
+    <string name="transfer_receive_old_phone_not_told">チャットはこのスマートフォンにありますが、以前のスマートフォンに消去を指示できませんでした。アカウントはまだそこに残っています。以前のスマートフォンでNyxを開いて消去するか、スマートフォンを初期化してください。</string>
     <string name="superseded_title">アカウントは別のスマートフォンに移りました</string>
     <string name="superseded_message">このスマートフォンでは、送信も受信もできなくなりました。</string>
     <string name="superseded_erase">このスマートフォンからNyxを消去</string>

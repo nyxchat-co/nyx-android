@@ -188,7 +188,7 @@
     <string name="login_touch_fingerprint_instruction">المس مستشعر البصمة أدناه للتحقق من بصمتك.</string>
     <string name="login_use_pin_instead">استخدم رمز PIN بدلًا من ذلك</string>
     <string name="login_enter_passcode_instruction">أدخل رمز المرور لتسجيل الدخول.</string>
-    <string name="login_pin_first">أدخل رمز PIN لإكمال التحديث. بعد ذلك يعود فتح القفل بالبيانات البيومترية.</string>
+    <string name="login_pin_first">أدخل رمز PIN لإكمال التحديث. بعد ذلك يعود الفتح بالبصمة الحيوية.</string>
 
     <!-- PIN Setup Screen -->
     <string name="pin_setup_main_title">عيّن رمز PIN</string>
@@ -217,7 +217,7 @@
     <string name="security_username_detective">المحقق_فينيكس</string>
     <string name="security_username_patriot">الوطني_المجهول</string>
     <string name="security_username_tips">خط_البلاغات_الآمن</string>
-    <string name="security_username_deepthroat">الحنجرة_العميقة_2024</string>
+    <string name="security_username_deepthroat">المصدر_السري_2024</string>
     <string name="security_username_support">دعم_المبلّغين</string>
     <string name="security_username_investigative">وحدة_التحقيقات</string>
     <string name="security_username_seeker">باحث_عن_الحقيقة_99</string>

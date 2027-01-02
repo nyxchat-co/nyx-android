@@ -570,7 +570,7 @@
     <string name="paywall_reason_call">通话需要订阅。</string>
     <string name="paywall_reason_contact">你们两人中有一人需要订阅</string>
     <string name="paywall_reason_contact_note">你们两人都免费使用 Nyx。只要其中一人订阅或开始免费一个月，你们就可以聊天。另一人仍然免费使用。</string>
-    <string name="paywall_reason_linked">已关联的设备需要账户订阅</string>
+    <string name="paywall_reason_linked">已关联的设备需要账号订阅</string>
     <string name="paywall_reason_settings">选择套餐。</string>
     <string name="paywall_reason_arrival_code">在 nyxchat.co 购买激活码，并在此兑换，或继续免费使用。</string>
     <string name="paywall_reason_settings_code">在 nyxchat.co 购买激活码，并在此兑换。</string>
@@ -617,7 +617,7 @@
     <string name="redeem_not_yet">尚未就绪。Nyx 会自动再次尝试此激活码。</string>
     <string name="subscription_section">订阅</string>
     <string name="subscription_failed">购买未完成。请重试。</string>
-    <string name="subscription_nothing_to_restore">你的 %1$s 账户没有有效的 Nyx 订阅。如果你使用其他账户订阅，请登录该账户后重试。</string>
+    <string name="subscription_nothing_to_restore">你的 %1$s 账号没有有效的 Nyx 订阅。如果你使用其他账号订阅，请登录该账号后重试。</string>
     <string name="subscription_nothing_to_restore_title">没有有效订阅</string>
     <string name="subscription_plan">套餐</string>
     <string name="subscription_plan_free">免费</string>

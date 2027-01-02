@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
-    <string name="attachment_whistle_warning_photo">写真からあなたの端末と撮影場所が特定される可能性があります。スクリーンショットには画面のサイズが表れます。</string>
+    <string name="attachment_whistle_warning_photo">写真からあなたのスマートフォンと撮影場所が特定される可能性があります。スクリーンショットには画面のサイズが表れます。</string>
     <string name="attachment_whistle_warning_document">ファイル内に残るもの：作成者名、編集履歴とコメント、EXIF 付きの埋め込み画像、プリンターの追跡ドット、そして内容そのもの。</string>
     <string name="attachment_whistle_warning_voice">声からあなたが特定される可能性があります</string>
     <string name="attachment_whistle_warning_cancel">キャンセル</string>
@@ -149,7 +149,7 @@
     <string name="view_once_toggle_label">1回だけ表示</string>
     <string name="view_once_toggle_on">オン</string>
     <string name="view_once_toggle_off">オフ</string>
-    <string name="view_once_toggle_supporting">相手の端末で1回だけ開け、その後は削除されます。保存、共有、転送はできません。</string>
+    <string name="view_once_toggle_supporting">相手のスマートフォンで1回だけ開け、その後は削除されます。保存、共有、転送はできません。</string>
     <string name="attachment_viewer_view_once">1回だけ表示</string>
     <string name="editor_title">写真を編集</string>
     <string name="editor_crop">切り抜き</string>

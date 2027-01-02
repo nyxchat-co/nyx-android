@@ -14,7 +14,7 @@
     <string name="backup_state_on">开</string>
     <string name="backup_state_off">关</string>
     <string name="backup_create_title">创建备份文件</string>
-    <string name="backup_create_subtitle">你的聊天、联系人和设置将保存在一个加密文件中，不包含 举报对话。</string>
+    <string name="backup_create_subtitle">你的聊天、联系人和设置将保存在一个加密文件中，不包含举报对话。</string>
     <string name="backup_create_start">继续</string>
     <string name="backup_phrase_title">你的恢复短语</string>
     <string name="backup_phrase_word_content_desc">第 %1$d 个词：%2$s</string>

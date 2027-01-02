@@ -158,7 +158,7 @@
 
     <!-- PIN Setup Screen -->
     <string name="pin_setup_main_title">Crea un PIN</string>
-    <string name="pin_setup_main_description">Este código PIN se utilizará cada vez que quieras iniciar sesión en tu cuenta Nyx.</string>
+    <string name="pin_setup_main_description">Este código PIN se utilizará cada vez que quieras desbloquear Nyx.</string>
     <string name="pin_setup_confirm_instruction">Confirma el PIN</string>
     <string name="pin_setup_mismatch_error">Los PIN no coinciden</string>
     <string name="pin_entry_continue">Continuar</string>
@@ -168,7 +168,7 @@
 
     <!-- Wrong PIN Modal -->
     <string name="modal_account_locked_message">La aplicación ha sido bloqueada debido a demasiados intentos incorrectos de código de acceso. Inténtalo de nuevo en %s.\n\nLa aplicación se cerrará ahora.</string>
-    <string name="modal_warning_last_attempt">Advertencia: Te queda 1 intento más antes de que tu cuenta sea bloqueada.\n\nSi ingresas un código de acceso incorrecto nuevamente, tu cuenta será bloqueada temporalmente y necesitarás esperar antes de intentar de nuevo.</string>
+    <string name="modal_warning_last_attempt">Advertencia: Te queda 1 intento más antes de que la app se bloquee.\n\nSi introduces un código de acceso incorrecto otra vez, la app se bloqueará temporalmente y tendrás que esperar antes de volver a intentarlo.</string>
     <string name="modal_i_understand">Entiendo</string>
 
     <!-- PIN Error Messages -->
@@ -197,7 +197,7 @@
 
     <!-- Biometric Screen -->
     <string name="biometrics_title_main">Habilitar inicio\nbiométrico</string>
-    <string name="biometrics_subtitle_main">Permite que la aplicación use la biometría de tu dispositivo para iniciar sesión en tu cuenta de Nyx.</string>
+    <string name="biometrics_subtitle_main">Permite que la aplicación use la biometría de tu dispositivo para desbloquear Nyx.</string>
     <string name="biometrics_button_allow">Permitir</string>
     <string name="biometrics_button_go_to_settings">Ir a configuración</string>
 

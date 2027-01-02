@@ -501,11 +501,11 @@
     <string name="update_flexible_restart">再起動して更新</string>
     <string name="update_flexible_dismiss">閉じる</string>
     <!-- The banner shown while frames fail the time check on this phone -->
-    <string name="clock_fault_message">お使いの端末の時刻が正しくないようです。自動に設定してください</string>
+    <string name="clock_fault_message">お使いのスマートフォンの時刻が正しくないようです。自動に設定してください</string>
     <!-- The banner's button: opens the system date and time settings -->
     <string name="clock_fault_action">設定</string>
     <string name="chat_menu_action_disappearing">消えるメッセージ</string>
-    <string name="chat_timer_explainer">このチャットの新しいメッセージは、既読になってから選んだ時間が過ぎると、すべての端末から削除されます。</string>
+    <string name="chat_timer_explainer">このチャットの新しいメッセージは、既読になってから選んだ時間が過ぎると、すべてのスマートフォンから削除されます。</string>
     <string name="chat_timer_option_off">オフ</string>
     <string name="chat_message_timed_desc">消えるメッセージ</string>
     <string name="chat_menu_action_contact_info">連絡先の情報</string>
@@ -533,10 +533,10 @@
     <string name="contact_info_verified">確認済み</string>
     <string name="contact_info_advanced">詳細設定</string>
     <string name="contact_info_security_code">セキュリティコード</string>
-    <string name="contact_info_security_code_hint">この数字を%1$sの数字と、直接会って、または通話で比べてください。両方の端末で同じなら、間に入っている人はいません。</string>
+    <string name="contact_info_security_code_hint">この数字を%1$sの数字と、直接会って、または通話で比べてください。両方のスマートフォンで同じなら、間に入っている人はいません。</string>
     <string name="contact_info_they_match">一致しています</string>
     <string name="contact_info_send_link">確認リンクを送る</string>
-    <string name="contact_info_send_link_hint">直接会ったり通話したりして比べられませんか？Nyxの外で確認リンクを送ってください。相手が自分の端末で開くと、同じコードが確認されます。</string>
+    <string name="contact_info_send_link_hint">直接会ったり通話したりして比べられませんか？Nyxの外で確認リンクを送ってください。相手が自分のスマートフォンで開くと、同じコードが確認されます。</string>
     <string name="contact_info_clear_verification">確認を消去</string>
     <string name="contact_info_nickname_label">ニックネーム</string>
     <string name="contact_info_nickname_hint">この名前と写真はあなただけに表示されます</string>

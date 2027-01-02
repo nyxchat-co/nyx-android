@@ -54,7 +54,7 @@
     <string name="group_invite_sent_by_main_device">Enviado do seu dispositivo principal</string>
     <string name="group_invite_from_main_device">No nível Máximo, convide pessoas para um grupo pelo seu dispositivo principal.</string>
     <string name="maximum_from_main_device">No nível Máximo, faça isto no seu dispositivo principal.</string>
-    <string name="device_clocks_differ">A hora dos teus dois dispositivos é diferente. Define-a como automática em ambos e tenta de novo.</string>
+    <string name="device_clocks_differ">A hora dos seus dois dispositivos é diferente. Defina-a como automática em ambos e tente de novo.</string>
     <string name="qr_scan_error_already_contact">Você já tem uma conversa com este contato.</string>
     <string name="linked_history_receiving">Recebendo suas mensagens</string>
     <string name="linked_history_waiting">Aguardando a resposta do dispositivo principal</string>
@@ -77,12 +77,12 @@
     <string name="linked_chat_not_set_up">Esta conversa não está configurada neste dispositivo. Para escrever, use o seu dispositivo principal.</string>
     <string name="linked_chat_being_set_up">Esta conversa está sendo configurada neste dispositivo. Geralmente leva de um a três dias. Até lá, use o seu dispositivo principal.</string>
     <string name="linked_chat_use_here">Usar neste dispositivo</string>
-    <string name="linked_chat_use_here_cost">Esta conversa costuma funcionar aqui em cerca de um minuto, se o Nyx estiver aberto no seu telefone. Se o nível no telefone acabou de ser aumentado, pode levar alguns dias. O servidor poderá saber que ela e as outras conversas que você acelerou são de uma mesma pessoa, e provavelmente também as conversas que este dispositivo configurou sozinho. Ele não consegue lê-las.</string>
+    <string name="linked_chat_use_here_cost">Esta conversa costuma funcionar aqui em cerca de um minuto, se o Nyx estiver aberto no seu celular. Se o nível no celular acabou de ser aumentado, pode levar alguns dias. O servidor poderá saber que ela e as outras conversas que você acelerou são de uma mesma pessoa, e provavelmente também as conversas que este dispositivo configurou sozinho. Ele não consegue lê-las.</string>
     <string name="linked_chat_use_here_by_itself">Ela também fica pronta sozinha em um a três dias.</string>
     <string name="linked_chat_yes">Sim</string>
     <string name="linked_chat_no">Não</string>
     <string name="linked_chat_not_set_up_title">Não configurada aqui</string>
     <string name="linked_chat_use_here_line">Esta conversa não está configurada neste dispositivo. Para usá-la aqui, escolha “Usar neste dispositivo” nas opções da conversa.</string>
-    <string name="linked_chat_setting_up">Configurando… mantenha o Nyx aberto no telefone.</string>
-    <string name="linked_chat_finish_on_phone">Abra o Nyx no telefone para concluir.</string>
+    <string name="linked_chat_setting_up">Configurando… mantenha o Nyx aberto no celular.</string>
+    <string name="linked_chat_finish_on_phone">Abra o Nyx no celular para concluir.</string>
 </resources>

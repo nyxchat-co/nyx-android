@@ -27,7 +27,7 @@
     <string name="linked_devices_notice_unreached">L\'appareil a été retiré, mais il n\'a pas été joint. Il reste en place jusqu\'à ce qu\'il apprenne le retrait.</string>
     <string name="linked_devices_lost">Il est perdu ou volé</string>
     <string name="linked_devices_lost_cost">Si vous choisissez perdu ou volé, vos contacts sont prévenus maintenant, et ceux qui ont une ancienne version de Nyx peuvent recevoir une notification vide.</string>
-    <string name="linked_devices_lost_cost_maximum">Si vous choisissez perdu ou volé, le serveur peut savoir que les conversations de cet appareil sont à une même personne.</string>
+    <string name="linked_devices_lost_cost_maximum">Si vous choisissez perdu ou volé, le serveur peut savoir que les discussions de cet appareil sont à une même personne.</string>
     <string name="linked_devices_lost_when">Si quelqu\'un d\'autre l\'a peut-être, choisissez perdu ou volé : sinon il pourrait continuer à recevoir des messages.</string>
     <string name="linked_devices_cannot_cut">Mettez à jour Nyx sur cet appareil, pour pouvoir lui couper l\'accès s\'il est perdu</string>
     <string name="linked_devices_not_cut">L\'accès d\'un appareil retiré n\'est pas encore coupé</string>
@@ -55,7 +55,7 @@
     <string name="group_invite_from_main_device">Au niveau Maximum, invitez des personnes dans un groupe depuis votre appareil principal.</string>
     <string name="maximum_from_main_device">Au niveau Maximum, faites cela depuis votre appareil principal.</string>
     <string name="device_clocks_differ">L\'heure de vos deux appareils est différente. Réglez-la en automatique sur les deux, puis réessayez.</string>
-    <string name="qr_scan_error_already_contact">Vous avez déjà une conversation avec ce contact.</string>
+    <string name="qr_scan_error_already_contact">Vous avez déjà une discussion avec ce contact.</string>
     <string name="linked_history_receiving">Réception de vos messages</string>
     <string name="linked_history_waiting">En attente de la réponse de votre appareil principal</string>
     <string name="linked_history_open">Ouvrez Nyx sur votre appareil principal et gardez-le ouvert.</string>

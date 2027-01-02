@@ -50,7 +50,7 @@
     <string name="settings_privacy_link_previews_description">Tu teléfono carga la página que enlazas para crear una vista previa. Las vistas previas recibidas se siguen mostrando. En los reportes no se carga nada: los enlaces solo muestran su dominio, así el sitio nunca te ve.</string>
     <string name="settings_privacy_default_timer">Temporizador predeterminado para chats nuevos</string>
     <string name="settings_privacy_default_timer_sheet_explainer">Los chats y grupos nuevos que inicies usan este temporizador: los mensajes se borran en todos los teléfonos pasado el tiempo que elijas, contado desde que se leen.</string>
-    <string name="settings_privacy_default_timer_description">Los chats y grupos nuevos que cree empiezan con este temporizador. Los chats existentes, los reportes y la nota para mí mantienen el suyo.</string>
+    <string name="settings_privacy_default_timer_description">Los chats y grupos nuevos que crees empiezan con este temporizador. Los chats existentes, los reportes y la nota para mí mantienen el suyo.</string>
     <string name="settings_privacy_link_previews_state_on">Activado</string>
     <string name="settings_privacy_link_previews_state_off">Desactivado</string>
     <string name="settings_privacy_incognito_keyboard">Teclado incógnito</string>
@@ -146,7 +146,7 @@
 
     <string name="settings_name_saved">Nombre guardado</string>
     <string name="settings_closed_app_delivery_missing">Los mensajes solo llegan mientras Nyx está abierto. Para recibirlos con Nyx cerrado, este teléfono necesita Google Play services o una app UnifiedPush como ntfy. El nivel Máximo no necesita ninguno de los dos.</string>
-    <string name="settings_closed_app_delivery_missing_push_app">Los mensajes solo llegan mientras Nyx está abierto. Para recibirlos con Nyx cerrado, este teléfono necesita una app UnifiedPush como ntfy. Maximum no necesita ninguna.</string>
+    <string name="settings_closed_app_delivery_missing_push_app">Los mensajes solo llegan mientras Nyx está abierto. Para recibirlos con Nyx cerrado, este teléfono necesita una app UnifiedPush como ntfy. El nivel Máximo no necesita ninguna.</string>
 
     <!-- Erase everything -->
     <string name="settings_account_section">Tus datos</string>
