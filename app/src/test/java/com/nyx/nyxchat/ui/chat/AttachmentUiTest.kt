@@ -1,5 +1,6 @@
 package com.nyx.nyxchat.ui.chat
 
+import androidx.compose.ui.unit.dp
 import com.nyx.nyxchat.domain.attachment.model.Attachment
 import com.nyx.nyxchat.domain.attachment.model.AttachmentImageRef
 import com.nyx.nyxchat.domain.attachment.model.AttachmentKind
@@ -7,6 +8,7 @@ import com.nyx.nyxchat.domain.attachment.model.PeerFetchState
 import com.nyx.nyxchat.domain.attachment.model.TransferState
 import com.nyx.nyxchat.domain.model.MessageStatus
 import com.nyx.nyxchat.ui.chat.components.AttachmentBubbleDefaults
+import com.nyx.nyxchat.ui.chat.components.waveformBarsFor
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -364,6 +366,12 @@ class AttachmentUiTest {
     fun `progress is held to one and is zero for an item of no size`() {
         assertEquals(1f, attachment(AttachmentKind.FILE, TransferState.DOWNLOADING, mediaType = PDF, transferredBytes = 1_200).received().progress!!, 0.001f)
         assertEquals(0f, attachment(AttachmentKind.FILE, TransferState.UPLOADING, mediaType = PDF, size = 0).sent().progress!!, 0.001f)
+    }
+
+    @Test
+    fun `should give a wide track more bars, and a phone's as many as the tile`() {
+        assertEquals(WAVEFORM_BARS, waveformBarsFor(160.dp))
+        assertEquals(150, waveformBarsFor(900.dp))
     }
 
     @Test

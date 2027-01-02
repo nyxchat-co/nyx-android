@@ -387,5 +387,5 @@ internal fun nextVoiceNote(messages: List<Message>, endedId: String, ownDid: Str
 private fun VoiceNoteDraft.toPending() = PendingVoiceNote(
     durationMs = durationMs,
     id = playbackId,
-    waveform = waveform.takeIf { it.isNotEmpty() }?.let { levels -> fitWaveform(levels.map { it.toInt() and 0xFF }, WAVEFORM_BARS) },
+    waveform = waveform.takeIf { it.isNotEmpty() }?.map { it.toInt() and 0xFF },
 )

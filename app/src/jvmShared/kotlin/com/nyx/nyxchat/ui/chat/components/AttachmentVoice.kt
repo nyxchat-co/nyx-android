@@ -45,13 +45,16 @@ import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.coerceIn
+import androidx.compose.ui.unit.dp
 import com.nyx.nyxchat.R
 import com.nyx.nyxchat.ui.chat.AttachmentAction
 import com.nyx.nyxchat.ui.chat.AttachmentUi
 import com.nyx.nyxchat.ui.chat.MAX_LEVEL
 import com.nyx.nyxchat.ui.chat.PlaybackUi
+import com.nyx.nyxchat.ui.chat.WAVEFORM_BARS
 import com.nyx.nyxchat.ui.chat.formatPlaybackTime
 import com.nyx.nyxchat.ui.icons.NyxIcon
 import com.nyx.nyxchat.ui.icons.NyxIcons
@@ -346,6 +349,12 @@ internal fun Float.toFraction(width: Int, rtl: Boolean): Float {
     val along = (this / width).coerceIn(0f, 1f)
     return if (rtl) 1f - along else along
 }
+
+/** From one bar to the next where a waveform has the composer's whole width. */
+internal val WaveformPitch = 6.dp
+
+/** How many bars a held note's track of [width] draws: a wide window gets more of them, not wider gaps. */
+internal fun waveformBarsFor(width: Dp): Int = (width / WaveformPitch).toInt().coerceAtLeast(WAVEFORM_BARS)
 
 /**
  * The waveform of a voice note as bars: each the loudest of its share of the note, the played part
