@@ -102,12 +102,12 @@ class NewStringsTest {
             "values-ja" to mapOf(
                 NOTICE to "メッセージはエンドツーエンドで暗号化されています。このチャットの外部の誰も、Nyx でさえも、内容を読むことはできません。",
                 WHISTLE_TITLE to "新しい通報",
-                WHISTLE_SUBTITLE to "組織と安全に情報を共有します",
+                WHISTLE_SUBTITLE to "団体と安全に情報を共有します",
             ),
             "values-ko" to mapOf(
                 NOTICE to "메시지는 종단 간 암호화됩니다. 이 채팅 밖의 누구도, Nyx조차도 메시지를 읽을 수 없습니다.",
                 WHISTLE_TITLE to "새 신고",
-                WHISTLE_SUBTITLE to "조직과 안전하게 정보를 공유하세요",
+                WHISTLE_SUBTITLE to "기관과 안전하게 정보를 공유하세요",
             ),
             "values-pt" to mapOf(
                 NOTICE to "As mensagens são criptografadas de ponta a ponta. Ninguém fora desta conversa, nem mesmo o Nyx, pode lê-las.",
@@ -127,7 +127,7 @@ class NewStringsTest {
             "values-zh" to mapOf(
                 NOTICE to "消息采用端到端加密。此聊天之外的任何人，包括 Nyx，都无法读取这些消息。",
                 WHISTLE_TITLE to "新建举报",
-                WHISTLE_SUBTITLE to "与组织安全地分享信息",
+                WHISTLE_SUBTITLE to "与机构安全地分享信息",
             ),
         )
     }
