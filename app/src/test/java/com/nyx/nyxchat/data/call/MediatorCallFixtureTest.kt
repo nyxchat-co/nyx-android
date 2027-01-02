@@ -38,8 +38,7 @@ class MediatorCallFixtureTest {
     private val control: MediatorControlClient = mock()
     private val links: MailboxLinks = mock()
 
-    private fun fixture(name: String): JSONObject =
-        JSONObject(checkNotNull(javaClass.getResourceAsStream("/calls/$name.json")).use { String(it.readBytes(), Charsets.UTF_8) })
+    private fun fixture(name: String): JSONObject = JSONObject(checkNotNull(javaClass.getResourceAsStream("/calls/$name.json")).use { String(it.readBytes(), Charsets.UTF_8) })
 
     /** The body of a fixture's frame without `session`, which the control client adds. */
     private fun members(name: String): Map<*, *> = (plain(fixture(name).getJSONObject("body")) as Map<*, *>) - "session"
