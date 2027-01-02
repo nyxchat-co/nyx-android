@@ -12,6 +12,9 @@ private val DISK_CODES = setOf(13, 778, 1034, 1290, 1546)
 
 private val NO_SPACE = Regex("ENOSPC|No space left|not enough space")
 
+/** SQLite's primary code for a database another connection holds. */
+private const val BUSY_CODE = 5
+
 private val CODE = Regex("code:? ([0-9]+)")
 
 /**
@@ -28,6 +31,9 @@ fun Throwable.isDiskFailure(): Boolean = generateSequence(this) { it.cause }.any
         else -> false
     }
 }
+
+/** Whether another connection held the database: nothing was done, and it passes. */
+fun Throwable.isBusyStore(): Boolean = generateSequence(this) { it.cause }.any { it is SQLiteException && it.code()?.and(0xff) == BUSY_CODE }
 
 private fun SQLiteException.isAboutContent(): Boolean = code()?.let { it and 0xff } in CONTENT_CODES
 

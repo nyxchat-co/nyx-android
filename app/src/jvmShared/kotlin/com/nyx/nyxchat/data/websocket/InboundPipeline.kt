@@ -21,6 +21,7 @@ import com.nyx.nyxchat.domain.auth.isLockRefusal
 import com.nyx.nyxchat.domain.model.InboundChannel
 import com.nyx.nyxchat.domain.model.MessageId
 import com.nyx.nyxchat.domain.whistle.MailboxReach
+import com.nyx.nyxchat.utils.isBusyStore
 import com.nyx.nyxchat.utils.isDiskFailure
 import com.nyx.nyxchat.utils.logging.Logger
 import kotlinx.coroutines.CancellationException
@@ -550,8 +551,8 @@ internal class InboundPipeline(
         query()
     }
 
-    /** Whether the run was cut short by the state of the phone, the session or the disk, and not by the message. */
-    private fun Exception.isInterruption(): Boolean = isLockRefusal() || isDiskFailure()
+    /** Whether the run was cut short by the state of the phone, the session or the database, and not by the message. */
+    private fun Exception.isInterruption(): Boolean = isLockRefusal() || isDiskFailure() || isBusyStore()
 
     /** Gives the attempts back that a refusing database did not take; what it refuses again stays owed. */
     private suspend fun releaseOwedAttempts() {

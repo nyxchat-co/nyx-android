@@ -2,6 +2,7 @@ package com.nyx.nyxchat.utils
 
 import android.database.sqlite.SQLiteConstraintException
 import android.database.sqlite.SQLiteDatabaseCorruptException
+import android.database.sqlite.SQLiteDatabaseLockedException
 import android.database.sqlite.SQLiteException
 import android.database.sqlite.SQLiteFullException
 import com.nyx.nyxchat.domain.auth.ChatsDamagedException
@@ -54,5 +55,18 @@ class StoreFailureTest {
             KeyGateClosedException(KeyGate.Site.DATABASE_PASSPHRASE) to false,
         )
         for ((failure, expected) in cases) assertEquals("$failure", expected, failure.isDiskFailure())
+    }
+
+    @Test
+    fun `a database another connection holds is told from every other failure`() {
+        val cases = listOf(
+            SQLiteDatabaseLockedException("database is locked (code 5 SQLITE_BUSY)") to true,
+            IllegalStateException(SQLiteException("database is locked (code 517 SQLITE_BUSY_SNAPSHOT)")) to true,
+            SQLiteException("Error code: 5, message: database is locked") to true,
+            SQLiteException("database table is locked (code 6 SQLITE_LOCKED)") to false,
+            SQLiteConstraintException("UNIQUE constraint failed (code 1555 SQLITE_CONSTRAINT_PRIMARYKEY)") to false,
+            IOException("connection reset") to false,
+        )
+        for ((failure, expected) in cases) assertEquals("$failure", expected, failure.isBusyStore())
     }
 }
