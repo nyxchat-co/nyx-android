@@ -9,8 +9,10 @@ import com.nyx.nyxchat.domain.model.Result
 import com.nyx.nyxchat.domain.model.RoutedFrame
 import com.nyx.nyxchat.domain.repository.NaviaRepository
 import com.nyx.nyxchat.domain.whistle.ReceiveDidFactory
+import com.nyx.nyxchat.utils.NaviaStoreException
 import com.nyx.nyxchat.utils.isStoreFailure
 import com.nyx.nyxchat.utils.logging.Logger
+import com.nyx.nyxchat.utils.sqliteCode
 import kotlinx.coroutines.CancellationException
 import uniffi.navia_core.DidCommException
 import javax.inject.Inject
@@ -215,14 +217,15 @@ constructor(
     }
 
     /**
-     * Maps Navia-specific exceptions to domain [AppError] types, by the exception's type only.
+     * Maps Navia-specific exceptions to domain [AppError] types, by the exception's type only. A failure of the store keeps
+     * SQLite's code as well, by which a busy or full store is told from one that will fail again.
      *
      * @param e The DidCommException to map
      * @return An appropriate AppError for the domain layer
      */
     private fun mapNaviaError(e: DidCommException): AppError = when (e) {
         is DidCommException.DatabaseException ->
-            AppError.DatabaseError("Navia database error: ${e.javaClass.simpleName}")
+            AppError.DatabaseError("Navia database error: ${e.javaClass.simpleName}", e.sqliteCode()?.let(::NaviaStoreException))
         is DidCommException.ParsingException ->
             AppError.ValidationError("Invalid data format: ${e.javaClass.simpleName}")
         is DidCommException.DidGenerationException ->

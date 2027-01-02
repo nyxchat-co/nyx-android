@@ -397,8 +397,8 @@ internal class InboundPipeline(
      *     [AppConstants.WebSocket.INBOX_MAX_HANDLER_ATTEMPTS]th failure marks the row DEAD, logs it
      *     and ACKs, so one frame cannot hold a delivery slot for good. Handlers that met a closed
      *     key gate, or a connection `disconnect` ended, are interrupted rather than failed: the row
-     *     stays PENDING and gives its attempt back. So does one that met a disk that takes no write, and
-     *     the mediator's next delivery tries it again. So does one that met a damaged page, and it is
+     *     stays PENDING and gives its attempt back. So does one that met a disk that takes no write, or a
+     *     database another connection held, and the mediator's next delivery tries it again. So does one that met a damaged page, and it is
      *     set aside until the next start of the process: run again first at every PIN, it would meet
      *     the page every time. It is not ACKed, and the messages after it go on.
      *
@@ -715,7 +715,7 @@ internal class InboundPipeline(
             }
             HandlerOutcome.INTERRUPTED -> {
                 // The run said nothing about the frame, so it gives its attempt back: a session
-                // that closes under the handlers, a full disk or a damaged page must not walk a message to DEAD.
+                // that closes under the handlers, a full disk, a busy database or a damaged page must not walk a message to DEAD.
                 journal.releaseAttempt(row.frameDigest)
                 Logger.d(TAG, "Inbound handlers interrupted - message left PENDING")
                 return false

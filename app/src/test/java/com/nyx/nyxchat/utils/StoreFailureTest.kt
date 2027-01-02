@@ -13,6 +13,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import uniffi.navia_core.DidCommException
 import java.io.IOException
 
 @RunWith(RobolectricTestRunner::class)
@@ -24,7 +25,7 @@ class StoreFailureTest {
         val cases = listOf(
             SQLiteFullException("database or disk is full (code 13 SQLITE_FULL)") to true,
             SQLiteException("disk I/O error (code 1802 SQLITE_IOERR_FSTAT)") to true,
-            SQLiteException("Error code: 13, message: database or disk is full") to true,
+            SQLiteException("[SQLITE_FULL] Insertion failed because database is full (database or disk is full) (code 13)") to true,
             SQLiteDatabaseCorruptException("no code") to true,
             IllegalStateException(ChatsDamagedException(IllegalStateException())) to true,
             KeyGateClosedException(KeyGate.Site.DATABASE_PASSPHRASE) to true,
@@ -46,7 +47,8 @@ class StoreFailureTest {
             SQLiteException("disk I/O error (code 266 SQLITE_IOERR_READ)") to false,
             SQLiteException("disk I/O error (code 522 SQLITE_IOERR_SHORT_READ)") to false,
             SQLiteException("disk I/O error (code 10 SQLITE_IOERR)") to false,
-            SQLiteException("Error code: 13, message: database or disk is full") to true,
+            SQLiteException("[SQLITE_FULL] Insertion failed because database is full (database or disk is full) (code 13)") to true,
+            IllegalStateException(NaviaStoreException(13)) to true,
             IOException("write failed: ENOSPC (No space left on device)") to true,
             IOException("There is not enough space on the disk") to true,
             IOException("connection reset") to false,
@@ -62,7 +64,8 @@ class StoreFailureTest {
         val cases = listOf(
             SQLiteDatabaseLockedException("database is locked (code 5 SQLITE_BUSY)") to true,
             IllegalStateException(SQLiteException("database is locked (code 517 SQLITE_BUSY_SNAPSHOT)")) to true,
-            SQLiteException("Error code: 5, message: database is locked") to true,
+            SQLiteException("[SQLITE_BUSY] The database file is locked (database is locked) (code 5)") to true,
+            DidCommException.DatabaseException("Database error: Backend error\nCaused by: error returned from database: (code: 5) database is locked") to true,
             SQLiteException("database table is locked (code 6 SQLITE_LOCKED)") to false,
             SQLiteConstraintException("UNIQUE constraint failed (code 1555 SQLITE_CONSTRAINT_PRIMARYKEY)") to false,
             IOException("connection reset") to false,
