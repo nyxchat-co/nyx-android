@@ -88,6 +88,7 @@ import com.nyx.nyxchat.ui.chat.components.ReplyBar
 import com.nyx.nyxchat.ui.chat.components.VoiceRecordButton
 import com.nyx.nyxchat.ui.components.GlassButton
 import com.nyx.nyxchat.ui.components.NoPersonalizedLearning
+import com.nyx.nyxchat.ui.components.glassFill
 import com.nyx.nyxchat.ui.components.rememberMotionReduced
 import com.nyx.nyxchat.ui.icons.NyxIcons
 import com.nyx.nyxchat.ui.theme.ButtonSize
@@ -394,8 +395,8 @@ internal fun MessageInputSection(
                 onViewOnceChange = onViewOnceChange,
                 warning = voiceNoteWarning.takeIf { pendingVoiceNote != null },
                 // A voice note is a chip and a line, each on its own glass; one balloon around
-                // both would be a tall pill, so only the picks share a surface
-                surface = { chip, shape -> chip.composerFill(shape) },
+                // both would be a tall pill, so only the picks share a surface. Glass in every look: the messages pass under it
+                surface = { chip, shape -> chip.glassFill(shape) },
                 modifier = Modifier
                     .onSizeChanged { size -> stripHeightPx = size.height }
                     .padding(bottom = Dimensions.spacingSmall)

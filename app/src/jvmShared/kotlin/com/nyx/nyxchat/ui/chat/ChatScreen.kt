@@ -430,6 +430,12 @@ fun ChatScreen(
     val selectionPanel = selecting && look.selectionHeader == null
     val showsBar = selectionPanel || (isSearching && look.searchHeader == null) || uiState.isBlocked || showsComposer
     val barHeight = if (look.listEndsAtComposer && showsBar) with(LocalDensity.current) { barHeightPx.toDp() } else 0.dp
+    // A held voice note floats over the messages, so the list runs on under it and keeps its height free at the end
+    val floatingHeight = if (uiState.pendingVoiceNote != null && !uiState.isEditing) {
+        with(LocalDensity.current) { composerExtrasHeightPx.toDp() }.coerceAtMost(barHeight)
+    } else {
+        0.dp
+    }
 
     // A whistle can close mid-draft; the field leaves with the composer, so the keyboard must not
     // stay up over nothing to type into. Also runs on entry, which drops a keyboard carried over
@@ -580,7 +586,7 @@ fun ChatScreen(
                                 onReactionClick = { id, emoji -> if (uiState.takesActions) reactionsViewModel.react(id, emoji) },
                                 onDoubleTap = onDoubleTap.takeIf { doubleTap.kind != DoubleTapKind.OFF },
                                 onShowReactors = reactionsViewModel::showReactors,
-                                bottomPadding = if (look.listEndsAtComposer) Dimensions.spacingSmall else listBottomPadding,
+                                bottomPadding = if (look.listEndsAtComposer) Dimensions.spacingSmall + floatingHeight else listBottomPadding,
                                 topPadding = with(LocalDensity.current) { bannerHeightPx.toDp() },
                                 onFloatingPill = { floatingPill = it },
                                 modifier = Modifier.fillMaxSize(),
@@ -602,7 +608,7 @@ fun ChatScreen(
                             )
                         }
                     }
-                    if (look.listEndsAtComposer) Spacer(Modifier.height(barHeight))
+                    if (look.listEndsAtComposer) Spacer(Modifier.height(barHeight - floatingHeight))
                 }
             }
 
