@@ -624,10 +624,15 @@ class InviteRepositoryImpl @Inject constructor(
     }
 
     override suspend fun recordCodeRequest(nonce: String, senderDid: String, note: String?): Boolean = acceptMutex.withLock {
-        val pending = readPendingConnection(nonce, onDemandNavia).getOrNull()?.takeIf { it.isCode && !it.declined } ?: return@withLock false
+        // A store that fails is not a refusal: it throws, so the frame that carries the request is kept
+        val pending = readPendingConnection(nonce, onDemandNavia).getOrThrow()?.takeIf { it.isCode && !it.declined } ?: return@withLock false
         when (pending.requestedBy) {
             senderDid -> true
-            null -> onDemandNavia.update(nonce, serializePendingConnection(pending.copy(requestedBy = senderDid, requestNote = note))) is com.nyx.nyxchat.domain.model.Result.Success
+            null -> {
+                val written = onDemandNavia.update(nonce, serializePendingConnection(pending.copy(requestedBy = senderDid, requestNote = note)))
+                if (written is com.nyx.nyxchat.domain.model.Result.Error) throw written.exception
+                true
+            }
             else -> false
         }
     }
