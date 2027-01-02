@@ -7,6 +7,8 @@ import androidx.room.useWriterConnection
 import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.SQLiteException
 import androidx.sqlite.execSQL
+import com.nyx.nyxchat.utils.isBusyStore
+import com.nyx.nyxchat.utils.isDiskFailure
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
@@ -67,6 +69,23 @@ class EncryptedSQLiteDriverTest {
                 s.step()
             }
         }
+
+    @Test
+    fun aLockedFileAndAFullOneAreReadByTheStoreRules() {
+        createWithRows()
+        driver().open(file.path).use { holder ->
+            holder.execSQL("BEGIN IMMEDIATE")
+            driver().open(file.path).use { other ->
+                other.execSQL("PRAGMA busy_timeout = 0")
+                val busy = assertFailsWith<SQLiteException> { other.execSQL("BEGIN IMMEDIATE") }
+                assertTrue(busy.isBusyStore(), busy.message)
+            }
+            holder.execSQL("ROLLBACK")
+            holder.execSQL("PRAGMA max_page_count = 1")
+            val full = assertFailsWith<SQLiteException> { holder.execSQL("INSERT INTO t(v) VALUES (hex(zeroblob(100000)))") }
+            assertTrue(full.isDiskFailure(), full.message)
+        }
+    }
 
     @Test
     fun valuesRoundTripWithTheirTypes() {
