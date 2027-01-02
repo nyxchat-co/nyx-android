@@ -10,6 +10,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import uniffi.navia_core.DiagCode
+import java.io.File
 
 class CrashSlotTest {
 
@@ -35,7 +36,7 @@ class CrashSlotTest {
         Thread.getDefaultUncaughtExceptionHandler()!!.uncaughtException(Thread.currentThread(), failure)
     }
 
-    private fun thrown() = IllegalStateException("did:peer:2.secret")
+    private fun thrown(message: String = "did:peer:2.secret") = IllegalStateException(message)
 
     @Test
     fun `the handler writes the slot and then hands the crash to the one before it`() {
@@ -59,6 +60,27 @@ class CrashSlotTest {
         assertTrue(record.frames.any { it.startsWith("com.nyx.nyxchat.data.diag.CrashSlotTest.") })
         assertTrue(record.frames.size <= 24)
         assertFalse(written.contains("secret"))
+    }
+
+    @Test
+    fun `a failure the platform wrapped is recorded by its cause, and no message of either gets through`() {
+        val private = listOf("Ana Petrovic", "did:peer:2.Ez6LSsecret", "see you at eight", "/data/user/0/com.nyx.nyxchat/files/note.pdf", "token=9f8a7b", "10.0.0.7", "nyxexample.onion")
+        val cause = thrown(private.joinToString(" "))
+
+        crash(RuntimeException("Unable to start activity: ${private.first()}", cause))
+
+        val written = file.readText()
+        val frames = CrashSlot(file).take()!!.frames
+        assertEquals("java.lang.IllegalStateException:0", frames.first())
+        assertTrue(frames.any { it.startsWith("com.nyx.nyxchat.data.diag.CrashSlotTest.") })
+        private.forEach { assertFalse(it, written.contains(it)) }
+    }
+
+    @Test
+    fun `the release build keeps the package by which the slot tells our own frames`() {
+        val rules = generateSequence(File("").absoluteFile) { it.parentFile }.map { File(it, "androidApp/proguard-rules.pro") }.first { it.isFile }
+
+        assertTrue(rules.readLines().any { it.trim() == "-keeppackagenames com.nyx.**" })
     }
 
     @Test

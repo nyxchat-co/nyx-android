@@ -30,8 +30,10 @@ class CrashSlot(private val file: File) {
     internal fun record(failure: Throwable) {
         try {
             file.parentFile?.mkdirs()
-            val kind = if (failure is OutOfMemoryError) OOM else JVM
-            file.writeText((listOf(kind) + framesOf(failure)).joinToString("\n"))
+            // A wrapper, as the platform's around a screen that did not start, names none of the code that failed: the deepest cause does
+            val root = generateSequence(failure) { it.cause }.take(MAX_CAUSES).last()
+            val kind = if (root is OutOfMemoryError) OOM else JVM
+            file.writeText((listOf(kind) + framesOf(root)).joinToString("\n"))
         } catch (e: Exception) {
             // The crash goes on to the system whether or not the slot could be written
         }
@@ -71,6 +73,7 @@ class CrashSlot(private val file: File) {
         const val JVM = "jvm"
         const val OOM = "oom"
         const val MS_PER_S = 1_000L
+        private const val MAX_CAUSES = 8
         private const val MAX_FRAMES = 24
         private const val MAX_FRAME_BYTES = 160
         private const val MAX_STACK_BYTES = 1_000
