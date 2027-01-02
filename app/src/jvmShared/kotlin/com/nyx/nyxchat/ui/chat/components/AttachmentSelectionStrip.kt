@@ -3,6 +3,7 @@ package com.nyx.nyxchat.ui.chat.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -44,6 +45,7 @@ import com.nyx.nyxchat.ui.chat.AttachmentOrigin
 import com.nyx.nyxchat.ui.chat.PendingAttachment
 import com.nyx.nyxchat.ui.chat.PendingVoiceNote
 import com.nyx.nyxchat.ui.chat.PlaybackUi
+import com.nyx.nyxchat.ui.chat.fitWaveform
 import com.nyx.nyxchat.ui.chat.formatPlaybackTime
 import com.nyx.nyxchat.ui.icons.NyxGlyph
 import com.nyx.nyxchat.ui.icons.NyxIcon
@@ -280,7 +282,10 @@ private fun VoiceNotePlayer(
             ) {
                 val waveform = note.waveform
                 if (waveform != null) {
-                    WaveformBars(levels = waveform, progress = fraction, onBubble = content)
+                    BoxWithConstraints {
+                        val bars = waveformBarsFor(maxWidth)
+                        WaveformBars(levels = remember(waveform, bars) { fitWaveform(waveform, bars) }, progress = fraction, onBubble = content)
+                    }
                 } else {
                     LinearProgressIndicator(
                         progress = { fraction },

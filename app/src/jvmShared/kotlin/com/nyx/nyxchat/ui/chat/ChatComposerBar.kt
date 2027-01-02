@@ -88,6 +88,7 @@ import com.nyx.nyxchat.ui.chat.components.ReplyBar
 import com.nyx.nyxchat.ui.chat.components.VoiceRecordButton
 import com.nyx.nyxchat.ui.components.GlassButton
 import com.nyx.nyxchat.ui.components.NoPersonalizedLearning
+import com.nyx.nyxchat.ui.components.glassFill
 import com.nyx.nyxchat.ui.components.rememberMotionReduced
 import com.nyx.nyxchat.ui.icons.NyxIcons
 import com.nyx.nyxchat.ui.theme.ButtonSize
@@ -99,6 +100,14 @@ import com.nyx.nyxchat.ui.theme.chatTextSize
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+
+/**
+ * Send and the mic take each other's place from a hundredth of their size, never from nothing: Compose keeps a layer
+ * that was hit-tested at scale zero as one no pointer reaches, also once it has grown, and the mouse rests right there.
+ */
+private const val SLOT_SCALE = 0.01f
+private val SlotEnter = fadeIn() + scaleIn(initialScale = SLOT_SCALE)
+private val SlotExit = fadeOut() + scaleOut(targetScale = SLOT_SCALE)
 
 private val NoVoiceMeter: StateFlow<VoiceMeter> = MutableStateFlow(VoiceMeter())
 
@@ -386,8 +395,8 @@ internal fun MessageInputSection(
                 onViewOnceChange = onViewOnceChange,
                 warning = voiceNoteWarning.takeIf { pendingVoiceNote != null },
                 // A voice note is a chip and a line, each on its own glass; one balloon around
-                // both would be a tall pill, so only the picks share a surface
-                surface = { chip, shape -> chip.composerFill(shape) },
+                // both would be a tall pill, so only the picks share a surface. Glass in every look: the messages pass under it
+                surface = { chip, shape -> chip.glassFill(shape) },
                 modifier = Modifier
                     .onSizeChanged { size -> stripHeightPx = size.height }
                     .padding(bottom = Dimensions.spacingSmall)
@@ -611,8 +620,8 @@ internal fun MessageInputSection(
             Box(contentAlignment = Alignment.Center) {
                 androidx.compose.animation.AnimatedVisibility(
                     visible = enabled && canSendDraft,
-                    enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.scaleIn(),
-                    exit = androidx.compose.animation.fadeOut() + androidx.compose.animation.scaleOut(),
+                    enter = SlotEnter,
+                    exit = SlotExit,
                 ) {
                     GlassButton(
                         text = "",
@@ -629,8 +638,8 @@ internal fun MessageInputSection(
 
                 androidx.compose.animation.AnimatedVisibility(
                     visible = enabled && voiceLocked,
-                    enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.scaleIn(),
-                    exit = androidx.compose.animation.fadeOut() + androidx.compose.animation.scaleOut(),
+                    enter = SlotEnter,
+                    exit = SlotExit,
                 ) {
                     GlassButton(
                         text = "",
@@ -644,8 +653,8 @@ internal fun MessageInputSection(
 
                 androidx.compose.animation.AnimatedVisibility(
                     visible = enabled && showsVoiceRecorder && !canSendDraft && !voiceLocked,
-                    enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.scaleIn(),
-                    exit = androidx.compose.animation.fadeOut() + androidx.compose.animation.scaleOut(),
+                    enter = SlotEnter,
+                    exit = SlotExit,
                 ) {
                     VoiceRecordButton(
                         recording = isRecording,

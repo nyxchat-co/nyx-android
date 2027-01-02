@@ -275,8 +275,8 @@ class ChatViewModelVoiceNotesTest {
         return vm
     }
 
-    /** The chip a held [draft] shows: its length, its playback id and its fitted levels. */
-    private fun held(draft: FakeDraft) = PendingVoiceNote(draft.durationMs, id = draft.playbackId, waveform = fitWaveform(listOf(10, 90, 40), WAVEFORM_BARS))
+    /** The chip a held [draft] shows: its length, its playback id and its levels. */
+    private fun held(draft: FakeDraft) = PendingVoiceNote(draft.durationMs, id = draft.playbackId, waveform = listOf(10, 90, 40))
 
     // Where the mic is offered
 
