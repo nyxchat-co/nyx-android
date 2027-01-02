@@ -3,7 +3,7 @@
 
     <!-- Welcome Screen -->
     <string name="welcome_chat_better">Chatea mejor.</string>
-    <string name="welcome_subtitle">Privadamente. Seguro. Anónimo.</string>
+    <string name="welcome_subtitle">Con privacidad. Con seguridad. Con anonimato.</string>
     <string name="welcome_set_up">Configurar</string>
     <string name="clear_app_data_message">Nyx no pudo borrar los datos antiguos de este teléfono. Abre los ajustes del sistema, ve a Aplicaciones, Nyx, Almacenamiento y borra los datos.</string>
 
@@ -13,7 +13,7 @@
     <!-- Invite Connection Modal -->
     <string name="invite_contact_name_placeholder">Mark Anderson</string>
     <string name="invite_modal_title">%s quiere conectar contigo. Envíale una invitación.</string>
-    <string name="invite_modal_description">Una vez que acepte, podrán comenzar a chatear</string>
+    <string name="invite_modal_description">Una vez que acepte, podréis comenzar a chatear</string>
     <string name="invite_modal_cancel">Cancelar</string>
     <string name="invite_modal_invite">Invitar</string>
 
@@ -28,7 +28,7 @@
     <string name="connection_status_expired">Caducada</string>
     <string name="connection_waiting_banner">Esperando a que acepte tu invitación. Podrás escribir en cuanto lo haga.</string>
     <string name="connection_expired_banner">Tu invitación caducó antes de que fuera aceptada. Escanea su código de nuevo para conectar.</string>
-    <string name="invite_error_accept_failed">No se ha podido aceptar la invitación. Inténtelo de nuevo.</string>
+    <string name="invite_error_accept_failed">No se ha podido aceptar la invitación. Inténtalo de nuevo.</string>
 
     <!-- PIN Code Setup Screen -->
 
@@ -39,8 +39,8 @@
     <string name="biometrics_prompt_subtitle">Usa tu huella dactilar o rostro para desbloquear la aplicación</string>
     <string name="biometrics_prompt_retry">Toca el sensor de nuevo</string>
     <string name="biometrics_prompt_cancel">Cancelar</string>
-    <string name="login_biometric_invalidated_notice">Biometría cambiada. Use su PIN.</string>
-    <string name="login_biometric_failed_notice">Huella fallida. Use su PIN.</string>
+    <string name="login_biometric_invalidated_notice">Biometría cambiada. Usa tu PIN.</string>
+    <string name="login_biometric_failed_notice">Huella fallida. Usa tu PIN.</string>
 
     <!-- About You Screen -->
     <string name="about_you_title">Elige tu nombre de usuario</string>
@@ -101,7 +101,7 @@
     <!-- Authentication Error Messages -->
     <string name="error_pin_required">Se requiere PIN</string>
     <string name="error_pin_invalid_length">El PIN debe tener %d dígitos</string>
-    <string name="error_authentication_failed_retry">Autenticación fallida. Reintente.</string>
+    <string name="error_authentication_failed_retry">Autenticación fallida. Reintenta.</string>
     <string name="error_biometric_error">Error de autenticación biométrica</string>
 
     <!-- Validation Error Messages -->
@@ -120,7 +120,7 @@
     <!-- Connection strip -->
     <string name="connection_strip_waiting_for_network">Esperando la red…</string>
     <string name="connection_strip_connecting">Conectando…</string>
-    <string name="error_needs_connection">Esto necesita conexión con el servidor. Inténtelo de nuevo cuando esté en línea.</string>
+    <string name="error_needs_connection">Esto necesita conexión con el servidor. Inténtalo de nuevo cuando estés en línea.</string>
 
     <!-- Security Error Messages -->
     <string name="error_permission_denied">Permiso denegado. Por favor otorga los permisos requeridos.</string>
@@ -158,17 +158,17 @@
 
     <!-- PIN Setup Screen -->
     <string name="pin_setup_main_title">Crea un PIN</string>
-    <string name="pin_setup_main_description">Este código PIN se utilizará cada vez que quieras iniciar sesión en tu cuenta Nyx.</string>
+    <string name="pin_setup_main_description">Este código PIN se utilizará cada vez que quieras desbloquear Nyx.</string>
     <string name="pin_setup_confirm_instruction">Confirma el PIN</string>
     <string name="pin_setup_mismatch_error">Los PIN no coinciden</string>
     <string name="pin_entry_continue">Continuar</string>
-    <string name="pin_step_up_title">Introduzca su PIN</string>
-    <string name="pin_step_up_subtitle">Esto entrega las claves de sus mensajes, así que Nyx le pide el PIN otra vez.</string>
+    <string name="pin_step_up_title">Introduce tu PIN</string>
+    <string name="pin_step_up_subtitle">Esto entrega las claves de tus mensajes, así que Nyx te pide el PIN otra vez.</string>
     <string name="pin_step_up_error_failed">No se pudo comprobar el PIN</string>
 
     <!-- Wrong PIN Modal -->
     <string name="modal_account_locked_message">La aplicación ha sido bloqueada debido a demasiados intentos incorrectos de código de acceso. Inténtalo de nuevo en %s.\n\nLa aplicación se cerrará ahora.</string>
-    <string name="modal_warning_last_attempt">Advertencia: Te queda 1 intento más antes de que tu cuenta sea bloqueada.\n\nSi ingresas un código de acceso incorrecto nuevamente, tu cuenta será bloqueada temporalmente y necesitarás esperar antes de intentar de nuevo.</string>
+    <string name="modal_warning_last_attempt">Advertencia: Te queda 1 intento más antes de que la app se bloquee.\n\nSi introduces un código de acceso incorrecto otra vez, la app se bloqueará temporalmente y tendrás que esperar antes de volver a intentarlo.</string>
     <string name="modal_i_understand">Entiendo</string>
 
     <!-- PIN Error Messages -->
@@ -197,7 +197,7 @@
 
     <!-- Biometric Screen -->
     <string name="biometrics_title_main">Habilitar inicio\nbiométrico</string>
-    <string name="biometrics_subtitle_main">Permite que la aplicación use la biometría de tu dispositivo para iniciar sesión en tu cuenta de Nyx.</string>
+    <string name="biometrics_subtitle_main">Permite que la aplicación use la biometría de tu dispositivo para desbloquear Nyx.</string>
     <string name="biometrics_button_allow">Permitir</string>
     <string name="biometrics_button_go_to_settings">Ir a configuración</string>
 
@@ -330,7 +330,7 @@
     <string name="qr_scan_subtitle">Coloca el código QR dentro del área y el escaneo comenzará automáticamente, o introduce un código.</string>
     <string name="qr_scan_camera_permission_denied">Se requiere permiso de cámara para escanear códigos QR</string>
     <string name="qr_scan_processing">Procesando código QR…</string>
-    <string name="qr_scan_checking_contact">Comprobando sus contactos…</string>
+    <string name="qr_scan_checking_contact">Comprobando tus contactos…</string>
 
     <!-- Connection Success Modal -->
 
@@ -341,7 +341,7 @@
     <string name="qr_generate_subtitle">Deja que la otra persona escanee el código QR, comparte un enlace o introduce las palabras para conectar.</string>
     <string name="qr_generate_share_link">Compartir enlace</string>
     <string name="qr_generate_valid_for">Funciona una vez · caduca en 24 h</string>
-    <string name="qr_generate_free_note">Si los dos usan Nyx gratis, uno de los dos necesita una suscripción o el mes gratis.</string>
+    <string name="qr_generate_free_note">Si los dos usáis Nyx gratis, uno de vosotros necesita una suscripción o el mes gratis.</string>
     <string name="invite_link_share_text">Abre este enlace en Nyx para conectar conmigo: %1$s\n\nFunciona una sola vez y caduca en 24 horas. No lo reenvíes.</string>
     <string name="invite_link_confirm_title">¿Añadir a %1$s?</string>
     <string name="invite_link_confirm_body">Añade solo a personas de quienes lo esperes.</string>
@@ -386,36 +386,36 @@
     <string name="new_chat_chooser_whistle_subtitle">Comparte información de forma segura con una organización</string>
     <string name="content_desc_new_conversation">Empezar una conversación nueva</string>
     <string name="group_members_picker_title">Añadir miembros</string>
-    <string name="group_members_picker_subtitle">Solo puede invitar a personas con las que ya chatea.</string>
-    <string name="group_members_picker_contacts_only">Solo puede invitar a sus contactos.</string>
-    <string name="group_members_picker_search_placeholder">Buscar en sus chats</string>
+    <string name="group_members_picker_subtitle">Solo puedes invitar a personas con las que ya chateas.</string>
+    <string name="group_members_picker_contacts_only">Solo puedes invitar a tus contactos.</string>
+    <string name="group_members_picker_search_placeholder">Buscar en tus chats</string>
     <string name="group_members_picker_invite">Invitar</string>
     <string name="group_members_picker_skip">Omitir</string>
     <string name="group_members_picker_empty_title">Aún no hay nadie a quien invitar</string>
-    <string name="group_members_picker_empty_subtitle">Empiece primero un chat privado con alguien y luego añádalo a este grupo.</string>
+    <string name="group_members_picker_empty_subtitle">Empieza primero un chat privado con alguien y luego añádelo a este grupo.</string>
     <string name="group_members_picker_no_matches">Ningún chat coincide con \"%1$s\"</string>
     <string name="group_members_picker_select">Seleccionar a %1$s</string>
     <string name="group_members_picker_deselect">Quitar la selección de %1$s</string>
     <string name="group_members_picker_partial_failure">No se pudo invitar a %1$s. Las demás invitaciones se enviaron.</string>
-    <string name="group_members_picker_all_failed">No se pudieron enviar las invitaciones. Inténtelo de nuevo.</string>
+    <string name="group_members_picker_all_failed">No se pudieron enviar las invitaciones. Inténtalo de nuevo.</string>
     <string name="content_desc_member_selected">Seleccionado</string>
     <string name="content_desc_member_not_selected">Sin seleccionar</string>
     <string name="group_members_add">Añadir miembros</string>
     <string name="group_members_sheet_empty">Aún no hay miembros</string>
     <string name="content_desc_group_open_members">Ver los miembros del grupo</string>
-    <string name="chat_message_sender_you">Usted</string>
+    <string name="chat_message_sender_you">Tú</string>
     <string name="chat_item_group_preview">%1$s: %2$s</string>
     <string name="chat_preview_reacted">%1$s reaccionó %2$s</string>
     <string name="chat_preview_you_reacted">Reaccionaste %1$s</string>
-    <string name="group_invite_member_hint">Quienes ya están en el grupo le verán en cuanto se una.</string>
+    <string name="group_invite_member_hint">Quienes ya están en el grupo te verán en cuanto te unas.</string>
     <string name="group_unnamed">Grupo sin nombre</string>
-    <string name="create_group_error_name_required">Escriba un nombre para el grupo.</string>
-    <string name="create_group_error_failed">No se pudo crear el grupo. Inténtelo de nuevo.</string>
+    <string name="create_group_error_name_required">Escribe un nombre para el grupo.</string>
+    <string name="create_group_error_failed">No se pudo crear el grupo. Inténtalo de nuevo.</string>
     <string name="group_invite_error_invalid">Esta invitación ya no está disponible.</string>
-    <string name="group_invite_error_accept_failed">No se pudo unir al grupo. Inténtelo de nuevo.</string>
+    <string name="group_invite_error_accept_failed">No se pudo entrar en el grupo. Inténtalo de nuevo.</string>
     <string name="group_members_picker_invite_failed">Error al enviar la invitación</string>
-    <string name="invite_error_contact_name_required">Escriba un nombre de contacto.</string>
-    <string name="invite_error_qr_generation_failed">No se pudo crear el código de invitación tras %1$d intentos. Inténtelo de nuevo.</string>
+    <string name="invite_error_contact_name_required">Escribe un nombre de contacto.</string>
+    <string name="invite_error_qr_generation_failed">No se pudo crear el código de invitación tras %1$d intentos. Inténtalo de nuevo.</string>
     <string name="group_members_picker_already_invited">Ya invitado</string>
     <string name="group_members_picker_already_in_group">Ya está en el grupo</string>
     <string name="group_members_picker_removed_by_creator">Solo quien creó el grupo puede volver a invitarle</string>
@@ -452,10 +452,10 @@
     <string name="group_member_admin">%1$s ahora es admin.</string>
     <string name="group_member_admin_you">Ahora eres admin.</string>
     <!-- Connection pairing confirmations, shown as a toast (see GlobalModalManager) -->
-    <string name="invite_accepted_confirmation">Conectado. Abriendo su chat.</string>
-    <string name="invite_connection_active">Su invitación fue aceptada. Ya puede chatear.</string>
-    <string name="contact_exists_title">Ya está en sus contactos</string>
-    <string name="contact_exists_message">Ya tiene un chat con %1$s, por lo que no hace falta una nueva invitación.</string>
+    <string name="invite_accepted_confirmation">Conectado. Abriendo tu chat.</string>
+    <string name="invite_connection_active">Tu invitación fue aceptada. Ya puedes chatear.</string>
+    <string name="contact_exists_title">Ya está en tus contactos</string>
+    <string name="contact_exists_message">Ya tienes un chat con %1$s, por lo que no hace falta una nueva invitación.</string>
     <string name="contact_exists_open_chat">Abrir chat</string>
     <string name="contact_exists_verified_in_person">Verificado en persona</string>
 
@@ -569,7 +569,7 @@
     <string name="paywall_reason_group">Los grupos nuevos necesitan una suscripción.</string>
     <string name="paywall_reason_call">Las llamadas necesitan una suscripción.</string>
     <string name="paywall_reason_contact">Uno de los dos necesita una suscripción</string>
-    <string name="paywall_reason_contact_note">Los dos usan Nyx gratis. Si uno de los dos se suscribe o empieza el mes gratis, podrán chatear. El otro sigue gratis.</string>
+    <string name="paywall_reason_contact_note">Los dos usáis Nyx gratis. Si uno de los dos se suscribe o empieza el mes gratis, podréis chatear. El otro sigue gratis.</string>
     <string name="paywall_reason_linked">Los dispositivos vinculados necesitan la suscripción de la cuenta</string>
     <string name="paywall_reason_settings">Elige un plan.</string>
     <string name="paywall_reason_arrival_code">Compra un código de activación en nyxchat.co y canjéalo aquí o continúa gratis.</string>

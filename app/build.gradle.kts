@@ -562,9 +562,9 @@ tasks.withType<Test>().configureEach {
     testLogging.exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
 }
 
-// CallMediaBuildTest reads the keep rules, this script and the catalog as text. Declaring them as
-// inputs keeps a cached test result from hiding a change to the WebRTC keep rule, the ABI filter
-// or the WebRTC pin.
+// CallMediaBuildTest reads the keep rules, this script and the catalog as text, CrashSlotTest the keep
+// rules. Declaring them as inputs keeps a cached test result from hiding a change to a keep rule, the
+// ABI filter or the WebRTC pin.
 tasks.withType<Test>().configureEach {
     inputs
         .files("../androidApp/proguard-rules.pro", "../androidApp/build.gradle.kts", "build.gradle.kts", "../gradle/libs.versions.toml")

@@ -6,6 +6,8 @@ import com.nyx.nyxchat.data.navia.NaviaManager
 import com.nyx.nyxchat.domain.model.AppError
 import com.nyx.nyxchat.domain.model.Result
 import com.nyx.nyxchat.domain.whistle.ReceiveDidFactory
+import com.nyx.nyxchat.utils.isBusyStore
+import com.nyx.nyxchat.utils.isDiskFailure
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -68,6 +70,26 @@ class NaviaRepositoryImplTest {
         val result = repository.getSecureData(CATEGORY, KEY)
 
         assertEquals(Result.Error(AppError.DatabaseError("Navia database error: DatabaseException")), result)
+    }
+
+    @Test
+    fun `a busy or full Navia store is still told apart in the error, which keeps none of its text`() = runTest {
+        val cases = listOf(
+            "(code: 5) database is locked" to (true to false),
+            "(code: 13) database or disk is full" to (false to true),
+            "(code: 1) no such table: items" to (false to false),
+        )
+        for ((sqlite, expected) in cases) {
+            val text = "Database error: Invalid state: Backend error\nCaused by: error returned from database: $sqlite"
+            stubEveryOperationToThrow(DidCommException.DatabaseException(text))
+
+            for (operation in listOf<suspend () -> Any?>({ repository.getSecureData(CATEGORY, KEY) }, { repository.updateSecureData(CATEGORY, KEY, VALUE) })) {
+                val error = (operation() as Result.Error).exception
+
+                assertEquals(sqlite, expected, error.isBusyStore() to error.isDiskFailure())
+                assertFalse(generateSequence<Throwable>(error) { it.cause }.any { "database is" in it.toString() || "items" in it.toString() })
+            }
+        }
     }
 
     @Test

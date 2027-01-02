@@ -61,9 +61,9 @@
     <string name="desktop_history_banner">Сообщения придут, когда телефон и этот компьютер будут в одной сети Wi-Fi. Нажмите, чтобы попробовать сейчас.</string>
     <string name="desktop_history_on_tap">Ваши сообщения ещё на телефоне. Откройте на нём Nyx, подключите телефон и этот компьютер к одной сети Wi-Fi и нажмите здесь.</string>
     <string name="desktop_unlink_computer">Отвязать этот компьютер</string>
-    <string name="desktop_unlink_description">Nyx выйдет из вашей учётной записи и сотрёт себя здесь. На телефоне всё останется.</string>
+    <string name="desktop_unlink_description">Nyx выйдет из вашего аккаунта и сотрёт себя здесь. На телефоне всё останется.</string>
     <string name="desktop_unlink_title">Отвязать этот компьютер?</string>
-    <string name="desktop_unlink_message">Компьютер выйдет из вашей учётной записи, а Nyx будет стёрт на нём. Сообщения, которые уже на нём, вернуть нельзя.</string>
+    <string name="desktop_unlink_message">Компьютер выйдет из вашего аккаунта, а Nyx будет стёрт на нём. Сообщения, которые уже на нём, вернуть нельзя.</string>
     <string name="desktop_version">Версия %1$s</string>
     <string name="desktop_lock_subtitle">Введите PIN, чтобы открыть Nyx.</string>
     <string name="desktop_lock_wait">Слишком много неверных PIN. Повторить можно через</string>

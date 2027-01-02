@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
-    <string name="attachment_whistle_warning_photo">Ein Foto kann Ihr Telefon verraten und wo es aufgenommen wurde; Screenshots zeigen Ihre Bildschirmgröße.</string>
+    <string name="attachment_whistle_warning_photo">Ein Foto kann dein Telefon verraten und wo es aufgenommen wurde; Screenshots zeigen deine Bildschirmgröße.</string>
     <string name="attachment_whistle_warning_document">Was in der Datei erhalten bleibt: Namen der Autoren, Bearbeitungsverlauf und Kommentare, eingebettete Bilder mit ihren EXIF-Daten, Tracking-Punkte des Druckers und der Inhalt selbst.</string>
-    <string name="attachment_whistle_warning_voice">Ihre Stimme kann Sie identifizieren</string>
+    <string name="attachment_whistle_warning_voice">Deine Stimme kann dich identifizieren</string>
     <string name="attachment_whistle_warning_cancel">Abbrechen</string>
     <string name="attachment_whistle_warning_continue">Weiter</string>
     <string name="attachment_whistle_warning_send">Senden</string>
@@ -19,7 +19,7 @@
     <string name="attachment_fallback_voice">Hat eine Sprachnachricht gesendet, die auf dieses Gerät nicht zugestellt werden konnte. Ein Update von Nyx kann helfen.</string>
     <string name="attachment_fallback_file">Hat eine Datei gesendet, die auf dieses Gerät nicht zugestellt werden konnte. Ein Update von Nyx kann helfen.</string>
 
-    <string name="attachment_export_warning_other_app">Die andere App kann eine Verbindung zum Internet herstellen und dabei Ihre IP-Adresse verraten und wann Sie diese Datei geöffnet haben.</string>
+    <string name="attachment_export_warning_other_app">Die andere App kann eine Verbindung zum Internet herstellen und dabei deine IP-Adresse verraten und wann du diese Datei geöffnet hast.</string>
     <string name="attachment_export_warning_office">Office-Dokumente laden beim Öffnen oft Inhalte aus dem Internet.</string>
 
     <string name="attachment_export_open_with">Öffnen mit…</string>
@@ -159,7 +159,7 @@
     <string name="editor_undo">Rückgängig</string>
     <string name="editor_done">Fertig</string>
     <string name="editor_discard_title">Änderungen verwerfen?</string>
-    <string name="editor_discard_body">Das Foto bleibt so, wie es war, bevor Sie den Editor geöffnet haben.</string>
+    <string name="editor_discard_body">Das Foto bleibt so, wie es war, bevor du den Editor geöffnet hast.</string>
     <string name="editor_discard_keep">Weiter bearbeiten</string>
     <string name="editor_discard_confirm">Verwerfen</string>
     <string name="editor_reset">Zuschnitt zurücksetzen</string>
@@ -173,7 +173,7 @@
     <string name="editor_color_yellow">Gelb</string>
     <string name="editor_color_red">Rot</string>
     <string name="editor_color_blue">Blau</string>
-    <string name="attachment_whistle_warning_edit_hint">Um ein Gesicht, einen Namen oder eine Nummer zu verpixeln, brechen Sie ab und tippen Sie auf den Stift am Foto.</string>
+    <string name="attachment_whistle_warning_edit_hint">Um ein Gesicht, einen Namen oder eine Nummer zu verpixeln, brich ab und tippe auf den Stift am Foto.</string>
     <!-- The viewer's overflow menu and Info sheet -->
     <string name="attachment_viewer_share">Teilen</string>
     <string name="attachment_viewer_save">Speichern</string>

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
-    <string name="attachment_whistle_warning_photo">写真からあなたの端末と撮影場所が特定される可能性があります。スクリーンショットには画面のサイズが表れます。</string>
+    <string name="attachment_whistle_warning_photo">写真からあなたのスマートフォンと撮影場所が特定される可能性があります。スクリーンショットには画面のサイズが表れます。</string>
     <string name="attachment_whistle_warning_document">ファイル内に残るもの：作成者名、編集履歴とコメント、EXIF 付きの埋め込み画像、プリンターの追跡ドット、そして内容そのもの。</string>
     <string name="attachment_whistle_warning_voice">声からあなたが特定される可能性があります</string>
     <string name="attachment_whistle_warning_cancel">キャンセル</string>
@@ -11,13 +11,13 @@
     <string name="attachment_whistle_keep_name_supporting">オフの場合、ファイルは種類に応じた拡張子の「document」として送信されます。</string>
     <string name="attachment_whistle_keep_name_state_on">オン</string>
     <string name="attachment_whistle_keep_name_state_off">オフ</string>
-    <string name="attachment_error_not_accepted">この組織はこのファイルを受け付けていません</string>
-    <string name="attachment_state_unopenable_by_organisation">組織で開けませんでした</string>
+    <string name="attachment_error_not_accepted">この団体はこのファイルを受け付けていません</string>
+    <string name="attachment_state_unopenable_by_organisation">団体で開けませんでした</string>
 
-    <string name="attachment_fallback_photo">この端末に配信できなかった写真を送信しました。Nyxを更新すると解決する場合があります。</string>
-    <string name="attachment_fallback_video">この端末に配信できなかった動画を送信しました。Nyxを更新すると解決する場合があります。</string>
-    <string name="attachment_fallback_voice">この端末に配信できなかったボイスメッセージを送信しました。Nyxを更新すると解決する場合があります。</string>
-    <string name="attachment_fallback_file">この端末に配信できなかったファイルを送信しました。Nyxを更新すると解決する場合があります。</string>
+    <string name="attachment_fallback_photo">このデバイスに配信できなかった写真を送信しました。Nyxを更新すると解決する場合があります。</string>
+    <string name="attachment_fallback_video">このデバイスに配信できなかった動画を送信しました。Nyxを更新すると解決する場合があります。</string>
+    <string name="attachment_fallback_voice">このデバイスに配信できなかったボイスメッセージを送信しました。Nyxを更新すると解決する場合があります。</string>
+    <string name="attachment_fallback_file">このデバイスに配信できなかったファイルを送信しました。Nyxを更新すると解決する場合があります。</string>
 
     <string name="content_desc_attach">写真またはファイルを添付</string>
     <string name="attachment_sheet_title">添付</string>
@@ -60,12 +60,12 @@
     <string name="attachment_strip_camera_video">カメラの動画</string>
     <string name="attachment_error_too_long">この動画は長すぎます（最大 15 分）</string>
 
-    <string name="attachment_export_warning_other_app">もう一方のアプリがインターネットに接続し、あなたの IP アドレスと、このファイルを開いた時刻が知られる可能性があります。</string>
+    <string name="attachment_export_warning_other_app">別のアプリがインターネットに接続し、あなたの IP アドレスと、このファイルを開いた時刻が知られる可能性があります。</string>
     <string name="attachment_export_warning_office">Office 文書は、開くときにインターネットからコンテンツを読み込むことがよくあります。</string>
 
     <string name="attachment_export_open_with">アプリで開く…</string>
     <string name="attachment_export_share">共有…</string>
-    <string name="attachment_export_save">端末に保存</string>
+    <string name="attachment_export_save">デバイスに保存</string>
     <string name="attachment_export_confirm_open_title">別のアプリで開きますか？</string>
     <string name="attachment_export_confirm_share_title">別のアプリと共有しますか？</string>
     <string name="attachment_export_cancel">キャンセル</string>
@@ -149,7 +149,7 @@
     <string name="view_once_toggle_label">1回だけ表示</string>
     <string name="view_once_toggle_on">オン</string>
     <string name="view_once_toggle_off">オフ</string>
-    <string name="view_once_toggle_supporting">相手の端末で1回だけ開け、その後は削除されます。保存、共有、転送はできません。</string>
+    <string name="view_once_toggle_supporting">相手のスマートフォンで1回だけ開け、その後は削除されます。保存、共有、転送はできません。</string>
     <string name="attachment_viewer_view_once">1回だけ表示</string>
     <string name="editor_title">写真を編集</string>
     <string name="editor_crop">切り抜き</string>

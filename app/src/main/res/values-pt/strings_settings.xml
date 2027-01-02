@@ -3,21 +3,21 @@
 <resources>
 
     <!-- Settings screen chrome -->
-    <string name="settings_title">Definições</string>
-    <string name="settings_loading">A carregar as suas definições…</string>
+    <string name="settings_title">Configurações</string>
+    <string name="settings_loading">Carregando suas configurações…</string>
     <string name="settings_content_desc_back">Voltar</string>
 
     <!-- Profile section -->
     <string name="settings_profile_section">Perfil</string>
     <string name="settings_profile_avatar_description">A sua fotografia de perfil</string>
-    <string name="settings_profile_display_name_label">Nome a apresentar</string>
-    <string name="settings_profile_display_name_placeholder">Nome a apresentar</string>
-    <string name="settings_profile_edit">Editar o nome a apresentar</string>
-    <string name="settings_profile_save">Guardar</string>
+    <string name="settings_profile_display_name_label">Nome de exibição</string>
+    <string name="settings_profile_display_name_placeholder">Nome de exibição</string>
+    <string name="settings_profile_edit">Editar o nome de exibição</string>
+    <string name="settings_profile_save">Salvar</string>
     <string name="settings_profile_cancel">Cancelar</string>
-    <string name="settings_profile_error_empty">Introduza um nome a apresentar.</string>
-    <string name="settings_profile_error_too_long">Esse nome a apresentar é demasiado longo.</string>
-    <string name="settings_profile_error_failed">Não foi possível guardar o seu nome a apresentar.</string>
+    <string name="settings_profile_error_empty">Digite um nome de exibição.</string>
+    <string name="settings_profile_error_too_long">Esse nome de exibição é longo demais.</string>
+    <string name="settings_profile_error_failed">Não foi possível salvar seu nome de exibição.</string>
 
     <!-- Security section -->
     <string name="settings_security_section">Segurança</string>
@@ -27,12 +27,12 @@
     <string name="settings_security_biometric_description">Desbloqueie o Nyx com a sua impressão digital ou o seu rosto</string>
     <string name="settings_security_biometric_state_on">Ativado</string>
     <string name="settings_security_biometric_state_off">Desativado</string>
-    <string name="settings_security_biometric_error">Não foi possível alterar a sua definição de desbloqueio biométrico.</string>
+    <string name="settings_security_biometric_error">Não foi possível alterar a configuração de desbloqueio biométrico.</string>
     <string name="settings_security_lock_after">Bloquear após</string>
     <string name="settings_security_lock_after_description">Quanto tempo o Nyx pode permanecer em segundo plano antes de pedir o seu PIN</string>
-    <string name="settings_security_no_screen_lock">Sem bloqueio de ecrã</string>
-    <string name="settings_security_no_screen_lock_description">Este telefone não tem PIN, padrão nem palavra-passe no ecrã de bloqueio, por isso qualquer pessoa que lhe pegue pode abri-lo. Defina um nas definições do telefone.</string>
-    <string name="settings_security_no_screen_lock_action">Abrir definições de segurança</string>
+    <string name="settings_security_no_screen_lock">Sem bloqueio de tela</string>
+    <string name="settings_security_no_screen_lock_description">Este celular não tem PIN, padrão nem senha na tela de bloqueio, por isso qualquer pessoa que o pegue pode abri-lo. Defina um nas configurações do celular.</string>
+    <string name="settings_security_no_screen_lock_action">Abrir configurações de segurança</string>
 
     <!-- Lock timeout picker -->
     <string name="settings_lock_timeout_title">Bloquear após</string>
@@ -42,41 +42,41 @@
     <string name="settings_lock_timeout_15_minutes">15 minutos</string>
     <string name="settings_lock_timeout_selected">Selecionado</string>
     <string name="settings_lock_timeout_not_selected">Não selecionado</string>
-    <string name="settings_lock_timeout_error">Não foi possível guardar o seu tempo de bloqueio.</string>
+    <string name="settings_lock_timeout_error">Não foi possível salvar o seu tempo de bloqueio.</string>
 
     <!-- Privacy section -->
     <string name="settings_privacy_section">Privacidade</string>
     <string name="settings_privacy_link_previews">Pré-visualizações de links</string>
-    <string name="settings_privacy_link_previews_description">O seu telefone carrega a página que você liga, para criar uma pré-visualização. As pré-visualizações recebidas continuam a aparecer. Nas denúncias nada é carregado: os links mostram apenas o domínio, por isso o site nunca vê você.</string>
-    <string name="settings_privacy_default_timer">Temporizador predefinido para novas conversas</string>
-    <string name="settings_privacy_default_timer_sheet_explainer">As novas conversas e os novos grupos que criares usam este temporizador: as mensagens são apagadas em todos os telemóveis após o tempo escolhido, contado desde que são lidas.</string>
-    <string name="settings_privacy_default_timer_description">As novas conversas e os grupos que você criar começam com este temporizador. As conversas existentes, as denúncias e a nota para mim mantêm o seu.</string>
+    <string name="settings_privacy_link_previews_description">O seu celular carrega a página de um link que você compartilha, para criar uma pré-visualização. As pré-visualizações recebidas continuam aparecendo. Nas denúncias nada é carregado: os links mostram apenas o domínio, por isso o site nunca vê você.</string>
+    <string name="settings_privacy_default_timer">Temporizador padrão para novas conversas</string>
+    <string name="settings_privacy_default_timer_sheet_explainer">As novas conversas e os novos grupos que você criar usam este temporizador: as mensagens são apagadas em todos os celulares após o tempo escolhido, contado desde que são lidas.</string>
+    <string name="settings_privacy_default_timer_description">As novas conversas e os grupos que você criar começam com este temporizador. As conversas existentes, as denúncias e «Notas para mim» mantêm o seu.</string>
     <string name="settings_privacy_link_previews_state_on">Ativado</string>
     <string name="settings_privacy_link_previews_state_off">Desativado</string>
     <string name="settings_privacy_incognito_keyboard">Teclado incógnito</string>
     <string name="settings_privacy_incognito_keyboard_description">Pede ao seu teclado que não aprenda com o que escreve nas conversas e desativa aí a correção automática. O seu teclado pode ignorar o pedido.</string>
     <string name="settings_privacy_incognito_keyboard_state_on">Ativado</string>
     <string name="settings_privacy_incognito_keyboard_state_off">Desativado</string>
-    <string name="settings_privacy_screen_security">Segurança do ecrã</string>
-    <string name="settings_privacy_screen_security_description">Bloqueia capturas e gravações de ecrã e oculta o Nyx nas aplicações recentes.</string>
+    <string name="settings_privacy_screen_security">Segurança da tela</string>
+    <string name="settings_privacy_screen_security_description">Bloqueia capturas e gravações de tela e oculta o Nyx nos apps recentes.</string>
     <string name="settings_privacy_screen_security_state_on">Ativado</string>
     <string name="settings_privacy_screen_security_state_off">Desativado</string>
     <string name="settings_privacy_allow_notifications">Permitir notificações</string>
     <string name="settings_privacy_allow_notifications_description">As notificações do Nyx estão desativadas, por isso ele não pode avisar quando chega uma mensagem. Permita-as nas configurações do Android.</string>
     <string name="settings_privacy_allow_full_screen">Permitir chamadas em tela cheia</string>
-    <string name="settings_privacy_allow_full_screen_description">O Android não permite que o Nyx mostre uma chamada recebida em tela cheia com o telefone bloqueado. Permita isso nas configurações do Android.</string>
+    <string name="settings_privacy_allow_full_screen_description">O Android não permite que o Nyx mostre uma chamada recebida em tela cheia com o celular bloqueado. Permita isso nas configurações do Android.</string>
 
     <!-- Language section -->
     <string name="settings_language_section">Idioma</string>
-    <string name="settings_language_label">Idioma da aplicação</string>
+    <string name="settings_language_label">Idioma do app</string>
     <string name="settings_language_description">O idioma muda na hora</string>
 
     <!-- About section -->
-    <string name="settings_about_section">Acerca de</string>
+    <string name="settings_about_section">Sobre</string>
     <string name="settings_about_version">Versão</string>
     <string name="settings_about_version_value">%1$s (%2$d)</string>
     <string name="settings_about_terms">Termos e política de privacidade</string>
-    <string name="settings_about_terms_description">Como o Nyx trata os seus dados e as regras de utilização</string>
+    <string name="settings_about_terms_description">Como o Nyx trata os seus dados e as regras de uso</string>
     <string name="settings_about_licences">Licenças</string>
     <string name="settings_about_licences_description">Licenças de código aberto e avisos do software que o Nyx usa</string>
     <string name="licences_intro">O Nyx é distribuído sob a GNU Affero General Public License, versão 3. Contém o software de terceiros indicado abaixo. Os textos das licenças estão no idioma original.</string>
@@ -107,15 +107,15 @@
     <string name="change_pin_error_mismatch">Os PINs não coincidem</string>
     <string name="change_pin_error_same_as_current">Escolha outro PIN</string>
     <string name="change_pin_error_invalid">O PIN deve ter 6 dígitos</string>
-    <string name="change_pin_error_locked_out">Demasiadas tentativas. Aguarde.</string>
+    <string name="change_pin_error_locked_out">Muitas tentativas. Aguarde.</string>
     <string name="change_pin_error_failed">PIN não alterado</string>
 
     <!-- Duress PIN -->
     <string name="settings_security_duress_pin">PIN de coação</string>
-    <string name="settings_security_duress_pin_description">Um segundo PIN que apaga o Nyx neste telefone</string>
+    <string name="settings_security_duress_pin_description">Um segundo PIN que apaga o Nyx neste celular</string>
     <string name="duress_pin_title">PIN de coação</string>
-    <string name="duress_pin_explainer">Digitar este PIN em vez do seu apaga o Nyx neste telefone de forma definitiva e deixa o aplicativo como se tivesse acabado de ser instalado.</string>
-    <string name="duress_pin_biometric_note">O desbloqueio por digital ou rosto abre o Nyx sem PIN, então ignora o PIN de coação. Desative-o nos Ajustes se o PIN de coação deve ser a única entrada.</string>
+    <string name="duress_pin_explainer">Digitar este PIN em vez do seu apaga o Nyx neste celular de forma definitiva e deixa o aplicativo como se tivesse acabado de ser instalado.</string>
+    <string name="duress_pin_biometric_note">O desbloqueio por digital ou rosto abre o Nyx sem PIN, então ignora o PIN de coação. Desative-o nas Configurações se o PIN de coação deve ser a única entrada.</string>
     <string name="duress_pin_step_up_subtitle">Digite o seu PIN para definir ou desativar o PIN de coação.</string>
     <string name="duress_pin_status_on">PIN de coação definido</string>
     <string name="duress_pin_turn_off">Desativar</string>
@@ -144,30 +144,30 @@
     <string name="settings_message_text_size_extra_large">Extra grande</string>
     <string name="settings_message_text_size_sample">É assim que as suas mensagens vão aparecer.</string>
 
-    <string name="settings_name_saved">Nome guardado</string>
-    <string name="settings_closed_app_delivery_missing">As mensagens só chegam enquanto o Nyx está aberto. Para as receber com o Nyx fechado, este telemóvel precisa de Google Play services ou de uma app UnifiedPush como o ntfy. O Maximum não precisa de nenhum dos dois.</string>
-    <string name="settings_closed_app_delivery_missing_push_app">As mensagens só chegam enquanto o Nyx está aberto. Para as receber com o Nyx fechado, este telemóvel precisa de uma app UnifiedPush como o ntfy. O Maximum não precisa de nenhuma.</string>
+    <string name="settings_name_saved">Nome salvo</string>
+    <string name="settings_closed_app_delivery_missing">As mensagens só chegam enquanto o Nyx está aberto. Para recebê-las com o Nyx fechado, este celular precisa de Google Play services ou de um app UnifiedPush como o ntfy. O nível Máximo não precisa de nenhum dos dois.</string>
+    <string name="settings_closed_app_delivery_missing_push_app">As mensagens só chegam enquanto o Nyx está aberto. Para recebê-las com o Nyx fechado, este celular precisa de um app UnifiedPush como o ntfy. O nível Máximo não precisa de nenhum.</string>
 
     <!-- Erase everything -->
     <string name="settings_account_section">Os seus dados</string>
     <string name="settings_delete_account">Apagar tudo</string>
-    <string name="settings_delete_account_description">Apaga tudo o que o servidor guarda para entregar as suas mensagens e apaga o Nyx deste telemóvel.</string>
-    <string name="delete_account_body">Isto apaga tudo o que o servidor guarda para entregar as suas mensagens e tudo o que está no Nyx neste telemóvel: mensagens, contactos, multimédia e chaves. Não pode ser desfeito.</string>
-    <string name="delete_account_limit_contacts">Os seus contactos não são avisados. As mensagens que enviou ficam nos telemóveis deles.</string>
-    <string name="delete_account_limit_contacts_handover">Os seus contactos não são avisados, exceto nos grupos em que é admin, mesmo os ocultos, que passam ao próximo admin. As mensagens que enviou ficam nos telemóveis deles.</string>
-    <string name="delete_account_limit_subscription">Uma subscrição não é cancelada. Cancele-a primeiro na loja.</string>
-    <string name="delete_account_limit_backups">Os ficheiros de cópia de segurança que exportou não são apagados.</string>
-    <string name="delete_account_limit_mailboxes">As caixas privadas e os whistles não são fechados em conjunto, para que nada mostre que são seus. Expiram em 90 dias.</string>
+    <string name="settings_delete_account_description">Apaga tudo o que o servidor guarda para entregar as suas mensagens e apaga o Nyx deste celular.</string>
+    <string name="delete_account_body">Isso apaga tudo o que o servidor guarda para entregar as suas mensagens e tudo o que está no Nyx neste celular: mensagens, contatos, mídia e chaves. Não pode ser desfeito.</string>
+    <string name="delete_account_limit_contacts">Os seus contatos não são avisados. As mensagens que enviou ficam nos celulares deles.</string>
+    <string name="delete_account_limit_contacts_handover">Os seus contatos não são avisados, exceto nos grupos em que é admin, mesmo os ocultos, que passam ao próximo admin. As mensagens que enviou ficam nos celulares deles.</string>
+    <string name="delete_account_limit_subscription">A assinatura não é cancelada. Cancele-a primeiro na loja.</string>
+    <string name="delete_account_limit_backups">Os arquivos de backup que exportou não são apagados.</string>
+    <string name="delete_account_limit_mailboxes">As caixas privadas e as denúncias não são encerradas juntas, para que nada mostre que são seus. Expiram em 90 dias.</string>
     <string name="delete_account_action">Apagar tudo</string>
     <string name="delete_account_confirm_title">Apagar tudo?</string>
-    <string name="delete_account_confirm_message">O que o servidor guarda para si e tudo o que está no Nyx neste telemóvel desaparecem para sempre.</string>
-    <string name="delete_account_step_up_subtitle">Introduza o seu PIN para apagar tudo.</string>
-    <string name="delete_account_progress">A apagar…</string>
-    <string name="delete_account_failed">O Nyx não conseguiu apagar tudo do servidor. Tente novamente ou apague já este telemóvel: o que o servidor guarda expira sozinho em 90 dias.</string>
-    <string name="delete_account_failed_groups_left">O Nyx não conseguiu apagar tudo do servidor, mas já saiu de grupos em que era admin. Tente novamente ou apague já este telemóvel: o que o servidor guarda expira sozinho em 90 dias.</string>
+    <string name="delete_account_confirm_message">O que o servidor guarda para você e tudo o que está no Nyx neste celular desaparecem para sempre.</string>
+    <string name="delete_account_step_up_subtitle">Digite seu PIN para apagar tudo.</string>
+    <string name="delete_account_progress">Apagando…</string>
+    <string name="delete_account_failed">O Nyx não conseguiu apagar tudo do servidor. Tente novamente ou apague agora este celular: o que o servidor guarda expira sozinho em 90 dias.</string>
+    <string name="delete_account_failed_groups_left">O Nyx não conseguiu apagar tudo do servidor, mas já saiu de grupos em que era admin. Tente novamente ou apague agora este celular: o que o servidor guarda expira sozinho em 90 dias.</string>
     <string name="delete_account_retry">Tentar novamente</string>
-    <string name="delete_account_erase_only">Apagar só este telemóvel</string>
-    <string name="delete_account_wipe_failed">O servidor já não guarda nada para si, mas o Nyx não conseguiu apagar este telemóvel. Apague-o agora.</string>
+    <string name="delete_account_erase_only">Apagar só este celular</string>
+    <string name="delete_account_wipe_failed">O servidor não guarda mais nada para você, mas o Nyx não conseguiu apagar este celular. Apague-o agora.</string>
     <string name="delete_account_how_it_works">Como funciona o apagamento</string>
     <string name="delete_account_groups">Grupos em que é admin</string>
     <string name="delete_account_group_next">Próximo admin: %1$s</string>

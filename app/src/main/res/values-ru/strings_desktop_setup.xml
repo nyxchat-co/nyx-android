@@ -9,7 +9,7 @@
     <string name="desktop_setup_link_title">Свяжите этот компьютер</string>
     <string name="desktop_setup_step_open">Откройте Nyx на телефоне</string>
     <string name="desktop_setup_step_settings">Перейдите в Настройки, Связанные устройства</string>
-    <string name="desktop_setup_step_scan">Нажмите Связать устройство и отсканируйте этот код</string>
+    <string name="desktop_setup_step_scan">Нажмите «Связать устройство» и отсканируйте этот код</string>
     <string name="desktop_setup_waiting">Ждём ваш телефон</string>
     <string name="desktop_setup_making">Создаём код</string>
     <string name="desktop_setup_arriving_title">Ваш аккаунт уже в пути</string>

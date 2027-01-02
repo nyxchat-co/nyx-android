@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="pin_action_pin">Fissa</string>
-    <string name="pin_action_unpin">Rimuovi</string>
+    <string name="pin_action_unpin">Non fissare più</string>
     <string name="pin_sheet_title">Fissa messaggio</string>
     <string name="pin_duration_day">24 ore</string>
     <string name="pin_duration_week">7 giorni</string>

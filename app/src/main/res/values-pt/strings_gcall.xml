@@ -12,15 +12,15 @@
     <string name="gcall_error_needs_subscription">Iniciar uma chamada em grupo requer uma assinatura</string>
     <string name="gcall_error_unavailable">A chamada em grupo não está disponível agora</string>
     <string name="gcall_error_gone">Esta chamada em grupo terminou</string>
-    <string name="gcall_error_rate_limited">Demasiadas tentativas de chamada em grupo, tente novamente mais tarde</string>
-    <string name="gcall_error_busy">Já está numa chamada</string>
+    <string name="gcall_error_rate_limited">Muitas tentativas de chamada em grupo, tente novamente mais tarde</string>
+    <string name="gcall_error_busy">Você já está em uma chamada</string>
     <string name="gcall_muted">Silenciado</string>
     <string name="gcall_microphone_off">O seu microfone está desligado</string>
     <string name="gcall_view_grid">Visualização em grade</string>
     <string name="gcall_view_speaker">Visualização de orador</string>
     <string name="gcall_participants_count">Participantes: %1$d</string>
-    <string name="gcall_screen_of">Ecrã de %1$s</string>
-    <string name="gcall_needs_update">%1$s precisa de atualizar o Nyx para se poderem ouvir neste dispositivo.</string>
-    <string name="gcall_other_device">%1$s (noutro dispositivo)</string>
+    <string name="gcall_screen_of">Tela de %1$s</string>
+    <string name="gcall_needs_update">%1$s precisa atualizar o Nyx para que vocês se ouçam neste dispositivo.</string>
+    <string name="gcall_other_device">%1$s (em outro dispositivo)</string>
     <string name="gcall_not_ready_here">Este dispositivo ainda não está pronto para esta chamada. Use o seu dispositivo principal.</string>
 </resources>

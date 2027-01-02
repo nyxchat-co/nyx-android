@@ -19,7 +19,7 @@
     <string name="reminder_tomorrow">غدًا %1$s</string>
     <string name="reminder_day">%1$s %2$s</string>
     <string name="reminder_exact_title">السماح بالتذكيرات الدقيقة؟</string>
-    <string name="reminder_exact_text">بدون ذلك قد يسلّم أندرويد التذكير متأخرًا، وأحيانًا بساعات.</string>
+    <string name="reminder_exact_text">بدون ذلك قد يسلّم Android التذكير متأخرًا، وأحيانًا بساعات.</string>
     <string name="reminder_exact_allow">سماح</string>
     <string name="reminder_exact_later">ليس الآن</string>
     <string name="reminder_notification_title">تذكير</string>

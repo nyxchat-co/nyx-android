@@ -110,3 +110,7 @@
 
 # kotlinx.coroutines finds this handler through META-INF/services, by its name.
 -keep class com.nyx.nyxchat.data.diag.QuietRefusals { <init>(); }
+
+# The crash slot of the diagnostic log (data/diag/CrashSlot) tells our own frames by their package; classes moved
+# out of it would leave a release build's crash report without one of them.
+-keeppackagenames com.nyx.**

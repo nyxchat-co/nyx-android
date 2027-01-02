@@ -58,9 +58,9 @@
     <string name="desktop_history_banner">手机和这台电脑连接同一个 Wi-Fi 网络后，消息就会到达。点击即可立即尝试。</string>
     <string name="desktop_history_on_tap">消息仍在手机上。请在手机上打开 Nyx，将手机和这台电脑连接到同一个 Wi-Fi 网络，然后点击此处。</string>
     <string name="desktop_unlink_computer">取消关联这台电脑</string>
-    <string name="desktop_unlink_description">Nyx 会退出你的账户并从这里清除。手机上的内容全部保留。</string>
+    <string name="desktop_unlink_description">Nyx 会退出你的账号并从这里清除。手机上的内容全部保留。</string>
     <string name="desktop_unlink_title">取消关联这台电脑？</string>
-    <string name="desktop_unlink_message">这台电脑将退出你的账户，Nyx 会从这里清除。它已持有的消息无法收回。</string>
+    <string name="desktop_unlink_message">这台电脑将退出你的账号，Nyx 会从这里清除。它已持有的消息无法收回。</string>
     <string name="desktop_version">版本 %1$s</string>
     <string name="desktop_lock_subtitle">输入 PIN 以打开 Nyx。</string>
     <string name="desktop_lock_wait">PIN 错误次数过多。请在以下时间后重试</string>

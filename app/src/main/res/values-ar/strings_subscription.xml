@@ -9,8 +9,8 @@
     <string name="subscription_ends_on">ينتهي في</string>
     <string name="subscription_valid_until">صالح حتى</string>
     <string name="subscription_ended_on">انتهى في</string>
-    <string name="subscription_paid_with">تم الدفع بـ</string>
-    <string name="subscription_paid_by">دفعها</string>
+    <string name="subscription_paid_with">طريقة الدفع</string>
+    <string name="subscription_paid_by">يدفعه</string>
     <string name="subscription_family_organiser">منظم العائلة</string>
     <string name="subscription_managed_on">تتم الإدارة على</string>
     <string name="subscription_main_device">الجهاز الرئيسي</string>

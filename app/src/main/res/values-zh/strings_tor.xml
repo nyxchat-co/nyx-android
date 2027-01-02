@@ -57,7 +57,7 @@
 
     <!-- Privacy level (Settings > Privacy > Privacy level) -->
     <string name="privacy_level_title">隐私级别</string>
-    <string name="privacy_level_row_description">标准、中等 或最高</string>
+    <string name="privacy_level_row_description">标准、中等或最高</string>
     <string name="privacy_level_standard">标准</string>
     <string name="privacy_level_standard_description">最快。通知即时送达。服务器可以看到你的 IP 地址。</string>
     <string name="privacy_level_standard_description_push_app">最快。有 UnifiedPush 应用时，通知即时送达。服务器可以看到你的 IP 地址。</string>
@@ -68,8 +68,8 @@
     <string name="privacy_level_maximum_description">包含“中等”的全部功能，并为每位联系人使用独立邮箱，服务器无法关联谁在和谁交谈。无推送通知，速度更慢。Nyx 会显示一条安静的“Nyx 正在保持连接”通知，并只请求一次不受电池限制地运行。</string>
 
     <!-- Privacy level step (onboarding, after the PIN) -->
-    <string name="privacy_setup_title">选择您的隐私级别</string>
-    <string name="privacy_setup_subtitle">您可以随时在“设置”的“隐私级别”中更改。</string>
+    <string name="privacy_setup_title">选择你的隐私级别</string>
+    <string name="privacy_setup_subtitle">你可以随时在“设置”的“隐私级别”中更改。</string>
     <string name="privacy_setup_continue">继续</string>
 
     <!-- The offer of Standard after a long wait for Tor, and the way back from it in the chat list -->

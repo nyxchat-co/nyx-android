@@ -44,8 +44,8 @@
     <string name="call_permission_camera">Permite la cámara para una videollamada.</string>
     <string name="call_log_incoming">Entrante</string>
     <string name="call_log_outgoing">Saliente</string>
-    <string name="call_camera_on">Cámara activada</string>
-    <string name="call_camera_off">Cámara desactivada</string>
+    <string name="call_camera_on">Activar cámara</string>
+    <string name="call_camera_off">Desactivar cámara</string>
     <string name="call_flip_camera">Cambiar cámara</string>
     <string name="call_swipe_to_answer">Desliza para contestar</string>
     <string name="call_release_to_decline">Suelta para rechazar</string>

@@ -3,7 +3,7 @@
 
     <string name="backup_settings_section">النسخ الاحتياطي والنقل</string>
     <string name="backup_settings_create">إنشاء ملف نسخة احتياطية</string>
-    <string name="backup_settings_create_description">احفظ محادثاتك في ملف مشفّر محمي بعبارة استرداد من 12 كلمة.</string>
+    <string name="backup_settings_create_description">احفظ دردشاتك في ملف مشفّر محمي بعبارة استرداد من 12 كلمة.</string>
     <string name="backup_settings_transfer">النقل إلى هاتف جديد</string>
     <string name="backup_settings_transfer_description">انقل حسابك إلى هاتف جديد عبر Wi-Fi. يُمسح هذا الهاتف بعد ذلك.</string>
     <string name="backup_action_done">تم</string>
@@ -13,7 +13,7 @@
     <string name="backup_state_on">مفعّل</string>
     <string name="backup_state_off">متوقف</string>
     <string name="backup_create_title">إنشاء ملف نسخة احتياطية</string>
-    <string name="backup_create_subtitle">محادثاتك وجهات اتصالك وإعداداتك في ملف واحد مشفّر. لا تُضمَّن محادثات Whistle.</string>
+    <string name="backup_create_subtitle">دردشاتك وجهات اتصالك وإعداداتك في ملف واحد مشفّر. لا تُضمَّن البلاغات.</string>
     <string name="backup_create_start">متابعة</string>
     <string name="backup_phrase_title">عبارة الاسترداد الخاصة بك</string>
     <string name="backup_phrase_word_content_desc">الكلمة %1$d: %2$s</string>
@@ -39,7 +39,7 @@
     <string name="backup_restore_choose_other_file">اختيار ملف آخر</string>
     <string name="backup_restore_file_chosen">تم اختيار ملف النسخة الاحتياطية.</string>
     <string name="backup_restore_action">استرداد</string>
-    <string name="backup_restore_progress">جارٍ استرداد محادثاتك…</string>
+    <string name="backup_restore_progress">جارٍ استرداد دردشاتك…</string>
     <string name="backup_restore_phrase_label">عبارة الاسترداد</string>
     <string name="backup_restore_error_word_count">تتكوّن عبارة الاسترداد من 12 كلمة.</string>
     <string name="backup_restore_error_unknown_word">الكلمة %1$d غير موجودة في قائمة الكلمات. تحقق من الإملاء.</string>
@@ -72,7 +72,7 @@
     <string name="transfer_error_retire">أصبح حسابك على الهاتف الجديد، لكن تعذّر مسح هذا الهاتف. حاول مرة أخرى.</string>
     <string name="transfer_send_title">النقل إلى هاتف جديد</string>
     <string name="transfer_send_explainer_wifi">صِل الهاتفين بنفس شبكة Wi-Fi، أو اتصل بنقطة اتصال هذا الهاتف من الهاتف الجديد.</string>
-    <string name="transfer_send_explainer_whistles">تُغلق محادثات Whistle المفتوحة بمجرد بدء النقل.</string>
+    <string name="transfer_send_explainer_whistles">تُغلق البلاغات المفتوحة بمجرد بدء النقل.</string>
     <string name="transfer_send_explainer_erase">يُمسح هذا الهاتف بعد النقل.</string>
     <string name="transfer_send_start">بدء النقل</string>
     <string name="transfer_send_starting">جارٍ التجهيز…</string>
@@ -83,9 +83,9 @@
     <string name="transfer_send_digits_wrong">هذه الأرقام غير متطابقة. تحقق من الهاتف الجديد وحاول مرة أخرى.</string>
     <string name="transfer_send_digits_confirm">تأكيد</string>
     <string name="transfer_send_digits_mismatch">الأرقام مختلفة، إلغاء</string>
-    <string name="transfer_send_sending">جارٍ إرسال محادثاتك إلى الهاتف الجديد…</string>
+    <string name="transfer_send_sending">جارٍ إرسال دردشاتك إلى الهاتف الجديد…</string>
     <string name="transfer_send_waiting">في انتظار انتهاء الهاتف الجديد…</string>
-    <string name="transfer_send_closing_whistles">جارٍ إغلاق محادثات Whistle المفتوحة…</string>
+    <string name="transfer_send_closing_whistles">جارٍ إغلاق البلاغات المفتوحة…</string>
     <string name="transfer_send_erasing">جارٍ مسح هذا الهاتف…</string>
     <string name="transfer_send_keep_open">أبقِ هذه الشاشة مفتوحة حتى ينتهي النقل.</string>
     <string name="transfer_send_done_title">تم، وقد مُسح هذا الهاتف</string>
@@ -95,8 +95,8 @@
     <string name="transfer_receive_connecting">جارٍ الاتصال بالهاتف القديم…</string>
     <string name="transfer_receive_digits_instruction">اكتب هذا على هاتفك القديم</string>
     <string name="transfer_receive_digits_content_desc">اكتب هذه الأرقام على هاتفك القديم: %1$s</string>
-    <string name="transfer_receive_receiving">جارٍ استقبال محادثاتك من الهاتف القديم…</string>
-    <string name="transfer_receive_old_phone_not_told">محادثاتك على هذا الهاتف، لكن تعذّر إبلاغ الهاتف القديم بمسح نفسه. ما زال يحتفظ بحسابك. افتح Nyx على الهاتف القديم وامسحه، أو امسح الهاتف بالكامل.</string>
+    <string name="transfer_receive_receiving">جارٍ استقبال دردشاتك من الهاتف القديم…</string>
+    <string name="transfer_receive_old_phone_not_told">دردشاتك على هذا الهاتف، لكن تعذّر إبلاغ الهاتف القديم بمسح نفسه. ما زال يحتفظ بحسابك. افتح Nyx على الهاتف القديم وامسحه، أو امسح الهاتف بالكامل.</string>
     <string name="superseded_title">انتقل حسابك إلى هاتف آخر</string>
     <string name="superseded_message">لم يعد بإمكان هذا الهاتف الإرسال أو الاستقبال.</string>
     <string name="superseded_erase">مسح Nyx من هذا الهاتف</string>

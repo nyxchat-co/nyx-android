@@ -21,6 +21,7 @@ import com.nyx.nyxchat.domain.auth.isLockRefusal
 import com.nyx.nyxchat.domain.model.InboundChannel
 import com.nyx.nyxchat.domain.model.MessageId
 import com.nyx.nyxchat.domain.whistle.MailboxReach
+import com.nyx.nyxchat.utils.isBusyStore
 import com.nyx.nyxchat.utils.isDiskFailure
 import com.nyx.nyxchat.utils.logging.Logger
 import kotlinx.coroutines.CancellationException
@@ -396,8 +397,8 @@ internal class InboundPipeline(
      *     [AppConstants.WebSocket.INBOX_MAX_HANDLER_ATTEMPTS]th failure marks the row DEAD, logs it
      *     and ACKs, so one frame cannot hold a delivery slot for good. Handlers that met a closed
      *     key gate, or a connection `disconnect` ended, are interrupted rather than failed: the row
-     *     stays PENDING and gives its attempt back. So does one that met a disk that takes no write, and
-     *     the mediator's next delivery tries it again. So does one that met a damaged page, and it is
+     *     stays PENDING and gives its attempt back. So does one that met a disk that takes no write, or a
+     *     database another connection held, and the mediator's next delivery tries it again. So does one that met a damaged page, and it is
      *     set aside until the next start of the process: run again first at every PIN, it would meet
      *     the page every time. It is not ACKed, and the messages after it go on.
      *
@@ -550,8 +551,8 @@ internal class InboundPipeline(
         query()
     }
 
-    /** Whether the run was cut short by the state of the phone, the session or the disk, and not by the message. */
-    private fun Exception.isInterruption(): Boolean = isLockRefusal() || isDiskFailure()
+    /** Whether the run was cut short by the state of the phone, the session or the database, and not by the message. */
+    private fun Exception.isInterruption(): Boolean = isLockRefusal() || isDiskFailure() || isBusyStore()
 
     /** Gives the attempts back that a refusing database did not take; what it refuses again stays owed. */
     private suspend fun releaseOwedAttempts() {
@@ -714,7 +715,7 @@ internal class InboundPipeline(
             }
             HandlerOutcome.INTERRUPTED -> {
                 // The run said nothing about the frame, so it gives its attempt back: a session
-                // that closes under the handlers, a full disk or a damaged page must not walk a message to DEAD.
+                // that closes under the handlers, a full disk, a busy database or a damaged page must not walk a message to DEAD.
                 journal.releaseAttempt(row.frameDigest)
                 Logger.d(TAG, "Inbound handlers interrupted - message left PENDING")
                 return false

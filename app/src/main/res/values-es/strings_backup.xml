@@ -14,7 +14,7 @@
     <string name="backup_state_on">Activado</string>
     <string name="backup_state_off">Desactivado</string>
     <string name="backup_create_title">Crear archivo de copia</string>
-    <string name="backup_create_subtitle">Tus chats, contactos y ajustes en un archivo cifrado. Los hilos de Whistle no se incluyen.</string>
+    <string name="backup_create_subtitle">Tus chats, contactos y ajustes en un archivo cifrado. Las conversaciones de reportes no se incluyen.</string>
     <string name="backup_create_start">Continuar</string>
     <string name="backup_phrase_title">Tu frase de recuperación</string>
     <string name="backup_phrase_word_content_desc">Palabra %1$d: %2$s</string>
@@ -73,7 +73,7 @@
     <string name="transfer_error_retire">El teléfono nuevo ya tiene tu cuenta, pero este teléfono no se pudo borrar. Inténtalo de nuevo.</string>
     <string name="transfer_send_title">Traspasar a un teléfono nuevo</string>
     <string name="transfer_send_explainer_wifi">Conecta ambos teléfonos al mismo Wi-Fi, o conecta el nuevo al punto de acceso de este.</string>
-    <string name="transfer_send_explainer_whistles">Los whistles abiertos se cierran en cuanto empieza el traspaso.</string>
+    <string name="transfer_send_explainer_whistles">Los reportes abiertos se cierran en cuanto empieza el traspaso.</string>
     <string name="transfer_send_explainer_erase">Este teléfono se borra después del traspaso.</string>
     <string name="transfer_send_start">Iniciar traspaso</string>
     <string name="transfer_send_starting">Preparando…</string>
@@ -86,7 +86,7 @@
     <string name="transfer_send_digits_mismatch">Los dígitos son distintos, cancelar</string>
     <string name="transfer_send_sending">Enviando tus chats al teléfono nuevo…</string>
     <string name="transfer_send_waiting">Esperando a que el teléfono nuevo termine…</string>
-    <string name="transfer_send_closing_whistles">Cerrando tus whistles abiertos…</string>
+    <string name="transfer_send_closing_whistles">Cerrando tus reportes abiertos…</string>
     <string name="transfer_send_erasing">Borrando este teléfono…</string>
     <string name="transfer_send_keep_open">Mantén esta pantalla abierta hasta que termine el traspaso.</string>
     <string name="transfer_send_done_title">Listo, este teléfono está borrado</string>

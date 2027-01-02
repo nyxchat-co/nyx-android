@@ -15,11 +15,11 @@
     <string name="conversation_action_mark_read">علامت‌گذاری به‌عنوان خوانده‌شده</string>
     <string name="conversation_action_mark_unread">علامت‌گذاری به‌عنوان خوانده‌نشده</string>
     <string name="conversation_action_unhide">آشکار کردن</string>
-    <string name="delete_confirmation_selection">آیا مطمئنید که می‌خواهید چت‌های انتخاب‌شده (%1$d) را حذف کنید؟</string>
+    <string name="delete_confirmation_selection">آیا مطمئنید که می‌خواهید گفتگوهای انتخاب‌شده (%1$d) را حذف کنید؟</string>
     <string name="settings_security_secret_code">کد مخفی</string>
-    <string name="settings_security_secret_code_description">کدی که با تایپ آن در جستجو، چت‌های پنهان شما باز می‌شود</string>
+    <string name="settings_security_secret_code_description">کدی که با تایپ آن در جستجو، گفتگوهای پنهان شما باز می‌شود</string>
     <string name="secret_code_title">کد مخفی</string>
-    <string name="secret_code_explainer">چهار تا هشت رقم. با تایپ آن در جستجوی چت، چت‌های پنهان شما باز می‌شود. آن را پیش خودتان نگه دارید.</string>
+    <string name="secret_code_explainer">چهار تا هشت رقم. با تایپ آن در جستجوی گفتگو، گفتگوهای پنهان شما باز می‌شود. آن را پیش خودتان نگه دارید.</string>
     <string name="secret_code_hint_new">کد جدید</string>
     <string name="secret_code_hint_repeat">تکرار کد</string>
     <string name="secret_code_hint_enter">کد خود را وارد کنید</string>
@@ -32,23 +32,23 @@
     <string name="secret_code_remove">حذف کد مخفی</string>
     <string name="secret_code_remove_confirm">همهٔ گفتگوهای پنهان به فهرست گفتگوها برمی‌گردند. کد مخفی حذف شود؟</string>
     <string name="secret_code_error_remove_failed">حذف کد ممکن نشد. دوباره تلاش کنید.</string>
-    <string name="hidden_chats_row">چت‌های پنهان</string>
-    <string name="hidden_chats_title">چت‌های پنهان</string>
-    <string name="hidden_chats_empty">چت پنهانی وجود ندارد.</string>
+    <string name="hidden_chats_row">گفتگوهای پنهان</string>
+    <string name="hidden_chats_title">گفتگوهای پنهان</string>
+    <string name="hidden_chats_empty">گفتگوی پنهانی وجود ندارد.</string>
 
     <!-- Mute for a while, the archive and the unread filter -->
     <string name="mute_sheet_title">بی‌صدا کردن اعلان‌ها</string>
-    <string name="mute_for_1_hour">برای 1 ساعت</string>
-    <string name="mute_for_8_hours">برای 8 ساعت</string>
-    <string name="mute_for_1_day">برای 1 روز</string>
-    <string name="mute_for_1_week">برای 1 هفته</string>
+    <string name="mute_for_1_hour">برای ۱ ساعت</string>
+    <string name="mute_for_8_hours">برای ۸ ساعت</string>
+    <string name="mute_for_1_day">برای ۱ روز</string>
+    <string name="mute_for_1_week">برای ۱ هفته</string>
     <string name="mute_always">همیشه</string>
     <string name="conversation_action_archive">بایگانی</string>
     <string name="conversation_action_unarchive">خارج کردن از بایگانی</string>
     <string name="archived_row_title">بایگانی‌شده (%1$d)</string>
     <string name="archived_screen_title">بایگانی‌شده</string>
-    <string name="archived_empty_title">چت بایگانی‌شده‌ای وجود ندارد.</string>
+    <string name="archived_empty_title">گفتگوی بایگانی‌شده‌ای وجود ندارد.</string>
     <string name="filter_unread">خوانده‌نشده</string>
-    <string name="filter_unread_empty">چت خوانده‌نشده‌ای وجود ندارد</string>
+    <string name="filter_unread_empty">گفتگوی خوانده‌نشده‌ای وجود ندارد</string>
 
 </resources>

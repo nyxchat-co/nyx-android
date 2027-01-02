@@ -22,5 +22,5 @@
         <item quantity="other">noch %d Tage</item>
     </plurals>
     <string name="subscription_payment">Zahlung</string>
-    <string name="subscription_payment_problem">Problem, in App Store prüfen</string>
+    <string name="subscription_payment_problem">Problem, im App Store prüfen</string>
 </resources>

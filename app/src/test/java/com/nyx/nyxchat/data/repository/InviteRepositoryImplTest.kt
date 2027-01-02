@@ -472,6 +472,24 @@ class InviteRepositoryImplTest {
     }
 
     @Test
+    fun `a code request the store cannot read or write throws instead of being refused`() = runTest {
+        stubInviteGeneration()
+        val world = AcceptWorld().apply { install() }
+        world.store.clear()
+        val repository = repository()
+        val code = repository.createInviteCode().getOrThrow()
+
+        world.failNextReadOf = code.nonce
+        assertTrue(runCatching { repository.recordCodeRequest(code.nonce, "did:peer:2.EzSender", null) }.isFailure)
+        whenever(naviaRepository.updateSecureData(eq("pending_connections"), eq(code.nonce), any())).thenReturn(Result.Error(AppError.DatabaseError("store busy")))
+        assertTrue(runCatching { repository.recordCodeRequest(code.nonce, "did:peer:2.EzSender", null) }.isFailure)
+
+        // The same frame, handled again once the store answers, takes the code
+        world.install()
+        assertTrue(repository.recordCodeRequest(code.nonce, "did:peer:2.EzSender", null))
+    }
+
+    @Test
     fun `an accept for a code is refused to a sender that does not own its request`() = runTest {
         stubInviteGeneration()
         stubAcceptable(null)

@@ -25,7 +25,7 @@
     <string name="call_ended">تماس پایان یافت</string>
     <string name="call_declined">تماس رد شد</string>
     <string name="call_busy">مشغول</string>
-    <string name="call_error_not_callable">%1$s اکنون نمی‌تواند تماس بگیرد</string>
+    <string name="call_error_not_callable">\u200F%1$s اکنون نمی‌تواند تماس دریافت کند</string>
     <string name="call_error_rate_limited">تلاش‌های تماس زیاد بود، کمی بعد دوباره امتحان کنید</string>
     <string name="call_error_unavailable">تماس‌ها اکنون در دسترس نیستند</string>
     <string name="call_error_needs_subscription">وقتی او اول به شما پیام بدهد، می‌توانید تماس بگیرید</string>
@@ -44,13 +44,13 @@
     <string name="call_permission_camera">برای تماس تصویری، اجازهٔ دوربین را بدهید.</string>
     <string name="call_log_incoming">ورودی</string>
     <string name="call_log_outgoing">خروجی</string>
-    <string name="call_camera_on">دوربین روشن</string>
-    <string name="call_camera_off">دوربین خاموش</string>
+    <string name="call_camera_on">روشن کردن دوربین</string>
+    <string name="call_camera_off">خاموش کردن دوربین</string>
     <string name="call_flip_camera">تعویض دوربین</string>
     <string name="call_swipe_to_answer">برای پاسخ، به بالا بکشید</string>
     <string name="call_release_to_decline">برای رد کردن، رها کنید</string>
-    <string name="call_speaker_on">بلندگو روشن</string>
-    <string name="call_speaker_off">بلندگو خاموش</string>
+    <string name="call_speaker_on">روشن کردن بلندگو</string>
+    <string name="call_speaker_off">خاموش کردن بلندگو</string>
     <string name="call_audio_output">خروجی صدا</string>
     <string name="call_fsi_denied">تا زمانی که تماس تمام‌صفحه مجاز نشود، تماس‌ها به‌صورت بنر زنگ می‌خورند.</string>
     <string name="call_fsi_open_settings">اجازه دادن</string>

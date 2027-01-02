@@ -11,7 +11,7 @@
     <string name="message_delete_for_me_supporting">فقط از این گوشی حذف می‌شود.</string>
     <string name="message_delete_whistle_supporting">فقط از این گوشی حذف می‌شود. سازمان آنچه را دریافت کرده نگه می‌دارد.</string>
     <string name="message_delete_for_everyone">حذف برای همه</string>
-    <string name="message_delete_for_everyone_supporting">از برنامه‌های Nyx دیگر در این چت می‌خواهد آن را حذف کنند. این تضمین‌شده نیست: ممکن است کسی آن را ذخیره کرده باشد یا از برنامه‌ای استفاده کند که این درخواست را نادیده می‌گیرد.</string>
+    <string name="message_delete_for_everyone_supporting">از برنامه‌های Nyx دیگر در این گفتگو می‌خواهد آن را حذف کنند. این تضمین‌شده نیست: ممکن است کسی آن را ذخیره کرده باشد یا از برنامه‌ای استفاده کند که این درخواست را نادیده می‌گیرد.</string>
     <string name="message_delete_everyone_refused">این پیام‌ها را نمی‌توان برای همه حذف کرد</string>
     <string name="message_delete_kept">برخی پیام‌ها فعلاً می‌مانند، تا زمانی که سازمان آن‌ها را دریافت کند</string>
     <string name="message_copied">کپی شد</string>
@@ -47,28 +47,28 @@
         <item quantity="one">%1$d نفر، شما واکنش دادید</item>
         <item quantity="other">%1$d نفر، شما واکنش دادید</item>
     </plurals>
-    <string name="reaction_chip_label">%1$s، %2$s</string>
+    <string name="reaction_chip_label">\u200F%1$s، %2$s</string>
     <plurals name="reaction_overflow_more">
         <item quantity="one">%1$d واکنش دیگر</item>
         <item quantity="other">%1$d واکنش دیگر</item>
     </plurals>
     <string name="forward_title">هدایت به</string>
-    <string name="forward_search_hint">جستجوی چت‌ها</string>
+    <string name="forward_search_hint">جستجوی گفتگوها</string>
     <string name="forward_recent">اخیر</string>
-    <string name="forward_all_chats">همهٔ چت‌ها</string>
+    <string name="forward_all_chats">همهٔ گفتگوها</string>
     <string name="forward_comment_hint">افزودن توضیح</string>
-    <string name="forward_empty">چتی پیدا نشد</string>
+    <string name="forward_empty">گفتگویی پیدا نشد</string>
     <string name="forward_started">در حال هدایت…</string>
     <string name="forward_refused">این پیام‌ها را نمی‌توان هدایت کرد</string>
     <string name="forward_refused_not_here">عکس یا فایلی از این پیام‌ها روی این دستگاه نیست. اول آن را بارگیری کنید.</string>
-    <string name="forward_refused_targets">هیچ‌کدام از این چت‌ها پیام هدایت‌شده نمی‌پذیرد</string>
+    <string name="forward_refused_targets">هیچ‌کدام از این گفتگوها پیام هدایت‌شده نمی‌پذیرد</string>
     <plurals name="message_delete_title">
         <item quantity="one">%d پیام حذف شود؟</item>
         <item quantity="other">%d پیام حذف شود؟</item>
     </plurals>
     <plurals name="forward_send_to">
-        <item quantity="one">ارسال به %d چت</item>
-        <item quantity="other">ارسال به %d چت</item>
+        <item quantity="one">ارسال به %d گفتگو</item>
+        <item quantity="other">ارسال به %d گفتگو</item>
     </plurals>
     <string name="mention_suggestions_a11y">اعضای قابل نام‌بردن</string>
     <string name="mention_unknown_member">عضوی با این نام نیست</string>

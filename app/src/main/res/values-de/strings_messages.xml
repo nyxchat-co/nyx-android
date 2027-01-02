@@ -22,7 +22,7 @@
     <string name="message_action_edit">Bearbeiten</string>
     <string name="message_edit_refused">Diese Nachricht kann nicht bearbeitet werden</string>
     <string name="message_react_with">Mit %1$s reagieren</string>
-    <string name="message_react_remove">Ihre Reaktion entfernen</string>
+    <string name="message_react_remove">Deine Reaktion entfernen</string>
     <string name="chat_reaction_more">Weitere Reaktionen</string>
     <string name="emoji_group_recent">Zuletzt verwendet</string>
     <string name="emoji_group_smileys">Smileys &amp; Emotionen</string>

@@ -9,11 +9,11 @@
     <string name="message_action_forward">转发</string>
     <string name="message_delete_for_me">为我删除</string>
     <string name="message_delete_for_me_supporting">仅从此手机中移除。</string>
-    <string name="message_delete_whistle_supporting">仅从此手机中移除。组织会保留其已收到的内容。</string>
+    <string name="message_delete_whistle_supporting">仅从此手机中移除。机构会保留其已收到的内容。</string>
     <string name="message_delete_for_everyone">为所有人删除</string>
     <string name="message_delete_for_everyone_supporting">请求此聊天中的其他 Nyx 应用移除它。无法保证一定成功：对方可能已保存，或使用了忽略该请求的应用。</string>
     <string name="message_delete_everyone_refused">这些消息无法为所有人删除</string>
-    <string name="message_delete_kept">部分消息暂时保留，直到组织取走它们</string>
+    <string name="message_delete_kept">部分消息暂时保留，直到机构取走它们</string>
     <string name="message_copied">已复制</string>
     <!-- Reacting to a message and editing one -->
     <string name="chat_message_edited">已编辑</string>

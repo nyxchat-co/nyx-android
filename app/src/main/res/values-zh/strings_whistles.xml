@@ -7,7 +7,7 @@
     <string name="whistles_directory_search_hint">搜索机构</string>
     <string name="whistles_directory_empty">目前没有机构接收举报</string>
     <string name="whistles_directory_empty_subtitle">请稍后再来查看。</string>
-    <string name="whistles_directory_empty_about">举报是发给新闻机构、非政府组织或其他机构的匿名消息。它通过 Tor 从一次性账户发出，该账户与您的 Nyx 账户没有关联，只有该机构能够阅读。</string>
+    <string name="whistles_directory_empty_about">举报是发给新闻机构、非政府组织或其他机构的匿名消息。它通过 Tor 从一次性账号发出，该账号与你的 Nyx 账号没有关联，只有该机构能够阅读。</string>
     <string name="whistles_directory_no_matches">没有与“%1$s”匹配的机构。</string>
     <string name="whistles_directory_no_matches_filters">没有符合所选筛选条件的机构。</string>
     <string name="whistles_directory_offline_hint">正在显示上次保存的列表。无法连接到目录。</string>
@@ -88,7 +88,7 @@
     <string name="whistles_error_directory_unavailable">无法连接到机构目录。</string>
     <string name="whistles_error_signature_invalid">无法核验目录，因此未使用。</string>
     <string name="whistles_error_directory_expired">机构列表已过期。在列表更新之前，新的举报将暂停。请检查设备的日期和时间，然后重试。</string>
-    <string name="whistles_error_entry_changed">该组织的信息已更改。请核对后再次发送。</string>
+    <string name="whistles_error_entry_changed">该机构的信息已更改。请核对后再次发送。</string>
     <string name="whistles_error_org_inactive">该机构不接受新的举报。</string>
     <string name="whistles_error_org_not_listed">该机构已不在目录中。</string>
     <string name="whistles_error_generic">出了点问题，请重试。</string>

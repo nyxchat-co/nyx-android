@@ -10,7 +10,7 @@
 <resources>
 
     <!-- Authentication -->
-    <string name="error_pin_incorrect_retry">PIN اشتباه است. دوباره تلاش کنید.</string>
+    <string name="error_pin_incorrect_retry">\u200FPIN اشتباه است. دوباره تلاش کنید.</string>
     <string name="error_biometric_failed">احراز هویت زیستی ناموفق بود.</string>
 
     <!-- Biometric prompt -->

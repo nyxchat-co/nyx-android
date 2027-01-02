@@ -3,7 +3,7 @@
     <string name="desktop_search">Rechercher</string>
     <string name="desktop_phone_changed_title">Votre téléphone a changé</string>
     <string name="desktop_phone_changed_message">Confirmez ici que c\'était vous. Tant que vous ne l\'avez pas fait, cet ordinateur n\'accepte rien de votre téléphone.</string>
-    <string name="desktop_update_required_message">Cette version ne peut plus envoyer ni recevoir de messages. Vos anciennes conversations restent accessibles.</string>
+    <string name="desktop_update_required_message">Cette version ne peut plus envoyer ni recevoir de messages. Vos anciennes discussions restent accessibles.</string>
     <plurals name="desktop_messages_selected_count">
         <item quantity="one">%d sélectionné</item>
         <item quantity="other">%d sélectionnés</item>
@@ -39,7 +39,7 @@
     <string name="desktop_call_seconds">%1$d s</string>
     <string name="desktop_settings_profile_summary">Votre nom et votre photo</string>
     <string name="desktop_settings_security_summary">PIN et verrouillage</string>
-    <string name="desktop_settings_privacy_summary">Niveau de confidentialité, aperçus, minuterie</string>
+    <string name="desktop_settings_privacy_summary">Niveau de confidentialité, aperçus, minuteur</string>
     <string name="desktop_settings_chats_summary">Médias, double-clic, taille du texte</string>
     <string name="desktop_settings_appearance_summary">Thème et langue</string>
     <string name="desktop_settings_about_summary">Version, conditions, licences</string>

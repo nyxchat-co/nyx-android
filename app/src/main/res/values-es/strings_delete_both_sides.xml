@@ -5,7 +5,7 @@
     <string name="delete_also_direct">Eliminar también para %1$s</string>
     <string name="delete_also_direct_note">Nyx pide a la app de %1$s que elimine también este chat. No puede garantizarlo: la solicitud espera hasta 30 días si la persona está sin conexión, una app puede ignorarla, y lo que haya guardado, reenviado o respaldado permanece.</string>
     <string name="delete_also_group">Eliminar también mis mensajes para todos</string>
-    <string name="delete_also_group_note">Se pide a las apps de los miembros que eliminen los mensajes que usted envió. Los mensajes de los demás permanecen, y cualquiera puede haber conservado una copia.</string>
+    <string name="delete_also_group_note">Se pide a las apps de los miembros que eliminen los mensajes que enviaste. Los mensajes de los demás permanecen, y cualquiera puede haber conservado una copia.</string>
     <string name="delete_also_whistle">Eliminar también en %1$s</string>
     <string name="delete_also_whistle_note">Nyx pide al servidor de %1$s que borre el hilo: mensajes, archivos y las claves que los abren. No puede deshacer lo que los operadores ya leyeron, copiaron o exportaron, y una organización puede conservar un hilo que haya puesto en retención legal o bloqueado.</string>
     <string name="delete_also_many">Eliminar también en el otro lado</string>

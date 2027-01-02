@@ -34,6 +34,6 @@
     <string name="error_general_operation_failed">Vorgang fehlgeschlagen. Bitte versuche es erneut.</string>
 
     <!-- Tapjacking (TapjackProtection): another app covers the window, so the touches are dropped -->
-    <string name="tapjack_obscured_notice">Eine andere App überlagert Nyx, deshalb werden Ihre Tipper ignoriert. Schalten Sie sie aus, um fortzufahren.</string>
+    <string name="tapjack_obscured_notice">Eine andere App überlagert Nyx, deshalb werden deine Tipper ignoriert. Schalte sie aus, um fortzufahren.</string>
 
 </resources>

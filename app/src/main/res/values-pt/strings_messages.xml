@@ -8,8 +8,8 @@
     <string name="select_text_sheet_title">Selecionar texto</string>
     <string name="message_action_forward">Encaminhar</string>
     <string name="message_delete_for_me">Apagar para mim</string>
-    <string name="message_delete_for_me_supporting">Remove apenas deste telefone.</string>
-    <string name="message_delete_whistle_supporting">Remove apenas deste telefone. A organização mantém o que recebeu.</string>
+    <string name="message_delete_for_me_supporting">Remove apenas deste celular.</string>
+    <string name="message_delete_whistle_supporting">Remove apenas deste celular. A organização mantém o que recebeu.</string>
     <string name="message_delete_for_everyone">Apagar para todos</string>
     <string name="message_delete_for_everyone_supporting">Pede aos outros apps do Nyx nesta conversa que a removam. Não há garantia: alguém pode já tê-la salvo ou usar um app que ignora o pedido.</string>
     <string name="message_delete_everyone_refused">Estas mensagens não podem ser apagadas para todos</string>

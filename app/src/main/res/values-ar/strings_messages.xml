@@ -11,7 +11,7 @@
     <string name="message_delete_for_me_supporting">تُزال من هذا الهاتف فقط.</string>
     <string name="message_delete_whistle_supporting">تُزال من هذا الهاتف فقط. تحتفظ المؤسسة بما استلمته.</string>
     <string name="message_delete_for_everyone">حذف للجميع</string>
-    <string name="message_delete_for_everyone_supporting">يطلب من تطبيقات Nyx الأخرى في هذه المحادثة إزالتها. لا يمكن ضمان ذلك: فقد يكون أحدهم قد حفظها بالفعل، أو يستخدم تطبيقًا يتجاهل الطلب.</string>
+    <string name="message_delete_for_everyone_supporting">يطلب من تطبيقات Nyx الأخرى في هذه الدردشة إزالتها. لا يمكن ضمان ذلك: فقد يكون أحدهم قد حفظها بالفعل، أو يستخدم تطبيقًا يتجاهل الطلب.</string>
     <string name="message_delete_everyone_refused">لا يمكن حذف هذه الرسائل للجميع</string>
     <string name="message_delete_kept">تبقى بعض الرسائل حاليًا، إلى أن تستلمها المؤسسة</string>
     <string name="message_copied">تم النسخ</string>
@@ -65,15 +65,15 @@
         <item quantity="other">%1$d تفاعل إضافي</item>
     </plurals>
     <string name="forward_title">إعادة توجيه إلى</string>
-    <string name="forward_search_hint">البحث في المحادثات</string>
+    <string name="forward_search_hint">البحث في الدردشات</string>
     <string name="forward_recent">الأخيرة</string>
-    <string name="forward_all_chats">كل المحادثات</string>
+    <string name="forward_all_chats">كل الدردشات</string>
     <string name="forward_comment_hint">أضف تعليقًا</string>
-    <string name="forward_empty">لم يتم العثور على محادثات</string>
+    <string name="forward_empty">لم يتم العثور على دردشات</string>
     <string name="forward_started">جارٍ إعادة التوجيه…</string>
     <string name="forward_refused">لا يمكن إعادة توجيه هذه الرسائل</string>
     <string name="forward_refused_not_here">توجد في هذه الرسائل صورة أو ملف غير محفوظ على هذا الجهاز. نزّله أولًا.</string>
-    <string name="forward_refused_targets">لا تقبل أيٌّ من هذه المحادثات إعادة التوجيه</string>
+    <string name="forward_refused_targets">لا تقبل أيٌّ من هذه الدردشات إعادة التوجيه</string>
     <plurals name="message_delete_title">
         <item quantity="zero">حذف %d رسالة؟</item>
         <item quantity="one">حذف الرسالة؟</item>
@@ -83,12 +83,12 @@
         <item quantity="other">حذف %d رسالة؟</item>
     </plurals>
     <plurals name="forward_send_to">
-        <item quantity="zero">إرسال إلى %d محادثة</item>
-        <item quantity="one">إرسال إلى محادثة واحدة</item>
-        <item quantity="two">إرسال إلى محادثتين</item>
-        <item quantity="few">إرسال إلى %d محادثات</item>
-        <item quantity="many">إرسال إلى %d محادثة</item>
-        <item quantity="other">إرسال إلى %d محادثة</item>
+        <item quantity="zero">إرسال إلى %d دردشة</item>
+        <item quantity="one">إرسال إلى دردشة واحدة</item>
+        <item quantity="two">إرسال إلى دردشتين</item>
+        <item quantity="few">إرسال إلى %d دردشات</item>
+        <item quantity="many">إرسال إلى %d دردشة</item>
+        <item quantity="other">إرسال إلى %d دردشة</item>
     </plurals>
     <string name="mention_suggestions_a11y">أعضاء للإشارة إليهم</string>
     <string name="mention_unknown_member">لا يوجد عضو بهذا الاسم</string>

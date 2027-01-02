@@ -7,9 +7,9 @@
     <string name="delete_also_group">내가 보낸 메시지를 모두에게서 삭제</string>
     <string name="delete_also_group_note">멤버들의 앱에 회원님이 보낸 메시지를 삭제하도록 요청합니다. 다른 사람의 메시지는 그대로 남으며, 누구든 사본을 보관했을 수 있습니다.</string>
     <string name="delete_also_whistle">%1$s 쪽에서도 삭제</string>
-    <string name="delete_also_whistle_note">Nyx가 %1$s의 서버에 스레드(메시지, 파일, 그리고 이를 여는 키)를 지우도록 요청합니다. 운영자가 이미 읽거나 복사하거나 내보낸 내용은 되돌릴 수 없으며, 조직은 법적 보존 상태로 두었거나 차단한 스레드를 보관할 수 있습니다.</string>
+    <string name="delete_also_whistle_note">Nyx가 %1$s의 서버에 스레드(메시지, 파일, 그리고 이를 여는 키)를 지우도록 요청합니다. 운영자가 이미 읽거나 복사하거나 내보낸 내용은 되돌릴 수 없으며, 기관은 법적 보존 상태로 두었거나 차단한 스레드를 보관할 수 있습니다.</string>
     <string name="delete_also_many">상대방 쪽에서도 삭제</string>
-    <string name="delete_also_many_note">Nyx가 상대방의 앱과 조직에도 삭제를 요청합니다. 실제로 삭제된다는 보장은 없습니다.</string>
+    <string name="delete_also_many_note">Nyx가 상대방의 앱과 기관에도 삭제를 요청합니다. 실제로 삭제된다는 보장은 없습니다.</string>
     <string name="delete_unreachable_title">%1$s에 연결하지 못했습니다</string>
     <string name="delete_unreachable_message">스레드는 어디에서도 삭제되지 않았습니다.</string>
     <string name="delete_unreachable_retry">다시 시도</string>

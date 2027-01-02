@@ -12,7 +12,7 @@
     <string name="word_code_error_checksum">این کلمات با هم جور نیستند. هر کدام را بررسی کنید.</string>
     <string name="word_code_error_length">یک کد هشت کلمه است.</string>
     <string name="word_code_error_invalid">این کد معتبر نیست یا قبلاً استفاده شده است.</string>
-    <string name="word_code_error_rate">تلاش‌های زیاد. بعداً دوباره امتحان کنید.</string>
+    <string name="word_code_error_rate">تعداد تلاش‌ها زیاد بود. بعداً دوباره امتحان کنید.</string>
     <string name="word_code_sent">درخواست ارسال شد. اگر بپذیرد، گفتگو باز می‌شود.</string>
     <string name="invite_code_pending_name">درخواست با کد یک‌بارمصرف</string>
     <string name="accept_invitation_code_title">درخواست اتصال</string>

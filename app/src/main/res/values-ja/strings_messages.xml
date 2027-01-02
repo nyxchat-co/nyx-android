@@ -7,13 +7,13 @@
     <string name="message_action_select_text">テキストを選択</string>
     <string name="select_text_sheet_title">テキストを選択</string>
     <string name="message_action_forward">転送</string>
-    <string name="message_delete_for_me">自分用に削除</string>
-    <string name="message_delete_for_me_supporting">この端末からのみ削除します。</string>
-    <string name="message_delete_whistle_supporting">この端末からのみ削除します。組織は受信した内容を保持します。</string>
-    <string name="message_delete_for_everyone">全員用に削除</string>
+    <string name="message_delete_for_me">自分の分を削除</string>
+    <string name="message_delete_for_me_supporting">このスマートフォンからのみ削除します。</string>
+    <string name="message_delete_whistle_supporting">このスマートフォンからのみ削除します。団体は受信した内容を保持します。</string>
+    <string name="message_delete_for_everyone">全員の分を削除</string>
     <string name="message_delete_for_everyone_supporting">このチャットのほかの Nyx アプリに削除を依頼します。保証はできません。すでに保存されていたり、依頼を無視するアプリが使われている可能性があります。</string>
-    <string name="message_delete_everyone_refused">これらのメッセージは全員用に削除できません</string>
-    <string name="message_delete_kept">一部のメッセージは、組織が取得するまで一時的に残ります</string>
+    <string name="message_delete_everyone_refused">これらのメッセージは全員の分を削除できません</string>
+    <string name="message_delete_kept">一部のメッセージは、団体が取得するまで一時的に残ります</string>
     <string name="message_copied">コピーしました</string>
     <!-- Reacting to a message and editing one -->
     <string name="chat_message_edited">編集済み</string>
@@ -57,7 +57,7 @@
     <string name="forward_empty">チャットが見つかりません</string>
     <string name="forward_started">転送しています…</string>
     <string name="forward_refused">これらのメッセージは転送できません</string>
-    <string name="forward_refused_not_here">この端末にない写真またはファイルが含まれています。先にダウンロードしてください。</string>
+    <string name="forward_refused_not_here">このデバイスにない写真またはファイルが含まれています。先にダウンロードしてください。</string>
     <string name="forward_refused_targets">転送できるチャットがありません</string>
     <plurals name="message_delete_title">
         <item quantity="other">メッセージ %d 件を削除しますか？</item>

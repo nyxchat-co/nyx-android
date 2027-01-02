@@ -1,5 +1,6 @@
 package com.nyx.nyxchat.data.websocket
 
+import android.database.sqlite.SQLiteDatabaseLockedException
 import android.database.sqlite.SQLiteFullException
 import android.util.Log
 import androidx.room.Room
@@ -616,7 +617,7 @@ class WebSocketManagerInboxJournalTest {
         assertEquals(listOf("delivery-2"), ackedIds())
     }
 
-    // (h) a full disk
+    // (h) a full disk, a database another connection holds
 
     @Test
     fun `a message that meets a full disk keeps its attempts and is not ACKed until there is room, then it is handled once`() = runTest {
@@ -653,6 +654,33 @@ class WebSocketManagerInboxJournalTest {
             assertEquals(1, row(id)?.attempts)
             assertEquals(listOf("room-$id"), ackedIds().filter { id in it })
         }
+    }
+
+    @Test
+    fun `a message that meets a locked database is never set aside and ACKed, and is handled once it is free`() = runTest {
+        stubInbound()
+        var locked = true
+        val events = mutableListOf<String>()
+        val payload = frame("p-1", message("m-1"))
+        val manager = manager(processScope())
+        manager.addMessageHandler(HANDLER_ID) { json ->
+            if (locked) throw SQLiteDatabaseLockedException("database is locked (code 5 SQLITE_BUSY)")
+            events += idOf(json)
+        }
+
+        repeat(AppConstants.WebSocket.INBOX_MAX_HANDLER_ATTEMPTS + 1) {
+            manager.onInboundFrame(delivery("locked-$it", payload))
+            advanceUntilIdle()
+            manager.replayInbox()
+        }
+        assertEquals(InboxState.PENDING.name, row("m-1")?.state)
+        assertEquals(emptyList<String>(), ackedIds())
+
+        locked = false
+        manager.onInboundFrame(delivery("free", payload))
+        advanceUntilIdle()
+        assertEquals(listOf("m-1"), events)
+        assertEquals(listOf("free"), ackedIds())
     }
 
     // how far the queue has come in

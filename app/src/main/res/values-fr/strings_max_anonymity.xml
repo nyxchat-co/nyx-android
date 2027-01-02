@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="max_anonymity_progress">%1$d conversations sur %2$d déplacées</string>
+    <string name="max_anonymity_progress">%1$d discussions sur %2$d déplacées</string>
     <string name="max_anonymity_progress_waiting">En attente que l\'autre personne ouvre Nyx.</string>
     <string name="max_anonymity_progress_next">Les autres sont déplacées une par une dans les prochains jours.</string>
     <string name="max_anonymity_progress_quiet">Les autres sont déplacées automatiquement. Vous n\'avez rien à faire.</string>
-    <string name="max_anonymity_progress_back">%1$d conversations sur %2$d ramenées</string>
+    <string name="max_anonymity_progress_back">%1$d discussions sur %2$d ramenées</string>
     <string name="max_anonymity_progress_back_next">Les autres reviennent une par une tant que Nyx est ouvert.</string>
     <string name="max_anonymity_list_banner">Déplacement des discussions vers des boîtes privées : %1$d sur %2$d. Une à une sur les prochains jours, volontairement.</string>
     <string name="max_anonymity_list_banner_waiting">Déplacement des discussions vers des boîtes privées : %1$d sur %2$d. En attente que l\'autre personne ouvre Nyx.</string>
@@ -20,15 +20,15 @@
     <string name="max_anonymity_cost_slow">Les messages peuvent être plus lents. Les notifications sont vérifiées environ toutes les 30 minutes sur Android et moins souvent sur iPhone.</string>
     <string name="max_anonymity_cost_calls">Les appels montrent votre adresse IP au serveur d\'appels de Nyx, après un avertissement, et peuvent relier un contact à vous.</string>
     <string name="max_anonymity_cost_battery">Consomme plus de batterie et de données.</string>
-    <string name="max_anonymity_cost_existing">Vos conversations existantes sont déplacées au fil des prochains jours. Les serveurs les ont peut-être déjà vues ensemble ; ajoutez de nouveau un contact avec un nouveau code pour une protection maximale.</string>
-    <string name="max_anonymity_cost_existing_linked">Cet appareil ne déplace pas vos conversations, c\'est votre appareil principal qui le fait. Une conversation qu\'il déplace ne fonctionne plus ici tant que vous ne la configurez pas de nouveau depuis ses options. Les serveurs ont peut-être déjà vu vos conversations ensemble.</string>
+    <string name="max_anonymity_cost_existing">Vos discussions existantes sont déplacées au fil des prochains jours. Les serveurs les ont peut-être déjà vues ensemble ; ajoutez de nouveau un contact avec un nouveau code pour une protection maximale.</string>
+    <string name="max_anonymity_cost_existing_linked">Cet appareil ne déplace pas vos discussions, c\'est votre appareil principal qui le fait. Une discussion qu\'il déplace ne fonctionne plus ici tant que vous ne la configurez pas de nouveau depuis ses options. Les serveurs ont peut-être déjà vu vos discussions ensemble.</string>
     <string name="max_anonymity_cost_timing">Un serveur qui chronométrerait secrètement vos connexions pendant longtemps pourrait quand même deviner.</string>
     <string name="max_anonymity_turn_on">Activer</string>
     <string name="max_anonymity_cancel">Annuler</string>
-    <string name="max_anonymity_off_note">Les nouveaux contacts utiliseront le mode normal. Vos conversations reviennent sur votre compte principal une par une tant que Nyx est ouvert, et retrouvent les notifications et les appels en arrière-plan. Les serveurs de Nyx pourront de nouveau voir que ces contacts appartiennent à un même compte. Les Whistles restent tels quels.</string>
+    <string name="max_anonymity_off_note">Les nouveaux contacts utiliseront le mode normal. Vos discussions reviennent sur votre compte principal une par une tant que Nyx est ouvert, et retrouvent les notifications et les appels en arrière-plan. Les serveurs de Nyx pourront de nouveau voir que ces contacts appartiennent à un même compte. Les signalements restent tels quels.</string>
     <string name="tor_for_all_turn_off">Désactiver</string>
-    <string name="max_anonymity_relink_devices">Les appareils liés avant le niveau Maximum seront dissociés et devront être liés de nouveau : %1$s. Les conversations qu\'ils contiennent et les messages pas encore envoyés depuis ceux-ci seront perdus.</string>
-    <string name="max_anonymity_relink_this">Cet appareil a été lié avant le niveau Maximum. Pour l\'utiliser à ce niveau, dissociez-le puis liez-le de nouveau depuis votre téléphone. Ses conversations et les messages pas encore envoyés depuis celui-ci seront perdus.</string>
-    <string name="max_anonymity_relink_keep">Si vous les gardez, chaque conversation cesse d\'y fonctionner dès qu\'elle passe au niveau Maximum.</string>
-    <string name="max_anonymity_relink_row">Lié avant le niveau Maximum. Les conversations cessent d\'y fonctionner à mesure qu\'elles passent à ce niveau. Retirez-le et liez-le de nouveau.</string>
+    <string name="max_anonymity_relink_devices">Les appareils liés avant le niveau Maximum seront dissociés et devront être liés de nouveau : %1$s. Les discussions qu\'ils contiennent et les messages pas encore envoyés depuis ceux-ci seront perdus.</string>
+    <string name="max_anonymity_relink_this">Cet appareil a été lié avant le niveau Maximum. Pour l\'utiliser à ce niveau, dissociez-le puis liez-le de nouveau depuis votre téléphone. Ses discussions et les messages pas encore envoyés depuis celui-ci seront perdus.</string>
+    <string name="max_anonymity_relink_keep">Si vous les gardez, chaque discussion cesse d\'y fonctionner dès qu\'elle passe au niveau Maximum.</string>
+    <string name="max_anonymity_relink_row">Lié avant le niveau Maximum. Les discussions cessent d\'y fonctionner à mesure qu\'elles passent à ce niveau. Retirez-le et liez-le de nouveau.</string>
 </resources>

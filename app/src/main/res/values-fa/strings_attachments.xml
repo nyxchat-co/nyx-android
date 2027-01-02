@@ -106,8 +106,8 @@
         What the composer says when it cannot take or send a pick (docs/protocols/attachments.md). The item
         limit is the protocol's: a descriptor carries 1 to 10 items.
     -->
-    <string name="attachment_error_too_many_items">حداکثر 10 مورد را می‌توان یک‌جا پیوست کرد</string>
-    <string name="attachment_error_too_large">حجم این فایل زیاد است (حداکثر 100 MB)</string>
+    <string name="attachment_error_too_many_items">حداکثر ۱۰ مورد را می‌توان یک‌جا پیوست کرد</string>
+    <string name="attachment_error_too_large">حجم این فایل زیاد است (حداکثر ۱۰۰ مگابایت)</string>
     <string name="attachment_error_not_available">در این گفتگو نمی‌توان پیوست فرستاد</string>
     <string name="attachment_error_not_sent">پیوست ارسال نشد</string>
     <string name="attachment_error_capture_failed">عکس گرفته نشد</string>
@@ -135,7 +135,7 @@
     <!-- A picked or recorded video in the selection above the composer, and the attachments protocol refusal of one over 15 minutes. -->
     <string name="attachment_strip_video">ویدیو</string>
     <string name="attachment_strip_camera_video">ویدیوی دوربین</string>
-    <string name="attachment_error_too_long">این ویدیو خیلی طولانی است (حداکثر 15 دقیقه)</string>
+    <string name="attachment_error_too_long">این ویدیو خیلی طولانی است (حداکثر ۱۵ دقیقه)</string>
 
     <!-- Chat-list preview of an attachment message with no caption; also the viewer's title -->
     <string name="attachment_preview_photo">عکس</string>
@@ -225,7 +225,7 @@
     <string name="view_once_toggle_label">فقط یک‌بار دیدن</string>
     <string name="view_once_toggle_on">روشن</string>
     <string name="view_once_toggle_off">خاموش</string>
-    <string name="view_once_toggle_supporting">فقط یک‌بار روی گوشی طرف مقابل باز می‌شود و بعد حذف می‌شود. نمی‌توان آن را ذخیره، به اشتراک گذاشت یا هدایت کرد.</string>
+    <string name="view_once_toggle_supporting">فقط یک‌بار روی گوشی طرف مقابل باز می‌شود و بعد حذف می‌شود. نمی‌توان آن را ذخیره کرد، به اشتراک گذاشت یا هدایت کرد.</string>
     <string name="attachment_viewer_view_once">فقط یک‌بار دیدن</string>
     <string name="editor_title">ویرایش عکس</string>
     <string name="editor_crop">برش</string>
@@ -233,7 +233,7 @@
     <string name="editor_draw">نقاشی</string>
     <string name="editor_blur">محو کردن</string>
     <string name="editor_undo">واگرد</string>
-    <string name="editor_done">تأیید</string>
+    <string name="editor_done">تمام</string>
     <string name="editor_discard_title">ویرایش‌ها کنار گذاشته شود؟</string>
     <string name="editor_discard_body">عکس به حالت پیش از باز کردن ویرایشگر برمی‌گردد.</string>
     <string name="editor_discard_keep">ادامهٔ ویرایش</string>

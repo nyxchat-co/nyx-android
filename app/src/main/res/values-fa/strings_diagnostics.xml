@@ -2,7 +2,7 @@
 <!-- Diagnostics: the report the person may send and the log they may clear. -->
 <resources>
 
-    <string name="diag_send_label">ارسال عیب‌یابی</string>
+    <string name="diag_send_label">ارسال گزارش عیب‌یابی</string>
     <string name="diag_send_description">گزارشی ناشناس از خطاهای اخیر که از طریق Tor ارسال می‌شود. ابتدا آن را می‌بینید و تا دکمه را نزنید چیزی ارسال نمی‌شود.</string>
     <string name="diag_clear_label">پاک کردن گزارش عیب‌یابی</string>
     <string name="diag_cleared">گزارش عیب‌یابی پاک شد</string>
@@ -22,6 +22,6 @@
     <string name="diag_send_button">ارسال از طریق Tor</string>
     <string name="diag_code_note">اگر پشتیبانی Nyx این کد را خواست، آن را به آن‌ها بدهید. با آن می‌توان گزارش را به شما مرتبط کرد و حذفش کرد.</string>
     <string name="diag_status_sending">در حال ارسال از طریق Tor. ممکن است یک دقیقه طول بکشد.</string>
-    <string name="diag_status_waiting">Tor آماده نیست یا سرور مشغول است. گزارش روی این گوشی می‌ماند و به محض امکان ارسال می‌شود.</string>
+    <string name="diag_status_waiting">\u200FTor آماده نیست یا سرور مشغول است. گزارش روی این گوشی می‌ماند و به محض امکان ارسال می‌شود.</string>
     <string name="diag_status_sent">ارسال شد.</string>
 </resources>

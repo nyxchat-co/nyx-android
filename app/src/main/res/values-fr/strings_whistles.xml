@@ -80,7 +80,7 @@
     <!-- Closing a whistle -->
     <string name="whistles_close_action">Clôturer le signalement</string>
     <string name="whistles_close_confirm_title">Clôturer ce signalement ?</string>
-    <string name="whistles_close_confirm_body">L\'organisation est informée que vous êtes parti. La conversation reste sur votre appareil, mais aucune des deux parties ne pourra plus rien envoyer.</string>
+    <string name="whistles_close_confirm_body">L\'organisation est informée que vous êtes parti. La discussion reste sur votre appareil, mais aucune des deux parties ne pourra plus rien envoyer.</string>
     <string name="whistles_close_confirm_confirm">Clôturer</string>
     <string name="whistles_close_confirm_cancel">Annuler</string>
     <string name="whistles_closed_toast">Signalement clôturé</string>

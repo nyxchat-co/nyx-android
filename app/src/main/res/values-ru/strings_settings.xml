@@ -50,7 +50,7 @@
     <string name="settings_privacy_link_previews_description">Ваш телефон загружает страницу, на которую вы ссылаетесь, чтобы создать предпросмотр. Полученные предпросмотры по-прежнему отображаются. В обращениях ничего не загружается: ссылки показывают только домен, поэтому сайт вас не видит.</string>
     <string name="settings_privacy_default_timer">Таймер по умолчанию для новых чатов</string>
     <string name="settings_privacy_default_timer_sheet_explainer">Новые чаты и группы, которые вы создаёте, используют этот таймер: их сообщения удаляются на всех телефонах через выбранное время после прочтения.</string>
-    <string name="settings_privacy_default_timer_description">Новые чаты и группы, которые вы создаёте, начинаются с этого таймера. Существующие чаты, обращения и «Заметки себе» сохраняют свой.</string>
+    <string name="settings_privacy_default_timer_description">Новые чаты и группы, которые вы создаёте, начинаются с этого таймера. Существующие чаты, обращения и «Заметки для себя» сохраняют свой.</string>
     <string name="settings_privacy_link_previews_state_on">Включено</string>
     <string name="settings_privacy_link_previews_state_off">Выключено</string>
     <string name="settings_privacy_incognito_keyboard">Режим инкогнито для клавиатуры</string>
@@ -145,8 +145,8 @@
     <string name="settings_message_text_size_sample">Так будут выглядеть ваши сообщения.</string>
 
     <string name="settings_name_saved">Имя сохранено</string>
-    <string name="settings_closed_app_delivery_missing">Сообщения приходят, только пока Nyx открыт. Чтобы получать их при закрытом Nyx, на телефоне нужны Google Play services или приложение UnifiedPush, например ntfy. Для режима Maximum не нужно ни то, ни другое.</string>
-    <string name="settings_closed_app_delivery_missing_push_app">Сообщения приходят, только пока Nyx открыт. Чтобы получать их при закрытом Nyx, на телефоне нужно приложение UnifiedPush, например ntfy. Для режима Maximum оно не нужно.</string>
+    <string name="settings_closed_app_delivery_missing">Сообщения приходят, только пока Nyx открыт. Чтобы получать их при закрытом Nyx, на телефоне нужны Google Play services или приложение UnifiedPush, например ntfy. Для уровня «Максимальный» не нужно ни то, ни другое.</string>
+    <string name="settings_closed_app_delivery_missing_push_app">Сообщения приходят, только пока Nyx открыт. Чтобы получать их при закрытом Nyx, на телефоне нужно приложение UnifiedPush, например ntfy. Для уровня «Максимальный» оно не нужно.</string>
 
     <!-- Erase everything -->
     <string name="settings_account_section">Ваши данные</string>

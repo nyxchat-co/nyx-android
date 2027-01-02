@@ -45,7 +45,7 @@ class EncryptedSQLiteDriver(
             try {
                 openKeyed(fileName, keySpec)
             } catch (e: SQLException) {
-                throw SQLiteException(e.message ?: "Cannot open $fileName")
+                throw e.asSQLiteException()
             }
         try {
             requireCipherBuild(connection)
@@ -58,7 +58,7 @@ class EncryptedSQLiteDriver(
             }
         } catch (e: SQLException) {
             runCatching { connection.close() }
-            throw SQLiteException(e.message ?: "Cannot open $fileName")
+            throw e.asSQLiteException()
         }
         return JdbcConnection(connection)
     }
@@ -332,7 +332,11 @@ private class JdbcStatement(
     }
 }
 
-private fun SQLException.asSQLiteException() = SQLiteException(message ?: "SQLite error $errorCode")
+/** With SQLite's code where the shared code reads it, as Android's driver writes it; the extended one where the library names it. */
+private fun SQLException.asSQLiteException(): SQLiteException {
+    val code = (this as? org.sqlite.SQLiteException)?.resultCode?.code?.takeIf { it > 0 } ?: errorCode
+    return SQLiteException("${message ?: "SQLite error"} (code $code)")
+}
 
 private const val RAW_KEY_BYTES = 32
 private const val HEX_DIGITS = "0123456789abcdef"
